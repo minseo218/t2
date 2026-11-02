@@ -1,0 +1,20 @@
+# 레코드 한 건의 모양. 스키마는 W1에 손 판정 10건 결과를 보고 확정합니다.
+id: GPU-0001
+title: "Xid 79 — GPU가 버스에서 떨어짐"
+status: verified
+
+affected:
+  - component: nvidia-driver
+    introduced_in: "535.0"
+    fixed_in: "550.54"
+
+signatures:
+  - source: dmesg
+    pattern: "Xid (PCI:0000:17:00): 79"
+
+workaround: |
+  노드를 드레인하고 재부팅합니다. 반복되면 PCIe 슬롯과 전원을 점검하고,
+  드라이버를 550.54 이상으로 올립니다.
+
+references:
+  - https://docs.nvidia.com/deploy/xid-errors/

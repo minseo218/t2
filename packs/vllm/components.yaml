@@ -1,0 +1,7 @@
+components:
+  - name: vllm
+    version_cmd: ["python", "-c", "import vllm; print(vllm.__version__)"]
+
+observations:
+  - source: pod_log
+    cmd: ["kubectl", "logs", "-l", "app=vllm", "--tail=2000"]

@@ -1,0 +1,13 @@
+# 이 팩이 환경에서 무엇을 수집할지. t2 collect가 읽습니다.
+# W1에 예찬님과 같이 확정합니다.
+components:
+  - name: nvidia-driver
+    version_cmd: ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"]
+  - name: cuda
+    version_cmd: ["nvcc", "--version"]
+
+observations:
+  - source: dmesg
+    cmd: ["dmesg", "--time-format", "iso"]
+  - source: nvidia-smi
+    cmd: ["nvidia-smi", "-q"]

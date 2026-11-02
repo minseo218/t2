@@ -1,0 +1,6 @@
+# 레코드 초안을 어디서 긁어올지. t2 ingest가 읽습니다 (W2).
+sources:
+  - type: github_issues
+    repo: NVIDIA/open-gpu-kernel-modules
+  - type: web
+    url: https://docs.nvidia.com/deploy/xid-errors/
