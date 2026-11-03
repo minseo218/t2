@@ -16,6 +16,11 @@ class Verdict(str, Enum):
     KNOWN = "known"
     POSSIBLE = "possible"
     UNKNOWN = "unknown"
+    INCOMPLETE = "incomplete"
+    """판정 보류. 판정에 필요한 정보가 수집되지 않았습니다.
+
+    추측해서 Possible이나 Unknown을 내지 않습니다. 무엇이 필요한지 말하고 멈춥니다.
+    """
 
 
 class Axis(str, Enum):
@@ -30,6 +35,14 @@ DEFAULT_AXES = (Axis.SIGNATURE, Axis.VERSION)
 
 빠뜨린 것을 관대함으로 해석하지 않습니다. 느슨해지려면 레코드가 명시해야 합니다.
 """
+
+
+class AxisState(str, Enum):
+    """축 하나의 상태. "안 맞았다"와 "못 봤다"를 구분합니다."""
+
+    SATISFIED = "satisfied"  # 봤고, 맞음
+    UNSATISFIED = "unsatisfied"  # 봤고, 안 맞음
+    UNKNOWN = "unknown"  # 못 봄 — 필요한 정보가 수집되지 않음
 
 
 class VersionMatch(str, Enum):
@@ -124,15 +137,21 @@ class Evidence:
 
     record_id: str
     axes: tuple[Axis, ...] = DEFAULT_AXES
+    states: dict[Axis, AxisState] = field(default_factory=dict)
     signature_hits: list[str] = field(default_factory=list)
     version: VersionMatch = VersionMatch.UNKNOWN
     notes: list[str] = field(default_factory=list)
-    unresolved: list[str] = field(default_factory=list)
-    """판정을 더 올리려면 고쳐야 하는 지점. 축으로 쓰이는 것만 담습니다."""
+    needs: list[str] = field(default_factory=list)
+    """판정에 필요한데 **수집되지 않은 것**. 사람이 채워 넣으면 해결됩니다."""
+    problems: list[str] = field(default_factory=list)
+    """레코드나 도구 쪽 문제. 더 수집해도 해결되지 않으므로 요구하지 않습니다."""
 
 
 @dataclass(frozen=True)
 class Judgement:
     verdict: Verdict
     evidence: list[Evidence] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    needs: list[str] = field(default_factory=list)
+    """INCOMPLETE일 때 무엇을 더 받아야 하는지."""
+    problems: list[str] = field(default_factory=list)
+    """레코드나 도구를 고쳐야 하는 지점. 수집으로는 해결되지 않습니다."""

@@ -74,7 +74,7 @@ def test_signature_only_record_ignores_unreadable_version() -> None:
     """
     result = judge([hardware_record()], env(driver="알 수 없음"), MASKS)
     assert result.verdict is Verdict.KNOWN
-    assert result.warnings == []
+    assert result.needs == []
 
 
 def test_signature_only_record_ignores_missing_version() -> None:
@@ -88,7 +88,10 @@ def test_default_record_needs_both_axes() -> None:
 
 
 def test_version_axis_without_a_range_does_not_pass() -> None:
-    """버전을 본다면서 범위를 안 적은 레코드를 통과시키지 않습니다."""
+    """버전을 본다면서 범위를 안 적은 레코드를 통과시키지 않습니다.
+
+    이건 레코드가 덜 쓰인 것이라 더 수집해도 안 풀립니다. 정보를 요구하지 않습니다.
+    """
     broken = IssueRecord(
         id="GPU-9999",
         title="범위를 안 적음",
@@ -97,7 +100,91 @@ def test_version_axis_without_a_range_does_not_pass() -> None:
     )
     result = judge([broken], env(), MASKS)
     assert result.verdict is Verdict.POSSIBLE
-    assert result.warnings
+    assert result.needs == []
+    assert result.problems
+
+
+# --- 정보가 없으면 판정하지 않습니다 -------------------------------------
+
+
+def test_missing_version_holds_the_judgement() -> None:
+    """버전만 있으면 Known이었습니다. 추측해서 Possible을 내지 않습니다."""
+    log = "NVRM: Xid (PCI:0000:65:00.0): 48, ECC error"
+    verified = IssueRecord(
+        id="GPU-0002",
+        title="ECC",
+        status=Status.VERIFIED,
+        affected=[Affected(component="nvidia-driver", versions=">=535.0,<550.54")],
+        signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 48")],
+    )
+    result = judge([verified], env(driver=None, log=log), MASKS)
+    assert result.verdict is Verdict.INCOMPLETE
+    assert result.needs == ["nvidia-driver 버전이 수집되지 않았습니다"]
+
+
+def test_version_read_and_out_of_range_is_a_real_answer() -> None:
+    """읽었는데 범위 밖인 건 진짜 답입니다. 정보를 더 요구하지 않습니다."""
+    log = "NVRM: Xid (PCI:0000:65:00.0): 48, ECC error"
+    result = judge([driver_record()], env("550.90", log), MASKS)
+    assert result.verdict is Verdict.POSSIBLE
+    assert result.needs == []
+
+
+def test_missing_log_source_holds_the_judgement() -> None:
+    """로그를 안 받았으면 "안 맞았다"가 아니라 "못 봤다"입니다."""
+    record = IssueRecord(
+        id="GPU-0003",
+        title="로그를 봐야 아는 건",
+        status=Status.VERIFIED,
+        affected=[Affected(component="nvidia-driver", versions=">=535.0,<550.54")],
+        signatures=[Signature(source="pod_log", pattern="CUDA error")],
+    )
+    env_without_pod_log = Environment(
+        components={"nvidia-driver": "535.129.03"},
+        observations=[Observation(source="dmesg", text="조용합니다")],
+    )
+    result = judge([record], env_without_pod_log, MASKS)
+    assert result.verdict is Verdict.INCOMPLETE
+    assert result.needs == ["pod_log 로그가 수집되지 않았습니다"]
+
+
+def test_known_wins_over_a_blocked_record() -> None:
+    """답이 하나라도 확실하면 그걸 냅니다."""
+    log = (
+        "NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus\n"
+        "NVRM: Xid (PCI:0000:65:00.0): 48, ECC error"
+    )
+    blocked = IssueRecord(
+        id="GPU-0002",
+        title="ECC",
+        status=Status.VERIFIED,
+        affected=[Affected(component="nvidia-driver", versions=">=535.0,<550.54")],
+        signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 48")],
+    )
+    result = judge([hardware_record(), blocked], env(driver=None, log=log), MASKS)
+    assert result.verdict is Verdict.KNOWN
+
+
+def test_draft_record_blocked_by_missing_info_does_not_demand_input() -> None:
+    """어차피 Known까지 못 가는 레코드 때문에 수집을 다시 시키지 않습니다."""
+    log = "NVRM: Xid (PCI:0000:65:00.0): 48, ECC error"
+    result = judge([driver_record(Status.DRAFT)], env(driver=None, log=log), MASKS)
+    assert result.verdict is Verdict.POSSIBLE
+    assert result.needs == []
+
+
+def test_unrelated_records_do_not_demand_input() -> None:
+    """걸리지도 않는 레코드 때문에 로그를 더 내놓으라고 하지 않습니다."""
+    unrelated = IssueRecord(
+        id="VLLM-0001",
+        title="다른 분야",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="pod_log", pattern="CUDA error")],
+    )
+    result = judge([hardware_record(), unrelated], env(), MASKS)
+    assert result.verdict is Verdict.KNOWN
+    assert result.needs == []
 
 
 # --- 검증 상태 ----------------------------------------------------------

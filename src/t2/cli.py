@@ -14,7 +14,11 @@ _LABEL = {
     Verdict.KNOWN: "Known — 알려진 문제입니다",
     Verdict.POSSIBLE: "Possible — 비슷한 레코드가 있습니다",
     Verdict.UNKNOWN: "Unknown — 걸리는 레코드가 없습니다",
+    Verdict.INCOMPLETE: "판정 보류 — 판정에 필요한 정보가 없습니다",
 }
+
+EXIT_INCOMPLETE = 2
+"""판정을 못 냈다는 뜻. 스크립트가 이걸 보고 다시 수집하게 합니다."""
 
 
 def cmd_judge(args: argparse.Namespace) -> int:
@@ -24,17 +28,25 @@ def cmd_judge(args: argparse.Namespace) -> int:
 
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
+
     for e in result.evidence:
         axes = ", ".join(a.value for a in e.axes)
         print(f"\n  {e.record_id}   (판정 축: {axes})")
         for note in e.notes:
             print(f"    {note}")
 
-    if result.warnings:
-        print("\n확인하지 못한 것이 있어 판정이 더 올라가지 못했습니다.")
-        print("수집을 고치면 결과가 달라질 수 있습니다.")
-        for w in result.warnings:
-            print(f"  - {w}")
+    if result.problems:
+        print("\n레코드나 도구를 고쳐야 합니다. 더 수집해도 풀리지 않습니다.")
+        for why in result.problems:
+            print(f"  - {why}")
+
+    if result.verdict is Verdict.INCOMPLETE:
+        print("\n아래를 받아야 판정할 수 있습니다.")
+        for need in result.needs:
+            print(f"  - {need}")
+        print(f"\n{args.env}에 채워 넣고 다시 실행하세요.")
+        return EXIT_INCOMPLETE
+
     return 0
 
 

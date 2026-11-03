@@ -36,6 +36,15 @@ def _exact(installed: str, spec: str) -> VersionMatch:
     return VersionMatch.AFFECTED if installed.strip() in wanted else VersionMatch.NOT_AFFECTED
 
 
+def spec_is_readable(spec: str) -> bool:
+    """레코드가 적은 범위 식을 읽을 수 있는가. 못 읽으면 레코드를 고쳐야 합니다."""
+    try:
+        SpecifierSet(spec)
+    except InvalidSpecifier:
+        return False
+    return True
+
+
 def version_state(installed: str | None, spec: str | None, scheme: str) -> VersionMatch:
     """설치된 버전이 식에 맞는가.
 
