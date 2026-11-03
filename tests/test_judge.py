@@ -8,6 +8,7 @@ from t2.models import (
     IssueRecord,
     Mask,
     Observation,
+    Package,
     Signature,
     Status,
     Verdict,
@@ -39,7 +40,7 @@ def driver_record(status: Status = Status.VERIFIED) -> IssueRecord:
         id="GPU-0002",
         title="ECC 보고 누락",
         status=status,
-        affected=[Affected(component="nvidia-driver", versions=">=535.0,<550.54")],
+        affected=[Affected(package=Package(name="nvidia-driver"), versions=">=535.0,<550.54")],
         signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 48")],
     )
 
@@ -114,7 +115,7 @@ def test_missing_version_holds_the_judgement() -> None:
         id="GPU-0002",
         title="ECC",
         status=Status.VERIFIED,
-        affected=[Affected(component="nvidia-driver", versions=">=535.0,<550.54")],
+        affected=[Affected(package=Package(name="nvidia-driver"), versions=">=535.0,<550.54")],
         signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 48")],
     )
     result = judge([verified], env(driver=None, log=log), MASKS)
@@ -136,7 +137,7 @@ def test_missing_log_source_holds_the_judgement() -> None:
         id="GPU-0003",
         title="로그를 봐야 아는 건",
         status=Status.VERIFIED,
-        affected=[Affected(component="nvidia-driver", versions=">=535.0,<550.54")],
+        affected=[Affected(package=Package(name="nvidia-driver"), versions=">=535.0,<550.54")],
         signatures=[Signature(source="pod_log", pattern="CUDA error")],
     )
     env_without_pod_log = Environment(
@@ -158,7 +159,7 @@ def test_known_wins_over_a_blocked_record() -> None:
         id="GPU-0002",
         title="ECC",
         status=Status.VERIFIED,
-        affected=[Affected(component="nvidia-driver", versions=">=535.0,<550.54")],
+        affected=[Affected(package=Package(name="nvidia-driver"), versions=">=535.0,<550.54")],
         signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 48")],
     )
     result = judge([hardware_record(), blocked], env(driver=None, log=log), MASKS)

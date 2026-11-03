@@ -89,16 +89,41 @@ class Signature:
 
 
 @dataclass(frozen=True)
+class Package:
+    """무엇이 영향받는가. OSV의 `affected[].package`와 같은 자리입니다.
+
+    ecosystem은 OSV가 정한 목록(PyPI, npm, Kubernetes, Linux ...)입니다.
+    OSV에는 하드웨어·드라이버 생태계가 없으므로 nvidia-driver 같은 건 ecosystem을
+    비웁니다. 억지로 맞는 칸에 넣지 않습니다.
+    """
+
+    name: str
+    ecosystem: str | None = None
+
+
+@dataclass(frozen=True)
 class Affected:
     """영향 받는 구성 요소와 버전 범위.
 
     versions는 식입니다: ">=535.0,<550.54", ">=550.54", "<1.28.0".
-    두 칸(introduced_in/fixed_in)으로 나누면 "550.54 이후" 같은 걸 못 적습니다.
+    OSV의 ranges/events로도 쓸 수 있고, 읽을 때 같은 모양으로 합쳐집니다.
     """
 
-    component: str
+    package: Package
     versions: str | None = None
     scheme: str = "pep440"  # pep440 | exact
+
+    @property
+    def component(self) -> str:
+        return self.package.name
+
+
+@dataclass(frozen=True)
+class Reference:
+    """OSV의 `references[]`. type은 ADVISORY, FIX, REPORT, WEB 등."""
+
+    url: str
+    type: str = "WEB"
 
 
 @dataclass(frozen=True)
@@ -106,13 +131,15 @@ class IssueRecord:
     """Known Issue 레코드 한 건."""
 
     id: str
-    title: str
+    title: str  # OSV의 summary
     status: Status
     decided_by: tuple[Axis, ...] = DEFAULT_AXES
+    aliases: list[str] = field(default_factory=list)  # CVE-2024-1234, GHSA-...
     affected: list[Affected] = field(default_factory=list)
     signatures: list[Signature] = field(default_factory=list)
+    details: str | None = None  # OSV의 details
     workaround: str | None = None
-    references: list[str] = field(default_factory=list)
+    references: list[Reference] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -125,10 +152,16 @@ class Observation:
 
 @dataclass(frozen=True)
 class Environment:
-    """`t2 collect`가 만든 env.yaml의 메모리 표현."""
+    """`t2 collect`가 만든 env.yaml의 메모리 표현.
+
+    resource는 OpenTelemetry semantic conventions의 리소스 속성 이름을 씁니다
+    (`host.name`, `k8s.cluster.name`, `k8s.node.name`). 판정에는 쓰지 않고
+    리포트에 "어느 장비 이야기인지"를 적기 위해 둡니다. 이름을 새로 만들지 않습니다.
+    """
 
     components: dict[str, str] = field(default_factory=dict)  # 이름 -> 버전
     observations: list[Observation] = field(default_factory=list)
+    resource: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

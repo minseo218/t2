@@ -92,6 +92,22 @@ affected:
     scheme: pep440                # 생략 시 pep440
 ```
 
+[OSV 형태](https://ossf.github.io/osv-schema/)로도 쓸 수 있습니다. 읽고 나면 같은 모양입니다.
+
+```yaml
+affected:
+  - package: {ecosystem: Kubernetes, name: kubernetes}
+    ranges: [{type: SEMVER, events: [{introduced: "1.28.0"}, {fixed: "1.28.5"}]}]
+```
+
+**사람은 짧게 쓰고, osv.dev에서 가져온 데이터는 그대로 들어옵니다.**
+`t2.osv.from_osv` / `to_osv`가 오갑니다. OSV에는 하드웨어·드라이버 생태계가 없으므로
+nvidia-driver 같은 건 `ecosystem`을 비웁니다. 맞지 않는 칸에 쑤셔 넣지 않습니다.
+시그니처·판정 축·검증 상태는 OSV가 열어둔 `database_specific.t2`에 담습니다.
+
+가져온 레코드는 **`draft`이고 버전으로만 판정**합니다. 시그니처가 없고 검증 전이므로
+바로 Known이 되지 않습니다.
+
 | scheme | 쓰는 곳 |
 |---|---|
 | `pep440` | 숫자 버전 (`535.129.03`, `v1.28.3`, `0.6.3.post1`) |

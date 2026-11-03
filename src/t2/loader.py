@@ -14,9 +14,12 @@ from .models import (
     IssueRecord,
     Mask,
     Observation,
+    Package,
+    Reference,
     Signature,
     Status,
 )
+from .osv import spec_from_events
 
 
 def _axes(raw: object) -> tuple[Axis, ...]:
@@ -31,6 +34,36 @@ def _axes(raw: object) -> tuple[Axis, ...]:
     return tuple(Axis(a) for a in raw)
 
 
+def _affected(raw: dict) -> Affected:
+    """사람이 쓰는 짧은 형태와 OSV 형태를 둘 다 받습니다.
+
+        component: nvidia-driver            # 짧은 형태
+        versions: ">=535.0,<550.54"
+
+        package: {ecosystem: Kubernetes, name: kubernetes}   # OSV 형태
+        ranges: [{events: [{introduced: "1.28.0"}, {fixed: "1.28.5"}]}]
+
+    읽고 나면 같은 모양입니다. 사람은 짧게 쓰고, 가져온 데이터는 그대로 들어옵니다.
+    """
+    if "package" in raw:
+        package = Package(name=raw["package"]["name"], ecosystem=raw["package"].get("ecosystem"))
+    else:
+        package = Package(name=raw["component"], ecosystem=raw.get("ecosystem"))
+
+    versions = raw.get("versions")
+    if versions is None and (ranges := raw.get("ranges")):
+        versions = spec_from_events(ranges[0].get("events", []))
+
+    return Affected(package=package, versions=versions, scheme=raw.get("scheme", "pep440"))
+
+
+def _reference(raw: object) -> Reference:
+    """URL 한 줄도 되고, OSV의 {type, url}도 됩니다."""
+    if isinstance(raw, str):
+        return Reference(url=raw)
+    return Reference(url=raw["url"], type=raw.get("type", "WEB"))
+
+
 def load_record(path: Path) -> IssueRecord:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     return IssueRecord(
@@ -38,10 +71,12 @@ def load_record(path: Path) -> IssueRecord:
         title=raw["title"],
         status=Status(raw.get("status", "draft")),
         decided_by=_axes(raw.get("decided_by")),
-        affected=[Affected(**a) for a in raw.get("affected", [])],
+        aliases=raw.get("aliases", []),
+        affected=[_affected(a) for a in raw.get("affected", [])],
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
+        details=raw.get("details"),
         workaround=raw.get("workaround"),
-        references=raw.get("references", []),
+        references=[_reference(r) for r in raw.get("references", [])],
     )
 
 
@@ -80,4 +115,5 @@ def load_environment(path: Path) -> Environment:
     return Environment(
         components=raw.get("components", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
+        resource=raw.get("resource", {}),
     )
