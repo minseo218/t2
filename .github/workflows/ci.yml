@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - name: 판정 경로에 LLM이 끼어들지 않았는지 검사
+        run: pytest tests/test_judge_has_no_llm.py -v
+      - name: 테스트
+        run: pytest -v
+      - name: t2 judge 동작 확인
+        run: t2 judge --env examples/env.sample.yaml
