@@ -8,7 +8,7 @@ from pathlib import Path
 from . import __version__
 from .judge import judge
 from .loader import load_environment, load_packs
-from .models import Verdict, VersionMatch
+from .models import Verdict
 
 _LABEL = {
     Verdict.KNOWN: "Known — 알려진 문제입니다",
@@ -16,32 +16,22 @@ _LABEL = {
     Verdict.UNKNOWN: "Unknown — 걸리는 레코드가 없습니다",
 }
 
-_VERSION_LABEL = {
-    VersionMatch.AFFECTED: "영향 범위 안",
-    VersionMatch.NOT_AFFECTED: "영향 범위 밖",
-    VersionMatch.UNKNOWN: "확인하지 못함",
-}
-
 
 def cmd_judge(args: argparse.Namespace) -> int:
-    records = load_packs(Path(args.packs))
+    records, masks = load_packs(Path(args.packs))
     env = load_environment(Path(args.env))
-    result = judge(records, env)
+    result = judge(records, env, masks)
 
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
     for e in result.evidence:
-        print(f"\n  {e.record_id}")
-        for hit in e.signature_hits:
-            print(f"    시그니처 일치: {hit}")
-        if not e.signature_hits:
-            print("    시그니처 일치: 없음")
-        print(f"    버전: {_VERSION_LABEL[e.version]}")
-        for note in e.version_notes:
-            print(f"      {note}")
+        axes = ", ".join(a.value for a in e.axes)
+        print(f"\n  {e.record_id}   (판정 축: {axes})")
+        for note in e.notes:
+            print(f"    {note}")
 
     if result.warnings:
-        print("\n버전을 확인하지 못해 판정이 더 올라가지 못했습니다.")
+        print("\n확인하지 못한 것이 있어 판정이 더 올라가지 못했습니다.")
         print("수집을 고치면 결과가 달라질 수 있습니다.")
         for w in result.warnings:
             print(f"  - {w}")

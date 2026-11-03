@@ -1,0 +1,37 @@
+"""정규화. 장비마다 달라지는 자리를 가립니다.
+
+엔진은 무엇을 가릴지 모릅니다. 팩이 준 마스크를 적용할 뿐입니다.
+레코드의 시그니처는 처음부터 가려진 형태로 저장하고, 로그는 대조 직전에 가립니다.
+
+    레코드: Xid (PCI:<PCI_ADDR>): 79
+    로그:   NVRM: Xid (PCI:0000:17:00.0): 79  →  NVRM: Xid (PCI:<PCI_ADDR>): 79
+
+여기에도 LLM이 없습니다. 같은 입력이면 같은 결과가 나옵니다.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .models import Mask
+
+
+def compile_masks(masks: list[Mask]) -> list[tuple[re.Pattern[str], str]]:
+    """팩이 적은 순서대로 컴파일합니다. 순서가 결과를 바꾸므로 정렬하지 않습니다."""
+    return [(re.compile(m.pattern), m.placeholder) for m in masks]
+
+
+def normalize(text: str, masks: list[Mask]) -> str:
+    out = text
+    for pattern, placeholder in compile_masks(masks):
+        out = pattern.sub(placeholder, out)
+    return out
+
+
+def unnormalized(pattern: str, masks: list[Mask]) -> list[str]:
+    """시그니처에 아직 가려지지 않은 값이 남아 있으면 무엇인지 돌려줍니다.
+
+    CI가 이걸로 레코드를 검사합니다. 시그니처에 실제 PCI 주소가 박혀 있으면
+    그 레코드는 그 장비에서만 걸립니다. 50건을 쓴 뒤에 알면 전부 고쳐야 합니다.
+    """
+    return [m.name for m in masks if re.search(m.pattern, pattern)]

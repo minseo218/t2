@@ -1,0 +1,7 @@
+masks:
+  - name: POD
+    pattern: '[a-z0-9]([-a-z0-9]*[a-z0-9])?-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  - name: TIMESTAMP
+    pattern: '\d{4}-\d{2}-\d{2}[T ][\d:,.]+'
+  - name: REQ_ID
+    pattern: 'cmpl-[0-9a-f]{32}'
