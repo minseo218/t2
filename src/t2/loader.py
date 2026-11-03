@@ -72,6 +72,8 @@ def load_record(path: Path) -> IssueRecord:
         status=Status(raw.get("status", "draft")),
         decided_by=_axes(raw.get("decided_by")),
         aliases=raw.get("aliases", []),
+        modified=raw.get("modified"),
+        withdrawn=raw.get("withdrawn"),
         affected=[_affected(a) for a in raw.get("affected", [])],
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
         details=raw.get("details"),
@@ -116,4 +118,5 @@ def load_environment(path: Path) -> Environment:
         components=raw.get("components", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
         resource=raw.get("resource", {}),
+        collected_at=raw.get("collected_at"),
     )

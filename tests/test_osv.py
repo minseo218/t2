@@ -144,3 +144,12 @@ def test_osv_without_signatures_needs_no_log(
         observations=[Observation(source="dmesg", text="조용합니다")],
     )
     assert judge([from_osv(K8S_OSV)], env).needs == []
+
+
+def test_modified_and_withdrawn_survive_a_round_trip() -> None:
+    """철회된 레코드는 지우지 않습니다. 과거 판정을 설명해야 합니다."""
+    doc = dict(K8S_OSV, modified="2026-11-03T00:00:00Z", withdrawn="2026-11-03T00:00:00Z")
+    r = from_osv(doc)
+    assert r.modified == "2026-11-03T00:00:00Z"
+    assert r.withdrawn == "2026-11-03T00:00:00Z"
+    assert to_osv(r)["withdrawn"] == "2026-11-03T00:00:00Z"

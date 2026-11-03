@@ -107,6 +107,8 @@ def from_osv(raw: dict[str, Any]) -> IssueRecord:
         status=Status(ours.get("status", "draft")),
         decided_by=tuple(Axis(a) for a in axes) if axes else (Axis.SIGNATURE, Axis.VERSION),
         aliases=raw.get("aliases", []),
+        modified=raw.get("modified"),
+        withdrawn=raw.get("withdrawn"),
         affected=[a for entry in raw.get("affected", []) for a in _affected_from_osv(entry)],
         signatures=[Signature(**s) for s in ours.get("signatures", [])],
         details=raw.get("details"),
@@ -153,6 +155,10 @@ def to_osv(record: IssueRecord) -> dict[str, Any]:
     }
     if record.aliases:
         doc["aliases"] = record.aliases
+    if record.modified:
+        doc["modified"] = record.modified
+    if record.withdrawn:
+        doc["withdrawn"] = record.withdrawn
     if record.details:
         doc["details"] = record.details
     if record.workaround:

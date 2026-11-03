@@ -135,6 +135,8 @@ class IssueRecord:
     status: Status
     decided_by: tuple[Axis, ...] = DEFAULT_AXES
     aliases: list[str] = field(default_factory=list)  # CVE-2024-1234, GHSA-...
+    modified: str | None = None  # OSV의 modified. 팩 갱신과 철회를 다루려면 필요합니다
+    withdrawn: str | None = None  # 철회된 레코드. 지우지 않습니다 — 과거 판정을 설명해야 합니다
     affected: list[Affected] = field(default_factory=list)
     signatures: list[Signature] = field(default_factory=list)
     details: str | None = None  # OSV의 details
@@ -162,6 +164,7 @@ class Environment:
     components: dict[str, str] = field(default_factory=dict)  # 이름 -> 버전
     observations: list[Observation] = field(default_factory=list)
     resource: dict[str, str] = field(default_factory=dict)
+    collected_at: str | None = None  # 언제 수집했나. 장애 시각과 맞는지 보려면 필요합니다
 
 
 @dataclass(frozen=True)

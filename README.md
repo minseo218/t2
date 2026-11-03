@@ -91,6 +91,7 @@ versions: ">=535.0,<550.54"           # 버전은 식으로
 | [판정 규칙](docs/judging.md) | Known / Possible / Unknown을 어떻게 내는지 |
 | [결정 기록](docs/decisions.md) | 무엇을 왜 그렇게 정했는지 |
 | [받은 피드백](docs/feedback.md) | 밖에서 받은 지적과 처리 |
+| [디벨롭할 것](docs/roadmap.md) | 설계에서 빈 곳과 상용화를 볼 때 정할 것 |
 | [WBS](docs/wbs.md) | 일정과 진행 상황 |
 
 ## 지금 상태
