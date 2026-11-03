@@ -8,12 +8,18 @@ from pathlib import Path
 from . import __version__
 from .judge import judge
 from .loader import load_environment, load_packs
-from .models import Verdict
+from .models import Verdict, VersionMatch
 
 _LABEL = {
     Verdict.KNOWN: "Known — 알려진 문제입니다",
     Verdict.POSSIBLE: "Possible — 비슷한 레코드가 있습니다",
     Verdict.UNKNOWN: "Unknown — 걸리는 레코드가 없습니다",
+}
+
+_VERSION_LABEL = {
+    VersionMatch.AFFECTED: "영향 범위 안",
+    VersionMatch.NOT_AFFECTED: "영향 범위 밖",
+    VersionMatch.UNKNOWN: "확인하지 못함",
 }
 
 
@@ -26,10 +32,19 @@ def cmd_judge(args: argparse.Namespace) -> int:
     print(f"레코드 {len(records)}건과 대조했습니다.")
     for e in result.evidence:
         print(f"\n  {e.record_id}")
-        if e.signature_hits:
-            for hit in e.signature_hits:
-                print(f"    시그니처 일치: {hit}")
-        print(f"    버전 범위 일치: {'예' if e.version_match else '아니오'}")
+        for hit in e.signature_hits:
+            print(f"    시그니처 일치: {hit}")
+        if not e.signature_hits:
+            print("    시그니처 일치: 없음")
+        print(f"    버전: {_VERSION_LABEL[e.version]}")
+        for note in e.version_notes:
+            print(f"      {note}")
+
+    if result.warnings:
+        print("\n버전을 확인하지 못해 판정이 더 올라가지 못했습니다.")
+        print("수집을 고치면 결과가 달라질 수 있습니다.")
+        for w in result.warnings:
+            print(f"  - {w}")
     return 0
 
 

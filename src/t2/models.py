@@ -16,6 +16,17 @@ class Verdict(str, Enum):
     UNKNOWN = "unknown"
 
 
+class VersionMatch(str, Enum):
+    """버전 대조 결과. "모른다"를 "아니다"와 구분합니다.
+
+    둘을 뭉개면 수집이 망가진 걸 아무도 모르게 됩니다.
+    """
+
+    AFFECTED = "affected"  # 읽었고, 영향 범위 안
+    NOT_AFFECTED = "not_affected"  # 읽었고, 범위 밖
+    UNKNOWN = "unknown"  # 버전을 확인하지 못함 (값이 없거나 읽히지 않음)
+
+
 class Status(str, Enum):
     """레코드의 검증 상태. judge는 VERIFIED만 Known 판정에 씁니다."""
 
@@ -75,7 +86,10 @@ class Evidence:
 
     record_id: str
     signature_hits: list[str] = field(default_factory=list)
-    version_match: bool = False
+    version: VersionMatch = VersionMatch.UNKNOWN
+    version_notes: list[str] = field(default_factory=list)
+    unresolved: list[str] = field(default_factory=list)
+    """버전을 확인하지 못해 판정이 더 못 올라간 지점."""
     note: str = ""
 
 
@@ -83,3 +97,5 @@ class Evidence:
 class Judgement:
     verdict: Verdict
     evidence: list[Evidence] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    """수집을 고쳐야 판정이 올라가는 지점. 판정 결과와 같이 보여줍니다."""
