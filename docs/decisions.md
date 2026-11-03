@@ -1,6 +1,7 @@
 # 결정 기록
 
-무엇을 왜 그렇게 정했는지. 판정 규칙 자체는 [judging.md](judging.md).
+무엇을 왜 그렇게 정했는지. 판정 규칙 자체는 [judging.md](judging.md),
+밖에서 받은 지적은 [feedback.md](feedback.md).
 
 ---
 
