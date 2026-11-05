@@ -40,6 +40,19 @@ Known — 알려진 문제입니다
     시그니처 일치: Xid (PCI:<PCI_ADDR>): 79
 ```
 
+장애가 나기 **전에** 보는 모드도 있습니다. 로그가 없으니 버전만 봅니다.
+
+```bash
+t2 scan --env examples/scan.sample.yaml
+t2 scan --target nvidia-driver=550.90      # 올릴 버전을 미리
+```
+
+```
+  조건부   GPU-0002  ECC 복구 불가 오류가 보고되지 않는 드라이버 결함
+      nvidia-driver 535.129.03 (>=535.0,<550.54) — 영향 범위 안
+      증상이 나면 이 레코드입니다 — dmesg: Xid (PCI:<PCI_ADDR>): 48
+```
+
 ## 구조
 
 ```

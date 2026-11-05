@@ -3,8 +3,9 @@
 발표에서 공개적으로 약속한 것입니다. "판정에는 LLM이 개입하지 않습니다."
 사람이 지키는 약속은 언젠가 깨지므로 CI가 지킵니다.
 
-판정 경로(judge, loader, models)에서 시작해 t2 패키지 안을 따라 들어가며
+판정 경로(judge, scan, loader, models)에서 시작해 t2 패키지 안을 따라 들어가며
 금지된 모듈을 import하는 곳이 하나라도 있으면 실패합니다.
+점검(scan)도 같은 약속을 받습니다. 매일 도는 쪽이라 더 그렇습니다.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1] / "src" / "t2"
 
 # 판정 경로의 진입점
-ENTRY = ["judge", "loader", "models"]
+ENTRY = ["judge", "scan", "loader", "models"]
 
 FORBIDDEN = {
     "openai",

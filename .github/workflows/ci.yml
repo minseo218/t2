@@ -20,3 +20,10 @@ jobs:
         run: pytest -v
       - name: t2 judge 동작 확인
         run: t2 judge --env examples/env.sample.yaml
+
+      - name: t2 scan 동작 확인 (종료 코드까지)
+        run: |
+          t2 scan --env examples/scan.sample.yaml && code=0 || code=$?
+          test "$code" -eq 1   # 걸리는 레코드가 있으면 1. 배포 전 게이트가 이걸 봅니다
+          t2 scan --target nvidia-driver=550.90 && code=0 || code=$?
+          test "$code" -eq 0   # 범위 밖이면 0

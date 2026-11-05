@@ -1,0 +1,16 @@
+# 점검(t2 scan) 입력. 아직 아무 일도 안 났으므로 **로그가 없습니다.**
+#
+#   t2 scan --env examples/scan.sample.yaml
+#
+# 같은 파일을 t2 judge에 넣으면 판정 보류가 납니다. 당연합니다 —
+# 장애가 안 났으니 대조할 흔적이 없습니다. 모드가 둘인 이유입니다.
+
+collected_at: "2026-11-05T09:00:00+09:00"
+
+resource:
+  host.name: gpu-node-01
+  k8s.cluster.name: inference-prod
+
+components:
+  nvidia-driver: "535.129.03"
+  cuda: "12.2"

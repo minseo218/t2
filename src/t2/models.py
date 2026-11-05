@@ -29,6 +29,22 @@ class Axis(str, Enum):
     SIGNATURE = "signature"
     VERSION = "version"
 
+    @property
+    def standing(self) -> bool:
+        """사건이 나지 않아도 볼 수 있는 축인가.
+
+        version은 아무 일이 없어도 지금 읽으면 나옵니다(상시 축).
+        signature는 장애가 나야 로그에 생깁니다(사건 축).
+
+        점검(`t2 scan`)은 상시 축만 봅니다. 사건 축을 점검에서 "못 봤다"고 처리하면
+        아직 나지도 않은 장애의 로그를 내놓으라고 요구하게 됩니다.
+        """
+        return self in STANDING_AXES
+
+
+STANDING_AXES = frozenset({Axis.VERSION})
+"""상시 축. 축을 늘릴 때 여기에 넣을지만 정하면 점검이 따라옵니다."""
+
 
 DEFAULT_AXES = (Axis.SIGNATURE, Axis.VERSION)
 """레코드가 말하지 않으면 둘 다 봅니다.
@@ -181,6 +197,41 @@ class Evidence:
     """판정에 필요한데 **수집되지 않은 것**. 사람이 채워 넣으면 해결됩니다."""
     problems: list[str] = field(default_factory=list)
     """레코드나 도구 쪽 문제. 더 수집해도 해결되지 않으므로 요구하지 않습니다."""
+
+
+class Applies(str, Enum):
+    """점검에서 레코드 한 건이 이 환경에 어떻게 걸리는가."""
+
+    YES = "yes"  # 상시 축을 다 봤고 다 맞음. 사건 축이 없는 레코드다
+    CONDITIONAL = "conditional"  # 상시 축은 맞는데 사건 축이 남음 — 증상이 나야 확정된다
+    UNCHECKED = "unchecked"  # 상시 축을 못 봄 — 수집하면 풀린다
+
+
+@dataclass(frozen=True)
+class Finding:
+    """점검 결과 한 줄. 판정이 아니라 "지금 걸리는가"입니다."""
+
+    record_id: str
+    title: str
+    applies: Applies
+    status: Status
+    pending: tuple[Axis, ...] = ()
+    """점검으로는 볼 수 없어 남은 축. 비어 있으면 이 레코드는 점검으로 끝납니다."""
+    watch: list[str] = field(default_factory=list)
+    """조건부일 때 무엇이 보이면 이 레코드인지. 사건 축의 내용입니다."""
+    notes: list[str] = field(default_factory=list)
+    needs: list[str] = field(default_factory=list)
+    workaround: str | None = None
+
+
+@dataclass(frozen=True)
+class ScanResult:
+    """점검 한 번의 결과. 판정 하나가 아니라 목록입니다."""
+
+    findings: list[Finding] = field(default_factory=list)
+    checked: int = 0
+    """점검으로 볼 것이 있던 레코드 수. 사건 축만 쓰는 레코드는 세지 않습니다."""
+    problems: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
