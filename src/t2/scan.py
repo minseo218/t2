@@ -142,7 +142,7 @@ def scan(
                 applies=applies,
                 status=record.status,
                 pending=tuple(pending),
-                watch=_watch(record) if pending else [],
+                watch=_watch(record) if Axis.SIGNATURE in pending else [],
                 matched=_matched(record, env),
                 notes=notes,
                 needs=needs,
