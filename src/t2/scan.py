@@ -76,6 +76,7 @@ def scan(
     env: Environment,
     masks: list[Mask] | None = None,
     freshness: dict[str, str] | None = None,
+    axes: frozenset[Axis] | None = None,
 ) -> ScanResult:
     """환경 하나를 레코드 전부와 대조해 "지금 걸리는 것" 목록을 냅니다.
 
@@ -83,6 +84,9 @@ def scan(
     - 조건부: 상시 축은 맞는데 사건 축이 안 보인다. 증상이 나면 이 레코드다.
     - 확인 못 함: 상시 축을 못 봤다. 수집하면 풀린다.
     - 범위 밖이면 목록에 넣지 않습니다. 매일 도는 점검에 "아닌 것"까지 실으면 안 읽힙니다.
+
+    `axes`를 주면 그 축만 봅니다. 부른 쪽이 "나는 이것밖에 안 줬다"고 말하는 경우입니다
+    (`--target 이름=버전`). 안 준 걸 요구하면 잡음입니다.
     """
     masks = masks or []
     freshness = freshness or {}
@@ -100,6 +104,9 @@ def scan(
         needs: list[str] = []
 
         for axis in record.decided_by:
+            if axes is not None and axis not in axes:
+                pending.append(axis)  # 부른 쪽이 안 준 축. 요구하지 않습니다.
+                continue
             state, lines, missing, broken = _look(record, env, axis, masks, freshness)
             if not axis.standing and state is not AxisState.SATISFIED:
                 # 사건 축은 맞았을 때만 의미가 있습니다. 로그에 없는 걸 요구하지 않고,

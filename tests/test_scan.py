@@ -315,3 +315,15 @@ def test_source_time_beats_environment_time() -> None:
     )
 
     assert scan([ecc_record()], env, [], {"dcgm": "1m"}).findings[0].applies is Applies.YES
+
+
+def test_target_mode_asks_only_for_what_it_was_given() -> None:
+    """`--target 이름=버전`은 "버전만 줄 테니 그것만 보라"는 뜻입니다.
+
+    안 준 지표를 내놓으라고 하면, 배포 전 게이트가 영영 통과하지 못합니다.
+    """
+    records = [ecc_record(), imported_record()]
+    env = node(kubernetes="1.28.9")  # 범위 밖 + 지표 없음
+
+    assert scan(records, env).findings  # 그냥 돌리면 지표를 요구합니다
+    assert scan(records, env, axes=frozenset({Axis.VERSION})).findings == []

@@ -9,7 +9,16 @@ from pathlib import Path
 from . import __version__
 from .judge import judge
 from .loader import load_environment, load_packs
-from .models import Applies, Environment, Finding, ScanDiff, ScanResult, Status, Verdict
+from .models import (
+    Applies,
+    Axis,
+    Environment,
+    Finding,
+    ScanDiff,
+    ScanResult,
+    Status,
+    Verdict,
+)
 from .scan import diff, scan, snapshot, upgrade_options
 
 _LABEL = {
@@ -187,7 +196,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
     records, masks, freshness = load_packs(Path(args.packs))
     env = _scan_environment(args)
-    result = scan(records, env, masks, freshness)
+    # --target은 "버전만 줄 테니 그것만 보라"는 뜻입니다. 안 준 걸 요구하면 잡음입니다.
+    only = None if args.env else frozenset({Axis.VERSION})
+    result = scan(records, env, masks, freshness, only)
     where = env.resource.get("host.name") or env.resource.get("k8s.node.name")
 
     if args.state:
@@ -211,7 +222,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
     )
     if where:
         print(f"대상: {where}")
-    if not env.observations:
+    if only is not None:
+        print("(버전만 받았습니다. 로그와 지표는 보지 않았습니다 — --env로 주면 같이 봅니다.)")
+    elif not env.observations:
         print("(로그를 안 받았습니다. 같이 주면 이미 나 있던 장애도 함께 잡습니다.)")
 
     _report(result, env, args.all)
