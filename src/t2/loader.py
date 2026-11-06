@@ -78,6 +78,8 @@ def load_record(path: Path) -> IssueRecord:
         withdrawn=raw.get("withdrawn"),
         affected=[_affected(a) for a in raw.get("affected", [])],
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
+        all_of=[Signature(**s) for s in raw.get("all", [])],
+        none_of=[Signature(**s) for s in raw.get("none", [])],
         metrics=[MetricCheck(**m) for m in raw.get("metrics", [])],
         details=raw.get("details"),
         workaround=raw.get("workaround"),

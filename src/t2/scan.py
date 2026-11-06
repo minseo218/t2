@@ -61,8 +61,8 @@ def _look(
     판정과 **같은 함수**를 씁니다. 점검이라고 다르게 보지 않습니다.
     """
     if axis is Axis.SIGNATURE:
-        state, _, notes, needs = _signature_axis(record, env, masks)
-        return state, notes, needs, []
+        state, _, notes, needs, problems = _signature_axis(record, env, masks)
+        return state, notes, needs, problems
     if axis is Axis.VERSION:
         state, _, notes, needs, problems = _version_axis(record, env)
         return state, notes, needs, problems

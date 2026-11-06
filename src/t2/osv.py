@@ -111,6 +111,8 @@ def from_osv(raw: dict[str, Any]) -> IssueRecord:
         withdrawn=raw.get("withdrawn"),
         affected=[a for entry in raw.get("affected", []) for a in _affected_from_osv(entry)],
         signatures=[Signature(**s) for s in ours.get("signatures", [])],
+        all_of=[Signature(**s) for s in ours.get("all", [])],
+        none_of=[Signature(**s) for s in ours.get("none", [])],
         details=raw.get("details"),
         workaround=ours.get("workaround"),
         references=[
@@ -150,6 +152,8 @@ def to_osv(record: IssueRecord) -> dict[str, Any]:
                 "signatures": [
                     {"source": s.source, "pattern": s.pattern} for s in record.signatures
                 ],
+                "all": [{"source": s.source, "pattern": s.pattern} for s in record.all_of],
+                "none": [{"source": s.source, "pattern": s.pattern} for s in record.none_of],
             }
         },
     }

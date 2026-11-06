@@ -22,6 +22,7 @@ from .models import (
     IssueRecord,
     Judgement,
     Mask,
+    Signature,
     Status,
     Verdict,
     VersionMatch,
@@ -34,34 +35,93 @@ def _unreadable_spec(spec: str | None) -> bool:
     return spec is not None and not spec_is_readable(spec)
 
 
+def _hit(sig: Signature, cleaned: dict) -> bool | None:
+    """맞았나. 로그를 아예 안 받았으면 None — "안 맞았다"가 아니라 "못 봤다"입니다."""
+    if sig.source not in cleaned:
+        return None
+    return sig.pattern in cleaned[sig.source][0]
+
+
+def _when(sig: Signature, cleaned: dict, env: Environment) -> str:
+    when = cleaned[sig.source][1] or env.collected_at
+    return f" ({sig.source} {fresh.label(when)} 기준)" if when else f" ({sig.source})"
+
+
 def _signature_axis(
     record: IssueRecord, env: Environment, masks: list[Mask]
-) -> tuple[AxisState, list[str], list[str], list[str]]:
-    """(상태, 걸린 시그니처, 근거 줄, 필요한데 없는 것)
+) -> tuple[AxisState, list[str], list[str], list[str], list[str]]:
+    """(상태, 걸린 시그니처, 근거 줄, 필요한데 없는 것, 레코드·도구 문제)
 
-    로그를 아예 안 받았으면 "안 맞았다"가 아니라 "못 봤다"입니다.
+    세 묶음을 봅니다. **어느 쪽인지는 레코드가 고릅니다** — 엔진이 정하지 않습니다.
+
+        signatures  하나라도 보이면        (OR)  같은 장애의 여러 모습
+        all         전부 보여야            (AND) 복합 조건
+        none        하나라도 보이면 아님   (NOT) 오탐 거르기
+
+    셋을 같이 적으면 전부 만족해야 축이 만족입니다.
+    그리고 못 본 것을 안 맞았다고 하지 않습니다. 로그를 안 받았으면 "모름"입니다.
     """
     cleaned = {obs.source: (normalize(obs.text, masks), obs.at) for obs in env.observations}
-    hits = [
-        sig
-        for sig in record.signatures
-        if sig.source in cleaned and sig.pattern in cleaned[sig.source][0]
-    ]
-    if hits:
-        notes = []
-        for sig in hits:
-            when = cleaned[sig.source][1] or env.collected_at
-            seen = f" ({sig.source} {fresh.label(when)} 기준)" if when else f" ({sig.source})"
-            notes.append(f"시그니처 일치: {sig.pattern}{seen}")
-        return AxisState.SATISFIED, [sig.pattern for sig in hits], notes, []
 
-    sources = {sig.source for sig in record.signatures}
-    missing = sorted(s for s in sources if s not in cleaned)
-    if sources and len(missing) == len(sources):
-        needs = [f"{s} 로그가 수집되지 않았습니다" for s in missing]
-        return AxisState.UNKNOWN, [], list(needs), needs
+    if not (record.signatures or record.all_of):
+        # none만 적으면 "무엇이 아닌지"만 말하므로 아무것도 집어내지 못합니다.
+        why = f"{record.id}: 시그니처를 판정 축으로 쓰는데 맞춰볼 시그니처가 없습니다"
+        return AxisState.UNKNOWN, [], [why], [], [why]
 
-    return AxisState.UNSATISFIED, [], ["시그니처 일치: 없음"], []
+    hits: list[str] = []
+    notes: list[str] = []
+    needs: list[str] = []
+    unseen = False
+
+    def missed(sig: Signature, why: str) -> None:
+        nonlocal unseen
+        notes.append(why)
+        need = f"{sig.source} 로그가 수집되지 않았습니다"
+        if need not in needs:
+            needs.append(need)
+        unseen = True
+
+    # none 먼저. 하나라도 보이면 이 레코드가 아니라서 더 볼 필요가 없습니다.
+    for sig in record.none_of:
+        seen = _hit(sig, cleaned)
+        if seen:
+            notes.append(f"제외 시그니처가 보입니다: {sig.pattern}{_when(sig, cleaned, env)}")
+            return AxisState.UNSATISFIED, [], notes, [], []
+        if seen is None:
+            missed(sig, f"{sig.source} 로그가 없어 제외 조건을 확인하지 못했습니다")
+
+    # all. 하나라도 "봤는데 없으면" 그걸로 끝입니다.
+    for sig in record.all_of:
+        seen = _hit(sig, cleaned)
+        if seen:
+            hits.append(sig.pattern)
+            notes.append(f"시그니처 일치(필수): {sig.pattern}{_when(sig, cleaned, env)}")
+        elif seen is None:
+            missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
+        else:
+            notes.append(f"시그니처 없음(필수): {sig.pattern}")
+            return AxisState.UNSATISFIED, hits, notes, [], []
+
+    # signatures. 하나라도 보이면 됩니다.
+    if record.signatures:
+        found = [sig for sig in record.signatures if _hit(sig, cleaned)]
+        if found:
+            for sig in found:
+                hits.append(sig.pattern)
+                notes.append(f"시그니처 일치: {sig.pattern}{_when(sig, cleaned, env)}")
+        else:
+            sources = {sig.source for sig in record.signatures}
+            absent = sorted(s for s in sources if s not in cleaned)
+            if len(absent) == len(sources):
+                for sig in record.signatures:
+                    missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
+            else:
+                notes.append("시그니처 일치: 없음")
+                return AxisState.UNSATISFIED, hits, notes, [], []
+
+    if unseen:
+        return AxisState.UNKNOWN, hits, notes, needs, []
+    return AxisState.SATISFIED, hits, notes, [], []
 
 
 def _version_axis(
@@ -182,8 +242,11 @@ def match(
     env: Environment,
     masks: list[Mask],
     freshness: dict[str, str] | None = None,
-) -> Evidence | None:
-    """레코드 하나를 환경과 대조합니다. 축이 하나도 안 걸리면 None.
+) -> tuple[Evidence | None, list[str]]:
+    """레코드 하나를 환경과 대조합니다. (근거, 레코드·도구 문제)
+
+    축이 하나도 안 걸리면 근거는 None입니다. **문제는 그래도 돌려줍니다** —
+    잘못 쓰인 레코드가 후보에서 빠졌다는 이유로 조용히 사라지면 안 됩니다.
 
     축으로 쓰지 않는 것은 계산하지도, 근거에 싣지도 않습니다.
     Xid 79처럼 버전과 무관한 레코드는 드라이버가 죽어 버전을 못 읽어도 영향받지 않습니다.
@@ -196,10 +259,11 @@ def match(
     version = VersionMatch.AFFECTED
 
     if Axis.SIGNATURE in record.decided_by:
-        state, hits, lines, missing = _signature_axis(record, env, masks)
+        state, hits, lines, missing, broken = _signature_axis(record, env, masks)
         states[Axis.SIGNATURE] = state
         notes += lines
         needs += missing
+        problems += broken
 
     if Axis.VERSION in record.decided_by:
         state, version, lines, missing, broken = _version_axis(record, env)
@@ -218,8 +282,12 @@ def match(
     # 축이 하나도 안 걸리면 이 레코드는 아무 관련이 없습니다.
     # 정보가 없다는 이유만으로는 레코드를 끌어오지 않습니다. 그랬다가는 수집되지 않은
     # 로그 하나 때문에 모든 레코드가 "정보를 더 달라"고 하게 됩니다.
-    if AxisState.SATISFIED not in states.values():
-        return None
+    #
+    # 다만 **실제로 걸린 시그니처가 하나라도 있으면** 관련 있는 레코드입니다.
+    # all(AND)을 쓰면 "Xid 48은 봤는데 dcgm을 못 받은" 상태가 생기는데, 그건
+    # 관련 없음이 아니라 한 줄만 더 받으면 답이 나오는 상태입니다.
+    if AxisState.SATISFIED not in states.values() and not hits:
+        return None, problems
 
     return Evidence(
         record_id=record.id,
@@ -230,7 +298,7 @@ def match(
         notes=notes,
         needs=needs,
         problems=problems,
-    )
+    ), problems
 
 
 def _all_met(e: Evidence) -> bool:
@@ -264,14 +332,15 @@ def judge(
     - Unknown: 걸리는 레코드가 없다.
     """
     masks = masks or []
-    evidence = [e for e in (match(r, env, masks, freshness) for r in records) if e is not None]
+    looked = [match(r, env, masks, freshness) for r in records]
+    evidence = [e for e, _ in looked if e is not None]
     by_id = {r.id: r for r in records}
     verified = [e for e in evidence if by_id[e.record_id].status is Status.VERIFIED]
 
     known = [e for e in verified if _all_met(e)]
     problems: list[str] = []
-    for e in evidence:
-        for why in e.problems:
+    for _, broken in looked:  # 후보에서 빠진 레코드의 문제도 알립니다
+        for why in broken:
             if why not in problems:
                 problems.append(why)
 

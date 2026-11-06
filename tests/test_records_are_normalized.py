@@ -26,7 +26,7 @@ def test_signatures_are_stored_normalized(pack: Path) -> None:
     offenders = [
         f"{r.id} [{sig.source}] {sig.pattern!r} → {', '.join(names)}로 가려야 합니다"
         for r in records
-        for sig in r.signatures
+        for sig in r.every_signature
         if (names := unnormalized(sig.pattern, masks))
     ]
     assert not offenders, "가려지지 않은 시그니처가 있습니다:\n  " + "\n  ".join(offenders)
@@ -46,4 +46,21 @@ def test_version_axis_records_declare_a_range(pack: Path) -> None:
     assert not offenders, (
         "버전을 판정 축으로 쓰면서 affected가 비어 있습니다. "
         "버전을 안 본다면 decided_by: [signature]라고 적으세요: " + ", ".join(offenders)
+    )
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_signature_axis_records_have_something_to_match(pack: Path) -> None:
+    """`none`만 적으면 "무엇이 아닌지"만 말하므로 아무것도 집어내지 못합니다."""
+    from t2.models import Axis
+
+    records, _, _ = load_pack(pack)
+    offenders = [
+        r.id
+        for r in records
+        if Axis.SIGNATURE in r.decided_by and not (r.signatures or r.all_of)
+    ]
+    assert not offenders, (
+        "시그니처를 판정 축으로 쓰면서 signatures도 all도 비어 있습니다. "
+        "none은 거르기만 할 뿐 집어내지 못합니다: " + ", ".join(offenders)
     )

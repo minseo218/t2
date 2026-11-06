@@ -232,3 +232,105 @@ def test_unsupported_scheme_is_unknown() -> None:
 def test_exact_scheme_for_values_that_are_not_numbers() -> None:
     assert version_state("R535 U8", "R535 U8, R535 U9", "exact") is VersionMatch.AFFECTED
     assert version_state("R535 U7", "R535 U8", "exact") is VersionMatch.NOT_AFFECTED
+
+
+# ---- 시그니처 묶음: OR / AND / NOT ----
+#
+# 핵심은 "경우마다 다르다"입니다. 엔진이 AND냐 OR이냐를 정하지 않고,
+# 레코드가 어느 묶음에 적느냐로 말합니다.
+
+XID48 = "NVRM: Xid (PCI:0000:65:00.0): 48, Double Bit ECC Error"
+ECC = "ecc_uncorrectable_errors 3"
+
+
+def compound(**kw) -> IssueRecord:
+    """복합 조건 레코드. dmesg의 Xid 48 **그리고** dcgm의 ECC 둘 다 있어야 합니다."""
+    return IssueRecord(
+        id="GPU-9001",
+        title="ECC 복구 불가",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        all_of=[
+            Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 48"),
+            Signature(source="dcgm", pattern="ecc_uncorrectable_errors"),
+        ],
+        **kw,
+    )
+
+
+def seen(**logs: str) -> Environment:
+    return Environment(observations=[Observation(source=s, text=t) for s, t in logs.items()])
+
+
+def test_all_needs_every_signature() -> None:
+    both = judge([compound()], seen(dmesg=XID48, dcgm=ECC), MASKS)
+    assert both.verdict is Verdict.KNOWN
+
+
+def test_all_is_not_satisfied_by_one() -> None:
+    """하나만 보이면 만족이 아닙니다. OR이었다면 Known이 나왔을 입력입니다.
+
+    다만 Xid 48은 실제로 봤으므로 "관련 없음"이 아니라 Possible입니다.
+    무엇이 없어서 확정이 아닌지를 근거에 적어 보여줍니다.
+    """
+    one = judge([compound()], seen(dmesg=XID48, dcgm="조용합니다"), MASKS)
+    assert one.verdict is Verdict.POSSIBLE
+    (e,) = one.evidence
+    assert any("시그니처 없음(필수)" in note for note in e.notes)
+
+
+def test_all_holds_when_a_log_is_missing() -> None:
+    """못 받은 로그를 "안 맞았다"로 바꾸지 않습니다. 달라고 합니다."""
+    partial = judge([compound()], seen(dmesg=XID48), MASKS)
+    assert partial.verdict is Verdict.INCOMPLETE
+    assert any("dcgm" in need for need in partial.needs)
+
+
+def test_none_rules_the_record_out() -> None:
+    """제외 시그니처가 보이면 맞는 게 있어도 이 레코드가 아닙니다."""
+    record = compound(none_of=[Signature(source="dmesg", pattern="GPU has fallen off the bus")])
+    ruled_out = judge([record], seen(dmesg=XID48 + "\n" + XID79, dcgm=ECC), MASKS)
+    assert ruled_out.verdict is Verdict.UNKNOWN
+
+
+def test_none_does_not_fire_when_absent() -> None:
+    record = compound(none_of=[Signature(source="dmesg", pattern="GPU has fallen off the bus")])
+    assert judge([record], seen(dmesg=XID48, dcgm=ECC), MASKS).verdict is Verdict.KNOWN
+
+
+def test_none_on_an_uncollected_log_holds() -> None:
+    """제외 조건을 확인 못 했으면 Known이라고 단정하지 않습니다."""
+    record = compound(none_of=[Signature(source="nvidia-smi", pattern="GPU is lost")])
+    held = judge([record], seen(dmesg=XID48, dcgm=ECC), MASKS)
+    assert held.verdict is Verdict.INCOMPLETE
+    assert any("nvidia-smi" in need for need in held.needs)
+
+
+def test_none_alone_is_a_record_bug() -> None:
+    """무엇이 아닌지만 적으면 아무것도 집어내지 못합니다. 요구가 아니라 레코드 문제입니다."""
+    record = IssueRecord(
+        id="GPU-9002",
+        title="제외만 적은 레코드",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        none_of=[Signature(source="dmesg", pattern="GPU has fallen off the bus")],
+    )
+    result = judge([record], seen(dmesg=XID48), MASKS)
+    assert result.verdict is Verdict.UNKNOWN
+    assert any("GPU-9002" in why for why in result.problems)
+    assert not result.needs
+
+
+def test_plain_signatures_still_mean_or() -> None:
+    """기존 레코드의 뜻이 바뀌지 않습니다. 둘 중 하나만 보여도 만족입니다."""
+    record = IssueRecord(
+        id="GPU-9003",
+        title="여러 모습",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[
+            Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 79"),
+            Signature(source="nvidia-smi", pattern="GPU is lost"),
+        ],
+    )
+    assert judge([record], seen(dmesg=XID79), MASKS).verdict is Verdict.KNOWN

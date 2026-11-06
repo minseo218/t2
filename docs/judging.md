@@ -100,33 +100,51 @@ signatures:                       # 지금은 이 형태뿐이고 뜻은 OR입�
 > **레코드를 쓸 때 주의.** 여러 개를 적으면 "둘 다 보여야 한다"가 아니라
 > **"하나만 보여도 된다"**입니다. AND로 알고 쓰면 에러 없이 조용히 틀린 판정이 납니다.
 
-#### 계획 중인 문법 — `all:` / `none:`
+#### 세 묶음 — `signatures` / `all` / `none`
 
-아직 **없습니다.** 10건을 받아보고 실제로 필요하면 넣습니다. 들어갈 모양은 이렇습니다.
+**AND냐 OR이냐는 경우마다 다릅니다.** 그래서 엔진이 정하지 않고 **레코드가 어느 묶음에
+적느냐로** 말합니다.
 
 ```yaml
-signatures:                       # 지금과 같음 — 하나라도 보이면 (OR)
+signatures:                       # 하나라도 보이면        (OR)
   - {source: dmesg, pattern: "Xid (PCI:<PCI_ADDR>): 79"}
+  - {source: nvidia-smi, pattern: "GPU is lost"}
 
-all:                              # 여기 적은 건 전부 보여야 함 (AND)
-  - {source: dmesg,  pattern: "Xid (PCI:<PCI_ADDR>): 48"}
-  - {source: dcgm,   pattern: "ECC uncorrectable"}
+all:                              # 전부 보여야            (AND)
+  - {source: dmesg, pattern: "Xid (PCI:<PCI_ADDR>): 48"}
+  - {source: dcgm,  pattern: "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL"}
 
-none:                             # 하나라도 보이면 이 레코드가 아님 (오탐 거르기)
-  - {source: dmesg,  pattern: "GPU has fallen off the bus"}
+none:                             # 하나라도 보이면 아님   (NOT)
+  - {source: dmesg, pattern: "Xid (PCI:<PCI_ADDR>): 79"}
 ```
+
+| | 언제 쓰나 |
+|---|---|
+| `signatures` | 같은 장애가 **여러 모습**으로 찍힐 때 |
+| `all` | **복합 조건.** "Xid 48만으로는 일시적일 수 있고 카운터가 같이 올라야" |
+| `none` | **오탐 거르기.** "카드가 떨어진 거면 ECC가 아니라 다른 레코드다" |
+
+셋을 같이 적으면 **전부** 만족해야 축이 만족입니다. 보는 순서는 `none` → `all` →
+`signatures`이고, `none`이 걸리면 거기서 끝입니다.
+
+**설명 가능성을 해치지 않습니다.** "이건 맞고, 저건 없어야 하는데 없었다"로 그대로
+보여줍니다. 유사도 점수와는 성격이 다릅니다.
+
+```
+  GPU-0004   (판정 축: signature)
+    시그니처 일치(필수): Xid (PCI:<PCI_ADDR>): 48 (dmesg 11-06 08:59 기준)
+    dcgm 로그가 수집되지 않았습니다
+```
+
+세 상태는 여기서도 같습니다.
 
 | | |
 |---|---|
-| `all:` | 실제 장애는 복합 조건이 많습니다 |
-| `none:` | **오탐을 줄이는 제일 싼 수단입니다** |
+| `all`의 하나를 **봤는데 없음** | 안 맞음 — 진짜 답입니다 |
+| `all`의 하나를 **못 봄** | 모름 — 그 로그를 요구합니다 |
+| `none`의 하나를 **못 봄** | 모름 — **제외 조건을 확인 못 했으면 확정하지 않습니다** |
 
-**설명 가능성을 해치지 않습니다.** "이건 맞고, 저건 없어야 하는데 없었다"로 그대로
-보여줄 수 있어서 유사도 점수와는 성격이 다릅니다.
-
-셋을 같이 적으면 **전부** 만족해야 축이 만족입니다(`signatures` 중 하나 **그리고**
-`all` 전부 **그리고** `none` 하나도 없음). 기존 레코드는 `signatures`만 쓰므로 뜻이
-바뀌지 않습니다.
+`none`만 적은 레코드는 아무것도 집어내지 못하므로 레코드 오류입니다. CI가 잡습니다.
 
 ### version 축
 

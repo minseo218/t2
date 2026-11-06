@@ -157,10 +157,20 @@ class IssueRecord:
     withdrawn: str | None = None  # 철회된 레코드. 지우지 않습니다 — 과거 판정을 설명해야 합니다
     affected: list[Affected] = field(default_factory=list)
     signatures: list[Signature] = field(default_factory=list)
+    """**하나라도** 보이면 만족 (OR). 같은 장애가 여러 모습으로 찍힐 때 씁니다."""
+    all_of: list[Signature] = field(default_factory=list)
+    """**전부** 보여야 만족 (AND). YAML 키는 `all`. 복합 조건에 씁니다."""
+    none_of: list[Signature] = field(default_factory=list)
+    """**하나라도 보이면 이 레코드가 아님** (NOT). YAML 키는 `none`. 오탐을 거릅니다."""
     metrics: list[MetricCheck] = field(default_factory=list)
     details: str | None = None  # OSV의 details
     workaround: str | None = None
     references: list[Reference] = field(default_factory=list)
+
+    @property
+    def every_signature(self) -> list[Signature]:
+        """세 묶음을 합친 것. 정규화 검사처럼 전부 훑어야 하는 곳에서 씁니다."""
+        return [*self.signatures, *self.all_of, *self.none_of]
 
 
 @dataclass(frozen=True)
