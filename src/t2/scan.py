@@ -163,6 +163,10 @@ def upgrade_options(findings: list[Finding], env: Environment) -> list[Upgrade]:
     return out
 
 
+def _by_id(change: Change) -> str:
+    return change.record_id
+
+
 def snapshot(result: ScanResult) -> dict[str, dict[str, str]]:
     """다음 점검과 비교하려고 남기는 것. 결과 전체가 아니라 비교에 필요한 만큼만."""
     return {
@@ -201,9 +205,9 @@ def diff(previous: dict[str, dict[str, str]] | None, result: ScanResult) -> Scan
                 Change(record_id=rid, title=v.get("title", rid), before=Applies(v["applies"]))
             )
 
-    key = lambda c: c.record_id  # noqa: E731 — 출력이 매번 같은 순서여야 비교가 됩니다
+    # 출력이 매번 같은 순서여야 어제 것과 눈으로 비교가 됩니다
     return ScanDiff(
-        appeared=sorted(appeared, key=key),
-        changed=sorted(changed, key=key),
-        gone=sorted(gone, key=key),
+        appeared=sorted(appeared, key=_by_id),
+        changed=sorted(changed, key=_by_id),
+        gone=sorted(gone, key=_by_id),
     )
