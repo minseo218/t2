@@ -85,9 +85,48 @@ decided_by: [metric]               # 로그에도 버전에도 안 나오고 숫
 
 ### signature 축
 
-레코드의 시그니처 중 **하나라도** 가려진 로그에 들어 있으면 만족.
+레코드의 시그니처 중 **하나라도** 가려진 로그에 들어 있으면 만족(**OR**).
 `source`가 같은 관측에서만 찾습니다(`dmesg` 시그니처는 `dmesg`에서만).
 부분 문자열 검사입니다. 정규식도, 유사도 점수도 아닙니다.
+
+```yaml
+signatures:                       # 지금은 이 형태뿐이고 뜻은 OR입니다
+  - source: dmesg
+    pattern: "Xid (PCI:<PCI_ADDR>): 79"
+  - source: nvidia-smi
+    pattern: "GPU is lost"        # 둘 중 하나만 보여도 만족
+```
+
+> **레코드를 쓸 때 주의.** 여러 개를 적으면 "둘 다 보여야 한다"가 아니라
+> **"하나만 보여도 된다"**입니다. AND로 알고 쓰면 에러 없이 조용히 틀린 판정이 납니다.
+
+#### 계획 중인 문법 — `all:` / `none:`
+
+아직 **없습니다.** 10건을 받아보고 실제로 필요하면 넣습니다. 들어갈 모양은 이렇습니다.
+
+```yaml
+signatures:                       # 지금과 같음 — 하나라도 보이면 (OR)
+  - {source: dmesg, pattern: "Xid (PCI:<PCI_ADDR>): 79"}
+
+all:                              # 여기 적은 건 전부 보여야 함 (AND)
+  - {source: dmesg,  pattern: "Xid (PCI:<PCI_ADDR>): 48"}
+  - {source: dcgm,   pattern: "ECC uncorrectable"}
+
+none:                             # 하나라도 보이면 이 레코드가 아님 (오탐 거르기)
+  - {source: dmesg,  pattern: "GPU has fallen off the bus"}
+```
+
+| | |
+|---|---|
+| `all:` | 실제 장애는 복합 조건이 많습니다 |
+| `none:` | **오탐을 줄이는 제일 싼 수단입니다** |
+
+**설명 가능성을 해치지 않습니다.** "이건 맞고, 저건 없어야 하는데 없었다"로 그대로
+보여줄 수 있어서 유사도 점수와는 성격이 다릅니다.
+
+셋을 같이 적으면 **전부** 만족해야 축이 만족입니다(`signatures` 중 하나 **그리고**
+`all` 전부 **그리고** `none` 하나도 없음). 기존 레코드는 `signatures`만 쓰므로 뜻이
+바뀌지 않습니다.
 
 ### version 축
 
