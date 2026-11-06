@@ -11,6 +11,10 @@ from t2.models import (
     Axis,
     Environment,
     IssueRecord,
+    Mask,
+    MetricCheck,
+    MetricSample,
+    Observation,
     Package,
     Signature,
     Status,
@@ -54,6 +58,21 @@ def imported_record() -> IssueRecord:
                 versions=">=1.28.0,<1.28.5",
             )
         ],
+    )
+
+
+NOW = "2026-11-05T09:00:00+09:00"
+THREE_HOURS_AGO = "2026-11-05T06:14:00+09:00"
+
+
+def ecc_record() -> IssueRecord:
+    """지표로만 판정합니다. 버전과도 로그와도 무관합니다."""
+    return IssueRecord(
+        id="GPU-0003",
+        title="ECC 복구 불가 오류 누적",
+        status=Status.VERIFIED,
+        decided_by=(Axis.METRIC,),
+        metrics=[MetricCheck(name="ecc_dbe", condition="> 0")],
     )
 
 
@@ -219,3 +238,80 @@ def test_first_run_hides_nothing() -> None:
     d = diff(None, result)
     assert d.first_run
     assert len(d.appeared) == 3
+
+
+# ---- 보이면 본다. 못 보면, 상시 축만 요구한다 ----
+
+MASKS = [Mask(name="PCI_ADDR", pattern=r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9a-f]")]
+XID79 = "NVRM: Xid (PCI:0000:17:00.0): 79, GPU has fallen off the bus"
+
+
+def test_scan_catches_a_failure_nobody_noticed() -> None:
+    """로그가 있으면 점검도 시그니처를 봅니다.
+
+    새벽에 찍히고 아무도 못 본 장애를 아침 점검이 잡아냅니다.
+    요구하지 않는 것과 보지 않는 것은 다릅니다.
+    """
+    env = Environment(observations=[Observation(source="dmesg", text=XID79)])
+    result = scan([hardware_record()], env, MASKS)
+
+    (found,) = result.findings
+    assert found.applies is Applies.YES
+    assert found.pending == ()
+
+
+def test_log_without_the_signature_says_nothing() -> None:
+    """로그를 봤는데 없으면 할 말이 없습니다. 조건부로도 끌어오지 않습니다.
+
+    그랬다가는 모든 노드가 모든 시그니처 레코드를 영원히 달고 다닙니다.
+    """
+    env = Environment(observations=[Observation(source="dmesg", text="아무 일도 없었습니다")])
+
+    assert scan([hardware_record()], env, MASKS).findings == []
+
+
+def test_metric_record_needs_no_log_at_all() -> None:
+    """지표는 사건이 없어도 읽힙니다. 로그가 아예 없어도 점검이 끝까지 판정합니다."""
+    env = Environment(
+        collected_at=NOW,
+        metrics=[MetricSample(source="dcgm", name="ecc_dbe", value=3, at=NOW)],
+    )
+    result = scan([ecc_record()], env, [], {"dcgm": "1m"})
+
+    (found,) = result.findings
+    assert found.applies is Applies.YES
+
+
+def test_stale_metric_is_unknown_not_zero() -> None:
+    """모니터링이 멈췄을 때 그때 값이 0이었다고 지금 0이라고 하지 않습니다."""
+    env = Environment(
+        collected_at=NOW,
+        metrics=[MetricSample(source="dcgm", name="ecc_dbe", value=0, at=THREE_HOURS_AGO)],
+    )
+    result = scan([ecc_record()], env, [], {"dcgm": "1m"})
+
+    (found,) = result.findings
+    assert found.applies is Applies.UNCHECKED
+    (need,) = found.needs
+    assert "마지막 수집" in need and "11-05 06:14" in need
+    assert "dcgm 수집을 확인하세요" in need  # 수집기가 아니라 모니터링 쪽을 보라는 신호
+
+
+def test_fresh_enough_when_the_pack_allows_it() -> None:
+    """같은 값도 팩이 허용치를 넓게 잡으면 멀쩡합니다. 숫자는 팩이 정합니다."""
+    env = Environment(
+        collected_at=NOW,
+        metrics=[MetricSample(source="dcgm", name="ecc_dbe", value=3, at=THREE_HOURS_AGO)],
+    )
+
+    assert scan([ecc_record()], env, [], {"dcgm": "4h"}).findings[0].applies is Applies.YES
+
+
+def test_source_time_beats_environment_time() -> None:
+    """dmesg는 방금, DCGM은 3시간 전 — 환경 시각 하나로는 표현이 안 됩니다."""
+    env = Environment(
+        collected_at=NOW,
+        metrics=[MetricSample(source="dcgm", name="ecc_dbe", value=3)],  # at 없음 → 환경 시각
+    )
+
+    assert scan([ecc_record()], env, [], {"dcgm": "1m"}).findings[0].applies is Applies.YES

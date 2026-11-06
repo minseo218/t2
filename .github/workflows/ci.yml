@@ -28,6 +28,10 @@ jobs:
           t2 scan --target nvidia-driver=550.90 && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
 
+      - name: t2 scan — 묵은 지표를 "모른다"로 다루는지
+        run: |
+          t2 scan --env examples/scan.sample.yaml | grep -q "마지막 수집"
+
       - name: t2 scan — 달라진 게 없으면 조용한지
         run: |
           t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json" > /dev/null || true

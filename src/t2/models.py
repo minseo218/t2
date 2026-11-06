@@ -28,22 +28,24 @@ class Axis(str, Enum):
 
     SIGNATURE = "signature"
     VERSION = "version"
+    METRIC = "metric"
 
     @property
     def standing(self) -> bool:
         """사건이 나지 않아도 볼 수 있는 축인가.
 
-        version은 아무 일이 없어도 지금 읽으면 나옵니다(상시 축).
+        version과 metric은 아무 일이 없어도 지금 읽으면 나옵니다(상시 축).
         signature는 장애가 나야 로그에 생깁니다(사건 축).
 
-        점검(`t2 scan`)은 상시 축만 봅니다. 사건 축을 점검에서 "못 봤다"고 처리하면
-        아직 나지도 않은 장애의 로그를 내놓으라고 요구하게 됩니다.
+        이 구분은 **무엇을 볼지**가 아니라 **못 봤을 때 요구할지**를 정합니다.
+        상시 축은 수집하면 되니 요구하고, 사건 축은 없는 게 정상이라 요구하지 않습니다.
+        보이는 건 어느 쪽이든 봅니다.
         """
         return self in STANDING_AXES
 
 
-STANDING_AXES = frozenset({Axis.VERSION})
-"""상시 축. 축을 늘릴 때 여기에 넣을지만 정하면 점검이 따라옵니다."""
+STANDING_AXES = frozenset({Axis.VERSION, Axis.METRIC})
+"""상시 축. 축을 늘릴 때 여기에 넣을지만 정하면 나머지가 따라옵니다."""
 
 
 DEFAULT_AXES = (Axis.SIGNATURE, Axis.VERSION)
@@ -155,6 +157,7 @@ class IssueRecord:
     withdrawn: str | None = None  # 철회된 레코드. 지우지 않습니다 — 과거 판정을 설명해야 합니다
     affected: list[Affected] = field(default_factory=list)
     signatures: list[Signature] = field(default_factory=list)
+    metrics: list[MetricCheck] = field(default_factory=list)
     details: str | None = None  # OSV의 details
     workaround: str | None = None
     references: list[Reference] = field(default_factory=list)
@@ -166,6 +169,33 @@ class Observation:
 
     source: str
     text: str
+    at: str | None = None
+    """이 소스를 **언제 떴는지**. 없으면 환경의 collected_at을 씁니다.
+
+    환경 전체에 시각이 하나뿐이면 "dmesg는 방금, DCGM은 3시간 전"을 표현할 수 없습니다.
+    """
+
+
+@dataclass(frozen=True)
+class MetricSample:
+    """모니터링이 준 지표 한 점. **값만이 아니라 시각이 같이 옵니다.**
+
+    OpenMetrics도 OTLP도 샘플마다 타임스탬프를 들고 있습니다. 새로 만드는 게 아니라
+    받은 것을 버리지 않는 것입니다.
+    """
+
+    source: str  # dcgm, prometheus, otlp ...
+    name: str
+    value: float
+    at: str | None = None
+
+
+@dataclass(frozen=True)
+class MetricCheck:
+    """레코드가 거는 수치 조건. `condition`은 식입니다: "> 0", ">=85", ">0,<100"."""
+
+    name: str
+    condition: str
 
 
 @dataclass(frozen=True)
@@ -179,6 +209,7 @@ class Environment:
 
     components: dict[str, str] = field(default_factory=dict)  # 이름 -> 버전
     observations: list[Observation] = field(default_factory=list)
+    metrics: list[MetricSample] = field(default_factory=list)
     resource: dict[str, str] = field(default_factory=dict)
     collected_at: str | None = None  # 언제 수집했나. 장애 시각과 맞는지 보려면 필요합니다
 

@@ -79,6 +79,8 @@ examples/        샘플 입력
 |---|---|
 | 흔적을 **가린 뒤** 대조한다 | **무엇을** 가릴지 (`normalize.yaml`) |
 | 버전이 식에 맞는지 본다 | **어떤 체계**로 비교할지 (`scheme`) |
+| 값이 수치 조건에 맞는지 본다 | **어떤 숫자**를 볼지 (`metrics`) |
+| 선언된 것보다 묵으면 못 본 걸로 친다 | **얼마나 묵으면** 묵은 건지 (`freshness`) |
 | 선언된 축을 전부 만족하면 Known | **어떤 축**을 볼지 (`decided_by`) |
 
 새 분야를 지원할 때 파이썬은 건드리지 않습니다.
@@ -91,9 +93,11 @@ examples/        샘플 입력
 ```yaml
 decided_by: [signature]           # 버전과 무관한 사건
 decided_by: [signature, version]  # 기본. 적지 않으면 이것
+decided_by: [metric]              # 로그에도 버전에도 안 나오고 숫자가 말해주는 것
 
 pattern: "Xid (PCI:<PCI_ADDR>): 79"   # 시그니처는 가려진 형태로 저장
 versions: ">=535.0,<550.54"           # 버전은 식으로
+condition: "> 0"                      # 수치 조건도 식으로
 ```
 
 전체 규칙은 **[판정 규칙](docs/judging.md)** 에 있습니다.

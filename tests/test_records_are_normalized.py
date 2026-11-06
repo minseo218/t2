@@ -22,7 +22,7 @@ def pack_dirs() -> list[Path]:
 
 @pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
 def test_signatures_are_stored_normalized(pack: Path) -> None:
-    records, masks = load_pack(pack)
+    records, masks, _ = load_pack(pack)
     offenders = [
         f"{r.id} [{sig.source}] {sig.pattern!r} → {', '.join(names)}로 가려야 합니다"
         for r in records
@@ -37,7 +37,7 @@ def test_version_axis_records_declare_a_range(pack: Path) -> None:
     """버전으로 판정한다면서 범위를 안 적은 레코드를 잡습니다."""
     from t2.models import Axis
 
-    records, _ = load_pack(pack)
+    records, _, _ = load_pack(pack)
     offenders = [
         r.id
         for r in records

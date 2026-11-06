@@ -11,3 +11,17 @@ observations:
     cmd: ["dmesg", "--time-format", "iso"]
   - source: nvidia-smi
     cmd: ["nvidia-smi", "-q"]
+
+# 모니터링이 주는 지표. 우리가 긁는 게 아니라 받는 것이라 **시각이 같이 옵니다.**
+metrics:
+  - source: dcgm
+    names:
+      - DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+      - DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
+      - DCGM_FI_DEV_GPU_TEMP
+
+# 소스마다 수집 주기가 다릅니다. 이것보다 묵으면 "못 봤다"로 칩니다.
+# 엔진은 이 숫자를 모릅니다. 팩이 정합니다.
+freshness:
+  dcgm: 1m      # DCGM은 10초 간격. 1분 넘게 밀리면 끊긴 겁니다
+  dmesg: 10m

@@ -33,9 +33,9 @@ _APPLIES = {
 
 
 def cmd_judge(args: argparse.Namespace) -> int:
-    records, masks = load_packs(Path(args.packs))
+    records, masks, freshness = load_packs(Path(args.packs))
     env = load_environment(Path(args.env))
-    result = judge(records, env, masks)
+    result = judge(records, env, masks, freshness)
 
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
@@ -78,11 +78,15 @@ def _scan_environment(args: argparse.Namespace) -> Environment:
     return Environment(components=components)
 
 
+_ACTION_WIDTH = 60
+
+
 def _action(f: Finding) -> str:
-    """사람이 움직이는 단위는 레코드가 아니라 조치입니다."""
-    if f.workaround:
-        return f.workaround.strip().splitlines()[0]
-    return "(레코드에 조치가 적혀 있지 않습니다)"
+    """사람이 움직이는 단위는 레코드가 아니라 조치입니다. 묶는 열쇠라 한 줄로 줄입니다."""
+    if not f.workaround:
+        return "(레코드에 조치가 적혀 있지 않습니다)"
+    line = f.workaround.strip().splitlines()[0].rstrip()
+    return line if len(line) <= _ACTION_WIDTH else line[: _ACTION_WIDTH - 1].rstrip() + "…"
 
 
 def _show_grouped(findings: list[Finding], show_all: bool) -> None:
@@ -92,7 +96,7 @@ def _show_grouped(findings: list[Finding], show_all: bool) -> None:
         groups.setdefault(_action(f), []).append(f)
 
     for action, found in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
-        print(f"  {action}   {len(found)}건")
+        print(f"  {action}" + (f"   {len(found)}건" if len(found) > 1 else ""))
         for f in found:
             draft = " [초안]" if f.status is Status.DRAFT else ""
             print(f"      {f.record_id}{draft}  {f.title}")
@@ -144,7 +148,7 @@ def _report(result: ScanResult, env: Environment, show_all: bool) -> None:
             for need in f.needs:
                 counts[need] = counts.get(need, 0) + 1
         for need, n in sorted(counts.items()):
-            print(f"  {need} — {n}건")
+            print(f"  {need}" + (f"   ({n}건)" if n > 1 else ""))
 
 
 def _report_diff(d: ScanDiff) -> None:
@@ -181,9 +185,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
     if not args.env and not args.target:
         raise SystemExit("--env나 --target 중 하나는 있어야 합니다")
 
-    records, _ = load_packs(Path(args.packs))
+    records, masks, freshness = load_packs(Path(args.packs))
     env = _scan_environment(args)
-    result = scan(records, env)
+    result = scan(records, env, masks, freshness)
     where = env.resource.get("host.name") or env.resource.get("k8s.node.name")
 
     if args.state:
@@ -207,8 +211,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
     )
     if where:
         print(f"대상: {where}")
-    if (skipped := len(records) - result.checked) > 0:
-        print(f"({skipped}건은 증상이 나야 알 수 있어 점검으로는 볼 수 없습니다. t2 judge로 봅니다.)")
+    if not env.observations:
+        print("(로그를 안 받았습니다. 같이 주면 이미 나 있던 장애도 함께 잡습니다.)")
 
     _report(result, env, args.all)
 

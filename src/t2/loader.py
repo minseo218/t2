@@ -13,6 +13,8 @@ from .models import (
     Environment,
     IssueRecord,
     Mask,
+    MetricCheck,
+    MetricSample,
     Observation,
     Package,
     Reference,
@@ -76,6 +78,7 @@ def load_record(path: Path) -> IssueRecord:
         withdrawn=raw.get("withdrawn"),
         affected=[_affected(a) for a in raw.get("affected", [])],
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
+        metrics=[MetricCheck(**m) for m in raw.get("metrics", [])],
         details=raw.get("details"),
         workaround=raw.get("workaround"),
         references=[_reference(r) for r in raw.get("references", [])],
@@ -91,12 +94,28 @@ def load_masks(pack_dir: Path) -> list[Mask]:
     return [Mask(**m) for m in raw.get("masks", [])]
 
 
-def load_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Mask]]:
+def load_freshness(pack_dir: Path) -> dict[str, str]:
+    """소스마다 얼마나 묵으면 "못 봤다"로 칠지. 팩이 정합니다.
+
+    DCGM은 10초 간격이고 어떤 지표는 5분 간격입니다. 엔진이 하나로 정할 수 없습니다.
+
+        freshness:
+          dcgm: 1m
+          dmesg: 10m
+    """
+    path = pack_dir / "components.yaml"
+    if not path.is_file():
+        return {}
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return dict(raw.get("freshness", {}))
+
+
+def load_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Mask], dict[str, str]]:
     records = [load_record(p) for p in sorted((pack_dir / "issues").glob("*.yaml"))]
-    return records, load_masks(pack_dir)
+    return records, load_masks(pack_dir), load_freshness(pack_dir)
 
 
-def load_packs(packs_dir: Path) -> tuple[list[IssueRecord], list[Mask]]:
+def load_packs(packs_dir: Path) -> tuple[list[IssueRecord], list[Mask], dict[str, str]]:
     """packs/ 아래 팩을 전부 읽습니다.
 
     마스크는 모든 팩의 것을 합쳐서 씁니다. 팩마다 다른 로그를 보기 때문에
@@ -104,12 +123,14 @@ def load_packs(packs_dir: Path) -> tuple[list[IssueRecord], list[Mask]]:
     """
     records: list[IssueRecord] = []
     masks: list[Mask] = []
+    freshness: dict[str, str] = {}
     for pack in sorted(packs_dir.iterdir()):
         if (pack / "issues").is_dir():
-            r, m = load_pack(pack)
+            r, m, f = load_pack(pack)
             records += r
             masks += m
-    return records, masks
+            freshness |= f
+    return records, masks, freshness
 
 
 def load_environment(path: Path) -> Environment:
@@ -117,6 +138,7 @@ def load_environment(path: Path) -> Environment:
     return Environment(
         components=raw.get("components", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
+        metrics=[MetricSample(**m) for m in raw.get("metrics", [])],
         resource=raw.get("resource", {}),
         collected_at=raw.get("collected_at"),
     )

@@ -1,0 +1,17 @@
+# 지표로 판정하는 레코드의 예. 로그에 안 찍혀도, 버전과 무관해도 숫자가 말해줍니다.
+id: GPU-0003
+title: "ECC 복구 불가 오류(DBE) 누적 — 메모리 소자 열화 (예시)"
+status: verified
+
+# 드라이버 버전과 무관하고 로그에도 티가 안 납니다. 지표만 봅니다.
+decided_by: [metric]
+
+metrics:
+  - name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+    condition: "> 0"      # 식으로 적습니다. ">0,<100"처럼 이으면 전부 맞아야 합니다
+
+workaround: |
+  해당 GPU를 드레인하고 교체를 검토합니다. DBE는 재부팅으로 없어지지 않습니다.
+
+references:
+  - https://docs.nvidia.com/datacenter/dcgm/latest/

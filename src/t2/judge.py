@@ -12,6 +12,8 @@ CI에 이 규칙을 강제하는 검사가 있습니다 (tests/test_judge_has_no
 
 from __future__ import annotations
 
+from . import freshness as fresh
+from .metrics import condition_is_readable, metric_state
 from .models import (
     Axis,
     AxisState,
@@ -39,14 +41,19 @@ def _signature_axis(
 
     로그를 아예 안 받았으면 "안 맞았다"가 아니라 "못 봤다"입니다.
     """
-    cleaned = {obs.source: normalize(obs.text, masks) for obs in env.observations}
+    cleaned = {obs.source: (normalize(obs.text, masks), obs.at) for obs in env.observations}
     hits = [
-        sig.pattern
+        sig
         for sig in record.signatures
-        if sig.source in cleaned and sig.pattern in cleaned[sig.source]
+        if sig.source in cleaned and sig.pattern in cleaned[sig.source][0]
     ]
     if hits:
-        return AxisState.SATISFIED, hits, [f"시그니처 일치: {h}" for h in hits], []
+        notes = []
+        for sig in hits:
+            when = cleaned[sig.source][1] or env.collected_at
+            seen = f" ({sig.source} {fresh.label(when)} 기준)" if when else f" ({sig.source})"
+            notes.append(f"시그니처 일치: {sig.pattern}{seen}")
+        return AxisState.SATISFIED, [sig.pattern for sig in hits], notes, []
 
     sources = {sig.source for sig in record.signatures}
     missing = sorted(s for s in sources if s not in cleaned)
@@ -110,7 +117,72 @@ def _version_axis(
     return AxisState.UNSATISFIED, best, notes, [], []
 
 
-def match(record: IssueRecord, env: Environment, masks: list[Mask]) -> Evidence | None:
+def _metric_axis(
+    record: IssueRecord, env: Environment, freshness: dict[str, str]
+) -> tuple[AxisState, list[str], list[str], list[str]]:
+    """(상태, 근거 줄, 수집되지 않은 것, 레코드·도구 문제)
+
+    **묵은 값은 "아니다"가 아니라 "모른다"입니다.** 모니터링이 3시간 전에 멈췄는데
+    그때 0이었다고 지금 0이라고 말하지 않습니다. 대신 **언제가 마지막인지** 알려줍니다.
+    그래야 받는 사람이 수집기가 아니라 모니터링 쪽을 봅니다.
+    """
+    if not record.metrics:
+        why = f"{record.id}: 지표를 판정 축으로 쓰는데 metrics가 비어 있습니다"
+        return AxisState.UNKNOWN, [why], [], [why]
+
+    samples = {m.name: m for m in env.metrics}
+    notes: list[str] = []
+    needs: list[str] = []
+    problems: list[str] = []
+    unknown = False
+
+    for check in record.metrics:
+        if not condition_is_readable(check.condition):
+            why = f"{record.id}: 수치 조건을 읽지 못했습니다 — {check.condition!r}"
+            problems.append(why)
+            notes.append(why)
+            unknown = True
+            continue
+
+        sample = samples.get(check.name)
+        if sample is None:
+            why = f"{check.name} 지표가 수집되지 않았습니다"
+            needs.append(why)
+            notes.append(why)
+            unknown = True
+            continue
+
+        when = sample.at or env.collected_at
+        if fresh.stale(when, env.collected_at, freshness.get(sample.source)):
+            seconds = fresh.age_seconds(when, env.collected_at)
+            ago = f" ({fresh.describe(seconds)})" if seconds is not None else ""
+            why = (
+                f"{check.name} — 마지막 수집 {fresh.label(when)}{ago}. "
+                f"그 뒤는 모릅니다. {sample.source} 수집을 확인하세요"
+            )
+            needs.append(why)
+            notes.append(why)
+            unknown = True
+            continue
+
+        shown = f"{check.name} {sample.value} ({check.condition})"
+        state = metric_state(sample.value, check.condition)
+        if state is AxisState.SATISFIED:
+            notes.append(f"{shown} — 조건 맞음 [{fresh.label(when)}]")
+            return AxisState.SATISFIED, notes, [], []
+        notes.append(f"{shown} — 조건 안 맞음")
+
+    if unknown:
+        return AxisState.UNKNOWN, notes, needs, problems
+    return AxisState.UNSATISFIED, notes, [], []
+
+
+def match(
+    record: IssueRecord,
+    env: Environment,
+    masks: list[Mask],
+    freshness: dict[str, str] | None = None,
+) -> Evidence | None:
     """레코드 하나를 환경과 대조합니다. 축이 하나도 안 걸리면 None.
 
     축으로 쓰지 않는 것은 계산하지도, 근거에 싣지도 않습니다.
@@ -132,6 +204,13 @@ def match(record: IssueRecord, env: Environment, masks: list[Mask]) -> Evidence 
     if Axis.VERSION in record.decided_by:
         state, version, lines, missing, broken = _version_axis(record, env)
         states[Axis.VERSION] = state
+        notes += lines
+        needs += missing
+        problems += broken
+
+    if Axis.METRIC in record.decided_by:
+        state, lines, missing, broken = _metric_axis(record, env, freshness or {})
+        states[Axis.METRIC] = state
         notes += lines
         needs += missing
         problems += broken
@@ -171,7 +250,10 @@ def _blocked_only_by_missing_info(e: Evidence) -> bool:
 
 
 def judge(
-    records: list[IssueRecord], env: Environment, masks: list[Mask] | None = None
+    records: list[IssueRecord],
+    env: Environment,
+    masks: list[Mask] | None = None,
+    freshness: dict[str, str] | None = None,
 ) -> Judgement:
     """전체 레코드를 대조해 판정합니다.
 
@@ -182,7 +264,7 @@ def judge(
     - Unknown: 걸리는 레코드가 없다.
     """
     masks = masks or []
-    evidence = [e for e in (match(r, env, masks) for r in records) if e is not None]
+    evidence = [e for e in (match(r, env, masks, freshness) for r in records) if e is not None]
     by_id = {r.id: r for r in records}
     verified = [e for e in evidence if by_id[e.record_id].status is Status.VERIFIED]
 

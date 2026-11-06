@@ -14,3 +14,11 @@ resource:
 components:
   nvidia-driver: "535.129.03"
   cuda: "12.2"
+
+# 모니터링이 2시간 46분 전에 멈췄습니다. 그때 0이었다고 **지금 0이라고 하지 않습니다.**
+# 대신 언제가 마지막인지 알려줍니다 — 그래야 수집기가 아니라 모니터링 쪽을 봅니다.
+metrics:
+  - source: dcgm
+    name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+    value: 0
+    at: "2026-11-05T06:14:00+09:00"

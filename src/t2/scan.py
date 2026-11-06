@@ -1,18 +1,21 @@
 """점검. 장애가 나기 전에 "이 환경이 지금 걸리는 게 있나"를 봅니다.
 
-판정과 같은 레코드, 같은 규칙을 씁니다. 다른 것은 **볼 수 있는 축**뿐입니다.
-점검 시점에는 아직 아무 일도 안 났으므로 로그에 흔적이 없습니다. 그래서 상시 축만 봅니다.
+판정과 같은 레코드, 같은 규칙을 씁니다. 규칙은 한 줄입니다 —
+**보이면 본다. 못 보면, 아무 때나 읽히는 건 요구하고 사건이 나야 생기는 건 요구하지 않는다.**
 
 `judge`를 그대로 쓰면 안 됩니다. 로그가 없는 환경을 judge에 넣으면 시그니처 축이
 "못 봤다"가 되어 판정 보류가 나고, **아직 나지도 않은 장애의 로그를 내놓으라고 합니다.**
-그건 요구가 아니라 잡음입니다. 그래서 점검은 축을 먼저 거릅니다.
+
+그렇다고 **로그가 있는데 안 보는 것도 틀렸습니다.** 새벽에 찍히고 아무도 못 본 장애를
+아침 점검이 잡아내는 게 이 모드에서 제일 값어치 있는 쓰임입니다. 요구하지 않는 것과
+보지 않는 것은 다릅니다.
 
 여기도 LLM을 부르지 않습니다 (tests/test_judge_has_no_llm.py가 검사합니다).
 """
 
 from __future__ import annotations
 
-from .judge import _version_axis
+from .judge import _metric_axis, _signature_axis, _version_axis
 from .models import (
     Affected,
     Applies,
@@ -22,6 +25,7 @@ from .models import (
     Environment,
     Finding,
     IssueRecord,
+    Mask,
     ScanDiff,
     ScanResult,
     Upgrade,
@@ -45,25 +49,43 @@ def _matched(record: IssueRecord, env: Environment) -> list[Affected]:
     ]
 
 
-def _look(record: IssueRecord, env: Environment, axis: Axis):
-    """상시 축 하나를 봅니다. (상태, 근거 줄, 수집 안 된 것, 레코드·도구 문제)
+def _look(
+    record: IssueRecord,
+    env: Environment,
+    axis: Axis,
+    masks: list[Mask],
+    freshness: dict[str, str],
+) -> tuple[AxisState, list[str], list[str], list[str]]:
+    """축 하나를 봅니다. (상태, 근거 줄, 수집 안 된 것, 레코드·도구 문제)
 
-    축이 늘면 여기에 한 줄 붙습니다. 분야 지식은 여전히 레코드에 있습니다.
+    판정과 **같은 함수**를 씁니다. 점검이라고 다르게 보지 않습니다.
     """
+    if axis is Axis.SIGNATURE:
+        state, _, notes, needs = _signature_axis(record, env, masks)
+        return state, notes, needs, []
     if axis is Axis.VERSION:
         state, _, notes, needs, problems = _version_axis(record, env)
         return state, notes, needs, problems
-    raise NotImplementedError(f"상시 축인데 보는 법이 없습니다: {axis}")
+    if axis is Axis.METRIC:
+        return _metric_axis(record, env, freshness)
+    raise NotImplementedError(f"보는 법이 없는 축입니다: {axis}")
 
 
-def scan(records: list[IssueRecord], env: Environment) -> ScanResult:
+def scan(
+    records: list[IssueRecord],
+    env: Environment,
+    masks: list[Mask] | None = None,
+    freshness: dict[str, str] | None = None,
+) -> ScanResult:
     """환경 하나를 레코드 전부와 대조해 "지금 걸리는 것" 목록을 냅니다.
 
-    - 해당: 상시 축을 다 봤고 다 맞았고, 사건 축이 없는 레코드다. 지금 영향 범위다.
-    - 조건부: 상시 축은 맞는데 사건 축이 남았다. 증상이 나면 이 레코드다.
+    - 해당: 볼 수 있는 축을 다 봤고 다 맞았고, 남은 축이 없다.
+    - 조건부: 상시 축은 맞는데 사건 축이 안 보인다. 증상이 나면 이 레코드다.
     - 확인 못 함: 상시 축을 못 봤다. 수집하면 풀린다.
     - 범위 밖이면 목록에 넣지 않습니다. 매일 도는 점검에 "아닌 것"까지 실으면 안 읽힙니다.
     """
+    masks = masks or []
+    freshness = freshness or {}
     findings: list[Finding] = []
     problems: list[str] = []
     checked = 0
@@ -72,18 +94,19 @@ def scan(records: list[IssueRecord], env: Environment) -> ScanResult:
         if record.withdrawn:
             continue  # 철회된 레코드. 지우지는 않지만 새 점검에 쓰지 않습니다.
 
-        standing = tuple(a for a in record.decided_by if a.standing)
-        if not standing:
-            # 사건이 나야만 알 수 있는 레코드입니다. 점검으로는 할 말이 없습니다.
-            # "확인 못 함"으로도 싣지 않습니다 — 영영 확인되지 않을 것을 매일 보고하게 됩니다.
-            continue
-        checked += 1
-
         states: dict[Axis, AxisState] = {}
+        pending: list[Axis] = []
         notes: list[str] = []
         needs: list[str] = []
-        for axis in standing:
-            state, lines, missing, broken = _look(record, env, axis)
+
+        for axis in record.decided_by:
+            state, lines, missing, broken = _look(record, env, axis, masks, freshness)
+            if not axis.standing and state is not AxisState.SATISFIED:
+                # 사건 축은 맞았을 때만 의미가 있습니다. 로그에 없는 걸 요구하지 않고,
+                # "조건부"로도 억지로 끌어오지 않습니다 — 그러면 모든 노드가 모든
+                # 시그니처 레코드를 영원히 달고 다닙니다.
+                pending.append(axis)
+                continue
             states[axis] = state
             notes += lines
             needs += missing
@@ -91,10 +114,13 @@ def scan(records: list[IssueRecord], env: Environment) -> ScanResult:
                 if why not in problems:
                     problems.append(why)
 
-        if AxisState.UNSATISFIED in states.values():
-            continue  # 읽었고, 범위 밖입니다.
+        if not states:
+            continue  # 볼 수 있는 축이 하나도 없습니다. 할 말이 없습니다.
+        checked += 1
 
-        pending = tuple(a for a in record.decided_by if not a.standing)
+        if AxisState.UNSATISFIED in states.values():
+            continue  # 봤고, 안 맞습니다.
+
         if AxisState.UNKNOWN in states.values():
             applies = Applies.UNCHECKED
         elif pending:
@@ -108,7 +134,7 @@ def scan(records: list[IssueRecord], env: Environment) -> ScanResult:
                 title=record.title,
                 applies=applies,
                 status=record.status,
-                pending=pending,
+                pending=tuple(pending),
                 watch=_watch(record) if pending else [],
                 matched=_matched(record, env),
                 notes=notes,
