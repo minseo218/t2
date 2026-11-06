@@ -27,3 +27,9 @@ jobs:
           test "$code" -eq 1   # 걸리는 레코드가 있으면 1. 배포 전 게이트가 이걸 봅니다
           t2 scan --target nvidia-driver=550.90 && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
+
+      - name: t2 scan — 달라진 게 없으면 조용한지
+        run: |
+          t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json" > /dev/null || true
+          out=$(t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json")
+          test -z "$out"   # 두 번째 실행은 한 글자도 찍으면 안 됩니다

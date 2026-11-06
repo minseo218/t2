@@ -45,6 +45,22 @@ def spec_is_readable(spec: str) -> bool:
     return True
 
 
+def upper_bounds(spec: str | None, scheme: str) -> list[str]:
+    """범위 식의 위쪽 경계. ">=535.0,<550.54" → ["550.54"]
+
+    "이걸 올리면 해소되나"를 따져볼 **후보**를 뽑는 데만 씁니다.
+    후보가 실제로 범위를 벗어나는지는 version_state로 다시 확인합니다.
+    경계를 추측해서 바로 "해소된다"고 말하지 않습니다.
+    """
+    if spec is None or scheme != "pep440":
+        return []
+    try:
+        rule = SpecifierSet(spec)
+    except InvalidSpecifier:
+        return []
+    return [s.version for s in rule if s.operator == "<"]
+
+
 def version_state(installed: str | None, spec: str | None, scheme: str) -> VersionMatch:
     """설치된 버전이 식에 맞는가.
 

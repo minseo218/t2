@@ -44,7 +44,8 @@ Known — 알려진 문제입니다
 
 ```bash
 t2 scan --env examples/scan.sample.yaml
-t2 scan --target nvidia-driver=550.90      # 올릴 버전을 미리
+t2 scan --target nvidia-driver=550.90           # 올릴 버전을 미리
+t2 scan --env ... --state .t2/last.json         # 매일: 달라진 것만
 ```
 
 ```

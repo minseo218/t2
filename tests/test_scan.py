@@ -16,7 +16,7 @@ from t2.models import (
     Status,
     Verdict,
 )
-from t2.scan import scan
+from t2.scan import diff, scan, snapshot, upgrade_options
 
 
 def hardware_record() -> IssueRecord:
@@ -149,3 +149,73 @@ def test_scan_never_asks_for_logs_that_cannot_exist_yet() -> None:
 
     result = scan(records, env)
     assert all("dmesg" not in need for f in result.findings for need in f.needs)
+
+
+# ---- 피로도 줄이기: 조치별 묶기, 해소 버전, 어제와의 차이 ----
+
+
+def many(fixed: str, n: int) -> list[IssueRecord]:
+    return [
+        IssueRecord(
+            id=f"DRV-{i:04d}",
+            title=f"드라이버 결함 {i}",
+            status=Status.VERIFIED,
+            decided_by=(Axis.VERSION,),
+            affected=[
+                Affected(package=Package(name="nvidia-driver"), versions=f">=535.0,<{fixed}")
+            ],
+            workaround=f"드라이버를 {fixed} 이상으로 올립니다.",
+        )
+        for i in range(1, n + 1)
+    ]
+
+
+def test_upgrade_option_is_computed_not_guessed() -> None:
+    """"올리면 해소됩니다"는 추측이 아니라 같은 비교를 후보 버전으로 다시 돌린 결과입니다."""
+    records = many("550.54", 3) + many("545.23", 2)
+    records[3] = IssueRecord(  # id 충돌을 피합니다
+        id="DRV-9001", title="이른 수정", status=Status.VERIFIED,
+        decided_by=(Axis.VERSION,),
+        affected=[Affected(package=Package(name="nvidia-driver"), versions=">=535.0,<545.23")],
+    )
+    result = scan(records, node(**{"nvidia-driver": "535.129.03"}))
+
+    (option,) = upgrade_options(result.findings, node(**{"nvidia-driver": "535.129.03"}))
+    assert option.to == "550.54"
+    assert option.resolves == option.of  # 550.54면 전부 해소됩니다
+
+
+def test_upgrade_option_needs_more_than_one_record() -> None:
+    """한 건이면 레코드에 적힌 조치로 충분합니다. 요약을 만들 이유가 없습니다."""
+    env = node(**{"nvidia-driver": "535.129.03"})
+    result = scan(many("550.54", 1), env)
+
+    assert upgrade_options(result.findings, env) == []
+
+
+def test_nothing_changed_means_no_diff() -> None:
+    """같은 레코드, 같은 환경이면 보낼 게 없습니다. 크론이 조용해야 하는 이유입니다."""
+    env = node(**{"nvidia-driver": "535.129.03"})
+    result = scan(many("550.54", 3), env)
+
+    assert diff(snapshot(result), result).empty
+
+
+def test_upgrade_shows_up_as_gone() -> None:
+    """드라이버를 올리면 걸리던 게 사라집니다. 사라진 것도 알려줄 가치가 있습니다."""
+    records = many("550.54", 3)
+    before = scan(records, node(**{"nvidia-driver": "535.129.03"}))
+    after = scan(records, node(**{"nvidia-driver": "550.54"}))
+
+    d = diff(snapshot(before), after)
+    assert [c.record_id for c in d.gone] == ["DRV-0001", "DRV-0002", "DRV-0003"]
+    assert not d.appeared
+
+
+def test_first_run_hides_nothing() -> None:
+    """처음 실행이면 전부 새로 걸린 것으로 봅니다. 조용히 넘기지 않습니다."""
+    result = scan(many("550.54", 3), node(**{"nvidia-driver": "535.129.03"}))
+
+    d = diff(None, result)
+    assert d.first_run
+    assert len(d.appeared) == 3

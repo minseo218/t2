@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 from . import __version__
 from .judge import judge
 from .loader import load_environment, load_packs
-from .models import Applies, Environment, Status, Verdict
-from .scan import scan
+from .models import Applies, Environment, Finding, ScanDiff, ScanResult, Status, Verdict
+from .scan import diff, scan, snapshot, upgrade_options
 
 _LABEL = {
     Verdict.KNOWN: "Known — 알려진 문제입니다",
@@ -25,9 +26,9 @@ EXIT_FINDING = 1
 """점검에서 걸리는 레코드가 있다는 뜻. 배포 전 게이트가 이걸 보고 막습니다."""
 
 _APPLIES = {
-    Applies.YES: "해당   ",
-    Applies.CONDITIONAL: "조건부 ",
-    Applies.UNCHECKED: "확인못함",
+    Applies.YES: "해당",
+    Applies.CONDITIONAL: "조건부",
+    Applies.UNCHECKED: "확인 못 함",
 }
 
 
@@ -77,6 +78,105 @@ def _scan_environment(args: argparse.Namespace) -> Environment:
     return Environment(components=components)
 
 
+def _action(f: Finding) -> str:
+    """사람이 움직이는 단위는 레코드가 아니라 조치입니다."""
+    if f.workaround:
+        return f.workaround.strip().splitlines()[0]
+    return "(레코드에 조치가 적혀 있지 않습니다)"
+
+
+def _show_grouped(findings: list[Finding], show_all: bool) -> None:
+    """조치가 같은 것끼리 묶습니다. 20건짜리 목록은 피로지만 "드라이버 올리세요"는 할 일입니다."""
+    groups: dict[str, list[Finding]] = {}
+    for f in findings:
+        groups.setdefault(_action(f), []).append(f)
+
+    for action, found in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        print(f"  {action}   {len(found)}건")
+        for f in found:
+            draft = " [초안]" if f.status is Status.DRAFT else ""
+            print(f"      {f.record_id}{draft}  {f.title}")
+            if not show_all:
+                continue
+            for note in f.notes:
+                if note not in f.needs:  # 못 본 것은 아래에서 한 번만 말합니다
+                    print(f"          {note}")
+            for line in f.watch:
+                print(f"          증상이 나면 이 레코드입니다 — {line}")
+
+
+def _report(result: ScanResult, env: Environment, show_all: bool) -> None:
+    """전체 목록. 조건부는 접습니다.
+
+    조건부는 사람이 매일 볼 게 아닙니다 — 버전만 맞고 증상은 안 난 상태라
+    할 일이 없습니다. 장애가 났을 때 judge가 후보를 좁히는 데 쓰는 목록입니다.
+    그래서 개수만 보여주고 `--all`에서 펼칩니다. **숨기는 게 아니라 접는 겁니다.**
+    """
+    groups = {a: [f for f in result.findings if f.applies is a] for a in Applies}
+
+    if hit := groups[Applies.YES]:
+        print()
+        print(f"해당 {len(hit)}건 — 지금 영향 범위입니다")
+        _show_grouped(hit, show_all)
+
+    if maybe := groups[Applies.CONDITIONAL]:
+        print()
+        print(
+            f"조건부 {len(maybe)}건 — 증상이 나야 확정됩니다. "
+            f"장애가 나면 t2 judge가 이 {len(maybe)}건을 먼저 봅니다."
+        )
+        if show_all:
+            _show_grouped(maybe, show_all)
+        else:
+            print("  (--all로 펼칩니다)")
+
+    if options := upgrade_options(result.findings, env):
+        print()
+        print("한 번에 해소되는 것")
+        for u in options:
+            print(f"  {u.component} {u.installed} → {u.to}   {u.of}건 중 {u.resolves}건")
+
+    if blocked := groups[Applies.UNCHECKED]:
+        print()
+        print(f"확인 못 함 {len(blocked)}건 — 수집부터 고칩니다")
+        counts: dict[str, int] = {}
+        for f in blocked:
+            for need in f.needs:
+                counts[need] = counts.get(need, 0) + 1
+        for need, n in sorted(counts.items()):
+            print(f"  {need} — {n}건")
+
+
+def _report_diff(d: ScanDiff) -> None:
+    """어제와 달라진 것만. 안 바뀌었으면 아무것도 안 찍습니다(크론에서 조용하라고)."""
+    if d.first_run:
+        print("처음 실행입니다. 지금 걸리는 것을 전부 새로 걸린 것으로 봅니다.")
+
+    for title, changes in (
+        ("새로 걸림", d.appeared),
+        ("상태 바뀜", d.changed),
+        ("사라짐", d.gone),
+    ):
+        if not changes:
+            continue
+        print()
+        print(f"{title} {len(changes)}건")
+        for c in changes:
+            if c.before and c.after:
+                moved = f"{_APPLIES[c.before]} → {_APPLIES[c.after]}"
+            else:
+                moved = _APPLIES[c.after or c.before]
+            print(f"  {c.record_id}  {c.title}  ({moved})")
+
+
+def _exit_code(states: set[Applies]) -> int:
+    if Applies.YES in states or Applies.CONDITIONAL in states:
+        return EXIT_FINDING
+    if Applies.UNCHECKED in states:
+        return EXIT_INCOMPLETE
+    return 0
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     if not args.env and not args.target:
         raise SystemExit("--env나 --target 중 하나는 있어야 합니다")
@@ -84,40 +184,41 @@ def cmd_scan(args: argparse.Namespace) -> int:
     records, _ = load_packs(Path(args.packs))
     env = _scan_environment(args)
     result = scan(records, env)
-
     where = env.resource.get("host.name") or env.resource.get("k8s.node.name")
-    print(f"점검 — 레코드 {len(records)}건 중 {result.checked}건을 봤고 "
-          f"{len(result.findings)}건이 걸립니다.")
+
+    if args.state:
+        state = Path(args.state)
+        previous = json.loads(state.read_text(encoding="utf-8")) if state.is_file() else None
+        d = diff(previous, result)
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps(snapshot(result), ensure_ascii=False, indent=2) + chr(10),
+                         encoding="utf-8")
+
+        if d.empty:
+            return 0  # 아무것도 안 바뀌었으면 아무 말도 안 합니다
+        print(f"점검 — 지난번과 달라진 것{f' · {where}' if where else ''}")
+        _report_diff(d)
+        fresh = {c.after for c in d.appeared + d.changed if c.after}
+        return _exit_code(fresh)
+
+    print(
+        f"점검 — 레코드 {len(records)}건 중 {result.checked}건을 봤고 "
+        f"{len(result.findings)}건이 걸립니다."
+    )
     if where:
         print(f"대상: {where}")
     if (skipped := len(records) - result.checked) > 0:
         print(f"({skipped}건은 증상이 나야 알 수 있어 점검으로는 볼 수 없습니다. t2 judge로 봅니다.)")
 
-    for f in result.findings:
-        draft = " [초안]" if f.status is Status.DRAFT else ""
-        print(f"\n  {_APPLIES[f.applies]}  {f.record_id}{draft}  {f.title}")
-        for note in f.notes:
-            if note not in f.needs:  # 못 본 것은 아래 "받아야 확인됩니다"로 한 번만 말합니다
-                print(f"      {note}")
-        if f.applies is Applies.CONDITIONAL:
-            for line in f.watch:
-                print(f"      증상이 나면 이 레코드입니다 — {line}")
-        for need in f.needs:
-            print(f"      받아야 확인됩니다 — {need}")
-        if f.workaround and f.applies is not Applies.UNCHECKED:
-            print(f"      조치: {f.workaround.strip().splitlines()[0]}")
+    _report(result, env, args.all)
 
     if result.problems:
-        print("\n레코드나 도구를 고쳐야 합니다. 더 수집해도 풀리지 않습니다.")
+        print()
+        print("레코드나 도구를 고쳐야 합니다. 더 수집해도 풀리지 않습니다.")
         for why in result.problems:
             print(f"  - {why}")
 
-    states = {f.applies for f in result.findings}
-    if Applies.YES in states or Applies.CONDITIONAL in states:
-        return EXIT_FINDING
-    if Applies.UNCHECKED in states:
-        return EXIT_INCOMPLETE
-    return 0
+    return _exit_code({f.applies for f in result.findings})
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -139,6 +240,12 @@ def main(argv: list[str] | None = None) -> int:
         help="env.yaml 없이 버전만 봅니다. 여러 번 줄 수 있습니다",
     )
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument("--all", action="store_true", help="접어둔 조건부까지 전부 펼칩니다")
+    p.add_argument(
+        "--state",
+        metavar="경로",
+        help="지난 결과와 비교해 **달라진 것만** 출력합니다. 안 바뀌었으면 아무것도 안 찍습니다",
+    )
     p.set_defaults(func=cmd_scan)
 
     args = parser.parse_args(argv)

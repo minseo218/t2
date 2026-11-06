@@ -219,6 +219,8 @@ class Finding:
     """점검으로는 볼 수 없어 남은 축. 비어 있으면 이 레코드는 점검으로 끝납니다."""
     watch: list[str] = field(default_factory=list)
     """조건부일 때 무엇이 보이면 이 레코드인지. 사건 축의 내용입니다."""
+    matched: list[Affected] = field(default_factory=list)
+    """영향 범위 안으로 확인된 항목. 무엇을 올리면 해소되는지 계산하는 데 씁니다."""
     notes: list[str] = field(default_factory=list)
     needs: list[str] = field(default_factory=list)
     workaround: str | None = None
@@ -232,6 +234,48 @@ class ScanResult:
     checked: int = 0
     """점검으로 볼 것이 있던 레코드 수. 사건 축만 쓰는 레코드는 세지 않습니다."""
     problems: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Upgrade:
+    """이걸 올리면 몇 건이 해소되는지. 새 판정이 아니라 **같은 비교를 다시 돌린 결과**입니다."""
+
+    component: str
+    installed: str
+    to: str
+    resolves: int
+    of: int
+
+
+@dataclass(frozen=True)
+class Change:
+    """지난 점검과 달라진 레코드 하나.
+
+    before/after가 `None`이면 각각 "그때 없었다" / "이제 없다"는 뜻입니다.
+    """
+
+    record_id: str
+    title: str
+    before: Applies | None = None
+    after: Applies | None = None
+
+
+@dataclass(frozen=True)
+class ScanDiff:
+    """지난 점검과의 차이. 매일 보내는 건 이것뿐입니다.
+
+    같은 레코드, 같은 환경이면 점검 결과는 글자까지 똑같습니다. 그걸 매일 보내면
+    둘째 날부터 아무도 안 읽습니다. 그래서 **달라진 것만** 보냅니다.
+    """
+
+    appeared: list[Change] = field(default_factory=list)
+    changed: list[Change] = field(default_factory=list)
+    gone: list[Change] = field(default_factory=list)
+    first_run: bool = False
+
+    @property
+    def empty(self) -> bool:
+        return not (self.appeared or self.changed or self.gone)
 
 
 @dataclass(frozen=True)
