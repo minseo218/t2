@@ -1,0 +1,23 @@
+# 메모리가 모자라 커널이 프로세스를 죽인 것. 버전과 무관한 사건이라 시그니처만 봅니다.
+id: LNX-0001
+title: "OOM Killer가 프로세스를 종료했습니다"
+status: draft
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Out of memory: Killed process"
+  - source: journal
+    pattern: "Out of memory: Killed process"
+
+details: |
+  커널이 메모리를 확보하지 못해 점수가 가장 높은 프로세스를 종료했습니다.
+  어느 프로세스가 죽었는지, 그때 누가 메모리를 쥐고 있었는지는 같은 로그 블록에 나옵니다.
+
+workaround: |
+  죽은 프로세스와 total-vm을 먼저 봅니다. 한 프로세스가 몰아 쓴 것이면 그쪽 한계를
+  걸고(cgroup/systemd MemoryMax), 전체가 모자라면 증설하거나 swap을 확인합니다.
+  반복되면 vm.overcommit_memory 설정을 같이 봅니다.
+
+references:
+  - https://www.kernel.org/doc/html/latest/admin-guide/mm/concepts.html

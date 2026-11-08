@@ -31,8 +31,8 @@ from .normalize import normalize
 from .versions import spec_is_readable, version_state
 
 
-def _unreadable_spec(spec: str | None) -> bool:
-    return spec is not None and not spec_is_readable(spec)
+def _unreadable_spec(spec: str | None, scheme: str) -> bool:
+    return spec is not None and not spec_is_readable(spec, scheme)
 
 
 def _hit(sig: Signature, cleaned: dict) -> bool | None:
@@ -161,7 +161,7 @@ def _version_axis(
             elif installed is None:
                 why = f"{aff.component} 버전이 수집되지 않았습니다"
                 needs.append(why)
-            elif _unreadable_spec(aff.versions):
+            elif _unreadable_spec(aff.versions, aff.scheme):
                 why = f"{record.id}: 버전 범위를 읽지 못했습니다 — {aff.versions!r}"
                 problems.append(why)
             else:

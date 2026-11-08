@@ -1,0 +1,20 @@
+# CPU가 일정 시간 스케줄러를 놓친 것. 원인은 다양하지만 증상은 이 한 줄입니다.
+id: LNX-0002
+title: "soft lockup — CPU가 멈춰 있었습니다"
+status: draft
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "watchdog: BUG: soft lockup - CPU#<CPU> stuck for"
+
+details: |
+  해당 CPU에서 커널 코드가 오래 돌아 스케줄러가 돌지 못했습니다. 드라이버 루프,
+  스핀락 경합, 느린 I/O 대기에서 납니다.
+
+workaround: |
+  같은 시각의 콜 스택에서 어느 모듈인지 봅니다. 특정 드라이버가 반복해서 나오면
+  그 드라이버 버전을 먼저 의심합니다.
+
+references:
+  - https://www.kernel.org/doc/html/latest/admin-guide/lockup-watchdogs.html

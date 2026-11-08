@@ -1,0 +1,17 @@
+# 베어메탈 리눅스 서버 한 대. OOM이 나서 수집한 상태입니다.
+collected_at: "2026-11-09T14:03:00+09:00"
+
+resource:
+  host.name: gpu-node-03
+
+components:
+  kernel: "5.15.0-91-generic"
+  glibc: "2.35"
+
+observations:
+  - source: dmesg
+    at: "2026-11-09T14:02:51+09:00"
+    text: |
+      [12345.678901] python3 invoked oom-killer: gfp_mask=0x140dca, order=0, oom_score_adj=0
+      [12345.679002] Out of memory: Killed process 48213 (python3) total-vm:68419200kB
+      [12345.679100] oom_reaper: reaped process 48213 (python3), now anon-rss:0kB

@@ -1,0 +1,19 @@
+# 이 팩이 환경에서 무엇을 수집할지. t2 collect가 읽습니다.
+components:
+  - name: kernel
+    version_cmd: ["uname", "-r"]
+    scheme: kernel          # 5.15.0-91-generic 같은 값은 pep440으로 못 읽습니다
+  - name: glibc
+    version_cmd: ["ldd", "--version"]
+  - name: systemd
+    version_cmd: ["systemctl", "--version"]
+
+observations:
+  - source: dmesg
+    cmd: ["dmesg", "--time-format", "iso"]
+  - source: journal
+    cmd: ["journalctl", "-k", "--since", "-1h", "-o", "short-iso"]
+
+freshness:
+  dmesg: 10m
+  journal: 10m
