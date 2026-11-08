@@ -28,7 +28,7 @@ from .models import (
     VersionMatch,
 )
 from .normalize import normalize
-from .versions import spec_is_readable, version_state
+from .versions import SCHEMES, spec_is_readable, version_state
 
 
 def _unreadable_spec(spec: str | None, scheme: str) -> bool:
@@ -155,7 +155,7 @@ def _version_axis(
         if state is VersionMatch.UNKNOWN:
             # 더 수집하면 풀리는 것과, 레코드나 도구를 고쳐야 하는 것을 가릅니다.
             # 고쳐야 하는 것을 "더 주세요"라고 하면 사람이 할 수 있는 게 없습니다.
-            if aff.scheme not in ("pep440", "exact"):
+            if aff.scheme not in SCHEMES:
                 why = f"{record.id}: {aff.scheme} 버전 체계는 아직 비교하지 못합니다"
                 problems.append(why)
             elif installed is None:

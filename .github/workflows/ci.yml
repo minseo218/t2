@@ -25,7 +25,7 @@ jobs:
         run: |
           t2 scan --env examples/scan.sample.yaml && code=0 || code=$?
           test "$code" -eq 1   # 걸리는 레코드가 있으면 1. 배포 전 게이트가 이걸 봅니다
-          t2 scan --target nvidia-driver=550.90 && code=0 || code=$?
+          t2 scan --target nvidia-driver=550.90 --target kernel=6.8.0-40-generic && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
 
       - name: t2 scan — 묵은 지표를 "모른다"로 다루는지

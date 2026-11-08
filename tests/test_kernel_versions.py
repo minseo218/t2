@@ -59,3 +59,42 @@ def test_unreadable_values_are_unknown() -> None:
 def test_upgrade_candidate_is_offered() -> None:
     """점검의 "한 번에 해소되는 것"이 커널에서도 돕니다."""
     assert upper_bounds(RANGE, "kernel") == ["5.15.0-92"]
+
+
+def test_judge_knows_every_scheme_versions_supports() -> None:
+    """체계 목록이 두 군데 따로 있으면 조용히 어긋납니다.
+
+    실제로 그랬습니다 — versions.py에 kernel을 넣고 judge.py의 하드코딩된 목록을
+    안 고쳐서, 커널 레코드가 "도구를 고쳐야 합니다"로 나왔습니다. CI가 잡았습니다.
+    """
+    from t2.judge import judge
+    from t2.models import Affected, Axis, Environment, IssueRecord, Package, Status
+    from t2.versions import SCHEMES
+
+    for scheme in SCHEMES:
+        record = IssueRecord(
+            id=f"X-{scheme}",
+            title=scheme,
+            status=Status.VERIFIED,
+            decided_by=(Axis.VERSION,),
+            affected=[Affected(package=Package(name="thing"), versions="<9", scheme=scheme)],
+        )
+        # 값을 안 줬으므로 "수집되지 않았습니다"여야 하고, 체계 탓이면 안 됩니다.
+        result = judge([record], Environment(), [])
+        assert not any("비교하지 못합니다" in why for why in result.problems), scheme
+
+
+def test_unknown_scheme_is_still_reported() -> None:
+    """모르는 체계는 그대로 "고쳐야 합니다"로 나와야 합니다. 검사가 느슨해지면 안 됩니다."""
+    from t2.judge import judge
+    from t2.models import Affected, Axis, Environment, IssueRecord, Package, Status
+
+    record = IssueRecord(
+        id="X-debian",
+        title="아직 없는 체계",
+        status=Status.VERIFIED,
+        decided_by=(Axis.VERSION,),
+        affected=[Affected(package=Package(name="thing"), versions="<9", scheme="debian")],
+    )
+    result = judge([record], Environment(components={"thing": "1"}), [])
+    assert any("비교하지 못합니다" in why for why in result.problems)
