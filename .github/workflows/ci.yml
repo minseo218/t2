@@ -37,3 +37,29 @@ jobs:
           t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json" > /dev/null || true
           out=$(t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json")
           test -z "$out"   # 두 번째 실행은 한 글자도 찍으면 안 됩니다
+
+  # main에 PR을 거치지 않고 바로 올라온 커밋을 잡습니다.
+  #
+  # private 저장소라 브랜치 보호를 못 겁니다(Pro 필요). pre-push 훅은 각자 켜야 해서
+  # 안 켠 사람은 그냥 올라갑니다. **막지는 못하니 대신 크게 알립니다.**
+  # 12월에 공개하면 이 잡은 빼고 서버 보호로 바꿉니다.
+  direct-push:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: PR을 거쳐 올라왔는지
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          n=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq 'length')
+          if [ "$n" -eq 0 ]; then
+            echo "::error::main에 PR 없이 바로 올라왔습니다. 브랜치에서 PR로 올려주세요."
+            echo "훅을 켜면 실수로 올라가는 건 막힙니다: git config core.hooksPath .githooks"
+            exit 1
+          fi
+          echo "PR을 거쳐 올라왔습니다."
