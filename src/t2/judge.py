@@ -76,13 +76,13 @@ def _signature_axis(
     셋을 같이 적으면 전부 만족해야 축이 만족입니다.
     그리고 못 본 것을 안 맞았다고 하지 않습니다. 로그를 안 받았으면 "모름"입니다.
     """
-    cleaned = {
-        obs.source: (
-            [(normalize(line, masks, obs.source), line.strip()) for line in obs.text.splitlines()],
-            obs.at,
-        )
-        for obs in env.observations
-    }
+    # 같은 소스를 여러 번 수집할 수 있습니다(dmesg를 나눠 떠오거나 이어붙이거나).
+    # 사전으로 뭉개면 **마지막 덩어리만** 보고 앞엣것을 놓칩니다.
+    cleaned: dict[str, tuple[list[tuple[str, str]], str | None]] = {}
+    for obs in env.observations:
+        lines = [(normalize(line, masks, obs.source), line.strip()) for line in obs.text.splitlines()]
+        before, at = cleaned.get(obs.source, ([], None))
+        cleaned[obs.source] = (before + lines, obs.at or at)  # 가장 최근 시각을 씁니다
 
     if not (record.signatures or record.all_of):
         why = f"{record.id}: 시그니처를 판정 축으로 쓰는데 맞춰볼 시그니처가 없습니다"
@@ -102,10 +102,14 @@ def _signature_axis(
             needs.append(need)
         unseen = True
 
+    SHOW = 5
+    """근거에 싣는 원본 줄 수. 넘으면 몇 개 더 있는지 적습니다 — 조용히 자르지 않습니다."""
+
     def keep(sig: Signature) -> None:
-        for raw in (_matches(sig, cleaned) or [])[:3]:
-            if raw and raw not in observed:
-                observed.append(raw)
+        found = [raw for raw in (_matches(sig, cleaned) or []) if raw and raw not in observed]
+        observed.extend(found[:SHOW])
+        if len(found) > SHOW:
+            observed.append(f"… 같은 시그니처 {len(found) - SHOW}줄 더")
 
     # none 먼저. 하나라도 보이면 이 레코드가 아니라서 더 볼 필요가 없습니다.
     for sig in record.none_of:

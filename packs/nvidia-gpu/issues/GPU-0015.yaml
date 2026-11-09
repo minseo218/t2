@@ -6,7 +6,7 @@ severity: low
 decided_by: [metric]
 
 metrics:
-  - name: DCGM_FI_DEV_ECC_CURRENT
+  - name: DCGM_FI_DEV_ECC_MODE
     condition: "== 0"
 
 details: |

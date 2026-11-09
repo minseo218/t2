@@ -22,8 +22,9 @@ metrics:
     names:
       - DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
       - DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
-      - DCGM_FI_DEV_GPU_TEMP
-      - DCGM_FI_DEV_ROW_REMAP_FAILURE
+      - DCGM_FI_DEV_GPU_TEMP_CELSIUS
+      - DCGM_FI_DEV_ROW_REMAP_FAILED
+      - DCGM_FI_DEV_ECC_MODE
 
 # 소스마다 수집 주기가 다릅니다. 이것보다 묵으면 "못 봤다"로 칩니다.
 # 엔진은 이 숫자를 모릅니다. 팩이 정합니다.

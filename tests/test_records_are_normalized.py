@@ -64,3 +64,52 @@ def test_signature_axis_records_have_something_to_match(pack: Path) -> None:
         "시그니처를 판정 축으로 쓰면서 signatures도 all도 비어 있습니다. "
         "none은 거르기만 할 뿐 집어내지 못합니다: " + ", ".join(offenders)
     )
+
+
+def declared(pack: Path) -> tuple[set[str], set[str]]:
+    """팩이 `components.yaml`에 **수집한다고 적어둔** 소스와 지표 이름."""
+    import yaml
+
+    raw = yaml.safe_load((pack / "components.yaml").read_text(encoding="utf-8")) or {}
+    sources = {o["source"] for o in raw.get("observations", [])}
+    metrics = {n for m in raw.get("metrics", []) for n in m.get("names", [])}
+    return sources, metrics
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_signature_sources_are_collected(pack: Path) -> None:
+    """레코드가 보는 소스를 팩이 수집하지 않으면 **영영 안 걸립니다.**
+
+    판정은 "그 소스를 못 봤다"로 나오고, 사람은 수집이 고장난 줄 압니다.
+    """
+    sources, _ = declared(pack)
+    records, _, _ = load_pack(pack)
+    offenders = sorted(
+        {
+            f"{r.id} [{sig.source}]"
+            for r in records
+            for sig in r.every_signature
+            if sig.source not in sources
+        }
+    )
+    assert not offenders, (
+        "components.yaml이 수집하지 않는 소스를 보는 레코드가 있습니다. "
+        "수집 목록에 넣거나 레코드를 고치세요: " + ", ".join(offenders)
+    )
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_metric_names_are_collected(pack: Path) -> None:
+    """지표 이름이 한 글자만 달라도 영영 안 걸립니다. 그리고 **조용히** 안 걸립니다.
+
+    실제로 그랬습니다 — `DCGM_FI_DEV_GPU_TEMP`는 DCGM의 폐기 예정 **별칭**이고
+    dcgm-exporter는 `..._CELSIUS`로 보냅니다. 레코드 3건이 영영 안 걸릴 상태였습니다.
+    """
+    _, metrics = declared(pack)
+    records, _, _ = load_pack(pack)
+    offenders = sorted(
+        {f"{r.id} [{m.name}]" for r in records for m in r.metrics if m.name not in metrics}
+    )
+    assert not offenders, (
+        "components.yaml이 수집하지 않는 지표를 보는 레코드가 있습니다: " + ", ".join(offenders)
+    )

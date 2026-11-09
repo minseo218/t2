@@ -6,7 +6,7 @@ severity: low
 decided_by: [metric]
 
 metrics:
-  - name: DCGM_FI_DEV_GPU_TEMP
+  - name: DCGM_FI_DEV_GPU_TEMP_CELSIUS
     condition: ">= 85"
 
 details: |

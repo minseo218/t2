@@ -613,3 +613,34 @@ def test_healthy_cards_are_not_listed_one_by_one() -> None:
 
 def test_all_clean_is_still_not_a_match() -> None:
     assert judge([metric_record()], fleet(0, 0, 0, 0), []).verdict is Verdict.UNKNOWN
+
+
+def test_the_same_source_may_arrive_in_several_pieces() -> None:
+    """dmesg를 나눠 떠오거나 이어붙일 수 있습니다.
+
+    사전으로 뭉개면 **마지막 덩어리만** 보고 앞엣것을 놓칩니다. 오탐이 아니라
+    놓침이라 더 안 좋습니다 — 조용히 못 잡습니다.
+    """
+    split = Environment(
+        observations=[
+            Observation(source="dmesg", text=XID79),
+            Observation(source="dmesg", text="그 뒤로는 조용합니다"),
+        ]
+    )
+    assert judge([hardware_record()], split, MASKS).verdict is Verdict.KNOWN
+
+
+def test_many_matching_lines_are_not_silently_cut() -> None:
+    """여덟 장에서 나면 다섯 줄 보여주고 **나머지가 몇 줄인지 적습니다.**"""
+    many = Environment(
+        observations=[
+            Observation(
+                source="dmesg",
+                text="\n".join(f"NVRM: Xid (PCI:0000:{i:02x}:00.0): 94" for i in range(8)),
+            )
+        ]
+    )
+    (e,) = judge([ecc_record()], many, MASKS).evidence
+
+    assert len(e.observed) == 6  # 다섯 줄 + "3줄 더"
+    assert "3줄 더" in e.observed[-1]
