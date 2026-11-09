@@ -1,14 +1,12 @@
 id: LNX-0015
 title: "열 수 있는 파일 수가 한계에 닿았습니다"
-status: draft
+status: verified
 severity: high
 decided_by: [signature]
 
 signatures:
   - source: dmesg
     pattern: "file-max limit"
-  - source: journal
-    pattern: "Too many open files"
 
 details: |
   시스템 전체 또는 프로세스별 파일 디스크립터 한계에 닿았습니다. 증상은 "갑자기
@@ -19,4 +17,4 @@ workaround: |
   먼저 찾습니다 — 한계를 올리는 건 대개 미루기입니다.
 
 references:
-  - https://docs.kernel.org/admin-guide/sysctl/fs.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/fs/file_table.c

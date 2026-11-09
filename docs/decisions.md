@@ -7,6 +7,44 @@
 
 ## 2026-11-10
 
+### 출처 찾기 2회차 — 기억으로 쓴 문구가 셋째로 틀렸습니다
+
+남은 12건을 소스에서 계속 찾았습니다.
+
+| 레코드 | 우리가 쓴 것 | 실제 소스 |
+|---|---|---|
+| LNX-0011 | `Core temperature above threshold, cpu clock throttled` | **`temperature is above threshold, cpu clock is throttled`** |
+
+`is`가 두 군데 빠져 있었습니다. 영영 안 걸립니다. `drivers/thermal/intel/therm_throt.c:358`.
+
+**새로 확정한 출처**
+
+| 레코드 | 소스 |
+|---|---|
+| LNX-0002 | `kernel/watchdog.c:891` |
+| LNX-0004 | `fs/ext4/super.c` |
+| LNX-0010 | `drivers/edac/skx_common.c:969` |
+| LNX-0011 | `drivers/thermal/intel/therm_throt.c:358` |
+| LNX-0015 | `fs/file_table.c` |
+| GPU-0014 | `kernel/module/main.c` + `kernel-open/nvidia/nv.c` |
+
+손으로 쓴 Xid 레코드 7건은 시그니처가 **카탈로그 코드 칸에서 온 것**이라
+`source: NVIDIA Xid Catalog`를 달아 표와 대조되게 했습니다. GPU-0001이
+출처 없이 `verified`였던 게 이걸로 정리됩니다.
+
+### 못 찾은 것 — 그대로 둡니다
+
+| 레코드 | 왜 |
+|---|---|
+| LNX-0009 `I/O error, dev` | 커널이 `"%s error, dev %s"`로 찍고 `%s`가 `"I/O"`입니다. 글자 그대로인 조각이 `error, dev` 10자라 **증거로 치기엔 짧습니다** |
+| LNX-0013 `mce: [Hardware Error]` | `HW_ERR` 매크로를 아직 못 찾았습니다 |
+| GPU-0005, GPU-0008, GPU-0011 | **소스가 비공개**입니다. nvidia-smi는 NVML 바이너리, Fabric Manager도 공개가 아닙니다 |
+
+GPU-0008 문자열은 **공식 문서에 없고 포럼 글에만** 있습니다. 포럼은 출처로 인정하지
+않습니다 — 사용자 글이라 권위도 없고 라이선스도 걸립니다([sources.md](sources.md)).
+
+**전부 `draft`로 남습니다. 판정에 안 씁니다.** 양보다 정확도입니다.
+
 ### 출처 찾기 — 기억으로 쓴 문구가 또 둘 틀렸습니다
 
 손으로 쓴 레코드 23건의 시그니처를 **upstream 소스에서 직접 grep**했습니다.

@@ -1,6 +1,6 @@
 id: LNX-0010
 title: "메모리 정정 오류가 반복됩니다 (EDAC)"
-status: draft
+status: verified
 severity: critical
 decided_by: [signature]
 
@@ -18,4 +18,4 @@ workaround: |
   모듈, 안 따라가면 메인보드 쪽입니다.
 
 references:
-  - https://docs.kernel.org/driver-api/edac.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/edac/skx_common.c

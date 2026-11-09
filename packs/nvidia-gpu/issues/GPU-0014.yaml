@@ -1,6 +1,6 @@
 id: GPU-0014
 title: "드라이버 모듈이 안 올라갑니다 (서명 문제)"
-status: draft
+status: verified
 severity: high
 decided_by: [signature]
 
@@ -19,4 +19,5 @@ workaround: |
   배포판이 서명한 드라이버 패키지를 씁니다.
 
 references:
-  - https://docs.nvidia.com/datacenter/tesla/tesla-installation-notes/
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/module/main.c
+  - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/kernel-open/nvidia/nv.c
