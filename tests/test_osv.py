@@ -60,13 +60,26 @@ def test_imported_record_is_draft_and_version_only() -> None:
     assert r.decided_by == (Axis.VERSION,)
 
 
-def test_imported_record_judges_without_engine_changes() -> None:
-    """엔진 코드를 고치지 않고 OSV 레코드를 판정합니다."""
+def test_imported_record_is_scan_material_not_a_judgement() -> None:
+    """엔진 코드를 고치지 않고 OSV 레코드가 돕니다. 다만 **쓰이는 쪽이 점검입니다.**
+
+    버전은 장애가 나든 말든 그대로라 "방금 난 일"을 말해주지 못합니다. 그래서
+    judge의 답이 되지 않고 context로 빠집니다. 섞으면 조용한 서버에서도
+    "알려진 문제입니다"가 나옵니다.
+    """
+    from t2.scan import scan
+
     env = Environment(components={"kubernetes": "v1.28.3"})
-    assert judge([from_osv(K8S_OSV)], env).verdict is Verdict.POSSIBLE  # draft라 Known은 안 됨
+    result = judge([from_osv(K8S_OSV)], env)
+    assert result.verdict is Verdict.UNKNOWN  # 장애의 답은 아닙니다
+    assert [e.record_id for e in result.context] == ["GHSA-xxxx-yyyy-zzzz"]  # 숨기지도 않습니다
+
+    assert [f.record_id for f in scan([from_osv(K8S_OSV)], env).findings] == [
+        "GHSA-xxxx-yyyy-zzzz"
+    ]
 
     out_of_range = Environment(components={"kubernetes": "v1.28.9"})
-    assert judge([from_osv(K8S_OSV)], out_of_range).verdict is Verdict.UNKNOWN
+    assert judge([from_osv(K8S_OSV)], out_of_range).context == []
 
 
 def test_our_fields_survive_a_round_trip() -> None:

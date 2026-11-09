@@ -1,0 +1,25 @@
+# 드라이버를 올리고 재부팅을 안 했을 때. 베어메탈에서 제일 흔합니다.
+id: GPU-0005
+title: "드라이버와 커널 모듈 버전이 어긋났습니다"
+status: draft
+decided_by: [signature]
+
+# 뒤쪽 버전 숫자는 장비마다 다르지만 부분 문자열이라 그대로 걸립니다.
+signatures:
+  - source: dmesg
+    pattern: "NVRM: API mismatch: the client has the version"
+  - source: nvidia-smi
+    pattern: "Failed to initialize NVML: Driver/library version mismatch"
+
+details: |
+  사용자 공간 라이브러리(libnvidia-ml, libcuda)와 커널에 올라가 있는 nvidia 모듈의
+  버전이 다릅니다. 드라이버 패키지를 올렸는데 모듈이 아직 옛날 것이 올라가 있을 때
+  납니다. GPU 하드웨어 문제가 아닙니다.
+
+workaround: |
+  재부팅이 가장 확실합니다. 재부팅 없이 가려면 GPU를 쓰는 프로세스를 전부 내리고
+  모듈을 다시 올립니다: nvidia-smi로 사용 중인 pid를 확인하고 종료한 뒤
+  `rmmod nvidia_uvm nvidia_drm nvidia_modeset nvidia` → `modprobe nvidia`.
+
+references:
+  - https://docs.nvidia.com/datacenter/tesla/tesla-installation-notes/

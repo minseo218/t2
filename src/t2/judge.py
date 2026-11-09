@@ -330,12 +330,20 @@ def judge(
       추측하지 않고 무엇이 필요한지 알립니다.
     - Possible: 걸리기는 하는데 안 맞은 축이 있거나, 아직 검증되지 않은 레코드다.
     - Unknown: 걸리는 레코드가 없다.
+
+    **버전만 보는 레코드는 답에 쓰지 않습니다.** 버전은 장애가 나든 말든 그대로라
+    "방금 난 일"을 말해주지 못합니다. 그걸 섞으면 로그가 조용한 서버에서도
+    "알려진 문제입니다"가 나옵니다. 걸린 건 `context`로 따로 돌려줍니다 — 숨기지는
+    않습니다. 원인일 수도 있으니까요.
     """
     masks = masks or []
     looked = [match(r, env, masks, freshness) for r in records]
     evidence = [e for e, _ in looked if e is not None]
     by_id = {r.id: r for r in records}
-    verified = [e for e in evidence if by_id[e.record_id].status is Status.VERIFIED]
+
+    answers = [e for e in evidence if any(a.symptom for a in e.axes)]
+    context = [e for e in evidence if not any(a.symptom for a in e.axes)]
+    verified = [e for e in answers if by_id[e.record_id].status is Status.VERIFIED]
 
     known = [e for e in verified if _all_met(e)]
     problems: list[str] = []
@@ -345,7 +353,7 @@ def judge(
                 problems.append(why)
 
     if known:
-        return Judgement(verdict=Verdict.KNOWN, evidence=known, problems=problems)
+        return Judgement(Verdict.KNOWN, known, context, problems=problems)
 
     blocked = [e for e in verified if _blocked_only_by_missing_info(e)]
     if blocked:
@@ -354,11 +362,9 @@ def judge(
             for why in e.needs:
                 if why not in needs:
                     needs.append(why)
-        return Judgement(
-            verdict=Verdict.INCOMPLETE, evidence=blocked, needs=needs, problems=problems
-        )
+        return Judgement(Verdict.INCOMPLETE, blocked, context, needs=needs, problems=problems)
 
-    if evidence:
-        return Judgement(verdict=Verdict.POSSIBLE, evidence=evidence, problems=problems)
+    if answers:
+        return Judgement(Verdict.POSSIBLE, answers, context, problems=problems)
 
-    return Judgement(verdict=Verdict.UNKNOWN, evidence=[], problems=problems)
+    return Judgement(Verdict.UNKNOWN, [], context, problems=problems)

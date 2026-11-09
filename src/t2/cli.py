@@ -55,6 +55,19 @@ def cmd_judge(args: argparse.Namespace) -> int:
         for note in e.notes:
             print(f"    {note}")
 
+    if result.context:
+        # 버전만 보는 레코드는 "방금 난 일"의 답이 아닙니다. 그래도 원인일 수는
+        # 있으니 숨기지 않고 따로, 접어서 보여줍니다.
+        print(f"\n이 환경이 원래 해당하는 것 {len(result.context)}건 — 장애와의 관련은 확인 안 됐습니다")
+        if args.all:
+            for e in result.context:
+                print(f"  {e.record_id}")
+                for note in e.notes:
+                    print(f"      {note}")
+        else:
+            print(f"  {', '.join(e.record_id for e in result.context)}")
+            print("  (--all로 펼칩니다. t2 scan이 이쪽을 제대로 봅니다)")
+
     if result.problems:
         print("\n레코드나 도구를 고쳐야 합니다. 더 수집해도 풀리지 않습니다.")
         for why in result.problems:
@@ -246,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("judge", help="환경을 레코드와 대조해 판정합니다")
     p.add_argument("--env", required=True, help="t2 collect가 만든 env.yaml")
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument("--all", action="store_true", help="접어둔 것까지 전부 펼칩니다")
     p.set_defaults(func=cmd_judge)
 
     p = sub.add_parser("scan", help="장애가 나기 전에 지금 걸리는 레코드를 봅니다")

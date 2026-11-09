@@ -334,3 +334,66 @@ def test_plain_signatures_still_mean_or() -> None:
         ],
     )
     assert judge([record], seen(dmesg=XID79), MASKS).verdict is Verdict.KNOWN
+
+
+# ---- 버전만 보는 레코드는 장애의 답이 아닙니다 ----
+
+
+def version_only(status: Status = Status.VERIFIED) -> IssueRecord:
+    return IssueRecord(
+        id="LNX-9001",
+        title="이 커널 범위에 알려진 결함",
+        status=status,
+        decided_by=(Axis.VERSION,),
+        affected=[Affected(package=Package(name="kernel"), versions="<9", scheme="pep440")],
+    )
+
+
+def test_a_quiet_server_is_not_a_known_failure() -> None:
+    """오탐이었습니다.
+
+    로그에 아무 일도 없는데 "Known — 알려진 문제입니다"가 나왔습니다. 버전이
+    범위 안이라는 이유만으로요. 버전은 장애가 나든 말든 그대로입니다.
+    """
+    quiet = Environment(
+        components={"kernel": "5"},
+        observations=[Observation(source="dmesg", text="조용합니다")],
+    )
+    result = judge([version_only()], quiet, MASKS)
+
+    assert result.verdict is Verdict.UNKNOWN
+    assert [e.record_id for e in result.context] == ["LNX-9001"]  # 숨기지는 않습니다
+
+
+def test_symptom_records_still_answer() -> None:
+    """증상 축이 하나라도 있으면 답이 됩니다. 섞여 있어도요."""
+    env = Environment(
+        components={"kernel": "5"},
+        observations=[Observation(source="dmesg", text=XID79)],
+    )
+    result = judge([version_only(), hardware_record()], env, MASKS)
+
+    assert result.verdict is Verdict.KNOWN
+    assert [e.record_id for e in result.evidence] == ["GPU-0001"]
+    assert [e.record_id for e in result.context] == ["LNX-9001"]
+
+
+def test_metric_counts_as_a_symptom() -> None:
+    """수치가 넘었다는 건 무슨 일이 있었다는 뜻이라 답이 됩니다."""
+    from t2.models import MetricCheck, MetricSample
+
+    record = IssueRecord(
+        id="GPU-9100",
+        title="ECC 누적",
+        status=Status.VERIFIED,
+        decided_by=(Axis.METRIC,),
+        metrics=[MetricCheck(name="ecc_dbe", condition="> 0")],
+    )
+    env = Environment(
+        collected_at="2026-11-09T15:00:00+09:00",
+        metrics=[
+            MetricSample(source="dcgm", name="ecc_dbe", value=3, at="2026-11-09T14:59:50+09:00")
+        ],
+    )
+
+    assert judge([record], env, MASKS).verdict is Verdict.KNOWN

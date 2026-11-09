@@ -43,8 +43,23 @@ class Axis(str, Enum):
         """
         return self in STANDING_AXES
 
+    @property
+    def symptom(self) -> bool:
+        """**사건이 났다는 증거**가 되는 축인가.
+
+        signature는 로그에 찍힌 흔적이고 metric은 넘어선 수치라, 둘 다 "무슨 일이
+        있었다"를 말합니다. version은 아닙니다 — 버전은 장애가 나든 말든 그대로입니다.
+
+        그래서 **버전만 보는 레코드는 장애의 답이 될 수 없습니다.** 걸리기는 하지만
+        "이 환경이 원래 해당하는 것"이지 "방금 난 일"이 아닙니다. 그걸 섞어서 내놓으면
+        조용한 서버에서도 "알려진 문제입니다"가 나옵니다. 오탐입니다.
+        """
+        return self in SYMPTOM_AXES
+
 
 STANDING_AXES = frozenset({Axis.VERSION, Axis.METRIC})
+SYMPTOM_AXES = frozenset({Axis.SIGNATURE, Axis.METRIC})
+"""사건의 증거가 되는 축. 판정(`t2 judge`)의 답은 여기서만 나옵니다."""
 """상시 축. 축을 늘릴 때 여기에 넣을지만 정하면 나머지가 따라옵니다."""
 
 
@@ -323,6 +338,11 @@ class ScanDiff:
 class Judgement:
     verdict: Verdict
     evidence: list[Evidence] = field(default_factory=list)
+    context: list[Evidence] = field(default_factory=list)
+    """걸리기는 하는데 **방금 난 일의 답은 아닌** 레코드. 버전만 보는 것들입니다.
+
+    숨기지 않고 따로 보여줍니다. 원인일 수도 있으니까요. 다만 판정에는 안 씁니다.
+    """
     needs: list[str] = field(default_factory=list)
     """INCOMPLETE일 때 무엇을 더 받아야 하는지."""
     problems: list[str] = field(default_factory=list)
