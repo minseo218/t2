@@ -9,6 +9,9 @@ sources:
   # DCGM 진단·헬스 오류표. NVIDIA/DCGM 은 Apache-2.0 입니다.
   - type: dcgm_errors
 
+  # NVSwitch SXid 코드표. 열린 헤더에 있고, 메시지 형식은 Fabric Manager 가이드에 있습니다.
+  - type: sxid_header
+
   # 아직 어댑터가 없습니다. W2에 붙입니다.
   - type: github_issues
     repo: NVIDIA/open-gpu-kernel-modules

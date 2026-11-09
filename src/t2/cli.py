@@ -373,6 +373,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if args.online:
         from .dcgm import fetch as fetch_dcgm_src
         from .dcgm import to_records as dcgm_records
+        from .sxid import fetch as fetch_sxid_src
+        from .sxid import to_records as sxid_records
         from .xid import fetch as fetch_xid_src
         from .xid import to_records as xid_records
 
@@ -381,6 +383,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             masks,
             fetch_xid=lambda: xid_records(fetch_xid_src()),
             fetch_dcgm=lambda: dcgm_records(*fetch_dcgm_src()),
+            fetch_sxid=lambda: sxid_records(fetch_sxid_src()),
         )
 
     where = "원본 대조까지" if args.online else "오프라인 검사만 (--online으로 원본까지)"

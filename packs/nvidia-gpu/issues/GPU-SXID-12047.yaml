@@ -1,0 +1,16 @@
+# NVIDIA NVSwitch header에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-SXID-12047
+title: SXid 12047 (NPORT_EGRESS_MCRSP_RAM_HDR_ECC_DBE_ERR)
+status: verified
+severity: medium
+decided_by:
+- signature
+source: NVIDIA NVSwitch header
+signatures:
+- source: dmesg
+  pattern: 'SXid (<PCI_ADDR>): 12047,'
+details: NVSwitch SXid 12047. 식별자 NVSWITCH_ERR_HW_NPORT_EGRESS_MCRSP_RAM_HDR_ECC_DBE_ERR. 멀티 GPU 장비(HGX·DGX)의
+  스위치에서 나는 오류입니다. 자세한 분류는 참조의 Fabric Manager 가이드를 보세요.
+references:
+- https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
+- https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/

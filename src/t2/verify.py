@@ -190,7 +190,7 @@ def check(records: list[IssueRecord], get=None) -> list[Problem]:
 
 
 def drifted(
-    records: list[IssueRecord], masks=None, fetch_xid=None, fetch_dcgm=None
+    records: list[IssueRecord], masks=None, fetch_xid=None, fetch_dcgm=None, fetch_sxid=None
 ) -> list[Problem]:
     """표에서 만든 레코드가 **지금 표에도 있는지** 다시 받아 대조합니다.
 
@@ -210,6 +210,8 @@ def drifted(
         tables["NVIDIA Xid Catalog"] = patterns(fetch_xid())
     if fetch_dcgm is not None:
         tables["NVIDIA DCGM"] = patterns(fetch_dcgm())
+    if fetch_sxid is not None:
+        tables["NVIDIA NVSwitch header"] = patterns(fetch_sxid())
 
     for record in records:
         if record.source not in tables:

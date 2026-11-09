@@ -60,6 +60,8 @@
 | 팩 | 소스 | 방식 |
 |---|---|---|
 | **nvidia-gpu** | NVIDIA Xid 카탈로그 (`Xid-Catalog.xlsx`) | **A** — 코드·니모닉·조치 분류만 가져오고 설명은 우리가 씁니다 |
+| **nvidia-gpu** | DCGM 오류표 (`dcgm_errors.c`/`.h`, Apache-2.0) | **A** — 코드·분류·메시지 틀 |
+| **nvidia-gpu** | NVSwitch SXid 헤더 + Fabric Manager 가이드 | **A** — 코드는 헤더, 형식은 가이드 |
 | **linux** | (없음) | 커널 CVE는 받아도 배포판 버전과 대조가 안 됩니다 |
 | **k8s** (예찬) | osv.dev `Go` / `k8s.io/kubernetes` | **B** — 통째로 받으므로 허용 목록이 걸립니다 |
 
