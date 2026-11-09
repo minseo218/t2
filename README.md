@@ -54,6 +54,19 @@ t2 scan --env ... --state .t2/last.json         # 매일: 달라진 것만
       증상이 나면 이 레코드입니다 — dmesg: Xid (PCI:<PCI_ADDR>): 48
 ```
 
+레코드를 손으로만 쓰지 않습니다. osv.dev에서 받아옵니다.
+
+```bash
+t2 ingest --ecosystem Go --package k8s.io/kubernetes
+```
+
+```
+받은 것 87건, 안 받은 것 0건
+```
+
+**아무 소스나 받지 않습니다.** 라이선스가 맞는 것만 받고, 안 받은 건 이유를 보여줍니다
+([데이터 소스](docs/sources.md)).
+
 ## 구조
 
 ```

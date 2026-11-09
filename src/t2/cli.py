@@ -19,6 +19,7 @@ from .models import (
     Status,
     Verdict,
 )
+from .ingest import ingest
 from .scan import diff, scan, snapshot, upgrade_options
 
 _LABEL = {
@@ -251,6 +252,58 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return _exit_code({f.applies for f in result.findings})
 
 
+def _draft_yaml(record) -> str:
+    """사람이 검토할 수 있게 팩 형식으로 적습니다. 가져온 건 전부 draft입니다."""
+    import yaml
+
+    body = {
+        "id": record.id,
+        "title": record.title,
+        "status": "draft",
+        "decided_by": [a.value for a in record.decided_by],
+        "aliases": record.aliases,
+        "affected": [
+            {"component": a.component, "versions": a.versions, "scheme": a.scheme}
+            for a in record.affected
+        ],
+        "references": [r.url for r in record.references],
+    }
+    if record.modified:
+        body["modified"] = record.modified
+    head = "# osv.dev에서 받은 초안입니다. 사람이 보고 verified로 올립니다.\n"
+    return head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False)
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    taken, skipped = ingest(args.ecosystem, args.package)
+
+    print(f"osv.dev — {args.ecosystem} / {args.package}")
+    print(f"받은 것 {len(taken)}건, 안 받은 것 {len(skipped)}건")
+
+    if skipped:
+        reasons: dict[str, int] = {}
+        for s in skipped:
+            reasons[s.why] = reasons.get(s.why, 0) + 1
+        print("\n안 받은 이유")
+        for why, n in sorted(reasons.items(), key=lambda kv: -kv[1]):
+            print(f"  {n:5}건  {why}")
+
+    if not args.out:
+        if taken:
+            print("\n받은 것 (앞 10건)")
+            for r in taken[:10]:
+                print(f"  {r.id}  {r.title[:60]}")
+            print("\n--out 으로 초안 파일을 떨어뜨립니다.")
+        return 0
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for r in taken:
+        (out / f"{r.id}.yaml").write_text(_draft_yaml(r), encoding="utf-8")
+    print(f"\n{out}/ 에 초안 {len(taken)}건을 썼습니다. 검토 후 팩으로 옮기세요.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -278,6 +331,12 @@ def main(argv: list[str] | None = None) -> int:
         help="지난 결과와 비교해 **달라진 것만** 출력합니다. 안 바뀌었으면 아무것도 안 찍습니다",
     )
     p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("ingest", help="osv.dev에서 레코드 초안을 받아옵니다")
+    p.add_argument("--ecosystem", required=True, help="OSV 생태계 이름 (Go, PyPI, Linux ...)")
+    p.add_argument("--package", required=True, help="패키지 이름")
+    p.add_argument("--out", help="초안을 쓸 디렉터리. 없으면 요약만 봅니다")
+    p.set_defaults(func=cmd_ingest)
 
     args = parser.parse_args(argv)
     return args.func(args)
