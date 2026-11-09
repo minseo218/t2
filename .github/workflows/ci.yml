@@ -32,6 +32,9 @@ jobs:
         run: |
           t2 scan --env examples/scan.sample.yaml | grep -q "마지막 수집"
 
+      - name: t2 verify — 레코드가 서로 오탐을 내지 않는지 (오프라인)
+        run: t2 verify --packs packs
+
       - name: t2 scan — 달라진 게 없으면 조용한지
         run: |
           t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json" > /dev/null || true

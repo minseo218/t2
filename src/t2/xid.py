@@ -3,6 +3,14 @@
 GPU 팩의 자동화 소스입니다. osv.dev에는 하드웨어·드라이버 생태계가 없어서
 NVIDIA가 직접 내는 이 표가 사실상 유일한 기계 판독 소스입니다.
 
+시그니처 모양은 NVIDIA 문서의 예시를 따릅니다.
+
+    NVRM: Xid (0000:03:00): 14, Channel 00000001
+    https://docs.nvidia.com/deploy/xid-errors/working-with-xid-errors.html
+
+**번호 뒤 쉼표를 반드시 넣습니다.** 안 넣으면 `): 8`이 `): 80`에 걸려서
+Xid 8 레코드가 Xid 80 로그에 오탐으로 뜹니다. 접두어가 겹치는 코드가 많습니다.
+
 표에서 가져오는 것은 **사실**뿐입니다 — 코드 번호, 니모닉, 적용 GPU, 조치 분류.
 설명은 우리 말로 씁니다(docs/sources.md의 A). 원문은 참조 URL로 가리킵니다.
 
@@ -126,7 +134,7 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
                 status=Status.VERIFIED,  # 추론 0 — 모듈 설명 참고
                 severity=SEVERITY.get(bucket, Severity.MEDIUM),
                 decided_by=(Axis.SIGNATURE,),
-                signatures=[Signature(source="dmesg", pattern=f"Xid (PCI:<PCI_ADDR>): {code}")],
+                signatures=[Signature(source="dmesg", pattern=f"Xid (<PCI_ADDR>): {code},")],
                 details=details,
                 workaround=action,
                 references=[Reference(url=reference, type="ADVISORY")],

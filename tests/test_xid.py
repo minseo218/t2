@@ -24,11 +24,23 @@ def test_unused_codes_are_skipped() -> None:
     assert [r.id for r in to_records(ROWS)] == ["GPU-XID-079", "GPU-XID-013", "GPU-XID-060"]
 
 
-def test_signature_is_built_from_the_code() -> None:
-    """코드 번호가 곧 로그에 찍히는 모양입니다. 마스크 형태로 씁니다."""
+def test_signature_follows_the_documented_message_format() -> None:
+    """형식은 NVIDIA 문서의 예시를 따릅니다. 기억으로 쓰지 않습니다.
+
+        NVRM: Xid (0000:03:00): 14, Channel 00000001
+        https://docs.nvidia.com/deploy/xid-errors/working-with-xid-errors.html
+
+    `PCI:` 접두어는 드라이버 판에 따라 있기도 없기도 해서 **마스크가 흡수**합니다.
+    """
     (sig,) = to_records(ROWS)[0].signatures
     assert sig.source == "dmesg"
-    assert sig.pattern == "Xid (PCI:<PCI_ADDR>): 79"
+    assert sig.pattern == "Xid (<PCI_ADDR>): 79,"
+
+
+def test_the_trailing_comma_stops_prefix_false_positives() -> None:
+    """쉼표가 없으면 `): 8`이 `): 80`에 걸립니다. Xid 8 레코드가 Xid 80 로그에 뜹니다."""
+    rows = [HEADER, ["XID", "8", "M", "뭔가", "YES", "NO", "NO", "NO", "RESTART_APP"]]
+    assert to_records(rows)[0].signatures[0].pattern.endswith(": 8,")
 
 
 def test_records_judge_by_signature_only() -> None:

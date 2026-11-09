@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 107'
+  pattern: 'Xid (<PCI_ADDR>): 107,'
 details: 'NVIDIA Xid 107. 니모닉 SMBPBI_TEST_MESSAGE_SILENT. 적용: A100, H100, B100, GB200. 자세한 내용은 참조의 NVIDIA
   카탈로그를 보세요.'
 workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.

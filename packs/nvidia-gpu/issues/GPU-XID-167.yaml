@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 167'
+  pattern: 'Xid (<PCI_ADDR>): 167,'
 details: 'NVIDIA Xid 167. 니모닉 PCIE_FATAL_TIMEOUT. 적용: H100, B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

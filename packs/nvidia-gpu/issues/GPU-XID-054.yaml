@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 54'
+  pattern: 'Xid (<PCI_ADDR>): 54,'
 details: 'NVIDIA Xid 54. 니모닉 SILENT_RUNNING_PWR_REDUCED_CLOCKING. 적용: A100, H100, B100. 자세한 내용은 참조의 NVIDIA
   카탈로그를 보세요.'
 workaround: 카드 체결과 케이블, 보조 전원 연결을 확인합니다.

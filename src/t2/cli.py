@@ -22,6 +22,7 @@ from .models import (
 )
 from .ingest import from_pack, ingest
 from .scan import diff, scan, snapshot, upgrade_options
+from .verify import check
 
 _LABEL = {
     Verdict.KNOWN: "Known — 알려진 문제입니다",
@@ -360,6 +361,46 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_verify(args: argparse.Namespace) -> int:
+    """레코드가 주장하는 것이 원본에 실제로 있는지 대조합니다."""
+    records, masks, _ = load_packs(Path(args.packs))
+    get = None
+    if args.online:
+        from .verify import _get, drifted
+
+        get = _get
+    problems = check(records, get)
+    if args.online:
+        from .dcgm import fetch as fetch_dcgm_src
+        from .dcgm import to_records as dcgm_records
+        from .xid import fetch as fetch_xid_src
+        from .xid import to_records as xid_records
+
+        problems += drifted(
+            records,
+            masks,
+            fetch_xid=lambda: xid_records(fetch_xid_src()),
+            fetch_dcgm=lambda: dcgm_records(*fetch_dcgm_src()),
+        )
+
+    where = "원본 대조까지" if args.online else "오프라인 검사만 (--online으로 원본까지)"
+    print(f"검증 — 레코드 {len(records)}건, {where}")
+    if not problems:
+        print("문제 없습니다.")
+        return 0
+
+    groups: dict[str, list] = {}
+    for p in problems:
+        groups.setdefault(p.kind, []).append(p)
+    for kind, found in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        print(f"\n{kind} {len(found)}건")
+        for p in found[:20]:
+            print(f"  {p.record_id:16} {p.detail[:96]}")
+        if len(found) > 20:
+            print(f"  … {len(found) - 20}건 더")
+    return EXIT_FINDING
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -400,6 +441,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--out", help="초안을 쓸 디렉터리. 없으면 요약만 봅니다")
     p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("verify", help="레코드가 원본과 맞는지 대조합니다")
+    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument("--online", action="store_true", help="출처 URL을 열어 글자까지 대조합니다")
+    p.set_defaults(func=cmd_verify)
 
     args = parser.parse_args(argv)
     return args.func(args)

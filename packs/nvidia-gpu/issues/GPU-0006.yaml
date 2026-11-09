@@ -7,12 +7,12 @@ decided_by: [signature]
 
 signatures:
   - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 31"
+    pattern: "Xid (<PCI_ADDR>): 31,"
 
 none:
   # 카드가 빠진 상황이면 MMU 폴트는 결과일 뿐입니다. 그땐 GPU-0001입니다.
   - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 79"
+    pattern: "Xid (<PCI_ADDR>): 79,"
 
 details: |
   커널에서 돌던 프로그램이 할당받지 않은 GPU 메모리를 읽거나 썼습니다.

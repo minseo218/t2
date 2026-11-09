@@ -6,11 +6,11 @@ decided_by: [signature]
 
 signatures:
   - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 13"
+    pattern: "Xid (<PCI_ADDR>): 13,"
 
 none:
   - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 79"
+    pattern: "Xid (<PCI_ADDR>): 79,"
 
 details: |
   GPU에 올린 커널이 잘못된 명령이나 주소를 썼습니다. **대부분 애플리케이션 쪽**입니다.

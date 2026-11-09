@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 119'
+  pattern: 'Xid (<PCI_ADDR>): 119,'
 details: 'NVIDIA Xid 119. 니모닉 GSP_RPC_TIMEOUT. 적용: A100, H100, B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 references:

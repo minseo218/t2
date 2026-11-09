@@ -14,7 +14,7 @@ decided_by: [signature]
 # 시그니처는 정규화된 형태로 씁니다. PCI 주소는 장비마다 다릅니다.
 signatures:
   - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 79"
+    pattern: "Xid (<PCI_ADDR>): 79,"
 
 workaround: |
   노드를 드레인하고 재부팅합니다. 반복되면 PCIe 슬롯 체결과 전원(보조 전원 케이블,

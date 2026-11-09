@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 145'
+  pattern: 'Xid (<PCI_ADDR>): 145,'
 details: 'NVIDIA Xid 145. 니모닉 NVLINK_RLW_ERROR. 적용: B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 'NVIDIA 분류: WORKFLOW_NVLINK5_ERR'
 references:

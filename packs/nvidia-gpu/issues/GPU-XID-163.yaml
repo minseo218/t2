@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 163'
+  pattern: 'Xid (<PCI_ADDR>): 163,'
 details: 'NVIDIA Xid 163. 니모닉 PSHC_DISENGAGED. 적용: B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

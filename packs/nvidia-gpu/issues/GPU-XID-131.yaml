@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 131'
+  pattern: 'Xid (<PCI_ADDR>): 131,'
 details: 'NVIDIA Xid 131. 니모닉 ROBUST_CHANNEL_CE15_ERROR. 적용: B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
 references:

@@ -7,7 +7,7 @@ decided_by: [signature]
 
 signatures:
   - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 94"
+    pattern: "Xid (<PCI_ADDR>): 94,"
 
 details: |
   복구 불가 ECC 오류가 났지만 영향 범위가 한 프로세스 안으로 갇혔습니다.

@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 78'
+  pattern: 'Xid (<PCI_ADDR>): 78,'
 details: 'NVIDIA Xid 78. 니모닉 VGPU_START_ERROR. 적용: A100, H100, B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 드라이버와 펌웨어를 최신으로 올립니다.
 references:

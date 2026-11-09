@@ -8,7 +8,7 @@ decided_by:
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
-  pattern: 'Xid (PCI:<PCI_ADDR>): 172'
+  pattern: 'Xid (<PCI_ADDR>): 172,'
 details: 'NVIDIA Xid 172. 니모닉 UNCORRECTABLE_SRAM_ERROR. 적용: A100, H100, B100, GB200. 자세한 내용은 참조의 NVIDIA
   카탈로그를 보세요.'
 references:

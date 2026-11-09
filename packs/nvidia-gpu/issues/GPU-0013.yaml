@@ -6,7 +6,7 @@ decided_by: [signature]
 
 signatures:
   - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 74"
+    pattern: "Xid (<PCI_ADDR>): 74,"
     times: 2            # 한 번은 복구되기도 합니다. 반복되면 링크 문제입니다.
 
 details: |
