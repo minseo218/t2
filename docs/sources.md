@@ -50,7 +50,8 @@
 | **받습니다** | Drupal, AlmaLinux, Azure Linux, BellSoft, curl(MIT) · Rocky(BSD) · RConsortium, Bitnami, CleanStart, V8/Chromium, OpenSSF Malicious Packages(Apache 2.0) | 허용적 |
 | **안 받습니다** | **Ubuntu, Alpine SecDB** — `CC-BY-SA 4.0` | ShareAlike. **우리 레코드까지 SA로 묶입니다** |
 | **절대 안 받습니다** | **Chainguard / Wolfi** — `CC-BY-NC-ND 4.0` | **NC = 상용 금지, ND = 파생 금지.** 우리는 둘 다 합니다 |
-| **확인 필요** | Debian, NVD/CVE | 표에 라이선스가 안 적혀 있습니다. NVD는 미국 정부 저작물이라 공개 정보로 보지만, CVE 레코드는 MITRE 표기 의무가 따로 있습니다 |
+| **받습니다** (11/9 확인) | **CVE 프로그램** — 복사·재배포·파생 허용, **MITRE 저작권 표시 조건**. `license` 필드에 담아 NOTICE로 모읍니다 |
+| **확인 필요** | Debian | 표에 라이선스가 안 적혀 있습니다. NVD는 미국 정부 저작물이라 공개 정보로 보지만, CVE 레코드는 MITRE 표기 의무가 따로 있습니다 |
 
 > **Chainguard 한 건이 섞이는 순간 상용화가 막힙니다.** "osv.dev에서 긁어온다"가
 > 안전하다고 생각했던 게 틀렸습니다.

@@ -17,9 +17,9 @@ from __future__ import annotations
 
 import json
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from .models import IssueRecord
+from .models import Affected, IssueRecord, Package
 from .osv import from_osv
 
 API = "https://api.osv.dev/v1/query"
@@ -42,11 +42,15 @@ ALLOWED = {
     "RLSA": "BSD-3-Clause",  # Rocky
 }
 
+# CVE는 11/9에 확인했습니다. 복사·재배포·파생이 허용되고, 조건은
+# **MITRE 저작권 표시와 라이선스를 같이 둘 것**입니다. CC-BY와 사실상 같은 조건이라
+# `license` 필드에 담아 NOTICE로 모읍니다.
+ALLOWED["CVE"] = "CVE Terms of Use (MITRE 저작권 표시 필요)"
+
 BLOCKED = {
     "CGA": "CC-BY-NC-ND 4.0 — 상용 금지, 파생 금지 (Chainguard/Wolfi)",
     "USN": "CC-BY-SA 4.0 — 파생물까지 같은 라이선스로 묶입니다 (Ubuntu)",
     "ASA": "CC-BY-SA 4.0 — 같은 이유 (Alpine)",
-    "CVE": "라이선스 미확인 — D3에서 정합니다 (CVE 프로그램)",
     "DSA": "라이선스 미확인 (Debian)",
     "DLA": "라이선스 미확인 (Debian)",
 }
@@ -96,7 +100,25 @@ def fetch(ecosystem: str, package: str, timeout: int = 60) -> list[dict]:
         return json.loads(r.read()).get("vulns", [])
 
 
-def ingest(ecosystem: str, package: str) -> tuple[list[IssueRecord], list[Skipped]]:
+def rename(record: IssueRecord, to: str) -> IssueRecord:
+    """구성 요소 이름을 팩이 쓰는 이름으로 바꿉니다.
+
+    osv.dev는 `Kernel`, 우리 `components.yaml`은 `kernel`입니다. 이름이 다르면
+    수집한 버전이 있는데도 "수집되지 않았습니다"가 나옵니다. 어느 이름을 쓸지는
+    **팩이 정합니다** — 엔진은 모릅니다.
+    """
+    return replace(
+        record,
+        affected=[
+            replace(a, package=Package(name=to, ecosystem=a.package.ecosystem))
+            for a in record.affected
+        ],
+    )
+
+
+def ingest(
+    ecosystem: str, package: str, component: str | None = None
+) -> tuple[list[IssueRecord], list[Skipped]]:
     """받아서 거르고 초안으로 돌려줍니다. (받은 것, 안 받은 것)"""
     taken: list[IssueRecord] = []
     skipped: list[Skipped] = []
@@ -112,6 +134,8 @@ def ingest(ecosystem: str, package: str) -> tuple[list[IssueRecord], list[Skippe
         if (unusable := usable(record)) is not None:
             skipped.append(Skipped(osv_id, unusable))
             continue
-        taken.append(record)
+        # 출처와 조건을 레코드에 박아둡니다. 나중에 NOTICE를 만들 수 있어야 합니다.
+        record = replace(record, source="osv.dev", license=licence)
+        taken.append(rename(record, component) if component else record)
 
     return taken, skipped

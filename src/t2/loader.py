@@ -75,6 +75,8 @@ def load_record(path: Path) -> IssueRecord:
         decided_by=_axes(raw.get("decided_by")),
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),
+        source=raw.get("source"),
+        license=raw.get("license"),
         withdrawn=raw.get("withdrawn"),
         affected=[_affected(a) for a in raw.get("affected", [])],
         signatures=[Signature(**s) for s in raw.get("signatures", [])],

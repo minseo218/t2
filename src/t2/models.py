@@ -169,6 +169,14 @@ class IssueRecord:
     decided_by: tuple[Axis, ...] = DEFAULT_AXES
     aliases: list[str] = field(default_factory=list)  # CVE-2024-1234, GHSA-...
     modified: str | None = None  # OSV의 modified. 팩 갱신과 철회를 다루려면 필요합니다
+    source: str | None = None
+    """어디서 받았나. 손으로 쓴 레코드는 비어 있습니다."""
+    license: str | None = None
+    """받아온 레코드가 달고 온 조건. 대부분 출처를 밝히라는 것입니다.
+
+    **통째로 받은 것에만 붙습니다.** 읽고 사실만 뽑아 쓴 레코드에는 안 붙습니다 —
+    사실에는 저작권이 없습니다(docs/sources.md).
+    """
     withdrawn: str | None = None  # 철회된 레코드. 지우지 않습니다 — 과거 판정을 설명해야 합니다
     affected: list[Affected] = field(default_factory=list)
     signatures: list[Signature] = field(default_factory=list)

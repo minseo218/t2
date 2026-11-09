@@ -18,13 +18,19 @@ from t2.models import Affected, IssueRecord, Package, Status
         ("RUSTSEC-2021-0001", True),  # CC0
         ("CGA-xxxx-yyyy-zzzz", False),  # Chainguard — 상용 금지, 파생 금지
         ("USN-1234-1", False),  # Ubuntu — ShareAlike
-        ("CVE-2024-1086", False),  # 라이선스 미확인 (D3)
+        ("CVE-2024-1086", True),  # 11/9 확인 — 출처 표기 조건으로 허용
         ("WHATEVER-1", False),  # 모르는 접두어는 거부가 기본
     ],
 )
 def test_license_allowlist(osv_id: str, allowed: bool) -> None:
     licence, why = license_of(osv_id)
     assert (licence is not None) is allowed, why
+
+
+def test_borrowed_records_carry_their_condition() -> None:
+    """받아온 레코드는 조건을 달고 옵니다. 나중에 NOTICE를 만들 수 있어야 합니다."""
+    licence, _ = license_of("CVE-2024-1086")
+    assert licence and "MITRE" in licence
 
 
 def test_refusal_always_says_why() -> None:
@@ -46,3 +52,16 @@ def test_commit_hash_ranges_are_not_usable() -> None:
 
 def test_empty_range_is_not_usable() -> None:
     assert usable(IssueRecord(id="X", title="빈 것", status=Status.DRAFT)) is not None
+
+
+def test_component_name_is_renamed_to_the_packs_name() -> None:
+    """osv는 `Kernel`, 우리 팩은 `kernel`입니다. 이름이 다르면 수집해놓고도 못 씁니다."""
+    from t2.ingest import rename
+
+    record = IssueRecord(
+        id="CVE-0000-0000",
+        title="커널",
+        status=Status.DRAFT,
+        affected=[Affected(package=Package(name="Kernel"), versions="<9")],
+    )
+    assert rename(record, "kernel").affected[0].component == "kernel"

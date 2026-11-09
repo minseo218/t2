@@ -275,7 +275,7 @@ def _draft_yaml(record) -> str:
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
-    taken, skipped = ingest(args.ecosystem, args.package)
+    taken, skipped = ingest(args.ecosystem, args.package, args.as_component)
 
     print(f"osv.dev — {args.ecosystem} / {args.package}")
     print(f"받은 것 {len(taken)}건, 안 받은 것 {len(skipped)}건")
@@ -335,6 +335,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("ingest", help="osv.dev에서 레코드 초안을 받아옵니다")
     p.add_argument("--ecosystem", required=True, help="OSV 생태계 이름 (Go, PyPI, Linux ...)")
     p.add_argument("--package", required=True, help="패키지 이름")
+    p.add_argument(
+        "--as",
+        dest="as_component",
+        metavar="이름",
+        help="구성 요소 이름을 팩이 쓰는 이름으로 바꿉니다 (osv의 Kernel → 우리 kernel)",
+    )
     p.add_argument("--out", help="초안을 쓸 디렉터리. 없으면 요약만 봅니다")
     p.set_defaults(func=cmd_ingest)
 
