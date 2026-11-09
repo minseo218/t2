@@ -19,8 +19,15 @@ import json
 import urllib.request
 from dataclasses import dataclass, replace
 
+from pathlib import Path
+
+import yaml
+
 from .models import Affected, IssueRecord, Package
 from .osv import from_osv
+from .xid import fetch as fetch_xid
+from .xid import PAGE as PAGE_XID
+from .xid import to_records as xid_records
 
 API = "https://api.osv.dev/v1/query"
 
@@ -137,5 +144,33 @@ def ingest(
         # 출처와 조건을 레코드에 박아둡니다. 나중에 NOTICE를 만들 수 있어야 합니다.
         record = replace(record, source="osv.dev", license=licence)
         taken.append(rename(record, component) if component else record)
+
+    return taken, skipped
+
+
+def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
+    """팩이 `sources.yaml`에 적어둔 소스를 전부 돕니다.
+
+    **어디서 받을지는 팩이 정합니다.** 수입기는 어댑터를 고를 뿐 분야를 모릅니다.
+    팩마다 소스가 다릅니다 — GPU는 NVIDIA Xid 표, 쿠버네티스는 osv.dev입니다.
+    """
+    path = pack_dir / "sources.yaml"
+    if not path.is_file():
+        return [], [Skipped(pack_dir.name, "sources.yaml이 없습니다")]
+
+    declared = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("sources", [])
+    taken: list[IssueRecord] = []
+    skipped: list[Skipped] = []
+
+    for source in declared:
+        kind = source.get("type")
+        if kind == "xid_catalog":
+            taken += xid_records(fetch_xid(source.get("url")), source.get("page", PAGE_XID))
+        elif kind == "osv":
+            got, miss = ingest(source["ecosystem"], source["package"], source.get("as"))
+            taken += got
+            skipped += miss
+        else:
+            skipped.append(Skipped(str(kind), "아직 어댑터가 없습니다"))
 
     return taken, skipped

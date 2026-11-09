@@ -54,15 +54,18 @@ t2 scan --env ... --state .t2/last.json         # 매일: 달라진 것만
       증상이 나면 이 레코드입니다 — dmesg: Xid (PCI:<PCI_ADDR>): 48
 ```
 
-레코드를 손으로만 쓰지 않습니다. osv.dev에서 받아옵니다.
+레코드를 손으로만 쓰지 않습니다. **팩이 자기 소스를 선언하고** 수입기가 그걸 돕니다.
 
 ```bash
-t2 ingest --ecosystem Go --package k8s.io/kubernetes
+t2 ingest --pack packs/nvidia-gpu --out drafts/
 ```
 
 ```
-받은 것 87건, 안 받은 것 0건
+packs/nvidia-gpu — 팩이 선언한 소스에서 받았습니다
+받은 것 109건, 안 받은 것 1건
 ```
+
+GPU는 NVIDIA Xid 카탈로그, 쿠버네티스는 osv.dev입니다. **어디서 받을지는 팩이 정합니다.**
 
 **아무 소스나 받지 않습니다.** 라이선스가 맞는 것만 받고, 안 받은 건 이유를 보여줍니다
 ([데이터 소스](docs/sources.md)).

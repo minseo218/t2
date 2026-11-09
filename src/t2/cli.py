@@ -8,7 +8,7 @@ from pathlib import Path
 
 from . import __version__
 from .judge import judge
-from .loader import load_environment, load_packs
+from .loader import load_environment, load_pack, load_packs
 from .models import (
     Applies,
     Axis,
@@ -19,7 +19,7 @@ from .models import (
     Status,
     Verdict,
 )
-from .ingest import ingest
+from .ingest import from_pack, ingest
 from .scan import diff, scan, snapshot, upgrade_options
 
 _LABEL = {
@@ -256,28 +256,57 @@ def _draft_yaml(record) -> str:
     """사람이 검토할 수 있게 팩 형식으로 적습니다. 가져온 건 전부 draft입니다."""
     import yaml
 
-    body = {
+    body: dict = {
         "id": record.id,
         "title": record.title,
         "status": "draft",
         "decided_by": [a.value for a in record.decided_by],
-        "aliases": record.aliases,
-        "affected": [
+    }
+    for key, value in (
+        ("aliases", record.aliases),
+        ("modified", record.modified),
+        ("source", record.source),
+        ("license", record.license),
+    ):
+        if value:
+            body[key] = value
+    if record.affected:
+        body["affected"] = [
             {"component": a.component, "versions": a.versions, "scheme": a.scheme}
             for a in record.affected
-        ],
-        "references": [r.url for r in record.references],
-    }
-    if record.modified:
-        body["modified"] = record.modified
-    head = "# osv.dev에서 받은 초안입니다. 사람이 보고 verified로 올립니다.\n"
-    return head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False)
+        ]
+    for key, sigs in (
+        ("signatures", record.signatures),
+        ("all", record.all_of),
+        ("none", record.none_of),
+    ):
+        if sigs:
+            body[key] = [
+                {"source": x.source, "pattern": x.pattern, **({"times": x.times} if x.times > 1 else {})}
+                for x in sigs
+            ]
+    if record.metrics:
+        body["metrics"] = [{"name": m.name, "condition": m.condition} for m in record.metrics]
+    for key, value in (("details", record.details), ("workaround", record.workaround)):
+        if value:
+            body[key] = value
+    if record.references:
+        body["references"] = [r.url for r in record.references]
+
+    where = record.source or "자동 수집"
+    head = f"# {where}에서 받은 초안입니다. 사람이 보고 verified로 올립니다.\n"
+    return head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=100)
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
-    taken, skipped = ingest(args.ecosystem, args.package, args.as_component)
-
-    print(f"osv.dev — {args.ecosystem} / {args.package}")
+    if args.pack:
+        taken, skipped = from_pack(Path(args.pack))
+        print(f"{args.pack} — 팩이 선언한 소스에서 받았습니다")
+    else:
+        if not (args.ecosystem and args.package):
+            raise SystemExit("--pack 이나 --ecosystem/--package 중 하나는 있어야 합니다")
+        taken, skipped = ingest(args.ecosystem, args.package, args.as_component)
+        print(f"osv.dev — {args.ecosystem} / {args.package}")
     print(f"받은 것 {len(taken)}건, 안 받은 것 {len(skipped)}건")
 
     if skipped:
@@ -301,6 +330,22 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     for r in taken:
         (out / f"{r.id}.yaml").write_text(_draft_yaml(r), encoding="utf-8")
     print(f"\n{out}/ 에 초안 {len(taken)}건을 썼습니다. 검토 후 팩으로 옮기세요.")
+
+    if args.pack:
+        # 손으로 쓴 레코드와 겹치면 검토하는 사람이 알아야 합니다. 둘 다 팩에 들어가면
+        # 같은 장애에 두 건이 뜹니다. 대개 손으로 쓴 쪽이 더 자세합니다.
+        have, _, _ = load_pack(Path(args.pack))
+        mine = {sig.pattern: r.id for r in have for sig in r.every_signature}
+        clashes = [
+            f"{r.id} ↔ {mine[sig.pattern]}  ({sig.pattern})"
+            for r in taken
+            for sig in r.every_signature
+            if sig.pattern in mine
+        ]
+        if clashes:
+            print(f"\n이미 팩에 같은 시그니처가 있습니다 {len(clashes)}건 — 둘 중 하나만 두세요")
+            for line in clashes:
+                print(f"  {line}")
     return 0
 
 
@@ -333,8 +378,9 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_scan)
 
     p = sub.add_parser("ingest", help="osv.dev에서 레코드 초안을 받아옵니다")
-    p.add_argument("--ecosystem", required=True, help="OSV 생태계 이름 (Go, PyPI, Linux ...)")
-    p.add_argument("--package", required=True, help="패키지 이름")
+    p.add_argument("--pack", help="팩 디렉터리. sources.yaml에 적힌 소스를 전부 돕니다")
+    p.add_argument("--ecosystem", help="OSV 생태계 이름 (Go, PyPI, Linux ...)")
+    p.add_argument("--package", help="패키지 이름")
     p.add_argument(
         "--as",
         dest="as_component",

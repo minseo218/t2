@@ -1,0 +1,18 @@
+id: LNX-0013
+title: "하드웨어 오류가 보고됐습니다 (MCE)"
+status: draft
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "mce: [Hardware Error]"
+
+details: |
+  CPU가 하드웨어 오류를 보고했습니다. 메모리, CPU, 캐시, PCIe 어디든 될 수 있습니다.
+  정정된 것과 치명적인 것이 같은 접두어로 찍혀서 내용을 봐야 구분됩니다.
+
+workaround: |
+  mcelog 나 rasdaemon 기록으로 어느 뱅크인지 봅니다. 반복되면 해당 부품 교체입니다.
+
+references:
+  - https://docs.kernel.org/arch/x86/x86_64/machinecheck.html

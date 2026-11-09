@@ -1,0 +1,20 @@
+id: LNX-0010
+title: "메모리 정정 오류가 반복됩니다 (EDAC)"
+status: draft
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "CE memory read error"
+    times: 10           # 정정된 오류는 가끔 납니다. 몰려서 나와야 의미가 있습니다.
+
+details: |
+  ECC가 잡아서 정정한 오류입니다. 한두 번은 정상 범위지만 **같은 DIMM에서 몰려
+  나오면** 그 모듈이 나빠지는 중입니다. 정정 불가로 넘어가기 전에 바꿉니다.
+
+workaround: |
+  edac-util -v 로 어느 DIMM인지 확인하고 교체를 잡습니다. 슬롯을 바꿔 꽂아 따라가면
+  모듈, 안 따라가면 메인보드 쪽입니다.
+
+references:
+  - https://docs.kernel.org/driver-api/edac.html

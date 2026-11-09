@@ -1,0 +1,23 @@
+id: GPU-0012
+title: "Xid 13 — 그래픽 엔진 예외 (앱이 잘못된 커널을 올림)"
+status: draft
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Xid (PCI:<PCI_ADDR>): 13"
+
+none:
+  - source: dmesg
+    pattern: "Xid (PCI:<PCI_ADDR>): 79"
+
+details: |
+  GPU에 올린 커널이 잘못된 명령이나 주소를 썼습니다. **대부분 애플리케이션 쪽**입니다.
+  같은 작업에서만 재현되면 그 코드와 CUDA 버전을 봅니다.
+
+workaround: |
+  Xid 줄의 pid로 프로세스를 찾습니다. 특정 작업에서만 나면 그 작업의 CUDA/드라이버
+  조합을 봅니다. 무작위로 여러 작업에서 나면 하드웨어 쪽을 의심합니다.
+
+references:
+  - https://docs.nvidia.com/deploy/xid-errors/

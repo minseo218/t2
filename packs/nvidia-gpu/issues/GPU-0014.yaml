@@ -1,0 +1,21 @@
+id: GPU-0014
+title: "드라이버 모듈이 안 올라갑니다 (서명 문제)"
+status: draft
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "nvidia: module verification failed"
+  - source: dmesg
+    pattern: "NVRM: The NVIDIA probe routine was not called"
+
+details: |
+  Secure Boot가 켜진 장비에서 서명되지 않은 모듈은 로드되지 않습니다. 커널을 올린 뒤
+  DKMS가 다시 서명하지 않으면 **재부팅 후에 갑자기** GPU가 전부 사라집니다.
+
+workaround: |
+  mokutil --sb-state 로 Secure Boot 상태를 보고, MOK 키로 모듈을 다시 서명하거나
+  배포판이 서명한 드라이버 패키지를 씁니다.
+
+references:
+  - https://docs.nvidia.com/datacenter/tesla/tesla-installation-notes/
