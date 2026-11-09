@@ -70,6 +70,15 @@ GPU는 NVIDIA Xid 카탈로그, 쿠버네티스는 osv.dev입니다. **어디서
 **아무 소스나 받지 않습니다.** 라이선스가 맞는 것만 받고, 안 받은 건 이유를 보여줍니다
 ([데이터 소스](docs/sources.md)).
 
+레코드가 **원본과 맞는지** 대조합니다. 통과한 것만 올라갑니다.
+
+```bash
+t2 verify --packs packs                      # 겹침·출처 검사 (CI가 돌립니다)
+t2 verify --packs packs --online --promote   # 원본 대조 후 통과분만 verified로
+```
+
+**양보다 정확도입니다.** 대조가 안 되면 레코드를 늘리지 않습니다.
+
 ## 구조
 
 ```

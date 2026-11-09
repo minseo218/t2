@@ -1,6 +1,6 @@
 id: LNX-0007
 title: "네트워크 링크가 끊겼습니다"
-status: draft
+status: verified
 severity: high
 decided_by: [signature]
 
@@ -17,4 +17,4 @@ workaround: |
   먼저 바꿔보고, 스위치 쪽 포트 카운터를 같이 봅니다.
 
 references:
-  - https://docs.kernel.org/networking/index.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/intel/e1000e/netdev.c

@@ -1,7 +1,7 @@
 # 파일시스템이 스스로 내려간 것. 밑에 디스크가 있습니다.
 id: LNX-0003
 title: "XFS 파일시스템이 셧다운됐습니다"
-status: draft
+status: verified
 severity: critical
 decided_by: [signature]
 
@@ -9,7 +9,7 @@ signatures:
   - source: dmesg
     pattern: "XFS (<DEVICE>): Filesystem has been shut down"
   - source: dmesg
-    pattern: "XFS (<DEVICE>): Log I/O Error Detected"
+    pattern: "XFS (<DEVICE>): log I/O error"
 
 details: |
   XFS가 메타데이터 I/O 오류를 만나 추가 손상을 막으려고 파일시스템을 내렸습니다.
@@ -20,4 +20,4 @@ workaround: |
   장치 상태(SMART, 멀티패스)를 확인합니다. 살아 있는 상태로 repair하면 안 됩니다.
 
 references:
-  - https://docs.kernel.org/filesystems/xfs/index.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/fs/xfs/xfs_log.c

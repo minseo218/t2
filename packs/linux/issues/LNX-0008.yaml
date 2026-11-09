@@ -1,6 +1,6 @@
 id: LNX-0008
 title: "SYN 백로그가 넘쳤습니다"
-status: draft
+status: verified
 severity: medium
 decided_by: [signature]
 
@@ -17,4 +17,4 @@ workaround: |
   값이 실제 한계입니다. 그 전에 왜 accept가 밀리는지를 봅니다.
 
 references:
-  - https://docs.kernel.org/networking/ip-sysctl.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/ipv4/tcp_input.c

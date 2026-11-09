@@ -36,6 +36,29 @@ def probe_of(sig: Signature) -> str:
     return max(re.split(r"<[A-Z_]+>", sig.pattern), key=len).strip()
 
 
+def confirmed_by(probe: str, body: str) -> str | None:
+    """원본에 있다고 볼 수 있나. 있으면 **어느 조각으로 확인됐는지** 돌려줍니다.
+
+    글자 그대로 있기를 바랄 수 없습니다. 소스는 형식 문자열로 찍기 때문입니다.
+
+        커널 소스:  pr_err("%s: Killed process %d (%s) total-vm:%lukB", ...)
+        실제 출력:  Out of memory: Killed process 1234 (python3) total-vm:...
+
+    우리 시그니처 `Out of memory: Killed process`는 **인자와 형식 문자열에 걸쳐 있어서**
+    어디에도 통째로 없습니다. 그래서 **가장 긴 연속 조각**으로 봅니다. 어느 조각으로
+    확인됐는지 같이 내보내므로, 증거가 약하면 사람이 바로 압니다.
+    """
+    if probe in body:
+        return probe
+    words = probe.split()
+    for size in range(len(words) - 1, 1, -1):
+        for start in range(len(words) - size + 1):
+            fragment = " ".join(words[start : start + size])
+            if len(fragment) >= MIN_PROBE and fragment in body:
+                return fragment
+    return None
+
+
 def overlapping(records: list[IssueRecord]) -> list[Problem]:
     """한 시그니처가 다른 시그니처의 **앞부분과 같으면** 오탐이 납니다.
 
@@ -106,7 +129,7 @@ def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
                 bodies.append(body)
 
         for probe in probes:
-            if not any(probe in body for body in bodies):
+            if not any(confirmed_by(probe, body) for body in bodies):
                 out.append(Problem(record.id, "원본에 없음", f"{probe!r} 를 출처에서 못 찾았습니다"))
     return out
 
@@ -150,3 +173,49 @@ def drifted(
                     Problem(record.id, "표에서 사라짐", f"{sig.pattern!r} 가 지금 표에 없습니다")
                 )
     return out
+
+
+def confirmed(records: list[IssueRecord], get=_get) -> dict[str, list[str]]:
+    """출처에서 **모든 시그니처가 확인된** 레코드. {id: 확인된 조각들}
+
+    11/3에 정한 교차검증 자동 승격이 이겁니다 — 원문에 실제로 있으면 사람 손 없이
+    올라갑니다. 다른 점은 "원문"이 이제 **소스 파일**이라는 것뿐입니다.
+    """
+    out: dict[str, list[str]] = {}
+    pages: dict[str, str | None] = {}
+
+    for record in records:
+        if record.source or not record.references:
+            continue
+        probes = [p for p in (probe_of(s) for s in record.signatures) if len(p) >= MIN_PROBE]
+        if not probes:
+            continue
+
+        bodies = []
+        for ref in record.references:
+            if ref.url not in pages:
+                pages[ref.url] = get(ref.url)
+            if pages[ref.url] is not None:
+                bodies.append(pages[ref.url])
+
+        proof = []
+        for probe in probes:
+            hit = next((confirmed_by(probe, b) for b in bodies if confirmed_by(probe, b)), None)
+            if hit is None:
+                break
+            proof.append(hit)
+        else:
+            out[record.id] = proof
+    return out
+
+
+def promote(pack_dir, ids: set[str]) -> list[str]:
+    """대조를 통과한 레코드를 `verified`로 올립니다. 파일의 status 한 줄만 바꿉니다."""
+    moved = []
+    for path in sorted((pack_dir / "issues").glob("*.yaml")):
+        text = path.read_text(encoding="utf-8")
+        if path.stem not in ids or "\nstatus: draft" not in text:
+            continue
+        path.write_text(text.replace("\nstatus: draft", "\nstatus: verified", 1), encoding="utf-8")
+        moved.append(path.stem)
+    return moved

@@ -74,3 +74,89 @@ def test_probe_takes_the_longest_literal_run() -> None:
     assert probe_of(Signature(source="dmesg", pattern="XFS (<DEVICE>): Log I/O Error Detected")) == (
         "): Log I/O Error Detected"
     )
+
+
+# ---- 형식 문자열 ----
+#
+# 소스는 `pr_err("%s: Killed process %d ...")` 로 찍습니다. 우리 시그니처
+# `Out of memory: Killed process` 는 인자와 형식 문자열에 걸쳐 있어 어디에도
+# 통째로 없습니다. 그래서 가장 긴 연속 조각으로 봅니다.
+
+KERNEL = 'pr_err("%s: Killed process %d (%s) total-vm:%lukB, anon-rss:%lukB", message, pid);'
+
+
+def test_a_fragment_confirms_when_the_whole_string_cannot() -> None:
+    from t2.verify import confirmed_by
+
+    assert confirmed_by("Out of memory: Killed process", KERNEL) == "Killed process"
+
+
+def test_the_whole_string_is_preferred() -> None:
+    from t2.verify import confirmed_by
+
+    body = "... Out of memory: Killed process ..."
+    assert confirmed_by("Out of memory: Killed process", body) == "Out of memory: Killed process"
+
+
+def test_an_unrelated_body_confirms_nothing() -> None:
+    from t2.verify import confirmed_by
+
+    assert confirmed_by("nf_conntrack: table full", "여기엔 전혀 다른 말만 있습니다") is None
+
+
+def test_a_too_short_fragment_does_not_count() -> None:
+    """짧은 조각은 아무 데나 걸립니다. 증거로 안 칩니다."""
+    from t2.verify import confirmed_by
+
+    assert confirmed_by("Log I/O Error Detected", "the Log I/O subsystem") is None
+
+
+# ---- 대조 통과분 자동 승격 ----
+#
+# 11/3에 정한 교차검증 자동 승격이 이겁니다. 다른 점은 "원문"이 이제 **소스 파일**이라는 것뿐.
+
+
+def test_only_fully_confirmed_records_are_promoted() -> None:
+    """시그니처 하나라도 확인이 안 되면 올리지 않습니다. 정확도가 먼저입니다."""
+    from t2.verify import confirmed
+
+    both = IssueRecord(
+        id="A", title="A", status=Status.DRAFT,
+        signatures=[
+            Signature(source="dmesg", pattern="nf_conntrack: table full"),
+            Signature(source="dmesg", pattern="전혀 다른 긴 문구입니다"),
+        ],
+        references=[Reference(url="https://x.test/")],
+    )
+    body = "... nf_conntrack: table full, dropping packet ..."
+
+    assert confirmed([both], lambda _: body) == {}
+
+
+def test_a_confirmed_record_is_promoted_with_its_proof() -> None:
+    from t2.verify import confirmed
+
+    one = rec("B", "nf_conntrack: table full", refs=["https://x.test/"])
+    got = confirmed([one], lambda _: "... nf_conntrack: table full, dropping packet ...")
+
+    assert got == {"B": ["nf_conntrack: table full"]}
+
+
+def test_table_records_are_left_alone() -> None:
+    """표에서 온 것은 drifted()가 봅니다. 여기서 또 올리지 않습니다."""
+    from t2.verify import confirmed
+
+    made = rec("C", "Xid (<PCI_ADDR>): 79,", refs=["https://x.test/"], source="NVIDIA Xid Catalog")
+    assert confirmed([made], lambda _: "아무 본문") == {}
+
+
+def test_promote_only_touches_drafts(tmp_path) -> None:
+    from t2.verify import promote
+
+    issues = tmp_path / "issues"
+    issues.mkdir()
+    (issues / "A.yaml").write_text("id: A\nstatus: draft\n", encoding="utf-8")
+    (issues / "B.yaml").write_text("id: B\nstatus: verified\n", encoding="utf-8")
+
+    assert promote(tmp_path, {"A", "B"}) == ["A"]
+    assert "status: verified" in (issues / "A.yaml").read_text(encoding="utf-8")

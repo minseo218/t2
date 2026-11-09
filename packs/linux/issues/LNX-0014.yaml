@@ -1,6 +1,6 @@
 id: LNX-0014
 title: "NFS 서버가 응답하지 않습니다"
-status: draft
+status: verified
 severity: high
 decided_by: [signature]
 
@@ -17,4 +17,4 @@ workaround: |
   마운트 옵션도 같이 검토합니다.
 
 references:
-  - https://docs.kernel.org/filesystems/nfs/index.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/sunrpc/clnt.c

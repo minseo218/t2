@@ -1,12 +1,12 @@
 id: LNX-0012
 title: "커널 oops — NULL 포인터 참조"
-status: draft
+status: verified
 severity: high
 decided_by: [signature]
 
 signatures:
   - source: dmesg
-    pattern: "BUG: unable to handle kernel NULL pointer dereference"
+    pattern: "BUG: unable to handle page fault for address"
   - source: dmesg
     pattern: "Kernel panic - not syncing"
 
@@ -19,4 +19,5 @@ workaround: |
   순정 커널 모듈이면 커널 버전과 함께 기록해 둡니다.
 
 references:
-  - https://www.kernel.org/doc/html/latest/admin-guide/bug-hunting.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/panic.c
+  - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/mm/fault.c

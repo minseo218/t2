@@ -1,7 +1,7 @@
 # 메모리가 모자라 커널이 프로세스를 죽인 것. 버전과 무관한 사건이라 시그니처만 봅니다.
 id: LNX-0001
 title: "OOM Killer가 프로세스를 종료했습니다"
-status: draft
+status: verified
 severity: high
 decided_by: [signature]
 
@@ -21,4 +21,4 @@ workaround: |
   반복되면 vm.overcommit_memory 설정을 같이 봅니다.
 
 references:
-  - https://www.kernel.org/doc/html/latest/admin-guide/mm/concepts.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/mm/oom_kill.c

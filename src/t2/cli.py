@@ -385,6 +385,10 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
     where = "원본 대조까지" if args.online else "오프라인 검사만 (--online으로 원본까지)"
     print(f"검증 — 레코드 {len(records)}건, {where}")
+    if args.promote:
+        if not args.online:
+            raise SystemExit("--promote 는 --online 과 같이 씁니다. 대조 없이 올리지 않습니다")
+        _promote(args, records)
     if not problems:
         print("문제 없습니다.")
         return 0
@@ -399,6 +403,23 @@ def cmd_verify(args: argparse.Namespace) -> int:
         if len(found) > 20:
             print(f"  … {len(found) - 20}건 더")
     return EXIT_FINDING
+
+
+def _promote(args: argparse.Namespace, records) -> None:
+    """대조를 통과한 레코드를 verified로. 통과 못 한 것은 그대로 draft입니다."""
+    from .verify import _get, confirmed, promote
+
+    proven = confirmed(records, _get)
+    if not proven:
+        print("\n올릴 것이 없습니다.")
+        return
+    moved = []
+    for pack in sorted(Path(args.packs).iterdir()):
+        if (pack / "issues").is_dir():
+            moved += promote(pack, set(proven))
+    print(f"\n원본에서 확인돼 verified로 올립니다 — {len(moved)}건")
+    for rid in moved:
+        print(f"  {rid}  (확인된 조각: {', '.join(repr(x) for x in proven[rid])})")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -445,6 +466,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("verify", help="레코드가 원본과 맞는지 대조합니다")
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
     p.add_argument("--online", action="store_true", help="출처 URL을 열어 글자까지 대조합니다")
+    p.add_argument(
+        "--promote",
+        action="store_true",
+        help="대조를 통과한 레코드를 verified로 올립니다 (--online 필요)",
+    )
     p.set_defaults(func=cmd_verify)
 
     args = parser.parse_args(argv)

@@ -7,6 +7,57 @@
 
 ## 2026-11-10
 
+### 출처 찾기 — 기억으로 쓴 문구가 또 둘 틀렸습니다
+
+손으로 쓴 레코드 23건의 시그니처를 **upstream 소스에서 직접 grep**했습니다.
+GitHub 코드 검색은 못 씁니다 — 커널 저장소에서 아는 문자열도 0건으로 나옵니다.
+**파일을 받아서 grep하는 게 유일하게 믿을 만합니다.**
+
+**틀린 문구 둘:**
+
+| 레코드 | 우리가 쓴 것 | 실제 소스 |
+|---|---|---|
+| LNX-0012 | `BUG: unable to handle kernel NULL pointer dereference` | **`BUG: unable to handle page fault for address`** |
+| LNX-0003 | `Log I/O Error Detected` | **`log I/O error`** (소문자) |
+
+LNX-0012는 **옛날 커널 문구**였습니다. 요즘 커널에서는 영영 안 걸립니다.
+
+### 형식 문자열 때문에 글자 그대로는 없습니다
+
+```c
+mm/oom_kill.c:  pr_err("%s: Killed process %d (%s) total-vm:%lukB", message, ...)
+실제 출력:      Out of memory: Killed process 1234 (python3) total-vm:...
+```
+
+우리 시그니처 `Out of memory: Killed process`는 **인자와 형식 문자열에 걸쳐 있어서**
+어디에도 통째로 없습니다. DCGM의 `%u`와 같은 문제입니다.
+
+→ 검사가 **가장 긴 연속 조각**으로 확인하고, **어느 조각으로 확인됐는지 같이 보여줍니다.**
+증거가 약하면 사람이 바로 압니다.
+
+### 고리를 닫았습니다 — `--promote`
+
+```bash
+t2 ingest --pack packs/nvidia-gpu --out drafts/   # 원본에서 생성
+t2 verify --packs packs --online                  # 원본 대조
+t2 verify --packs packs --online --promote        # 통과분만 verified로
+```
+
+11/3에 정한 **교차검증 자동 승격**이 이겁니다. 다른 점은 "원문"이 이제
+**소스 파일**이라는 것뿐입니다. `--promote`는 `--online` 없이는 거부합니다 —
+대조 없이 올리지 않습니다.
+
+### 지금 상태
+
+| | |
+|---|---|
+| 수입분 159건 | 표와 일치 ✅ |
+| 손으로 쓴 것 중 **7건** | **소스에서 확인돼 자동 승격** ✅ |
+| 나머지 **12건** | 확인 안 됨 — **전부 `draft`라 Known이 안 나옵니다** |
+
+확인 안 된 12건 중 일부는 소스가 공개가 아닙니다(nvidia-smi 출력은 NVML 바이너리).
+그건 영영 대조가 안 되므로 **다른 근거**가 필요합니다 — 문서의 예시 출력 같은 것.
+
 ### 기억으로 쓴 것이 또 틀렸습니다 — Xid 형식
 
 **원칙을 못 박았습니다: 기억으로 쓰지 않습니다. 모든 레코드는 문서 기반이고
