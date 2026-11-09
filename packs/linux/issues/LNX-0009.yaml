@@ -1,7 +1,7 @@
 # 반복 조건을 쓰는 레코드. times로 몇 번 이상인지 적습니다.
 id: LNX-0009
 title: "같은 디스크에서 I/O 오류가 반복됩니다"
-status: draft
+status: verified
 severity: critical
 decided_by: [signature]
 
@@ -18,4 +18,4 @@ workaround: |
   smartctl로 재할당 섹터 수를 봅니다. 늘고 있으면 교체입니다.
 
 references:
-  - https://docs.kernel.org/admin-guide/index.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/block/blk-mq.c

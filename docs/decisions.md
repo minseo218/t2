@@ -7,6 +7,53 @@
 
 ## 2026-11-10
 
+### 남은 5건 — 2건 더 찾고 3건은 못 찾습니다
+
+| 레코드 | 소스 |
+|---|---|
+| LNX-0009 | `block/blk-mq.c:890` |
+| GPU-0011 | **systemd** `src/core/unit.c:6367` |
+
+GPU-0011의 `Failed with result`는 **NVIDIA가 아니라 systemd가 찍는 말**이었습니다.
+서비스가 죽으면 systemd가 내는 메시지라 출처도 systemd입니다. 같은 레코드의
+`nvidia-nvswitch: Fabric manager is not running`은 **어디에서도 못 찾아** 뺐습니다 —
+Fabric Manager 사용자 가이드에도 없습니다.
+
+### 조각이 토막 날 때를 다루게 했습니다
+
+```
+커널:  "%s error, dev %s, sector %llu op 0x%x:(%s) ..."
+출력:  I/O error, dev sda, sector 123456 op 0x0:(READ)
+우리:  I/O error, dev <DEVICE>, sector
+```
+
+`I/O`도 `sda`도 **인자**라서 글자 그대로인 조각이 `error, dev`(10자)와 `, sector`(8자)로
+토막 납니다. 하나씩은 짧아 증거가 안 되는데, **둘 다 그 순서로 있으면** 증거가 됩니다.
+
+→ 조각을 **순서대로** 맞춰보고 **합쳐서 18자 이상**이면 확인으로 칩니다.
+순서가 뒤바뀌면 인정하지 않습니다.
+
+### 끝내 못 찾은 3건
+
+| 레코드 | 왜 |
+|---|---|
+| LNX-0013 `mce: [Hardware Error]` | `HW_ERR` 매크로를 네 군데서 찾았는데 없습니다 |
+| GPU-0005 | NVRM API mismatch — **드라이버의 비공개 부분**입니다 |
+| GPU-0008 | nvidia-smi 출력 — **NVML 바이너리**. 공식 문서에도 없고 포럼 글에만 있습니다 |
+
+**셋 다 `draft`입니다. 판정에 안 씁니다.** 레코드를 지우진 않습니다 — 근거를 찾으면
+그때 올라갑니다. `t2 verify --online`이 매번 다시 봅니다.
+
+### 덤 — SXid 라는 표를 하나 더 찾았습니다
+
+Fabric Manager 사용자 가이드에 **NVSwitch의 SXid** 메시지 형식이 문서화돼 있습니다.
+
+```
+nvidia-nvswitchX: SXid (PCI:<bdf>): <SXid_Value>, <Fatal or Non-Fatal>, <Link No> <설명>
+```
+
+Xid와 같은 모양이라 카탈로그가 있으면 어댑터를 붙일 수 있습니다. 다음 차례입니다.
+
 ### 출처 찾기 2회차 — 기억으로 쓴 문구가 셋째로 틀렸습니다
 
 남은 12건을 소스에서 계속 찾았습니다.

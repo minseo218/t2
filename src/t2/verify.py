@@ -23,6 +23,20 @@ from .models import IssueRecord, Signature
 MIN_PROBE = 12
 """이보다 짧은 조각으로는 원본 대조를 하지 않습니다. 짧으면 아무 데나 걸립니다."""
 
+MIN_FRAGMENT = 6
+MIN_TOTAL = 18
+"""조각을 **여러 개 합쳐서** 확인할 때의 기준.
+
+메시지가 형식 문자열과 인자로 번갈아 짜여 있으면 한 조각이 길게 안 나옵니다.
+
+    커널:  "%s error, dev %s, sector %llu op 0x%x:(%s) ..."
+    출력:  I/O error, dev sda, sector 123456 op 0x0:(READ)
+    우리:  I/O error, dev <DEVICE>, sector
+
+`I/O`도 `sda`도 인자라서, 글자 그대로인 조각이 `error, dev`(10자)와 `, sector`(8자)로
+토막 납니다. 하나씩은 짧지만 **둘 다 그 순서로 있으면** 증거가 됩니다.
+"""
+
 
 @dataclass(frozen=True)
 class Problem:
@@ -36,7 +50,7 @@ def probe_of(sig: Signature) -> str:
     return max(re.split(r"<[A-Z_]+>", sig.pattern), key=len).strip()
 
 
-def confirmed_by(probe: str, body: str) -> str | None:
+def confirmed_by(probe: str, body: str, minimum: int = MIN_PROBE) -> str | None:
     """원본에 있다고 볼 수 있나. 있으면 **어느 조각으로 확인됐는지** 돌려줍니다.
 
     글자 그대로 있기를 바랄 수 없습니다. 소스는 형식 문자열로 찍기 때문입니다.
@@ -54,9 +68,39 @@ def confirmed_by(probe: str, body: str) -> str | None:
     for size in range(len(words) - 1, 1, -1):
         for start in range(len(words) - size + 1):
             fragment = " ".join(words[start : start + size])
-            if len(fragment) >= MIN_PROBE and fragment in body:
+            if len(fragment) >= minimum and fragment in body:
                 return fragment
     return None
+
+
+def confirm(pattern: str, body: str) -> list[str] | None:
+    """시그니처 전체를 **마스크로 나눈 조각들**로 확인합니다. 되면 확인된 조각들.
+
+    조각 하나가 길면 그걸로 끝이고, 토막 나 있으면 **순서대로 다 있는지** 봅니다.
+    합쳐서 충분히 길어야 증거로 칩니다.
+    """
+    runs = [r.strip() for r in re.split(r"<[A-Z_]+>", pattern) if len(r.strip()) >= MIN_FRAGMENT]
+    if not runs:
+        return None
+
+    longest = max(runs, key=len)
+    if len(longest) >= MIN_PROBE and (hit := confirmed_by(longest, body)):
+        return [hit]
+
+    found: list[str] = []
+    at = 0
+    for run in runs:
+        where = body.find(run, at)
+        if where < 0:
+            fragment = confirmed_by(run, body[at:], MIN_FRAGMENT)
+            if fragment is None:
+                return None
+            found.append(fragment)
+            at = body.index(fragment, at) + len(fragment)
+            continue
+        found.append(run)
+        at = where + len(run)
+    return found if sum(len(f) for f in found) >= MIN_TOTAL else None
 
 
 def overlapping(records: list[IssueRecord]) -> list[Problem]:
@@ -128,8 +172,11 @@ def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
             else:
                 bodies.append(body)
 
-        for probe in probes:
-            if not any(confirmed_by(probe, body) for body in bodies):
+        for sig in record.signatures:
+            probe = probe_of(sig)
+            if len(probe) < MIN_FRAGMENT:
+                continue
+            if not any(confirm(sig.pattern, body) for body in bodies):
                 out.append(Problem(record.id, "원본에 없음", f"{probe!r} 를 출처에서 못 찾았습니다"))
     return out
 
@@ -198,12 +245,12 @@ def confirmed(records: list[IssueRecord], get=_get) -> dict[str, list[str]]:
             if pages[ref.url] is not None:
                 bodies.append(pages[ref.url])
 
-        proof = []
-        for probe in probes:
-            hit = next((confirmed_by(probe, b) for b in bodies if confirmed_by(probe, b)), None)
+        proof: list[str] = []
+        for sig in record.signatures:
+            hit = next((confirm(sig.pattern, b) for b in bodies if confirm(sig.pattern, b)), None)
             if hit is None:
                 break
-            proof.append(hit)
+            proof += hit
         else:
             out[record.id] = proof
     return out

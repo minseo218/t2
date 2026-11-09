@@ -160,3 +160,51 @@ def test_promote_only_touches_drafts(tmp_path) -> None:
 
     assert promote(tmp_path, {"A", "B"}) == ["A"]
     assert "status: verified" in (issues / "A.yaml").read_text(encoding="utf-8")
+
+
+# ---- 조각이 토막 날 때 ----
+#
+# 메시지가 형식 문자열과 인자로 번갈아 짜여 있으면 한 조각이 길게 안 나옵니다.
+#
+#   커널:  "%s error, dev %s, sector %llu op 0x%x:(%s) ..."
+#   출력:  I/O error, dev sda, sector 123456 op 0x0:(READ)
+#   우리:  I/O error, dev <DEVICE>, sector
+#
+# `I/O`도 `sda`도 인자라서 글자 그대로인 조각이 토막 납니다.
+
+BLK = 'printk("%s error, dev %s, sector %llu op 0x%x:(%s) flags 0x%x ");'
+
+
+def test_several_short_fragments_in_order_confirm_together() -> None:
+    from t2.verify import confirm
+
+    assert confirm("I/O error, dev <DEVICE>, sector", BLK) == ["error, dev", ", sector"]
+
+
+def test_one_short_fragment_alone_is_not_enough() -> None:
+    """합쳐서 충분히 길어야 증거로 칩니다. 짧은 거 하나로는 안 됩니다."""
+    from t2.verify import confirm
+
+    assert confirm("I/O error, dev <DEVICE>", BLK) is None
+
+
+def test_fragments_must_appear_in_order() -> None:
+    """순서가 뒤바뀌면 같은 메시지라고 볼 수 없습니다."""
+    from t2.verify import confirm
+
+    assert confirm("sector <NUM>, dev <DEVICE> error here", BLK) is None
+
+
+def test_one_long_fragment_still_wins() -> None:
+    from t2.verify import confirm
+
+    body = "xfs_alert: Filesystem has been shut down."
+    assert confirm("XFS (<DEVICE>): Filesystem has been shut down", body) == [
+        "Filesystem has been shut down"
+    ]
+
+
+def test_unrelated_body_confirms_nothing_even_with_fragments() -> None:
+    from t2.verify import confirm
+
+    assert confirm("I/O error, dev <DEVICE>, sector", "완전히 다른 내용입니다") is None
