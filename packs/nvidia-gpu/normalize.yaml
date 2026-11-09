@@ -14,3 +14,9 @@ masks:
     pattern: '\d{4}-\d{2}-\d{2}T[\d:,.]+'
   - name: KTIME
     pattern: '\[\s*\d+\.\d+\]'
+
+  # DCGM 메시지는 "... for GPU %u : %d" 처럼 숫자가 장비마다 박혀 나옵니다.
+  # dmesg에는 걸지 않습니다 — 거기서는 Xid **번호가 의미**라 가리면 안 됩니다.
+  - name: NUM
+    pattern: '\d+'
+    source: dcgm

@@ -138,6 +138,14 @@ class Mask:
 
     name: str  # PCI_ADDR, TIMESTAMP, POD ...
     pattern: str  # 정규식
+    source: str | None = None
+    """어느 소스에만 적용할지. 비우면 전부입니다.
+
+    소스마다 가려야 할 것이 다릅니다. dmesg에서는 Xid **번호가 의미**라 숫자를
+    가리면 안 되는데, DCGM 메시지는 `"replays per minute for GPU %u"` 처럼
+    **숫자가 장비마다 달라서** 가려야 합니다. 팩 전체에 거는 마스크 하나로는
+    둘을 같이 못 다룹니다.
+    """
 
     @property
     def placeholder(self) -> str:

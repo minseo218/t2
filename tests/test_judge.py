@@ -487,3 +487,38 @@ def test_default_is_medium() -> None:
     from t2.models import Severity
 
     assert hardware_record().severity is Severity.MEDIUM
+
+
+# ---- 마스크는 소스별로 걸립니다 ----
+#
+# 소스마다 가려야 할 것이 다릅니다. dmesg에서는 Xid **번호가 의미**라 가리면 안 되고,
+# DCGM 메시지는 "for GPU %u : %d" 처럼 숫자가 장비마다 달라서 가려야 합니다.
+# 팩 전체에 거는 마스크 하나로는 둘을 같이 못 다룹니다.
+
+NUM_FOR_DCGM = [Mask(name="NUM", pattern=r"\d+", source="dcgm")]
+
+
+def test_mask_applies_only_to_its_source() -> None:
+    from t2.normalize import normalize
+
+    dcgm = "Detected more than 8 PCIe replays per minute for GPU 0 : 12"
+    assert "<NUM>" in normalize(dcgm, NUM_FOR_DCGM, "dcgm")
+    assert "8" not in normalize(dcgm, NUM_FOR_DCGM, "dcgm")
+
+    # 같은 마스크를 dmesg에 걸면 Xid 번호가 사라집니다. 그래서 안 겁니다.
+    assert normalize(XID79, NUM_FOR_DCGM, "dmesg") == XID79
+
+
+def test_xid_number_survives_with_a_dcgm_number_mask() -> None:
+    """숫자 마스크를 팩에 넣어도 Xid 레코드는 그대로 걸려야 합니다."""
+    env_with = Environment(observations=[Observation(source="dmesg", text=XID79)])
+    result = judge([hardware_record()], env_with, MASKS + NUM_FOR_DCGM)
+
+    assert result.verdict is Verdict.KNOWN
+
+
+def test_a_maskless_mask_still_applies_everywhere() -> None:
+    """소스를 안 적은 마스크는 지금까지와 같습니다."""
+    from t2.normalize import normalize
+
+    assert "<PCI_ADDR>" in normalize(XID79, MASKS, "아무데나")

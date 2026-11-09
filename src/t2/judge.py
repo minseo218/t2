@@ -69,7 +69,10 @@ def _signature_axis(
     셋을 같이 적으면 전부 만족해야 축이 만족입니다.
     그리고 못 본 것을 안 맞았다고 하지 않습니다. 로그를 안 받았으면 "모름"입니다.
     """
-    cleaned = {obs.source: (normalize(obs.text, masks), obs.at) for obs in env.observations}
+    cleaned = {
+        obs.source: (normalize(obs.text, masks, obs.source), obs.at)
+        for obs in env.observations
+    }
 
     if not (record.signatures or record.all_of):
         # none만 적으면 "무엇이 아닌지"만 말하므로 아무것도 집어내지 못합니다.

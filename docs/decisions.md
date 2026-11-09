@@ -7,6 +7,40 @@
 
 ## 2026-11-09
 
+### 마스크를 소스별로 걸 수 있게 했습니다
+
+"dcgmi, nvidia-smi 쪽 오류도 있지 않냐"는 질문에서 나왔습니다. DCGM에도 Xid와 **같은
+모양의 표**가 있었습니다 — `NVIDIA/DCGM`의 `dcgm_errors.c`/`.h`, **Apache-2.0**이라
+라이선스도 깨끗합니다.
+
+| | |
+|---|---|
+| 표 항목 | **143개** |
+| 조치 분류 | `ISOLATE`(43) `TRIAGE`(43) `MONITOR`(25) `CONFIG`(17) `RESET`(11) |
+| 분야 | HARDWARE_MEMORY(24) SOFTWARE(23) NVLINK(12) PCIE(10) ... |
+
+**그런데 바로 막혔습니다.** 메시지 108개 중 **76개가 `%u`, `%d` 형식**입니다.
+
+```
+"Detected more than %u PCIe replays per minute for GPU %u : %d"
+→ 실제:  "Detected more than 8 PCIe replays per minute for GPU 0 : 12"
+```
+
+숫자를 가려야 대조가 되는데, **마스크가 팩 전체에 걸려서** 숫자 마스크를 넣으면
+dmesg의 **Xid 번호까지 지워집니다**. `Xid (PCI:<PCI_ADDR>): 79` → `: <NUM>`.
+레코드 100건이 한꺼번에 망가집니다.
+
+→ 마스크에 **`source`**를 달았습니다. 안 적으면 전부에 걸려서 기존 팩은 그대로입니다.
+
+```yaml
+  - name: NUM
+    pattern: '\d+'
+    source: dcgm      # dmesg에는 안 겁니다. 거기선 번호가 의미입니다.
+```
+
+소스마다 가려야 할 것이 다르다는 건 원래 그랬는데, 지금까지 **우연히 안 부딪혔을
+뿐**이었습니다. DCGM 어댑터는 이 위에 올립니다.
+
 ### 심각도 — 우리가 정하지 않고 레코드가 선언합니다
 
 여러 건이 한꺼번에 걸릴 때 "교체 대상"과 "클럭이 좀 낮다"가 같은 무게로 나오던 걸

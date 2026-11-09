@@ -27,7 +27,7 @@ def test_signatures_are_stored_normalized(pack: Path) -> None:
         f"{r.id} [{sig.source}] {sig.pattern!r} → {', '.join(names)}로 가려야 합니다"
         for r in records
         for sig in r.every_signature
-        if (names := unnormalized(sig.pattern, masks))
+        if (names := unnormalized(sig.pattern, masks, sig.source))
     ]
     assert not offenders, "가려지지 않은 시그니처가 있습니다:\n  " + "\n  ".join(offenders)
 
