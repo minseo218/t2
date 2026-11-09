@@ -141,6 +141,7 @@ def scan(
                 title=record.title,
                 applies=applies,
                 status=record.status,
+                severity=record.severity,
                 pending=tuple(pending),
                 watch=_watch(record) if Axis.SIGNATURE in pending else [],
                 matched=_matched(record, env),
@@ -151,7 +152,7 @@ def scan(
         )
 
     order = {Applies.YES: 0, Applies.CONDITIONAL: 1, Applies.UNCHECKED: 2}
-    findings.sort(key=lambda f: (order[f.applies], f.record_id))
+    findings.sort(key=lambda f: (order[f.applies], f.severity.rank, f.record_id))
     return ScanResult(findings=findings, checked=checked, problems=problems)
 
 

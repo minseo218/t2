@@ -1,6 +1,7 @@
 id: LNX-0012
 title: "커널 oops — NULL 포인터 참조"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

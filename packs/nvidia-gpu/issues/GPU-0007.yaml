@@ -2,6 +2,7 @@
 id: GPU-0007
 title: "Xid 94 — ECC 오류를 가둬냈습니다 (contained)"
 status: draft
+severity: medium
 decided_by: [signature]
 
 signatures:

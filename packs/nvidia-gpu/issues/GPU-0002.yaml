@@ -2,6 +2,7 @@
 id: GPU-0002
 title: "ECC 복구 불가 오류가 보고되지 않는 드라이버 결함 (예시)"
 status: draft
+severity: high
 
 affected:
   - component: nvidia-driver

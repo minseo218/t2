@@ -2,6 +2,7 @@
 id: GPU-0008
 title: "nvidia-smi가 GPU 하나를 못 읽습니다"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

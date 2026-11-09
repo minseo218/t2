@@ -2,6 +2,7 @@
 id: GPU-0011
 title: "Fabric Manager가 떠 있지 않습니다 (NVSwitch 장비)"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

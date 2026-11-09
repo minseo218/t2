@@ -62,3 +62,21 @@ def test_source_is_recorded() -> None:
     r = to_records(ROWS)[0]
     assert r.source == "NVIDIA Xid Catalog"
     assert r.license is None
+
+
+def test_severity_comes_from_the_vendor_bucket() -> None:
+    """우리가 판단하지 않습니다. NVIDIA가 정한 조치 분류를 옮길 뿐입니다."""
+    from t2.models import Severity
+
+    by_id = {r.id: r for r in to_records(ROWS)}
+    assert by_id["GPU-XID-079"].severity is Severity.HIGH  # RESTART_BM
+    assert by_id["GPU-XID-013"].severity is Severity.MEDIUM  # RESTART_APP
+    assert by_id["GPU-XID-060"].severity is Severity.INFO  # IGNORE
+
+
+def test_unknown_bucket_falls_back_to_medium() -> None:
+    """모르는 분류를 급하다고 올리지 않습니다."""
+    from t2.models import Severity
+
+    rows = [HEADER, ["XID", "99", "M", "뭔가", "YES", "NO", "NO", "NO", "WORKFLOW_SOMETHING"]]
+    assert to_records(rows)[0].severity is Severity.MEDIUM

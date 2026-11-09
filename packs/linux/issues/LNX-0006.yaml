@@ -1,6 +1,7 @@
 id: LNX-0006
 title: "conntrack 테이블이 꽉 차 패킷을 버리고 있습니다"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

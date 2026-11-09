@@ -10,6 +10,7 @@ from . import __version__
 from .judge import judge
 from .loader import load_environment, load_pack, load_packs
 from .models import (
+    SEVERITY_LABEL,
     Applies,
     Axis,
     Environment,
@@ -52,7 +53,7 @@ def cmd_judge(args: argparse.Namespace) -> int:
 
     for e in result.evidence:
         axes = ", ".join(a.value for a in e.axes)
-        print(f"\n  {e.record_id}   (판정 축: {axes})")
+        print(f"\n  [{SEVERITY_LABEL[e.severity]}] {e.record_id}   (판정 축: {axes})")
         for note in e.notes:
             print(f"    {note}")
 
@@ -122,7 +123,7 @@ def _show_grouped(findings: list[Finding], show_all: bool) -> None:
         print(f"  {action}" + (f"   {len(found)}건" if len(found) > 1 else ""))
         for f in found:
             draft = " [초안]" if f.status is Status.DRAFT else ""
-            print(f"      {f.record_id}{draft}  {f.title}")
+            print(f"      [{SEVERITY_LABEL[f.severity]}] {f.record_id}{draft}  {f.title}")
             if not show_all:
                 continue
             for note in f.notes:

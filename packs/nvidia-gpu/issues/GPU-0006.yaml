@@ -2,6 +2,7 @@
 id: GPU-0006
 title: "Xid 31 — MMU 폴트 (잘못된 메모리 접근)"
 status: draft
+severity: medium
 decided_by: [signature]
 
 signatures:

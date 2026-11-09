@@ -1,6 +1,7 @@
 id: LNX-0015
 title: "열 수 있는 파일 수가 한계에 닿았습니다"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

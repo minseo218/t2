@@ -1,6 +1,7 @@
 id: GPU-0013
 title: "Xid 74 — NVLink 오류 (멀티 GPU 장비)"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

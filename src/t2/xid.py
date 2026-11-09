@@ -19,7 +19,7 @@ import zipfile
 from io import BytesIO
 from urllib.parse import urljoin
 
-from .models import Axis, IssueRecord, Reference, Signature, Status
+from .models import Axis, IssueRecord, Reference, Severity, Signature, Status
 
 PAGE = "https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html"
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -37,6 +37,22 @@ ACTIONS = {
     "CONTACT_SUPPORT": "NVIDIA 지원에 문의합니다.",
     "CHECK_APP/CUDA": "애플리케이션이 잘못된 데이터나 사용법을 쓴 쪽을 먼저 봅니다.",
     "INVESTIGATE_SW": "사용자 또는 NVIDIA 소프트웨어 쪽을 더 봐야 합니다.",
+}
+
+# 심각도는 **NVIDIA가 정한 조치 분류를 그대로 옮긴 것**입니다. 우리가 판단하지 않습니다.
+# 기준은 "얼마나 나쁜가"가 아니라 "무엇을 해야 하는가"입니다(docs/judging.md).
+SEVERITY = {
+    "IGNORE": Severity.INFO,
+    "IGNORE (sympathetic)": Severity.INFO,
+    "RESTART_APP": Severity.MEDIUM,
+    "CHECK_APP/CUDA": Severity.MEDIUM,
+    "RESET_GPU": Severity.HIGH,
+    "RESTART_VM": Severity.HIGH,
+    "RESTART_BM": Severity.HIGH,
+    "CHECK_UVM": Severity.HIGH,
+    "CHECK_MECHANICALS": Severity.HIGH,
+    "UPDATE_SWFW": Severity.HIGH,
+    "CONTACT_SUPPORT": Severity.HIGH,
 }
 
 SKIP = {"", "Unused", "N/A"}
@@ -100,6 +116,7 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
                 id=f"GPU-XID-{int(code):03d}",
                 title=f"Xid {code} ({mnemonic})" if mnemonic else f"Xid {code}",
                 status=Status.DRAFT,
+                severity=SEVERITY.get(bucket, Severity.MEDIUM),
                 decided_by=(Axis.SIGNATURE,),
                 signatures=[Signature(source="dmesg", pattern=f"Xid (PCI:<PCI_ADDR>): {code}")],
                 details=details,

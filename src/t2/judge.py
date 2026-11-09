@@ -305,6 +305,7 @@ def match(
 
     return Evidence(
         record_id=record.id,
+        severity=record.severity,
         axes=record.decided_by,
         states=states,
         signature_hits=hits,
@@ -355,6 +356,9 @@ def judge(
     evidence = [e for e, _ in looked if e is not None]
     by_id = {r.id: r for r in records}
 
+    # 급한 것을 위로. 심각도는 **레코드가 선언**하고 엔진은 순서만 매깁니다.
+    # 판정은 안 바뀝니다 — 걸린 건 다 나오고 순서만 정합니다.
+    evidence.sort(key=lambda e: (e.severity.rank, e.record_id))
     answers = [e for e in evidence if any(a.symptom for a in e.axes)]
     context = [e for e in evidence if not any(a.symptom for a in e.axes)]
     verified = [e for e in answers if by_id[e.record_id].status is Status.VERIFIED]

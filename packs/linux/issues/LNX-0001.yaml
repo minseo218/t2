@@ -2,6 +2,7 @@
 id: LNX-0001
 title: "OOM Killer가 프로세스를 종료했습니다"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

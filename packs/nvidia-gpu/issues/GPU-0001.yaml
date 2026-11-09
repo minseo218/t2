@@ -2,6 +2,7 @@
 id: GPU-0001
 title: "Xid 79 — GPU가 버스에서 떨어짐"
 status: verified
+severity: high
 
 # 이 레코드는 무엇으로 판정하는가.
 # Xid 79는 전원·접촉·과열·하드웨어 고장에서 나는 사건이라 드라이버 버전 범위에

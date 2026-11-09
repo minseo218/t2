@@ -2,6 +2,7 @@
 id: GPU-0009
 title: "온도 때문에 클럭이 내려가 있습니다"
 status: draft
+severity: low
 decided_by: [metric]
 
 metrics:

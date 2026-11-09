@@ -446,3 +446,44 @@ def test_missing_log_is_still_unknown_not_unsatisfied() -> None:
     nothing = Environment(observations=[Observation(source="nvidia-smi", text="조용합니다")])
     assert judge([dying_disk()], nothing, []).verdict is Verdict.UNKNOWN
     assert judge([dying_disk()], nothing, []).evidence == []
+
+
+# ---- 심각도 ----
+#
+# 심각도는 **레코드가 선언**합니다. 엔진은 순서만 매깁니다.
+# 판정을 바꾸지 않는 게 중요합니다 — 걸린 건 다 나오고 순서만 정합니다.
+
+
+def at(sev: str, rid: str) -> IssueRecord:
+    from t2.models import Severity
+
+    return IssueRecord(
+        id=rid,
+        title=rid,
+        status=Status.VERIFIED,
+        severity=Severity(sev),
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 79")],
+    )
+
+
+def test_urgent_comes_first() -> None:
+    records = [at("low", "A"), at("critical", "B"), at("info", "C"), at("high", "D")]
+    result = judge(records, env(), MASKS)
+
+    assert [e.record_id for e in result.evidence] == ["B", "D", "A", "C"]
+
+
+def test_severity_does_not_change_the_verdict() -> None:
+    """참고짜리 하나만 걸려도 Known은 Known입니다. 걸러내지 않습니다."""
+    result = judge([at("info", "C")], env(), MASKS)
+
+    assert result.verdict is Verdict.KNOWN
+    assert len(result.evidence) == 1
+
+
+def test_default_is_medium() -> None:
+    """안 적으면 보통입니다. 급한 것을 위로 올리려면 레코드가 말해야 합니다."""
+    from t2.models import Severity
+
+    assert hardware_record().severity is Severity.MEDIUM

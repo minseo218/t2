@@ -1,6 +1,7 @@
 id: LNX-0008
 title: "SYN 백로그가 넘쳤습니다"
 status: draft
+severity: medium
 decided_by: [signature]
 
 signatures:

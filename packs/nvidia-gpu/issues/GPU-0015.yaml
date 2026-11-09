@@ -2,6 +2,7 @@
 id: GPU-0015
 title: "ECC가 꺼져 있습니다"
 status: draft
+severity: low
 decided_by: [metric]
 
 metrics:

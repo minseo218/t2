@@ -1,6 +1,7 @@
 id: GPU-0012
 title: "Xid 13 — 그래픽 엔진 예외 (앱이 잘못된 커널을 올림)"
 status: draft
+severity: medium
 decided_by: [signature]
 
 signatures:

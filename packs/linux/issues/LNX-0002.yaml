@@ -2,6 +2,7 @@
 id: LNX-0002
 title: "soft lockup — CPU가 멈춰 있었습니다"
 status: draft
+severity: medium
 decided_by: [signature]
 
 signatures:

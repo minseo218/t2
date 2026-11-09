@@ -24,6 +24,7 @@ from .models import (
     Package,
     Reference,
     Signature,
+    Severity,
     Status,
 )
 
@@ -105,6 +106,7 @@ def from_osv(raw: dict[str, Any]) -> IssueRecord:
         id=raw["id"],
         title=raw.get("summary", raw["id"]),
         status=Status(ours.get("status", "draft")),
+        severity=Severity(ours.get("severity", "medium")),
         decided_by=tuple(Axis(a) for a in axes) if axes else (Axis.SIGNATURE, Axis.VERSION),
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),
@@ -152,6 +154,7 @@ def to_osv(record: IssueRecord) -> dict[str, Any]:
                 "source": record.source,
                 "license": record.license,
                 "status": record.status.value,
+                "severity": record.severity.value,
                 "decided_by": [a.value for a in record.decided_by],
                 "signatures": [
                     {"source": s.source, "pattern": s.pattern, "times": s.times}

@@ -1,6 +1,7 @@
 id: GPU-0014
 title: "드라이버 모듈이 안 올라갑니다 (서명 문제)"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

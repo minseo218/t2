@@ -2,6 +2,7 @@
 id: GPU-0003
 title: "ECC 복구 불가 오류(DBE) 누적 — 메모리 소자 열화 (예시)"
 status: verified
+severity: critical
 
 # 드라이버 버전과 무관하고 로그에도 티가 안 납니다. 지표만 봅니다.
 decided_by: [metric]

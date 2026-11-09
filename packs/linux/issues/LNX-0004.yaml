@@ -2,6 +2,7 @@
 id: LNX-0004
 title: "ext4가 오류로 읽기 전용이 됐습니다"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

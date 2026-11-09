@@ -3,6 +3,7 @@
 id: LNX-0005
 title: "특정 커널 범위에서만 나는 결함 (예시)"
 status: draft
+severity: medium
 decided_by: [version]
 
 affected:

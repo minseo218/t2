@@ -1,6 +1,7 @@
 id: LNX-0011
 title: "CPU가 열 때문에 클럭을 낮췄습니다"
 status: draft
+severity: low
 decided_by: [signature]
 
 signatures:

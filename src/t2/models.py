@@ -86,6 +86,41 @@ class VersionMatch(str, Enum):
     UNKNOWN = "unknown"  # 확인하지 못함 (수집 안 됨, 값이나 식을 못 읽음, 모르는 체계)
 
 
+class Severity(str, Enum):
+    """얼마나 급한가. **레코드가 선언합니다** — 엔진은 순서를 매길 뿐입니다.
+
+    판정을 바꾸지 않습니다. 걸린 건 다 보여주고 **순서만** 정합니다.
+    심각도로 걸러내면 "근거를 다 보여준다"와 충돌합니다.
+    """
+
+    CRITICAL = "critical"  # 하드웨어가 상하는 중. 드레인·교체
+    HIGH = "high"  # 서비스에 영향. 리셋·재부팅이 필요
+    MEDIUM = "medium"  # 작업 재시작으로 풀림 (생략 시 기본)
+    LOW = "low"  # 성능 저하나 설정 문제
+    INFO = "info"  # 조치 불필요. 알아두기만
+
+    @property
+    def rank(self) -> int:
+        return _RANK[self]
+
+
+_RANK = {
+    Severity.CRITICAL: 0,
+    Severity.HIGH: 1,
+    Severity.MEDIUM: 2,
+    Severity.LOW: 3,
+    Severity.INFO: 4,
+}
+
+SEVERITY_LABEL = {
+    Severity.CRITICAL: "심각",
+    Severity.HIGH: "높음",
+    Severity.MEDIUM: "보통",
+    Severity.LOW: "낮음",
+    Severity.INFO: "참고",
+}
+
+
 class Status(str, Enum):
     """레코드의 검증 상태. judge는 VERIFIED만 Known 판정에 씁니다."""
 
@@ -176,6 +211,8 @@ class IssueRecord:
     id: str
     title: str  # OSV의 summary
     status: Status
+    severity: Severity = Severity.MEDIUM
+    """생략하면 보통입니다. 급한 것을 위로 올리려면 레코드가 말해야 합니다."""
     decided_by: tuple[Axis, ...] = DEFAULT_AXES
     aliases: list[str] = field(default_factory=list)  # CVE-2024-1234, GHSA-...
     modified: str | None = None  # OSV의 modified. 팩 갱신과 철회를 다루려면 필요합니다
@@ -262,6 +299,7 @@ class Evidence:
     """왜 그렇게 판정했는지. 리포트에 그대로 실립니다."""
 
     record_id: str
+    severity: Severity = Severity.MEDIUM
     axes: tuple[Axis, ...] = DEFAULT_AXES
     states: dict[Axis, AxisState] = field(default_factory=dict)
     signature_hits: list[str] = field(default_factory=list)
@@ -289,6 +327,7 @@ class Finding:
     title: str
     applies: Applies
     status: Status
+    severity: Severity = Severity.MEDIUM
     pending: tuple[Axis, ...] = ()
     """점검으로는 볼 수 없어 남은 축. 비어 있으면 이 레코드는 점검으로 끝납니다."""
     watch: list[str] = field(default_factory=list)

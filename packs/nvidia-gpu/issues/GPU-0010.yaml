@@ -2,6 +2,7 @@
 id: GPU-0010
 title: "행 리매핑에 실패했습니다 — 교체 대상"
 status: draft
+severity: critical
 decided_by: [metric]
 
 metrics:

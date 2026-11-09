@@ -1,6 +1,7 @@
 id: LNX-0014
 title: "NFS 서버가 응답하지 않습니다"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

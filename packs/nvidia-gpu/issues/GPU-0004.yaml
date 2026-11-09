@@ -2,6 +2,7 @@
 id: GPU-0004
 title: "ECC 복구 불가 — Xid 48과 DCGM 카운터가 같이 날 때 (예시)"
 status: draft
+severity: high
 decided_by: [signature]
 
 # all — 여기 적은 건 **전부** 보여야 합니다.

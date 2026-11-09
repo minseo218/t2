@@ -1,6 +1,7 @@
 id: LNX-0013
 title: "하드웨어 오류가 보고됐습니다 (MCE)"
 status: draft
+severity: critical
 decided_by: [signature]
 
 signatures:

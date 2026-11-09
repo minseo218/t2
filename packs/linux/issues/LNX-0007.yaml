@@ -1,6 +1,7 @@
 id: LNX-0007
 title: "네트워크 링크가 끊겼습니다"
 status: draft
+severity: high
 decided_by: [signature]
 
 signatures:

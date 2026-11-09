@@ -2,6 +2,7 @@
 id: LNX-0009
 title: "같은 디스크에서 I/O 오류가 반복됩니다"
 status: draft
+severity: critical
 decided_by: [signature]
 
 signatures:

@@ -18,6 +18,7 @@ from .models import (
     Observation,
     Package,
     Reference,
+    Severity,
     Signature,
     Status,
 )
@@ -72,6 +73,7 @@ def load_record(path: Path) -> IssueRecord:
         id=raw["id"],
         title=raw["title"],
         status=Status(raw.get("status", "draft")),
+        severity=Severity(raw.get("severity", "medium")),
         decided_by=_axes(raw.get("decided_by")),
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),

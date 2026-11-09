@@ -1,6 +1,7 @@
 id: LNX-0010
 title: "메모리 정정 오류가 반복됩니다 (EDAC)"
 status: draft
+severity: critical
 decided_by: [signature]
 
 signatures:
