@@ -24,6 +24,10 @@ from pathlib import Path
 import yaml
 
 from .models import Affected, IssueRecord, Package
+from .dcgm import fetch as fetch_dcgm
+from .dcgm import to_records as dcgm_records
+from .loader import load_masks
+from .normalize import normalize
 from .osv import from_osv
 from .xid import fetch as fetch_xid
 from .xid import PAGE as PAGE_XID
@@ -145,7 +149,25 @@ def ingest(
         record = replace(record, source="osv.dev", license=licence)
         taken.append(rename(record, component) if component else record)
 
-    return taken, skipped
+    masks = load_masks(pack_dir)
+    return [_masked(r, masks) for r in taken], skipped
+
+
+def _masked(record: IssueRecord, masks: list) -> IssueRecord:
+    """시그니처를 **팩의 마스크를 적용한 모양으로** 저장합니다.
+
+    레코드는 가려진 형태로 저장한다는 규칙이 수입분에도 똑같이 걸립니다.
+    안 그러면 `"L1 cache"` 같은 시그니처가 남는데, 로그 쪽은 `dcgm` 마스크가
+    숫자를 가려 `"L<NUM> cache"`가 되므로 **영영 안 걸립니다.** CI가 잡습니다.
+    """
+    if not masks:
+        return record
+    return replace(
+        record,
+        signatures=[replace(s, pattern=normalize(s.pattern, masks, s.source)) for s in record.signatures],
+        all_of=[replace(s, pattern=normalize(s.pattern, masks, s.source)) for s in record.all_of],
+        none_of=[replace(s, pattern=normalize(s.pattern, masks, s.source)) for s in record.none_of],
+    )
 
 
 def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
@@ -164,7 +186,9 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
 
     for source in declared:
         kind = source.get("type")
-        if kind == "xid_catalog":
+        if kind == "dcgm_errors":
+            taken += dcgm_records(*fetch_dcgm())
+        elif kind == "xid_catalog":
             taken += xid_records(fetch_xid(source.get("url")), source.get("page", PAGE_XID))
         elif kind == "osv":
             got, miss = ingest(source["ecosystem"], source["package"], source.get("as"))
@@ -173,4 +197,5 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
         else:
             skipped.append(Skipped(str(kind), "아직 어댑터가 없습니다"))
 
-    return taken, skipped
+    masks = load_masks(pack_dir)
+    return [_masked(r, masks) for r in taken], skipped

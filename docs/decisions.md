@@ -7,6 +7,50 @@
 
 ## 2026-11-09
 
+### 표에서 나온 레코드는 자동 승격합니다 + DCGM 어댑터
+
+어댑터를 늘려도 **Known이 안 늘어나던** 문제입니다. 133건 중 `verified`가 2건뿐이라
+아무리 걸려도 `Possible`까지만 갔습니다.
+
+11/3 규칙이 *"원문에 그대로 있으면 자동 승격, LLM 추론이 끼면 draft"*였는데,
+**표에서 기계적으로 만든 레코드는 추론이 0입니다.** 시그니처는 코드 칸에서, 제목은
+니모닉에서, 심각도는 벤더 분류에서 그대로 왔습니다. 사람은 오타를 내지만 파서는 안 냅니다.
+
+→ **표 기반 어댑터(Xid, DCGM)는 `verified`로 냅니다.** 해석이 끼는 osv.dev는 `draft`
+그대로입니다 — 배포판 커널을 upstream 범위와 견주던 게 바로 그 해석이 틀린 경우였습니다.
+
+### DCGM 오류표 어댑터
+
+`NVIDIA/DCGM`(Apache-2.0)의 `dcgm_errors.c`와 `.h`를 읽습니다. **56건**이 나옵니다.
+
+형식 지정자가 걸림돌이었습니다.
+
+```
+"Detected more than %u PCIe replays per minute for GPU %u : %d"
+→ 시그니처:  "Detected more than <NUM> PCIe replays per minute for GPU <NUM> : <NUM>"
+```
+
+`%s`는 임의의 문자열이라 못 가립니다. **그 앞까지만** 씁니다 — 부분 문자열 대조라
+앞부분만으로도 걸립니다. 모르는 지정자가 남으면 아예 안 씁니다. 25자 미만도 뺍니다.
+
+### 수입기가 팩의 마스크를 적용합니다
+
+넣자마자 CI가 세 건을 잡았습니다.
+
+```
+GPU-DCGM-L1TAG_MISCOMPARE  'Detected a miscompare failure in the L1 cache.' → NUM로 가려야 합니다
+GPU-DCGM-UNCONTAINED_ERROR 'GPU had an uncontained error (XID 95)'          → NUM로 가려야 합니다
+```
+
+`L1`과 `XID 95`의 숫자가 `dcgm` 마스크에 지워지는데 시그니처엔 남아 있어서
+**영영 안 걸릴** 레코드였습니다.
+
+→ **수입기가 팩의 마스크를 적용해서 저장합니다.** "레코드는 가려진 형태로 저장한다"는
+규칙이 수입분에도 똑같이 걸립니다. 어느 팩에 넣느냐에 따라 마스크가 다르니
+**넣는 쪽에서** 적용하는 게 맞습니다.
+
+레코드 **189건**(verified 161 · draft 28)이 됐습니다.
+
 ### 마스크를 소스별로 걸 수 있게 했습니다
 
 "dcgmi, nvidia-smi 쪽 오류도 있지 않냐"는 질문에서 나왔습니다. DCGM에도 Xid와 **같은

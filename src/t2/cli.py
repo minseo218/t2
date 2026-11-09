@@ -260,7 +260,7 @@ def _draft_yaml(record) -> str:
     body: dict = {
         "id": record.id,
         "title": record.title,
-        "status": "draft",
+        "status": record.status.value,
         "severity": record.severity.value,
         "decided_by": [a.value for a in record.decided_by],
     }
@@ -296,7 +296,10 @@ def _draft_yaml(record) -> str:
         body["references"] = [r.url for r in record.references]
 
     where = record.source or "자동 수집"
-    head = f"# {where}에서 받은 초안입니다. 사람이 보고 verified로 올립니다.\n"
+    if record.status is Status.VERIFIED:
+        head = f"# {where}에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.\n"
+    else:
+        head = f"# {where}에서 받은 초안입니다. 사람이 보고 verified로 올립니다.\n"
     return head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=100)
 
 
@@ -346,7 +349,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             f"{r.id} ↔ {mine[sig.pattern]}  ({sig.pattern})"
             for r in taken
             for sig in (*r.signatures, *r.all_of)
-            if sig.pattern in mine
+            if sig.pattern in mine and mine[sig.pattern] != r.id
         ]
         if clashes:
             print(f"\n이미 팩에 같은 시그니처가 있습니다 {len(clashes)}건 — 둘 중 하나만 두세요")

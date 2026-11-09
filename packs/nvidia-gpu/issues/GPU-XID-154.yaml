@@ -1,7 +1,7 @@
-# NVIDIA Xid Catalog에서 받은 초안입니다. 사람이 보고 verified로 올립니다.
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-154
 title: Xid 154 (GPU_RECOVERY_ACTION_CHANGED)
-status: draft
+status: verified
 severity: medium
 decided_by:
 - signature

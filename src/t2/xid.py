@@ -6,6 +6,14 @@ NVIDIA가 직접 내는 이 표가 사실상 유일한 기계 판독 소스입�
 표에서 가져오는 것은 **사실**뿐입니다 — 코드 번호, 니모닉, 적용 GPU, 조치 분류.
 설명은 우리 말로 씁니다(docs/sources.md의 A). 원문은 참조 URL로 가리킵니다.
 
+**여기서 나온 레코드는 `verified`입니다.** 11/3에 정한 자동 승격 규칙 그대로입니다 —
+추론이 하나도 없으면 사람 손 없이 올라갑니다. 시그니처는 표의 코드 칸에서 기계적으로
+만들었고, 제목은 니모닉 그대로, 심각도는 NVIDIA 분류 그대로입니다. **사람은 오타를
+내지만 파서는 안 냅니다.**
+
+추론이 끼는 어댑터는 이렇게 하면 안 됩니다. osv.dev 수입분이 `draft`로 남는 이유입니다 —
+거기선 버전 범위를 우리 체계로 옮기면서 해석이 들어갑니다(배포판 커널이 그래서 틀렸습니다).
+
 여기도 판정 경로가 아닙니다. 네트워크는 수입할 때만 씁니다.
 xlsx는 zip + XML이라 표준 라이브러리로 읽습니다. 의존성을 늘리지 않습니다.
 """
@@ -115,7 +123,7 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
             IssueRecord(
                 id=f"GPU-XID-{int(code):03d}",
                 title=f"Xid {code} ({mnemonic})" if mnemonic else f"Xid {code}",
-                status=Status.DRAFT,
+                status=Status.VERIFIED,  # 추론 0 — 모듈 설명 참고
                 severity=SEVERITY.get(bucket, Severity.MEDIUM),
                 decided_by=(Axis.SIGNATURE,),
                 signatures=[Signature(source="dmesg", pattern=f"Xid (PCI:<PCI_ADDR>): {code}")],

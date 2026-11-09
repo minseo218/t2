@@ -1,0 +1,16 @@
+# NVIDIA DCGM에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-DCGM-NVSWITCH_EXPECTED_NVLINKS_UP
+title: DCGM NVSWITCH_EXPECTED_NVLINKS_UP
+status: verified
+severity: high
+decided_by:
+- signature
+source: NVIDIA DCGM
+license: Apache-2.0
+signatures:
+- source: dcgm
+  pattern: NvSwitch <NUM> - Only <NUM> NvLinks are up out of the expected <NUM>
+details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware nvlink.'
+workaround: 원인을 더 봐야 합니다. nvidia-bug-report를 받아둡니다.
+references:
+- https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html

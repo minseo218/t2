@@ -1,0 +1,16 @@
+# NVIDIA DCGM에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-DCGM-ECC_PENDING
+title: DCGM ECC_PENDING
+status: verified
+severity: low
+decided_by:
+- signature
+source: NVIDIA DCGM
+license: Apache-2.0
+signatures:
+- source: dcgm
+  pattern: ECC memory for GPU <NUM> is in a pending state.
+details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware memory.'
+workaround: 지켜봅니다. 지금 당장 할 일은 없습니다.
+references:
+- https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html

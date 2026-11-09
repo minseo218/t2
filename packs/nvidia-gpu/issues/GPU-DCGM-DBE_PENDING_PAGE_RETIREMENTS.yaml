@@ -1,0 +1,16 @@
+# NVIDIA DCGM에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-DCGM-DBE_PENDING_PAGE_RETIREMENTS
+title: DCGM DBE_PENDING_PAGE_RETIREMENTS
+status: verified
+severity: high
+decided_by:
+- signature
+source: NVIDIA DCGM
+license: Apache-2.0
+signatures:
+- source: dcgm
+  pattern: Pending page retirements together with a DBE were detected on GPU <NUM>.
+details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware memory.'
+workaround: GPU를 리셋합니다.
+references:
+- https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html

@@ -4,7 +4,7 @@ GPU 팩의 자동화 소스입니다. osv.dev에 하드웨어·드라이버 생�
 NVIDIA가 직접 내는 이 표가 사실상 유일한 기계 판독 소스입니다.
 """
 
-from t2.models import Axis, Status
+from t2.models import Axis, Status  # noqa: F401
 from t2.xid import to_records
 
 HEADER = ["Type", "Code", "Mnemonic", "Description", "A100", "H100", "B100", "GB200", "Bucket"]
@@ -36,9 +36,24 @@ def test_records_judge_by_signature_only() -> None:
     assert to_records(ROWS)[0].decided_by == (Axis.SIGNATURE,)
 
 
-def test_everything_arrives_as_draft() -> None:
-    """받아왔다고 Known으로 올리지 않습니다. 사람이 보고 올립니다."""
-    assert all(r.status is Status.DRAFT for r in to_records(ROWS))
+def test_table_records_are_promoted_without_a_human() -> None:
+    """표에서 기계적으로 만든 것은 자동 승격입니다.
+
+    11/3에 정한 규칙 그대로입니다 — **추론이 하나도 없으면** 사람 손 없이 올라갑니다.
+    시그니처는 코드 칸에서, 제목은 니모닉에서, 심각도는 NVIDIA 분류에서 그대로 왔습니다.
+    사람은 오타를 내지만 파서는 안 냅니다.
+
+    추론이 끼는 어댑터는 이러면 안 됩니다 — osv.dev 수입분은 draft로 남습니다.
+    """
+    assert all(r.status is Status.VERIFIED for r in to_records(ROWS))
+
+
+def test_inferring_adapters_still_stay_draft() -> None:
+    """자동 승격이 어댑터 전체로 번지면 안 됩니다. 여기가 선입니다."""
+    from t2.osv import from_osv
+
+    raw = {"id": "GHSA-x", "summary": "s", "affected": [], "modified": "2026-01-01T00:00:00Z"}
+    assert from_osv(raw).status is Status.DRAFT
 
 
 def test_resolution_bucket_becomes_korean_action() -> None:
