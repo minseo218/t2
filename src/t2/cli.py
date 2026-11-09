@@ -261,6 +261,7 @@ def _draft_yaml(record) -> str:
         "id": record.id,
         "title": record.title,
         "status": "draft",
+        "severity": record.severity.value,
         "decided_by": [a.value for a in record.decided_by],
     }
     for key, value in (
@@ -336,11 +337,15 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         # 손으로 쓴 레코드와 겹치면 검토하는 사람이 알아야 합니다. 둘 다 팩에 들어가면
         # 같은 장애에 두 건이 뜹니다. 대개 손으로 쓴 쪽이 더 자세합니다.
         have, _, _ = load_pack(Path(args.pack))
-        mine = {sig.pattern: r.id for r in have for sig in r.every_signature}
+        # `none`은 제외 조건이라 같은 글자가 있어도 중복이 아닙니다.
+        # "이게 보이면 아니다"와 "이게 보이면 맞다"는 반대입니다.
+        mine = {
+            sig.pattern: r.id for r in have for sig in (*r.signatures, *r.all_of)
+        }
         clashes = [
             f"{r.id} ↔ {mine[sig.pattern]}  ({sig.pattern})"
             for r in taken
-            for sig in r.every_signature
+            for sig in (*r.signatures, *r.all_of)
             if sig.pattern in mine
         ]
         if clashes:

@@ -1,0 +1,16 @@
+# NVIDIA Xid Catalog에서 받은 초안입니다. 사람이 보고 verified로 올립니다.
+id: GPU-XID-069
+title: Xid 69 (ROBUST_CHANNEL_GR_CLASS_ERROR)
+status: draft
+severity: medium
+decided_by:
+- signature
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (PCI:<PCI_ADDR>): 69'
+details: 'NVIDIA Xid 69. 니모닉 ROBUST_CHANNEL_GR_CLASS_ERROR. 적용: A100, H100, B100, GB200. 자세한 내용은 참조의 NVIDIA
+  카탈로그를 보세요.'
+workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

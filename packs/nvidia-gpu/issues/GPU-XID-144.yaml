@@ -1,0 +1,15 @@
+# NVIDIA Xid Catalog에서 받은 초안입니다. 사람이 보고 verified로 올립니다.
+id: GPU-XID-144
+title: Xid 144 (NVLINK_SAW_ERROR)
+status: draft
+severity: medium
+decided_by:
+- signature
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (PCI:<PCI_ADDR>): 144'
+details: 'NVIDIA Xid 144. 니모닉 NVLINK_SAW_ERROR. 적용: B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 'NVIDIA 분류: WORKFLOW_NVLINK5_ERR'
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

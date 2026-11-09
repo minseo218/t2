@@ -1,0 +1,15 @@
+# NVIDIA Xid Catalog에서 받은 초안입니다. 사람이 보고 verified로 올립니다.
+id: GPU-XID-161
+title: Xid 161 (CHANNEL_RETIREMENT_FAILURE)
+status: draft
+severity: info
+decided_by:
+- signature
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (PCI:<PCI_ADDR>): 161'
+details: 'NVIDIA Xid 161. 니모닉 CHANNEL_RETIREMENT_FAILURE. 적용: B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
