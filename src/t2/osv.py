@@ -154,7 +154,8 @@ def to_osv(record: IssueRecord) -> dict[str, Any]:
                 "status": record.status.value,
                 "decided_by": [a.value for a in record.decided_by],
                 "signatures": [
-                    {"source": s.source, "pattern": s.pattern} for s in record.signatures
+                    {"source": s.source, "pattern": s.pattern, "times": s.times}
+                    for s in record.signatures
                 ],
                 "all": [{"source": s.source, "pattern": s.pattern} for s in record.all_of],
                 "none": [{"source": s.source, "pattern": s.pattern} for s in record.none_of],

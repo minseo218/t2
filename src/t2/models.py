@@ -119,6 +119,16 @@ class Signature:
 
     source: str  # dmesg, nvidia-smi, pod_log, dcgm ...
     pattern: str
+    times: int = 1
+    """몇 번 이상 보여야 만족인가.
+
+    한 번이면 일시적인데 **반복되면 진짜**인 것들이 있습니다 — 디스크 I/O 오류,
+    Xid 반복. 1이면 지금까지와 같습니다.
+
+    **수집된 로그 안에서 셉니다.** 수집 범위를 좁게 잡으면 덜 세집니다.
+    "몇 분 안에"는 아직 못 적습니다 — 줄마다 시각을 읽어야 하는데 로그 형식이
+    소스마다 달라서 팩이 그걸 선언해야 합니다.
+    """
 
 
 @dataclass(frozen=True)

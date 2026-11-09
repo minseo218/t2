@@ -1,0 +1,19 @@
+# ECC 불량 셀을 예비 행으로 옮기는 데 실패했습니다. 더 쓸 수 없습니다.
+id: GPU-0010
+title: "행 리매핑에 실패했습니다 — 교체 대상"
+status: draft
+decided_by: [metric]
+
+metrics:
+  - name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+    condition: "> 0"
+
+details: |
+  GPU는 ECC 불량 셀을 예비 행으로 치워가며 버팁니다. 이 카운터가 올랐다는 건
+  **치울 자리가 없거나 치우기에 실패했다**는 뜻입니다. 되돌아가지 않습니다.
+
+workaround: |
+  해당 GPU를 드레인하고 교체를 잡습니다. 재부팅으로 풀리지 않습니다.
+
+references:
+  - https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/

@@ -1,0 +1,19 @@
+id: LNX-0007
+title: "네트워크 링크가 끊겼습니다"
+status: draft
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "NIC Link is Down"
+
+details: |
+  물리 링크가 끊겼습니다. 케이블, 광모듈, 스위치 포트, 본딩 상태를 봅니다.
+  본딩이 걸려 있으면 서비스는 살아 있고 이 로그만 남습니다.
+
+workaround: |
+  같은 시각에 "NIC Link is Up"이 따라오면 순단입니다. 반복되면 케이블과 광모듈을
+  먼저 바꿔보고, 스위치 쪽 포트 카운터를 같이 봅니다.
+
+references:
+  - https://docs.kernel.org/networking/index.html

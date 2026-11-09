@@ -397,3 +397,52 @@ def test_metric_counts_as_a_symptom() -> None:
     )
 
     assert judge([record], env, MASKS).verdict is Verdict.KNOWN
+
+
+# ---- 반복 조건 (times) ----
+#
+# 한 번이면 일시적인데 반복되면 진짜인 것들이 있습니다. 디스크 I/O 오류가 그렇습니다.
+# times 없이 쓰면 한 번에도 "죽어가는 중"이 떠서 오탐이 됩니다.
+
+IO_ERR = "blk_update_request: I/O error, dev sda, sector 123456"
+
+
+def dying_disk(times: int = 3) -> IssueRecord:
+    return IssueRecord(
+        id="LNX-9009",
+        title="I/O 오류 반복",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="I/O error, dev sda, sector", times=times)],
+    )
+
+
+def logged(n: int) -> Environment:
+    return Environment(observations=[Observation(source="dmesg", text="\n".join([IO_ERR] * n))])
+
+
+def test_one_occurrence_is_not_enough() -> None:
+    """일시적인 것을 "죽어가는 중"이라고 하지 않습니다."""
+    assert judge([dying_disk()], logged(1), []).verdict is Verdict.UNKNOWN
+
+
+def test_two_is_still_not_enough() -> None:
+    assert judge([dying_disk()], logged(2), []).verdict is Verdict.UNKNOWN
+
+
+def test_three_matches() -> None:
+    result = judge([dying_disk()], logged(3), [])
+    assert result.verdict is Verdict.KNOWN
+    assert any("3번" in note for e in result.evidence for note in e.notes)
+
+
+def test_default_is_one_so_old_records_do_not_change() -> None:
+    """times를 안 적은 레코드는 지금까지와 똑같습니다."""
+    assert judge([dying_disk(times=1)], logged(1), []).verdict is Verdict.KNOWN
+
+
+def test_missing_log_is_still_unknown_not_unsatisfied() -> None:
+    """못 본 것을 "횟수가 모자라다"로 바꾸지 않습니다."""
+    nothing = Environment(observations=[Observation(source="nvidia-smi", text="조용합니다")])
+    assert judge([dying_disk()], nothing, []).verdict is Verdict.UNKNOWN
+    assert judge([dying_disk()], nothing, []).evidence == []

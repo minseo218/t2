@@ -1,0 +1,19 @@
+# 온도가 높아 클럭을 스스로 낮춘 상태. 장애는 아닌데 성능이 안 나옵니다.
+id: GPU-0009
+title: "온도 때문에 클럭이 내려가 있습니다"
+status: draft
+decided_by: [metric]
+
+metrics:
+  - name: DCGM_FI_DEV_GPU_TEMP
+    condition: ">= 85"
+
+details: |
+  GPU가 슬로틀링 임계에 닿아 클럭을 낮췄습니다. 작업이 죽지는 않지만 처리량이
+  눈에 띄게 떨어집니다. 한 대만 그러면 그 장비 냉각을, 랙 전체가 그러면 공조를 봅니다.
+
+workaround: |
+  팬과 흡배기, 랙 앞뒤 온도를 봅니다. 특정 슬롯만 반복되면 히트싱크 체결과 서멀을 봅니다.
+
+references:
+  - https://docs.nvidia.com/datacenter/dcgm/latest/

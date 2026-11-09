@@ -36,15 +36,23 @@ def _unreadable_spec(spec: str | None, scheme: str) -> bool:
 
 
 def _hit(sig: Signature, cleaned: dict) -> bool | None:
-    """맞았나. 로그를 아예 안 받았으면 None — "안 맞았다"가 아니라 "못 봤다"입니다."""
+    """맞았나. 로그를 아예 안 받았으면 None — "안 맞았다"가 아니라 "못 봤다"입니다.
+
+    `times`가 2 이상이면 그만큼 나와야 맞은 것입니다. 한 번은 일시적인데
+    반복되면 진짜인 것들이 있습니다.
+    """
     if sig.source not in cleaned:
         return None
-    return sig.pattern in cleaned[sig.source][0]
+    return cleaned[sig.source][0].count(sig.pattern) >= sig.times
 
 
 def _when(sig: Signature, cleaned: dict, env: Environment) -> str:
     when = cleaned[sig.source][1] or env.collected_at
-    return f" ({sig.source} {fresh.label(when)} 기준)" if when else f" ({sig.source})"
+    seen = f" ({sig.source} {fresh.label(when)} 기준)" if when else f" ({sig.source})"
+    if sig.times > 1:
+        n = cleaned[sig.source][0].count(sig.pattern)
+        seen = f" ({n}번, {sig.times}번 이상 필요)" + seen
+    return seen
 
 
 def _signature_axis(
@@ -116,7 +124,13 @@ def _signature_axis(
                 for sig in record.signatures:
                     missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
             else:
-                notes.append("시그니처 일치: 없음")
+                short = [
+                    f"{sig.pattern} — {cleaned[sig.source][0].count(sig.pattern)}번"
+                    f" ({sig.times}번 이상 필요)"
+                    for sig in record.signatures
+                    if sig.times > 1 and sig.source in cleaned
+                ]
+                notes += short or ["시그니처 일치: 없음"]
                 return AxisState.UNSATISFIED, hits, notes, [], []
 
     if unseen:
