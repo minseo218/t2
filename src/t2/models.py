@@ -276,6 +276,17 @@ class MetricSample:
     name: str
     value: float
     at: str | None = None
+    entity: dict[str, str] = field(default_factory=dict)
+    """**어느 장치인지.** dcgm-exporter가 라벨로 같이 줍니다 — `gpu`, `UUID`, `modelName`.
+
+    GPU가 여덟 장 꽂힌 서버에서 "ECC 오류가 2건"만으로는 아무것도 못 합니다.
+    OpenTelemetry 리소스 속성과 같은 생각이라 이름을 새로 만들지 않습니다.
+    """
+
+    @property
+    def label(self) -> str:
+        """사람에게 보여줄 한 줄. 비어 있으면 빈 문자열."""
+        return " ".join(f"{k}={v}" for k, v in self.entity.items())
 
 
 @dataclass(frozen=True)
@@ -311,6 +322,12 @@ class Evidence:
     axes: tuple[Axis, ...] = DEFAULT_AXES
     states: dict[Axis, AxisState] = field(default_factory=dict)
     signature_hits: list[str] = field(default_factory=list)
+    observed: list[str] = field(default_factory=list)
+    """실제로 걸린 **원본 줄**. 마스크가 가리기 전 모습입니다.
+
+    대조는 가린 형태로 하지만 보고는 원래 값으로 합니다. GPU가 여덟 장 꽂힌
+    서버에서 "Xid 94가 났다"만으로는 아무것도 못 합니다 — 어느 카드인지가 있어야 합니다.
+    """
     version: VersionMatch = VersionMatch.UNKNOWN
     notes: list[str] = field(default_factory=list)
     needs: list[str] = field(default_factory=list)

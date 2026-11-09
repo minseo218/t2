@@ -522,3 +522,94 @@ def test_a_maskless_mask_still_applies_everywhere() -> None:
     from t2.normalize import normalize
 
     assert "<PCI_ADDR>" in normalize(XID79, MASKS, "아무데나")
+
+
+# ---- 어느 카드인지 ----
+#
+# 대조는 가린 형태로 하지만 **보고는 원래 값으로** 합니다. 마스크는 비교를 되게 하려고
+# 가리는 것이지 정보를 버리려는 게 아닙니다. GPU가 여덟 장 꽂힌 서버에서
+# "Xid 94가 났다"만으로는 아무것도 못 합니다.
+
+XID94_A = "[12345.111] NVRM: Xid (PCI:0000:4f:00.0): 94, pid=7001, Contained ECC"
+XID94_B = "[12346.222] NVRM: Xid (PCI:0000:9e:00.0): 94, pid=7002, Contained ECC"
+
+
+def ecc_record() -> IssueRecord:
+    return IssueRecord(
+        id="GPU-9400",
+        title="Xid 94",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 94")],
+    )
+
+
+def test_the_original_line_is_kept() -> None:
+    """가린 형태로 맞춰놓고, 근거에는 원래 줄을 싣습니다."""
+    env_one = Environment(observations=[Observation(source="dmesg", text=XID94_A)])
+    (e,) = judge([ecc_record()], env_one, MASKS).evidence
+
+    assert e.observed == [XID94_A]
+    assert "0000:4f:00.0" in e.observed[0]  # 어느 카드인지
+
+
+def test_every_card_that_matched_is_listed() -> None:
+    """두 장에서 났으면 두 줄 다 나와야 합니다. 한 장만 보여주면 나머지를 놓칩니다."""
+    both = Environment(observations=[Observation(source="dmesg", text=f"{XID94_A}\n{XID94_B}")])
+    (e,) = judge([ecc_record()], both, MASKS).evidence
+
+    assert len(e.observed) == 2
+    assert any("4f:00.0" in line for line in e.observed)
+    assert any("9e:00.0" in line for line in e.observed)
+
+
+def metric_record() -> IssueRecord:
+    from t2.models import MetricCheck
+
+    return IssueRecord(
+        id="GPU-9300",
+        title="ECC 누적",
+        status=Status.VERIFIED,
+        decided_by=(Axis.METRIC,),
+        metrics=[MetricCheck(name="ecc_dbe", condition="> 0")],
+    )
+
+
+def fleet(*values: int) -> Environment:
+    """GPU 여러 장이 같은 이름으로 지표를 보냅니다."""
+    from t2.models import MetricSample
+
+    return Environment(
+        collected_at="2026-11-09T23:30:00+09:00",
+        metrics=[
+            MetricSample(
+                source="dcgm",
+                name="ecc_dbe",
+                value=v,
+                at="2026-11-09T23:29:55+09:00",
+                entity={"gpu": str(i)},
+            )
+            for i, v in enumerate(values)
+        ],
+    )
+
+
+def test_one_bad_card_among_many_is_found() -> None:
+    """같은 지표가 GPU마다 옵니다. 하나만 남기면 나머지 카드를 못 봅니다."""
+    result = judge([metric_record()], fleet(0, 0, 0, 5), [])
+
+    assert result.verdict is Verdict.KNOWN
+    (e,) = result.evidence
+    assert any("gpu=3" in note for note in e.notes)
+
+
+def test_healthy_cards_are_not_listed_one_by_one() -> None:
+    """걸린 것만 보여줍니다. 멀쩡한 카드까지 줄줄이 적으면 안 읽힙니다."""
+    (e,) = judge([metric_record()], fleet(0, 0, 0, 5), []).evidence
+
+    assert sum("조건 안 맞음" in note for note in e.notes) == 0
+    assert any("4개 중 1개" in note for note in e.notes)
+
+
+def test_all_clean_is_still_not_a_match() -> None:
+    assert judge([metric_record()], fleet(0, 0, 0, 0), []).verdict is Verdict.UNKNOWN

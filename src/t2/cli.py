@@ -56,6 +56,8 @@ def cmd_judge(args: argparse.Namespace) -> int:
         print(f"\n  [{SEVERITY_LABEL[e.severity]}] {e.record_id}   (판정 축: {axes})")
         for note in e.notes:
             print(f"    {note}")
+        for raw in e.observed:
+            print(f"      → {raw[:150]}")
 
     if result.context:
         # 버전만 보는 레코드는 "방금 난 일"의 답이 아닙니다. 그래도 원인일 수는

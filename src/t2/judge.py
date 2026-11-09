@@ -35,30 +35,37 @@ def _unreadable_spec(spec: str | None, scheme: str) -> bool:
     return spec is not None and not spec_is_readable(spec, scheme)
 
 
-def _hit(sig: Signature, cleaned: dict) -> bool | None:
-    """맞았나. 로그를 아예 안 받았으면 None — "안 맞았다"가 아니라 "못 봤다"입니다.
+def _matches(sig: Signature, cleaned: dict) -> list[str] | None:
+    """걸린 **원본 줄**들. 로그를 아예 안 받았으면 None — "안 맞았다"가 아니라 "못 봤다"입니다.
 
-    `times`가 2 이상이면 그만큼 나와야 맞은 것입니다. 한 번은 일시적인데
-    반복되면 진짜인 것들이 있습니다.
+    대조는 가린 형태로 하고 **보고는 원래 값으로** 합니다. 마스크는 비교를 되게
+    하려고 가리는 것이지 정보를 버리려는 게 아닙니다. GPU가 여덟 장 꽂힌 서버에서
+    "Xid 94가 났다"만으로는 아무것도 못 합니다 — **어느 카드인지**가 있어야 합니다.
     """
     if sig.source not in cleaned:
         return None
-    return cleaned[sig.source][0].count(sig.pattern) >= sig.times
+    return [raw for masked, raw in cleaned[sig.source][0] if sig.pattern in masked]
+
+
+def _hit(sig: Signature, cleaned: dict) -> bool | None:
+    """맞았나. `times`가 2 이상이면 그만큼 나와야 맞은 것입니다."""
+    found = _matches(sig, cleaned)
+    return None if found is None else len(found) >= sig.times
 
 
 def _when(sig: Signature, cleaned: dict, env: Environment) -> str:
     when = cleaned[sig.source][1] or env.collected_at
     seen = f" ({sig.source} {fresh.label(when)} 기준)" if when else f" ({sig.source})"
     if sig.times > 1:
-        n = cleaned[sig.source][0].count(sig.pattern)
+        n = len(_matches(sig, cleaned) or [])
         seen = f" ({n}번, {sig.times}번 이상 필요)" + seen
     return seen
 
 
 def _signature_axis(
     record: IssueRecord, env: Environment, masks: list[Mask]
-) -> tuple[AxisState, list[str], list[str], list[str], list[str]]:
-    """(상태, 걸린 시그니처, 근거 줄, 필요한데 없는 것, 레코드·도구 문제)
+) -> tuple[AxisState, list[str], list[str], list[str], list[str], list[str]]:
+    """(상태, 걸린 시그니처, 근거 줄, 필요한데 없는 것, 레코드 문제, **걸린 원본 줄**)
 
     세 묶음을 봅니다. **어느 쪽인지는 레코드가 고릅니다** — 엔진이 정하지 않습니다.
 
@@ -70,18 +77,21 @@ def _signature_axis(
     그리고 못 본 것을 안 맞았다고 하지 않습니다. 로그를 안 받았으면 "모름"입니다.
     """
     cleaned = {
-        obs.source: (normalize(obs.text, masks, obs.source), obs.at)
+        obs.source: (
+            [(normalize(line, masks, obs.source), line.strip()) for line in obs.text.splitlines()],
+            obs.at,
+        )
         for obs in env.observations
     }
 
     if not (record.signatures or record.all_of):
-        # none만 적으면 "무엇이 아닌지"만 말하므로 아무것도 집어내지 못합니다.
         why = f"{record.id}: 시그니처를 판정 축으로 쓰는데 맞춰볼 시그니처가 없습니다"
-        return AxisState.UNKNOWN, [], [why], [], [why]
+        return AxisState.UNKNOWN, [], [why], [], [why], []
 
     hits: list[str] = []
     notes: list[str] = []
     needs: list[str] = []
+    observed: list[str] = []
     unseen = False
 
     def missed(sig: Signature, why: str) -> None:
@@ -92,12 +102,18 @@ def _signature_axis(
             needs.append(need)
         unseen = True
 
+    def keep(sig: Signature) -> None:
+        for raw in (_matches(sig, cleaned) or [])[:3]:
+            if raw and raw not in observed:
+                observed.append(raw)
+
     # none 먼저. 하나라도 보이면 이 레코드가 아니라서 더 볼 필요가 없습니다.
     for sig in record.none_of:
         seen = _hit(sig, cleaned)
         if seen:
             notes.append(f"제외 시그니처가 보입니다: {sig.pattern}{_when(sig, cleaned, env)}")
-            return AxisState.UNSATISFIED, [], notes, [], []
+            keep(sig)
+            return AxisState.UNSATISFIED, [], notes, [], [], observed
         if seen is None:
             missed(sig, f"{sig.source} 로그가 없어 제외 조건을 확인하지 못했습니다")
 
@@ -107,11 +123,12 @@ def _signature_axis(
         if seen:
             hits.append(sig.pattern)
             notes.append(f"시그니처 일치(필수): {sig.pattern}{_when(sig, cleaned, env)}")
+            keep(sig)
         elif seen is None:
             missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
         else:
             notes.append(f"시그니처 없음(필수): {sig.pattern}")
-            return AxisState.UNSATISFIED, hits, notes, [], []
+            return AxisState.UNSATISFIED, hits, notes, [], [], observed
 
     # signatures. 하나라도 보이면 됩니다.
     if record.signatures:
@@ -120,6 +137,7 @@ def _signature_axis(
             for sig in found:
                 hits.append(sig.pattern)
                 notes.append(f"시그니처 일치: {sig.pattern}{_when(sig, cleaned, env)}")
+                keep(sig)
         else:
             sources = {sig.source for sig in record.signatures}
             absent = sorted(s for s in sources if s not in cleaned)
@@ -128,17 +146,17 @@ def _signature_axis(
                     missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
             else:
                 short = [
-                    f"{sig.pattern} — {cleaned[sig.source][0].count(sig.pattern)}번"
+                    f"{sig.pattern} — {len(_matches(sig, cleaned) or [])}번"
                     f" ({sig.times}번 이상 필요)"
                     for sig in record.signatures
                     if sig.times > 1 and sig.source in cleaned
                 ]
                 notes += short or ["시그니처 일치: 없음"]
-                return AxisState.UNSATISFIED, hits, notes, [], []
+                return AxisState.UNSATISFIED, hits, notes, [], [], observed
 
     if unseen:
-        return AxisState.UNKNOWN, hits, notes, needs, []
-    return AxisState.SATISFIED, hits, notes, [], []
+        return AxisState.UNKNOWN, hits, notes, needs, [], observed
+    return AxisState.SATISFIED, hits, notes, [], [], observed
 
 
 def _version_axis(
@@ -207,7 +225,10 @@ def _metric_axis(
         why = f"{record.id}: 지표를 판정 축으로 쓰는데 metrics가 비어 있습니다"
         return AxisState.UNKNOWN, [why], [], [why]
 
-    samples = {m.name: m for m in env.metrics}
+    # 같은 지표가 GPU마다 옵니다. 하나만 남기면 **나머지 카드를 못 봅니다.**
+    samples: dict[str, list] = {}
+    for m in env.metrics:
+        samples.setdefault(m.name, []).append(m)
     notes: list[str] = []
     needs: list[str] = []
     problems: list[str] = []
@@ -221,33 +242,47 @@ def _metric_axis(
             unknown = True
             continue
 
-        sample = samples.get(check.name)
-        if sample is None:
+        found = samples.get(check.name)
+        if not found:
             why = f"{check.name} 지표가 수집되지 않았습니다"
             needs.append(why)
             notes.append(why)
             unknown = True
             continue
 
-        when = sample.at or env.collected_at
-        if fresh.stale(when, env.collected_at, freshness.get(sample.source)):
-            seconds = fresh.age_seconds(when, env.collected_at)
-            ago = f" ({fresh.describe(seconds)})" if seconds is not None else ""
-            why = (
-                f"{check.name} — 마지막 수집 {fresh.label(when)}{ago}. "
-                f"그 뒤는 모릅니다. {sample.source} 수집을 확인하세요"
-            )
-            needs.append(why)
-            notes.append(why)
-            unknown = True
-            continue
+        met: list[str] = []
+        clean = 0
+        for sample in found:
+            where = f"{sample.label} · " if sample.label else ""
+            when = sample.at or env.collected_at
+            if fresh.stale(when, env.collected_at, freshness.get(sample.source)):
+                seconds = fresh.age_seconds(when, env.collected_at)
+                ago = f" ({fresh.describe(seconds)})" if seconds is not None else ""
+                why = (
+                    f"{check.name} — 마지막 수집 {fresh.label(when)}{ago}. "
+                    f"그 뒤는 모릅니다. {sample.source} 수집을 확인하세요"
+                )
+                if why not in needs:
+                    needs.append(why)
+                    notes.append(why)
+                unknown = True
+                continue
 
-        shown = f"{check.name} {sample.value} ({check.condition})"
-        state = metric_state(sample.value, check.condition)
-        if state is AxisState.SATISFIED:
-            notes.append(f"{shown} — 조건 맞음 [{fresh.label(when)}]")
+            shown = f"{check.name} {sample.value} ({check.condition})"
+            if metric_state(sample.value, check.condition) is AxisState.SATISFIED:
+                # 다른 카드도 걸릴 수 있으니 멈추지 않고 전부 모읍니다.
+                met.append(f"{shown} — 조건 맞음 [{where}{fresh.label(when)}]")
+            else:
+                clean += 1
+
+        if met:
+            # **걸린 것만** 보여줍니다. 멀쩡한 카드까지 줄줄이 적으면 안 읽힙니다.
+            notes += met
+            if clean:
+                notes.append(f"  (같은 지표 {len(found)}개 중 {len(met)}개가 걸렸습니다)")
             return AxisState.SATISFIED, notes, [], []
-        notes.append(f"{shown} — 조건 안 맞음")
+        if clean:
+            notes.append(f"{check.name} ({check.condition}) — 조건에 맞는 것 없음 ({clean}개 확인)")
 
     if unknown:
         return AxisState.UNKNOWN, notes, needs, problems
@@ -273,14 +308,16 @@ def match(
     needs: list[str] = []
     problems: list[str] = []
     hits: list[str] = []
+    observed: list[str] = []
     version = VersionMatch.AFFECTED
 
     if Axis.SIGNATURE in record.decided_by:
-        state, hits, lines, missing, broken = _signature_axis(record, env, masks)
+        state, hits, lines, missing, broken, seen = _signature_axis(record, env, masks)
         states[Axis.SIGNATURE] = state
         notes += lines
         needs += missing
         problems += broken
+        observed += seen
 
     if Axis.VERSION in record.decided_by:
         state, version, lines, missing, broken = _version_axis(record, env)
@@ -312,6 +349,7 @@ def match(
         axes=record.decided_by,
         states=states,
         signature_hits=hits,
+        observed=observed,
         version=version,
         notes=notes,
         needs=needs,
