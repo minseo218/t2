@@ -198,23 +198,20 @@ def collect(packs: list[Path], runner=run) -> Taken:
                 continue  # 다른 팩이 같은 소스를 이미 떴습니다
 
             at = now()
-            out, why = _ran.get(tuple(argv), (None, None))[0], None
-            if tuple(argv) in _ran:
-                out, why = _ran[tuple(argv)]
-            else:
-                out, why = runner(list(argv))
-                _ran[tuple(argv)] = (out, why)
+            # 같은 명령을 두 팩이 적어 두면 한 번만 돌리고 결과를 나눠 씁니다.
+            if tuple(argv) not in _ran:
+                _ran[tuple(argv)] = runner(list(argv))
+            out, why = _ran[tuple(argv)]
 
             # 첫 명령이 막히면 팩이 적어 둔 대안을 씁니다. `dmesg` 는
             # `dmesg_restrict=1` 인 호스트에서 CAP_SYSLOG 없이는 막히는데,
             # **같은 커널 줄이 다른 명령으로도 나옵니다.** 그걸 못 쓰면 그
             # 호스트에서는 Xid 레코드가 통째로 죽습니다.
-            used = list(argv)
             if out is None:
                 for other in one.get("instead", []):
                     again, why2 = runner(list(other))
                     if again is not None:
-                        out, used, why = again, list(other), None
+                        out, why = again, None
                         taken.missed.append(
                             Missed(f"{source} 로그", f"{argv[0]} 대신 {other[0]} 로 떴습니다")
                         )
