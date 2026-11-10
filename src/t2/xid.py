@@ -118,6 +118,54 @@ SEVERITY = {
     "RESTART_FM": Severity.HIGH,
 }
 
+# 혼자 났을 때와 다른 Xid와 같이 났을 때 **조치가 갈리는** 분류입니다.
+# 카탈로그 "Resolution Buckets" 시트의 문장을 옮긴 것이고, 문장이 바뀌면
+# CI가 잡습니다(test_xid.py의 분기 검사).
+ALONE = {
+    "WORKFLOW_XID_45": "Fabric Manager를 재시작합니다.",
+    # 아래 둘은 지금 **조사 분류로만** 쓰입니다(94·95·159). 조사 조치는 설명 칸에
+    # 조건째로 실리므로 `alone` 으로 올리지 않습니다 — 올리면 "작업을 다시
+    # 시작하세요" 같은 복구 조치가 "혼자면 신고하세요"로 덮입니다.
+    # 카탈로그가 이것들을 즉시 분류로 쓰기 시작하면 그때 동작합니다.
+    "IGNORE (sympathetic)": "혼자 났으면 NVIDIA에 신고합니다.",
+    "SYMPATHETIC_REPORT_SOLO": "혼자 났으면 NVIDIA에 신고합니다.",
+}
+"""`alone` 칸에 들어갑니다. 판정 때 이 레코드만 걸렸으면 엔진이 이쪽을 고릅니다."""
+
+
+class Branch:
+    """같은 코드인데 **다른 Xid가 같이 보이면** 조치가 달라지는 경우.
+
+    카탈로그가 분류 문장 안에 조건을 적어 둔 것이라, 레코드 하나로는
+    한쪽만 말하게 됩니다. 그래서 코드 하나에서 레코드를 둘 만듭니다.
+    """
+
+    __slots__ = ("codes", "suffix", "title", "bucket", "investigatory")
+
+    def __init__(self, suffix: str, codes: tuple[str, ...], title: str, bucket: str,
+                 investigatory: str = "") -> None:
+        self.suffix, self.codes, self.title = suffix, codes, title
+        self.bucket, self.investigatory = bucket, investigatory
+
+
+BRANCHES: dict[str, tuple[str, tuple[Branch, ...]]] = {
+    # 48: "Solo: RESET_GPU  w/ 63 or 64: DRAIN_AND_RESET"
+    #      "Solo: RUN_FIELDDIAG  Not Solo: ... FB: follow Xid63/64 guidance"
+    "48": (
+        "Solo: RESET_GPU w/ 63 or 64: DRAIN_AND_RESET",
+        (
+            Branch("", ("63", "64"), "63·64 없이", "RESET_GPU", "RUN_FIELDDIAG"),
+            Branch("-WITH-63-64", ("63", "64"), "63·64와 같이", "DRAIN_AND_RESET"),
+        ),
+    ),
+}
+"""{코드: (분류 문장에서 확인할 조각, 분기들)}.
+
+첫 분기는 `none`(같이 보이면 아님), 둘째는 `signatures`(하나라도 보이면)입니다.
+**조각이 카탈로그 문장에 그대로 있어야 합니다** — 없으면 CI가 멈춥니다.
+우리가 외워서 쓴 분기가 문서와 어긋나는 걸 막는 자물쇠입니다.
+"""
+
 SKIP = {"", "Unused", "N/A"}
 
 
@@ -220,19 +268,59 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
             details += f" Xid 154 연동: {linkage}."
         details += " 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요."
 
+        here = Signature(source="dmesg", pattern=f"Xid (<PCI_ADDR>): {code},")
+        base = {
+            "title": f"Xid {code} ({mnemonic})" if mnemonic else f"Xid {code}",
+            "status": Status.VERIFIED,  # 추론 0 — 모듈 설명 참고
+            "decided_by": (Axis.SIGNATURE,),
+            "models": applies,
+            "details": details,
+            "references": [Reference(url=reference, type="ADVISORY")],
+            "source": "NVIDIA Xid Catalog",
+        }
+
+        split = BRANCHES.get(code)
+        if split:
+            # 같은 코드인데 다른 Xid가 같이 보이면 조치가 달라집니다.
+            # 레코드 하나로는 한쪽만 말하게 되므로 둘로 나눕니다.
+            for n, branch in enumerate(split[1]):
+                others = [
+                    Signature(source="dmesg", pattern=f"Xid (<PCI_ADDR>): {c},")
+                    for c in branch.codes
+                ]
+                extra = _said(branch.investigatory)
+                records.append(
+                    IssueRecord(
+                        **{
+                            **base,
+                            "title": f"{base['title']} — {branch.title}",
+                            # 분기는 `alone`을 안 씁니다. 조건이 이미 갈라져 있고,
+                            # 혼자일 때의 조사 조치를 `alone`에 넣으면 복구 조치가
+                            # 가려집니다 — 리셋하라는 말이 사라집니다.
+                            "details": f"{base['details']} 혼자 났을 때 조사: {extra}"
+                            if extra and n == 0
+                            else base["details"],
+                        },
+                        id=f"GPU-XID-{int(code):03d}{branch.suffix}",
+                        severity=SEVERITY.get(branch.bucket, Severity.MEDIUM),
+                        all_of=[here],
+                        none_of=others if n == 0 else [],
+                        signatures=others if n else [],
+                        workaround=_said(branch.bucket),
+                    )
+                )
+            continue
+
         records.append(
             IssueRecord(
+                **base,
                 id=f"GPU-XID-{int(code):03d}",
-                title=f"Xid {code} ({mnemonic})" if mnemonic else f"Xid {code}",
-                status=Status.VERIFIED,  # 추론 0 — 모듈 설명 참고
                 severity=SEVERITY.get(bucket, Severity.MEDIUM),
-                decided_by=(Axis.SIGNATURE,),
-                signatures=[Signature(source="dmesg", pattern=f"Xid (<PCI_ADDR>): {code},")],
-                models=applies,
-                details=details,
+                signatures=[here],
                 workaround=action,
-                references=[Reference(url=reference, type="ADVISORY")],
-                source="NVIDIA Xid Catalog",
+                # **즉시 조치 분류에만** 겁니다. 조사 분류까지 보면 159처럼
+                # "UVM 쓰면 리셋"이 "혼자면 신고"로 덮여 복구 조치가 사라집니다.
+                alone=ALONE.get(bucket),
             )
         )
     return records

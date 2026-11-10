@@ -20,5 +20,6 @@ details: 'NVIDIA Xid 45. 니모닉 ROBUST_CHANNEL_PREEMPTIVE_REMOVAL. 발생 조
   many cases, this is not indicative of a bug but rather a user or system action. 자세한 내용은 참조의 NVIDIA 카탈로그를
   보세요.'
 workaround: 혼자 났으면 Fabric Manager를 재시작합니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다.
+alone: Fabric Manager를 재시작합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

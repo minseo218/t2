@@ -644,3 +644,106 @@ def test_many_matching_lines_are_not_silently_cut() -> None:
 
     assert len(e.observed) == 6  # 다섯 줄 + "3줄 더"
     assert "3줄 더" in e.observed[-1]
+
+
+# --- 같은 시그니처인데 다른 시그니처 때문에 갈리는 경우 -----------------------
+
+def test_the_same_xid_branches_on_another_xid() -> None:
+    """Xid 48은 혼자면 리셋, 63·64와 같이 나면 드레인 후 리셋입니다.
+
+    카탈로그가 분류 문장 안에 조건을 적어 둔 것이라 레코드를 둘로 나눕니다.
+    같은 로그 줄이 **다른 레코드로** 걸려야 합니다.
+    """
+    solo = IssueRecord(
+        id="X-48",
+        title="Xid 48 혼자",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        all_of=[Signature(source="dmesg", pattern="Xid 48,")],
+        none_of=[Signature(source="dmesg", pattern="Xid 63,")],
+        workaround="GPU를 리셋합니다.",
+    )
+    together = IssueRecord(
+        id="X-48-WITH-63",
+        title="Xid 48 + 63",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        all_of=[Signature(source="dmesg", pattern="Xid 48,")],
+        signatures=[Signature(source="dmesg", pattern="Xid 63,")],
+        workaround="작업을 내리고 리셋합니다.",
+    )
+
+    alone = Environment(observations=[Observation(source="dmesg", text="Xid 48, bad")])
+    got = judge([solo, together], alone, masks=[])
+    assert [e.record_id for e in got.evidence] == ["X-48"]
+    assert got.evidence[0].action == "GPU를 리셋합니다."
+
+    both = Environment(
+        observations=[Observation(source="dmesg", text="Xid 48, bad\nXid 63, remap")]
+    )
+    got = judge([solo, together], both, masks=[])
+    assert [e.record_id for e in got.evidence] == ["X-48-WITH-63"]
+    assert got.evidence[0].action == "작업을 내리고 리셋합니다."
+
+
+def test_a_solo_only_action_is_picked_when_nothing_else_matched() -> None:
+    """`Solo / Not Solo` 는 다른 **레코드**가 걸렸는지로 갈립니다.
+
+    시그니처로는 못 적습니다 — "다른 Xid 아무거나"를 글자로 쓸 수 없습니다.
+    그래서 엔진이 "혼자 걸렸는가"만 보고 고릅니다.
+    """
+    sympathetic = IssueRecord(
+        id="X-94",
+        title="Xid 94",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid 94,")],
+        workaround="다른 문제에 딸려 나온 것입니다. 원래 문제를 찾으세요.",
+        alone="혼자 났으면 NVIDIA에 신고합니다.",
+    )
+    other = IssueRecord(
+        id="X-79",
+        title="Xid 79",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid 79,")],
+        workaround="재부팅합니다.",
+    )
+
+    only = Environment(observations=[Observation(source="dmesg", text="Xid 94, contained")])
+    got = judge([sympathetic, other], only, masks=[])
+    assert got.evidence[0].action == "혼자 났으면 NVIDIA에 신고합니다."
+
+    crowded = Environment(
+        observations=[Observation(source="dmesg", text="Xid 94, contained\nXid 79, off bus")]
+    )
+    got = judge([sympathetic, other], crowded, masks=[])
+    by_id = {e.record_id: e for e in got.evidence}
+    assert by_id["X-94"].action == "다른 문제에 딸려 나온 것입니다. 원래 문제를 찾으세요."
+
+
+def test_a_version_only_record_does_not_make_it_not_solo() -> None:
+    """버전만 보는 레코드는 "방금 난 일"이 아닙니다. 혼자인지 셀 때 빼야 합니다."""
+    sympathetic = IssueRecord(
+        id="X-94",
+        title="Xid 94",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid 94,")],
+        workaround="원래 문제를 찾으세요.",
+        alone="혼자 났으면 신고합니다.",
+    )
+    standing = IssueRecord(
+        id="CVE-1",
+        title="드라이버 결함",
+        status=Status.VERIFIED,
+        decided_by=(Axis.VERSION,),
+        affected=[Affected(package=Package(name="nvidia-driver"), versions="<600")],
+    )
+    env = Environment(
+        components={"nvidia-driver": "550.1"},
+        observations=[Observation(source="dmesg", text="Xid 94, contained")],
+    )
+    got = judge([sympathetic, standing], env, masks=[])
+    assert got.evidence[0].action == "혼자 났으면 신고합니다."
+    assert [e.record_id for e in got.context] == ["CVE-1"]

@@ -16,12 +16,20 @@ ROWS = [
     ["XID", "13", "GR_EXCEPTION /\nGR_ERROR", "Graphics Engine Exception",
      "YES", "YES", "NO", "NO", "RESTART_APP"],
     ["XID", "60", "SOMETHING", "Informational", "YES", "NO", "NO", "NO", "IGNORE"],
+    # 같은 코드인데 다른 Xid가 같이 보이면 조치가 갈리는 것
+    ["XID", "48", "ROBUST_CHANNEL_GPU_ECC_DBE", "Double Bit ECC error",
+     "YES", "YES", "YES", "YES", "WORKFLOW_XID_48", "WORKFLOW_XID_48"],
+    # 혼자 났을 때와 아닐 때가 갈리는 것
+    ["XID", "45", "ROBUST_CHANNEL_PREEMPTIVE_REMOVAL", "Preemptive channel removal",
+     "YES", "YES", "YES", "YES", "WORKFLOW_XID_45", "CONTACT_SUPPORT"],
 ]
 
 
 def test_unused_codes_are_skipped() -> None:
     """쓰이지 않는 코드까지 레코드로 만들면 목록만 늘어납니다."""
-    assert [r.id for r in to_records(ROWS)] == ["GPU-XID-079", "GPU-XID-013", "GPU-XID-060"]
+    got = [r.id for r in to_records(ROWS)]
+    assert "GPU-XID-001" not in got  # Description 이 "Unused"
+    assert got[:3] == ["GPU-XID-079", "GPU-XID-013", "GPU-XID-060"]
 
 
 def test_signature_follows_the_documented_message_format() -> None:
@@ -137,3 +145,51 @@ def test_no_record_leaks_the_bucket_name() -> None:
     for record in to_records(ROWS):
         assert "NVIDIA 분류:" not in (record.workaround or "")
         assert "NVIDIA 분류:" not in (record.details or "")
+
+
+# --- 같은 코드인데 조치가 갈리는 것 ------------------------------------------
+
+def test_xid_48_splits_on_whether_63_or_64_is_there() -> None:
+    """카탈로그 문장이 `Solo: RESET_GPU w/ 63 or 64: DRAIN_AND_RESET` 입니다.
+
+    레코드 하나로는 한쪽만 말하게 됩니다. 둘로 나눠야 로그에 63이 같이 있을 때
+    "드레인 후 리셋"이 나옵니다.
+    """
+    by_id = {r.id: r for r in to_records(ROWS)}
+    solo, together = by_id["GPU-XID-048"], by_id["GPU-XID-048-WITH-63-64"]
+
+    assert [s.pattern for s in solo.all_of] == ["Xid (<PCI_ADDR>): 48,"]
+    assert [s.pattern for s in solo.none_of] == [
+        "Xid (<PCI_ADDR>): 63,",
+        "Xid (<PCI_ADDR>): 64,",
+    ]
+    assert [s.pattern for s in together.all_of] == ["Xid (<PCI_ADDR>): 48,"]
+    assert [s.pattern for s in together.signatures] == [
+        "Xid (<PCI_ADDR>): 63,",
+        "Xid (<PCI_ADDR>): 64,",
+    ]
+    assert solo.workaround != together.workaround
+
+
+def test_the_branch_is_checked_against_the_catalog_sentence() -> None:
+    """분기를 외워서 쓰면 문서와 어긋나도 아무도 모릅니다.
+
+    분류 문장에 그 조각이 그대로 있어야 합니다. NVIDIA가 문장을 바꾸면 여기서 멈춥니다.
+    """
+    from t2.xid import BRANCHES
+
+    sentences = {
+        "48": (
+            "Data Center Recovery Action Solo: RESET_GPU w/ 63 or 64: DRAIN_AND_RESET "
+            "Investagatory Action Solo: RUN_FIELDDIAG"
+        )
+    }
+    for code, (probe, _) in BRANCHES.items():
+        assert probe in sentences[code], f"코드 {code} 의 분기 근거가 문장에 없습니다"
+
+
+def test_solo_only_actions_are_declared() -> None:
+    """`Solo / Not Solo` 로 갈리는 것은 `alone` 칸으로 넘깁니다. 판정이 고릅니다."""
+    by_id = {r.id: r for r in to_records(ROWS)}
+    assert by_id["GPU-XID-045"].alone == "Fabric Manager를 재시작합니다."
+    assert "다른 Xid와 같이" in by_id["GPU-XID-045"].workaround

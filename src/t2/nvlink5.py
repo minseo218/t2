@@ -59,6 +59,20 @@ class Row:
     immediate: str = ""
     investigatory: str = ""
     action2: str = ""
+    """같은 줄인데 **IntrInfo가 다르면 조치가 달라지는** 경우. 표에 3줄 있습니다.
+
+    Xid 145 `RLW_RXPIPE` 가 그렇습니다 — 기본은 `IGNORE` 인데 Action 2 조건에
+    맞으면 `RESET_GPU` 입니다. 무시와 리셋이 갈리는 자리입니다.
+    """
+    action2_v1: str = ""
+    action2_v2: str = ""
+    """Action 2 조건도 **같은 IntrInfo에 거는 비트마스크**입니다.
+
+    기본 마스크와 **배타적**입니다. 145 RLW_RXPIPE 는 24번 자리가 기본 0,
+    Action 2 는 1이라 한 값이 둘 다 맞을 수 없습니다. 그래서 이 마스크를 안 보면
+    조치가 틀리는 게 아니라 **아무것도 안 걸립니다** — 표에는 "리셋" 이라고
+    적혀 있는데 "모르겠다" 고 답하게 됩니다.
+    """
     severity: str = ""
     """표의 원문입니다 — `Fatal`, `Link Fatal`, `Non-fatal`. 우리가 고쳐 쓰지 않습니다."""
     hw_sw: str = ""
@@ -78,11 +92,43 @@ class Event:
 
 
 @dataclass(frozen=True)
+class Match:
+    """걸린 줄 하나. **어느 조건으로 걸렸는지**까지 들고 있어야 조치가 정해집니다."""
+
+    row: Row
+    by_action2: bool = False
+
+    @property
+    def immediate(self) -> str:
+        return self.row.action2 if self.by_action2 else self.row.immediate
+
+    @property
+    def investigatory(self) -> str:
+        return self.row.investigatory
+
+    @property
+    def xid(self) -> int:
+        return self.row.xid
+
+    @property
+    def severity(self) -> str:
+        return self.row.severity
+
+    @property
+    def hw_sw(self) -> str:
+        return self.row.hw_sw
+
+    @property
+    def impact(self) -> str:
+        return self.row.impact
+
+
+@dataclass(frozen=True)
 class Decoded:
     """디코드 결과. 여러 줄이 걸리면 **고르지 않고 다 돌려줍니다.**"""
 
     event: Event
-    rows: list[Row] = field(default_factory=list)
+    rows: list[Match] = field(default_factory=list)
     version: str | None = None
     """어느 해석을 썼는지. `v1`, `v2`, 또는 모르면 `None`."""
     note: str | None = None
@@ -143,16 +189,25 @@ def fits(mask: str, value: int) -> bool:
     return True
 
 
-def _hits(row: Row, event: Event, mask: str) -> bool:
+def _hits(row: Row, event: Event, v2: bool) -> Match | None:
+    """이 줄이 이 사건에 걸리나. 걸리면 **어느 조건으로** 걸렸는지까지 돌려줍니다."""
     if row.xid != event.xid:
-        return False
+        return None
     # 대소문자를 안 봅니다. 표는 `MSE Degraded`, 소스는 `MSE degraded` 입니다.
     # 글자 그대로 맞춰 두면 이 한 줄이 아무 말 없이 안 걸립니다.
     if event.subcode.lower() not in {s.lower() for s in row.subcodes}:
-        return False
+        return None
     if row.err_status and event.err_status not in row.err_status:
-        return False
-    return fits(mask, event.intr_info)
+        return None
+    if fits(row.mask_v2 if v2 else row.mask_v1, event.intr_info):
+        return Match(row)
+    # 기본 마스크에 안 맞아도 끝이 아닙니다. 표가 Action 2 조건을 따로 적어 둔
+    # 줄이 있고, 그 마스크는 기본 마스크와 배타적입니다. 여기서 멈추면
+    # 표에 "리셋"이라고 적힌 로그에 "모르겠다"고 답하게 됩니다.
+    alt = row.action2_v2 if v2 else row.action2_v1
+    if row.action2 and alt and fits(alt, event.intr_info):
+        return Match(row, by_action2=True)
+    return None
 
 
 def is_v2(driver: str | None) -> bool | None:
@@ -172,11 +227,11 @@ def decode(event: Event, table: list[Row], driver: str | None = None) -> Decoded
     v2 = is_v2(driver)
     if v2 is not None:
         label = "v2" if v2 else "v1"
-        found = [r for r in table if _hits(r, event, r.mask_v2 if v2 else r.mask_v1)]
+        found = [m for m in (_hits(r, event, v2) for r in table) if m]
         return Decoded(event, found, label, None if found else "표에 맞는 줄이 없습니다")
 
-    by_v1 = [r for r in table if _hits(r, event, r.mask_v1)]
-    by_v2 = [r for r in table if _hits(r, event, r.mask_v2)]
+    by_v1 = [m for m in (_hits(r, event, False) for r in table) if m]
+    by_v2 = [m for m in (_hits(r, event, True) for r in table) if m]
     if by_v1 and by_v2 and _answer(by_v1) != _answer(by_v2):
         return Decoded(
             event,
@@ -194,7 +249,7 @@ def decode(event: Event, table: list[Row], driver: str | None = None) -> Decoded
     )
 
 
-def _answer(rows: list[Row]) -> str:
+def _answer(rows: list[Match]) -> str:
     return ", ".join(sorted({r.immediate for r in rows})) or "없음"
 
 
@@ -231,6 +286,8 @@ def to_rows(sheet: list[list[str]]) -> list[Row]:
                 immediate=cell[5],
                 investigatory=cell[9],
                 action2=cell[8],
+                action2_v1=cell[6],
+                action2_v2=cell[7],
                 severity=cell[10],
                 hw_sw=cell[11],
                 impact=cell[12],
@@ -255,6 +312,8 @@ def dump(table: list[Row]) -> str:
                 "immediate": r.immediate,
                 "investigatory": r.investigatory,
                 "action2": r.action2,
+                "action2_v1": r.action2_v1,
+                "action2_v2": r.action2_v2,
                 "severity": r.severity,
                 "hw_sw": r.hw_sw,
                 "impact": r.impact,
@@ -283,6 +342,8 @@ def load(path) -> list[Row]:
             immediate=r.get("immediate", ""),
             investigatory=r.get("investigatory", ""),
             action2=r.get("action2", ""),
+            action2_v1=r.get("action2_v1", ""),
+            action2_v2=r.get("action2_v2", ""),
             severity=r.get("severity", ""),
             hw_sw=r.get("hw_sw", ""),
             impact=r.get("impact", ""),

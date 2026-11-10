@@ -254,6 +254,16 @@ class IssueRecord:
     """
     details: str | None = None  # OSV의 details
     workaround: str | None = None
+    alone: str | None = None
+    """**이 레코드만 걸렸을 때의** 조치. 비우면 `workaround` 하나로 갑니다.
+
+    벤더 문서에 "Solo / Not Solo"로 갈리는 조치가 실제로 있습니다. Xid 45는
+    혼자 났으면 Fabric Manager 재시작이고, 다른 Xid와 같이 났으면 그쪽을 따릅니다.
+    94·95는 혼자 났을 때만 신고합니다.
+
+    **엔진은 "혼자 걸렸는가"만 압니다.** 무엇이 혼자인지, 왜 갈리는지는 레코드가
+    정합니다. 분야를 모르는 채로 쓸 수 있는 조건이라 엔진에 둡니다.
+    """
     references: list[Reference] = field(default_factory=list)
 
     @property
@@ -337,6 +347,10 @@ class Evidence:
 
     record_id: str
     severity: Severity = Severity.MEDIUM
+    action: str | None = None
+    """이 판정에서 **실제로 해야 하는 것**. 레코드의 조치를 그대로 쓰되,
+    혼자 걸렸고 `alone`이 있으면 그쪽입니다. 고른 결과를 근거에 실어 둡니다 —
+    보는 쪽이 다시 고르지 않게."""
     axes: tuple[Axis, ...] = DEFAULT_AXES
     states: dict[Axis, AxisState] = field(default_factory=dict)
     signature_hits: list[str] = field(default_factory=list)

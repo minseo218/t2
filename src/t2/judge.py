@@ -13,6 +13,7 @@ CI에 이 규칙을 강제하는 검사가 있습니다 (tests/test_judge_has_no
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from . import freshness as fresh
 from .metrics import condition_is_readable, metric_state
@@ -426,6 +427,25 @@ def _blocked_only_by_missing_info(e: Evidence) -> bool:
     return AxisState.UNKNOWN in values and AxisState.UNSATISFIED not in values
 
 
+def _acted(answers: list[Evidence], by_id: dict[str, IssueRecord]) -> list[Evidence]:
+    """근거마다 **실제로 해야 하는 것**을 붙입니다.
+
+    벤더 문서에 "Solo / Not Solo"로 갈리는 조치가 있습니다. Xid 45는 혼자 났으면
+    Fabric Manager 재시작이고, 다른 Xid와 같이 났으면 그쪽을 따릅니다. 94·95는
+    혼자 났을 때만 신고합니다. 레코드 하나로 둘 다 말할 수 없어서 `alone`이 있습니다.
+
+    **혼자인지는 사건 축으로만 셉니다.** 버전만 보는 레코드는 "방금 난 일"이 아니라
+    같이 걸렸어도 혼자가 아니게 만들지 않습니다.
+    """
+    solo = len(answers) == 1
+    out: list[Evidence] = []
+    for e in answers:
+        record = by_id[e.record_id]
+        chosen = record.alone if (solo and record.alone) else record.workaround
+        out.append(replace(e, action=chosen))
+    return out
+
+
 def judge(
     records: list[IssueRecord],
     env: Environment,
@@ -453,8 +473,12 @@ def judge(
     # 급한 것을 위로. 심각도는 **레코드가 선언**하고 엔진은 순서만 매깁니다.
     # 판정은 안 바뀝니다 — 걸린 건 다 나오고 순서만 정합니다.
     evidence.sort(key=lambda e: (e.severity.rank, e.record_id))
-    answers = [e for e in evidence if any(a.symptom for a in e.axes)]
-    context = [e for e in evidence if not any(a.symptom for a in e.axes)]
+    answers = _acted([e for e in evidence if any(a.symptom for a in e.axes)], by_id)
+    context = [
+        replace(e, action=by_id[e.record_id].workaround)
+        for e in evidence
+        if not any(a.symptom for a in e.axes)
+    ]
     verified = [e for e in answers if by_id[e.record_id].status is Status.VERIFIED]
 
     known = [e for e in verified if _all_met(e)]

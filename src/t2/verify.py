@@ -110,6 +110,8 @@ def overlapping(records: list[IssueRecord]) -> list[Problem]:
     Xid 8의 `): 8,`과 Xid 80의 `): 80,`이 그랬습니다. 부분 문자열로 대조하므로
     짧은 쪽이 긴 쪽의 로그에 같이 걸립니다. 레코드가 늘수록 손으로는 못 찾습니다.
     """
+    # 분기 레코드도 그대로 봅니다. 같은 **글자**는 아래에서 건너뛰므로
+    # (`pattern == other`) 분기가 걸릴 일은 없고, 접두어 겹침은 분기에도 있습니다.
     seen = [
         (r.id, sig.source, sig.pattern)
         for r in records

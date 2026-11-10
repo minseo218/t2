@@ -44,6 +44,48 @@ _APPLIES = {
 }
 
 
+def _decode_table(packs: Path) -> list:
+    """팩이 디코드 표를 들고 있으면 씁니다. 없으면 빈 목록.
+
+    **엔진이 아니라 여기서 합니다.** `judge()`는 분야를 모르는 채로 둡니다 —
+    NVLink 레지스터를 아는 순간 엔진이 아니라 NVIDIA 도구가 됩니다.
+    판정은 그대로고, 이건 걸린 줄에 **무엇을 해야 하는지**를 덧붙이는 것뿐입니다.
+    """
+    from . import nvlink5
+
+    table: list = []
+    for path in sorted(packs.glob(f"*/{nvlink5.FILE}")):
+        table += nvlink5.load(path)
+    return table
+
+
+def _decoded(raw: str, table: list, driver: str | None) -> list[str]:
+    """걸린 줄 하나에 붙일 조치. 디코드 대상이 아니면 빈 목록입니다.
+
+    번호가 같아도 **줄마다 답이 다릅니다.** Xid 144 SAW_MVB 는 ErrStatus 가
+    0x1이면 조치 불필요, 0x2면 GPU 리셋입니다. 레코드 하나로는 둘 다 "높음"이라
+    말할 수밖에 없어서, 걸린 줄 옆에 붙여 줍니다.
+    """
+    from . import nvlink5
+    from .xid import ACTIONS
+
+    if not table:
+        return []
+    event = nvlink5.parse(raw)
+    if event is None:
+        return []
+    got = nvlink5.decode(event, table, driver)
+    if not got.rows:
+        return [f"풀지 못했습니다 — {got.note or '표에 맞는 줄이 없습니다'}"]
+
+    out = [f"ErrStatus 0x{event.err_status:08x} → {ACTIONS.get(r.immediate, r.immediate)}" for r in got.rows]
+    if not got.settled:
+        out.insert(0, f"표에서 {len(got.rows)}줄이 걸립니다. 하나로 고르지 않습니다:")
+    if got.note:
+        out.append(got.note)
+    return out
+
+
 def cmd_judge(args: argparse.Namespace) -> int:
     records, masks, freshness = load_packs(Path(args.packs))
     env = load_environment(Path(args.env))
@@ -52,13 +94,21 @@ def cmd_judge(args: argparse.Namespace) -> int:
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
 
+    table = _decode_table(Path(args.packs))
+    driver = env.components.get("nvidia-driver")
+
     for e in result.evidence:
         axes = ", ".join(a.value for a in e.axes)
         print(f"\n  [{SEVERITY_LABEL[e.severity]}] {e.record_id}   (판정 축: {axes})")
+        if e.action:
+            # 판정만 내놓고 끝내지 않습니다. **무엇을 해야 하는지**가 본론입니다.
+            print(f"    조치: {e.action}")
         for note in e.notes:
             print(f"    {note}")
         for raw in e.observed:
             print(f"      → {raw[:150]}")
+            for line in _decoded(raw, table, driver):
+                print(f"          {line}")
 
     if result.context:
         # 버전만 보는 레코드는 "방금 난 일"의 답이 아닙니다. 그래도 원인일 수는
@@ -294,7 +344,11 @@ def _draft_yaml(record) -> str:
         body["metrics"] = [{"name": m.name, "condition": m.condition} for m in record.metrics]
     if record.models:
         body["models"] = list(record.models)
-    for key, value in (("details", record.details), ("workaround", record.workaround)):
+    for key, value in (
+        ("details", record.details),
+        ("workaround", record.workaround),
+        ("alone", record.alone),
+    ):
         if value:
             body[key] = value
     if record.references:
@@ -306,6 +360,19 @@ def _draft_yaml(record) -> str:
     else:
         head = f"# {where}에서 받은 초안입니다. 사람이 보고 verified로 올립니다.\n"
     return head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=100)
+
+
+def _branched(record) -> bool:
+    """조건이 갈린 레코드인가. 같은 글자를 써도 **중복이 아닙니다.**
+
+    Xid 48은 63·64가 같이 보이는지로 조치가 갈려서 레코드가 둘입니다. 둘 다
+    `Xid (<PCI_ADDR>): 48,` 을 씁니다. 그걸 중복이라고 "하나만 두세요" 하면
+    분기가 사라지고 조치가 한쪽으로 뭉갭니다.
+
+    조건을 **좁히는 묶음**(all/none)을 쓰면 분기입니다. 단순 중복은 signatures
+    하나만 들고 있습니다.
+    """
+    return bool(record.all_of or record.none_of)
 
 
 def cmd_ingest(args: argparse.Namespace) -> int:
@@ -349,10 +416,12 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         # "이게 보이면 아니다"와 "이게 보이면 맞다"는 반대입니다.
         mine = {
             sig.pattern: r.id for r in have for sig in (*r.signatures, *r.all_of)
+            if not _branched(r)
         }
         clashes = [
             f"{r.id} ↔ {mine[sig.pattern]}  ({sig.pattern})"
             for r in taken
+            if not _branched(r)
             for sig in (*r.signatures, *r.all_of)
             if sig.pattern in mine and mine[sig.pattern] != r.id
         ]

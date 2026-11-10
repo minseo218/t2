@@ -88,6 +88,7 @@ def load_record(path: Path) -> IssueRecord:
         models=raw.get("models", []),
         details=raw.get("details"),
         workaround=raw.get("workaround"),
+        alone=raw.get("alone"),
         references=[_reference(r) for r in raw.get("references", [])],
     )
 
