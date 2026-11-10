@@ -54,6 +54,7 @@ class Taken:
     components: dict[str, str] = field(default_factory=dict)
     hardware: dict[str, str] = field(default_factory=dict)
     observations: list[dict] = field(default_factory=list)
+    metrics: list[dict] = field(default_factory=list)
     missed: list[Missed] = field(default_factory=list)
 
 
@@ -126,6 +127,25 @@ def _declared(pack_dir: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 
+def metrics_from(packs: list[Path], text: str, source: str, at: str | None = None) -> list[dict]:
+    """모니터링이 내놓은 지표 글을 샘플로. **팩이 적어 둔 이름만** 담습니다.
+
+    dcgm-exporter 는 지표를 수백 개 내놓고 카드마다 한 줄씩이라, 다 담으면
+    env.yaml 이 수천 줄이 됩니다. 판정에 쓰는 것만 담습니다.
+    """
+    from .prom import declared, samples
+
+    keep: set[str] = set()
+    for pack in packs:
+        keep |= declared(_declared(pack)).get(source, set())
+
+    got = samples(text, source, at or now(), keep or None)
+    return [
+        {"source": s.source, "name": s.name, "value": s.value, "at": s.at, "entity": s.entity}
+        for s in got
+    ]
+
+
 def collect(packs: list[Path], runner=run) -> Taken:
     """팩들이 적어 둔 것을 전부 떠옵니다.
 
@@ -195,10 +215,13 @@ def as_yaml(taken: Taken, resource: dict[str, str] | None = None) -> str:
         body["hardware"] = taken.hardware
     if taken.observations:
         body["observations"] = taken.observations
+    if taken.metrics:
+        body["metrics"] = taken.metrics
 
     head = (
         "# t2 collect 가 떴습니다. 팩의 components.yaml 이 무엇을 뜰지 정합니다.\n"
-        "# 지표(metrics)는 여기 없습니다 — 모니터링이 주는 것이라 긁어오지 않습니다.\n"
+        "# 지표는 우리가 긁은 게 아니라 모니터링이 내놓은 것을 받아 읽은 것입니다\n"
+        "# (--metrics). 값 뒤에 시각이 없어서 `at` 은 **읽은 때**입니다.\n"
     )
     if taken.missed:
         head += "#\n# 못 뜬 것:\n"

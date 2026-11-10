@@ -49,6 +49,21 @@ jobs:
           grep -q "못 뜬 것" "$RUNNER_TEMP/env.yaml"
           t2 judge --env "$RUNNER_TEMP/env.yaml" > /dev/null
 
+      - name: t2 collect — 모니터링이 내놓은 지표를 읽는지
+        run: |
+          # 카드 두 장 중 걸린 쪽만 집어내야 합니다. "88도" 만으로는 못 씁니다.
+          cat > "$RUNNER_TEMP/m.txt" <<'TXT'
+          # HELP DCGM_FI_DEV_ECC_DBE_VOL_TOTAL Total uncorrected errors.
+          DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="0",modelName="NVIDIA H100 80GB HBM3"} 0
+          DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3",modelName="NVIDIA H100 80GB HBM3"} 2
+          DCGM_FI_DEV_FB_FREE{gpu="0"} 81000
+          TXT
+          t2 collect --pack nvidia-gpu --metrics "dcgm=$RUNNER_TEMP/m.txt" \
+                     --out "$RUNNER_TEMP/m-env.yaml" || true
+          grep -q "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL" "$RUNNER_TEMP/m-env.yaml"
+          grep -q "DCGM_FI_DEV_FB_FREE" "$RUNNER_TEMP/m-env.yaml" && exit 1 || true   # 팩이 안 적은 건 안 담습니다
+          t2 judge --env "$RUNNER_TEMP/m-env.yaml" | grep -q "gpu=3"
+
       - name: t2 verify — 오프라인 검사 (겹침·출처·지어낸 분류 이름)
         run: t2 verify --packs packs
 

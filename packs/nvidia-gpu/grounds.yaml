@@ -55,3 +55,13 @@ grounds:
     url: https://raw.githubusercontent.com/systemd/systemd/main/src/shared/output-mode.c
     probe: "short-iso"
     why: Fabric Manager 로그의 시각 형식입니다
+
+  - what: 지표 글 형식
+    url: https://raw.githubusercontent.com/NVIDIA/dcgm-exporter/main/internal/pkg/rendermetrics/render_metrics.go
+    probe: 'FIELD_ID{gpu="GPU_INDEX_0",UUID="GPU_UUID", attr...} VALUE'
+    why: "dcgm-exporter 가 내놓는 모양입니다. 값 뒤에 시각이 없어서 at 은 읽은 때입니다"
+
+  - what: 지표 라벨 modelName
+    url: https://raw.githubusercontent.com/NVIDIA/dcgm-exporter/main/internal/pkg/rendermetrics/render_metrics.go
+    probe: 'builder.add("modelName", metric.GPUModelName)'
+    why: "카드 모델이 여기서 옵니다. models 판정이 이 라벨을 읽습니다"

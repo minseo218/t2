@@ -632,7 +632,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
 
     **무엇을 뜰지는 팩이 정합니다.** 수집기는 분야를 모릅니다.
     """
-    from .collect import as_yaml, collect
+    from .collect import Missed, as_yaml, collect
 
     packs = sorted(d for d in Path(args.packs).iterdir() if d.is_dir())
     if args.pack:
@@ -650,6 +650,26 @@ def cmd_collect(args: argparse.Namespace) -> int:
         resource[name.strip()] = value.strip()
 
     taken = collect(packs)
+
+    # 지표는 **긁지 않습니다.** 이미 돌고 있는 수집기가 내놓은 글을 받아 읽습니다.
+    # 파일이든 `curl ... > m.txt` 든, 받아 온 글이면 됩니다.
+    for item in args.metrics or []:
+        source, sep, where = item.partition("=")
+        if not sep:
+            source, where = "dcgm", item
+        path = Path(where)
+        if not path.is_file():
+            taken.missed.append(Missed(f"{source} 지표", f"파일이 없습니다 — {where}"))
+            continue
+        from .collect import metrics_from
+
+        got = metrics_from(packs, path.read_text(encoding="utf-8", errors="replace"), source)
+        if not got:
+            taken.missed.append(
+                Missed(f"{source} 지표", "팩이 적어 둔 이름이 글에 없습니다")
+            )
+        taken.metrics += got
+
     text = as_yaml(taken, resource)
 
     if args.out:
@@ -664,6 +684,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
     out = sys.stderr if where is None else sys.stdout
     print(
         f"수집 — 구성 요소 {len(taken.components)}개, 로그 {len(taken.observations)}개"
+        + (f", 지표 {len(taken.metrics)}개" if taken.metrics else "")
         + (f", 못 뜬 것 {len(taken.missed)}개" if taken.missed else ""),
         file=out,
     )
@@ -676,7 +697,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
 
     # 아무것도 못 떴으면 0 으로 끝내지 않습니다. 빈 파일을 쥐고 판정하면
     # "걸리는 레코드가 없습니다" 가 나오는데, 그건 괜찮다는 뜻이 아닙니다.
-    return 0 if (taken.components or taken.observations) else 2
+    return 0 if (taken.components or taken.observations or taken.metrics) else 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -724,6 +745,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
     p.add_argument("--pack", action="append", help="이 팩만 (여러 번 줄 수 있습니다)")
     p.add_argument("--out", help="쓸 파일. 없으면 표준출력")
+    p.add_argument(
+        "--metrics",
+        action="append",
+        help="모니터링이 내놓은 지표 글 파일. `dcgm=/tmp/m.txt` 처럼 소스를 붙일 수 있습니다",
+    )
     p.add_argument("--resource", action="append", help="host.name=gpu-07 처럼. 리포트에만 씁니다")
     p.set_defaults(func=cmd_collect)
 
