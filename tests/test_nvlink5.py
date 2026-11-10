@@ -20,6 +20,10 @@ SHEET = [
      "", "RESET_GPU", "", "", "", "INVESTIGATE_LINK_SI", "Link Fatal", "HW", "Local: loss"],
     ["146", "MSE Degraded", "------000000----------0000100011", "------000000-------------0000011",
      "0x00000000/0xFFFFFFFF", "IGNORE", "", "", "", "IGNORE", "Non-fatal", "SW", "Local: none"],
+    # 진짜 표의 145 RLW_RXPIPE 모양 그대로입니다 — 기본과 Action 2 가 24번 자리에서 갈립니다.
+    ["145", "RLW_RXPIPE", "------000000---------00011000010", "------000000------------00000110",
+     "0x00000001", "IGNORE", "------000000---------10011000010", "------000000------------10000110",
+     "RESET_GPU", "CONTACT_SUPPORT", "Non-fatal*", "HW", "Local: none"],
 ]
 TABLE = to_rows(SHEET)
 
@@ -156,3 +160,64 @@ def test_every_row_of_the_real_table_decodes_to_itself() -> None:
             f"Xid {row.xid} {row.subcodes[-1]} ErrStatus 0x{err:08x} 가 "
             f"{len(got.rows)}줄에 걸립니다 — 표로는 조치를 못 정합니다"
         )
+
+
+def test_action_2_is_a_second_mask_on_the_same_intrinfo() -> None:
+    """같은 Xid·서브코드·ErrStatus 인데 IntrInfo 한 비트로 조치가 갈립니다.
+
+    표의 145 RLW_RXPIPE 가 그렇습니다 — 기본은 `IGNORE`, Action 2 조건에 맞으면
+    `RESET_GPU` 입니다. 무시와 리셋이 갈리는 자리입니다.
+    """
+    base = decode(parse(line(145, "RLW_RXPIPE", 0b0000_0110, 0x1)), TABLE, driver="575.51.02")
+    alt = decode(parse(line(145, "RLW_RXPIPE", 0b1000_0110, 0x1)), TABLE, driver="575.51.02")
+
+    assert base.settled and base.rows[0].immediate == "IGNORE"
+    assert not base.rows[0].by_action2
+
+    assert alt.settled and alt.rows[0].immediate == "RESET_GPU"
+    assert alt.rows[0].by_action2
+
+
+def test_the_two_masks_cannot_both_match() -> None:
+    """배타적입니다. 24번 자리가 기본은 0, Action 2 는 1입니다.
+
+    그래서 Action 2 를 안 보면 조치가 틀리는 게 아니라 **아무것도 안 걸립니다** —
+    표에 "리셋" 이라고 적힌 로그에 "모르겠다" 고 답하게 됩니다.
+    """
+    row = next(r for r in TABLE if r.action2)
+    clash = [
+        i
+        for i, (a, b) in enumerate(zip(row.mask_v2, row.action2_v2))
+        if a != "-" and b != "-" and a != b
+    ]
+    assert clash, "두 마스크가 겹치면 한 값이 둘 다 걸려 조치를 못 정합니다"
+
+
+def test_an_action_2_match_says_so() -> None:
+    """같은 줄인데 조치만 다른 것이라, 왜 다른지 보여야 표를 다시 볼 수 있습니다."""
+    alt = decode(parse(line(145, "RLW_RXPIPE", 0b1000_0110, 0x1)), TABLE, driver="575.51.02")
+    assert alt.note and "Action 2" in alt.note
+
+
+def test_a_plain_match_says_nothing_extra() -> None:
+    base = decode(parse(line(145, "RLW_RXPIPE", 0b0000_0110, 0x1)), TABLE, driver="575.51.02")
+    assert base.note is None
+
+
+def test_every_action_2_row_of_the_real_table_decodes_too() -> None:
+    """팩의 진짜 표에서도 Action 2 조건이 그 줄로 돌아와야 합니다."""
+    from pathlib import Path
+
+    from t2.nvlink5 import FILE, load
+
+    table = load(Path("packs/nvidia-gpu") / FILE)
+    rows = [r for r in table if r.action2 and r.action2_v2]
+    assert rows, "팩 표에 Action 2 줄이 없습니다. t2 ingest --pack 을 다시 도세요"
+
+    for row in rows:
+        value = int("".join("0" if c == "-" else c for c in row.action2_v2), 2)
+        err = row.err_status[0] if row.err_status else 0
+        got = decode(parse(line(row.xid, row.subcodes[-1], value, err)), table, driver="575.51.02")
+        assert got.settled, f"Xid {row.xid} Action 2 가 {len(got.rows)}줄에 걸립니다"
+        assert got.rows[0].by_action2
+        assert got.rows[0].immediate == row.action2

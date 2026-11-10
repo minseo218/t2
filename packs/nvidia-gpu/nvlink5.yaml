@@ -12,6 +12,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: Will lead to Xid 48. Will lead to poison or Xid94/95****; Remote: none'
@@ -25,6 +27,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -38,6 +42,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -51,6 +57,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: XID 48; Remote: Will lead to poison or Xid94****'
@@ -64,6 +72,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -77,6 +87,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -90,6 +102,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -103,6 +117,8 @@ rows:
   immediate: XID_154_EVAL
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
@@ -116,6 +132,8 @@ rows:
   immediate: XID_154_EVAL
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
@@ -129,6 +147,8 @@ rows:
   immediate: XID_154_EVAL
   investigatory: CHECK_NVLINK_FAILURE_FLOW
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
@@ -142,6 +162,8 @@ rows:
   immediate: XID_154_EVAL
   investigatory: CHECK_NVLINK_FAILURE_FLOW
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
@@ -155,6 +177,8 @@ rows:
   immediate: XID_154_EVAL
   investigatory: CHECK_NVLINK_FAILURE_FLOW
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
@@ -168,6 +192,8 @@ rows:
   immediate: XID_154_EVAL
   investigatory: CHECK_NVLINK_FAILURE_FLOW
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
@@ -181,6 +207,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -194,6 +222,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -207,6 +237,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -220,6 +252,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -233,6 +267,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -246,6 +282,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -259,6 +297,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -272,6 +312,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -285,6 +327,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: RESET_GPU
+  action2_v1: '------000000---------10011000010'
+  action2_v2: '------000000------------10000110'
   severity: Non-fatal*
   hw_sw: SW
   impact: 'Local: none; Remote: PacketLoss***'
@@ -298,6 +342,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: RESET_GPU
+  action2_v1: '------000000---------10011000010'
+  action2_v2: '------000000------------10000110'
   severity: Non-fatal*
   hw_sw: SW
   impact: 'Local: none; Remote: PacketLoss***'
@@ -311,6 +357,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: RESET_GPU
+  action2_v1: '------000000---------10011000010'
+  action2_v2: '------000000------------10000110'
   severity: Non-fatal*
   hw_sw: SW
   impact: 'Local: PacketLoss***; Remote: none'
@@ -324,6 +372,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW/SW
   impact: 'Local: none; Remote: none'
@@ -337,6 +387,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -350,6 +402,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -363,6 +417,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -376,6 +432,8 @@ rows:
   immediate: XID_154_EVAL
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW/SW
   impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
@@ -389,6 +447,8 @@ rows:
   immediate: XID_154_EVAL
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW/SW
   impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
@@ -402,6 +462,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -415,6 +477,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -428,6 +492,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -441,6 +507,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -454,6 +522,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -467,6 +537,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -480,6 +552,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -493,6 +567,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss***(possible)'
@@ -506,6 +582,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -519,6 +597,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -532,6 +612,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: XID 48; Remote: Will lead to poison or Xid94****'
@@ -545,6 +627,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: XID 48, PacketLoss***(possible); Remote: PacketLoss***(possible)'
@@ -558,6 +642,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -572,6 +658,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -586,6 +674,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: Will lead to Xid 48. Will lead to poison or Xid94/95****; Remote: none'
@@ -600,6 +690,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: XID 48, PacketLoss***(possible); Remote: PacketLoss***(possible)'
@@ -614,6 +706,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -628,6 +722,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -642,6 +738,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: Will lead to Xid 48. Will lead to poison or Xid94/95****; Remote: none'
@@ -656,6 +754,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: XID 48, PacketLoss***(possible); Remote: PacketLoss***(possible)'
@@ -670,6 +770,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -684,6 +786,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -698,6 +802,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: Will lead to Xid 48. Will lead to poison or Xid94/95****; Remote: none'
@@ -712,6 +818,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: XID 48, PacketLoss***(possible); Remote: PacketLoss***(possible)'
@@ -726,6 +834,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -740,6 +850,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -754,6 +866,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: Will lead to Xid 48. Will lead to poison or Xid94/95****; Remote: none'
@@ -768,6 +882,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: HW
   impact: 'Local: XID 48, PacketLoss***(possible); Remote: PacketLoss***(possible)'
@@ -782,6 +898,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -795,6 +913,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'NOTE: not in production code, so should not be experienced'
@@ -808,6 +928,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -822,6 +944,8 @@ rows:
   immediate: IGNORE
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
@@ -835,6 +959,8 @@ rows:
   immediate: RESET_GPU
   investigatory: SYMPATHETIC_REPORT_SOLO
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -848,6 +974,8 @@ rows:
   immediate: RESET_GPU
   investigatory: SYMPATHETIC_REPORT_SOLO
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -861,6 +989,8 @@ rows:
   immediate: RESET_GPU
   investigatory: REPORT_ISSUE (if seen >1 per day)
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -874,6 +1004,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_LINK_SI
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -887,6 +1019,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_LINK_SI
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -900,6 +1034,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_LINK_SI
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -913,6 +1049,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_SW_USER
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -926,6 +1064,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_SW_USER_LINK_SI
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -939,6 +1079,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_SW_USER
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -952,6 +1094,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_SW_USER_LINK_SI
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -965,6 +1109,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -978,6 +1124,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_SW_USER
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -991,6 +1139,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
@@ -1005,6 +1155,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
@@ -1019,6 +1171,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
@@ -1033,6 +1187,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW
   impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
@@ -1047,6 +1203,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
@@ -1061,6 +1219,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
@@ -1075,6 +1235,8 @@ rows:
   immediate: IGNORE
   investigatory: INVESTIGATE_SW/USER
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal
   hw_sw: HW/SW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -1088,6 +1250,8 @@ rows:
   immediate: IGNORE
   investigatory: INVESTIGATE_HOST
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: SW
   impact: 'Local: fatal; Remote: PacketLoss***(possible/delayed)'
@@ -1101,6 +1265,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_LINK_SI_AND_CABLES
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal?
   hw_sw: HW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -1114,6 +1280,8 @@ rows:
   immediate: RESET_GPU
   investigatory: INVESTIGATE_LINK_SI_AND_CABLES
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Link Fatal?
   hw_sw: HW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
@@ -1127,6 +1295,8 @@ rows:
   immediate: IGNORE
   investigatory: INVESTIGATE_LINK_SI_AND_CABLES
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -1140,6 +1310,8 @@ rows:
   immediate: IGNORE
   investigatory: INVESTIGATE_LINK_SI_AND_CABLES
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -1153,6 +1325,8 @@ rows:
   immediate: IGNORE
   investigatory: INVESTIGATE_LINK_SI_AND_CABLES
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -1166,6 +1340,8 @@ rows:
   immediate: IGNORE
   investigatory: INVESTIGATE_LINK_SI_AND_CABLES
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: HW
   impact: 'Local: none; Remote: none'
@@ -1179,6 +1355,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal**
   hw_sw: HW/SW
   impact: 'Local: fatal; Remote: PacketLoss***(possible/delayed)'
@@ -1192,6 +1370,8 @@ rows:
   immediate: IGNORE
   investigatory: IGNORE
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Non-fatal
   hw_sw: NA
   impact: 'Local: none; Remote: none'
@@ -1205,6 +1385,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal**
   hw_sw: HW/SW
   impact: 'Local: fatal; Remote: PacketLoss***(possible/delayed)'
@@ -1218,6 +1400,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal**
   hw_sw: HW/SW
   impact: 'Local: fatal; Remote: PacketLoss***(possible/delayed)'
@@ -1231,6 +1415,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal**
   hw_sw: HW/SW
   impact: 'Local: fatal; Remote: PacketLoss***(possible/delayed)'
@@ -1245,6 +1431,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: FW
   impact: 'Local: Fatal; Remote: None'
@@ -1258,6 +1446,8 @@ rows:
   immediate: RESET_GPU
   investigatory: CONTACT_SUPPORT
   action2: ''
+  action2_v1: ''
+  action2_v2: ''
   severity: Fatal
   hw_sw: FW
   impact: 'Local: Fatal; Remote: None'

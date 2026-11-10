@@ -228,7 +228,7 @@ def decode(event: Event, table: list[Row], driver: str | None = None) -> Decoded
     if v2 is not None:
         label = "v2" if v2 else "v1"
         found = [m for m in (_hits(r, event, v2) for r in table) if m]
-        return Decoded(event, found, label, None if found else "표에 맞는 줄이 없습니다")
+        return Decoded(event, found, label, _why(found))
 
     by_v1 = [m for m in (_hits(r, event, False) for r in table) if m]
     by_v2 = [m for m in (_hits(r, event, True) for r in table) if m]
@@ -245,8 +245,21 @@ def decode(event: Event, table: list[Row], driver: str | None = None) -> Decoded
         event,
         found,
         "v2" if by_v2 else ("v1" if by_v1 else None),
-        None if found else "표에 맞는 줄이 없습니다",
+        _why(found),
     )
+
+
+def _why(found: list[Match]) -> str | None:
+    """결과에 붙일 한 줄. 못 찾았거나, **Action 2 조건으로 걸렸을 때**입니다.
+
+    Action 2 로 걸린 걸 말 안 하면 기본 조치와 구분이 안 갑니다. 표에서 같은
+    줄이고 조치만 다른 것이라, 왜 다른지 보여야 사람이 표를 다시 볼 수 있습니다.
+    """
+    if not found:
+        return "표에 맞는 줄이 없습니다"
+    if any(m.by_action2 for m in found):
+        return "Action 2 조건(IntrInfo)에 걸려 기본 조치가 아닙니다"
+    return None
 
 
 def _answer(rows: list[Match]) -> str:
