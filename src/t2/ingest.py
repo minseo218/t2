@@ -30,6 +30,7 @@ from .loader import load_masks
 from .normalize import normalize
 from .osv import from_osv
 from .sxid import fetch as fetch_sxid
+from .sxid import fetch_guide as fetch_sxid_guide
 from .sxid import to_records as sxid_records
 from .xid import fetch as fetch_xid
 from .sxid import HEADER as SXID_HEADER
@@ -190,7 +191,7 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
     for source in declared:
         kind = source.get("type")
         if kind == "sxid_header":
-            taken += sxid_records(fetch_sxid(source.get("url", SXID_HEADER)))
+            taken += sxid_records(fetch_sxid(source.get("url", SXID_HEADER)), fetch_sxid_guide())
         elif kind == "dcgm_errors":
             taken += dcgm_records(*fetch_dcgm())
         elif kind == "xid_catalog":

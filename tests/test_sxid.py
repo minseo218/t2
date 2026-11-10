@@ -5,7 +5,23 @@
 """
 
 from t2.models import Axis, Severity, Status
-from t2.sxid import to_records
+from t2.sxid import classified, to_records
+
+GUIDE = """
+<table><caption>Table 23 Potential Fatal NVSwitch SXid Errors</caption>
+<tr><th>SXid</th><th>SXid Error String</th></tr>
+<tr><td>11001</td><td>ingress invalid command</td></tr>
+<tr><td>11009</td><td>ingress invalid VCSet</td></tr>
+</table>
+<table><caption>Table 24 Always Fatal NVSwitch SXid Errors</caption>
+<tr><th>SXid</th><th>SXid Error String</th></tr>
+<tr><td>12020</td><td>egress seq id error</td></tr>
+<tr><td>23001</td><td>nxbar tile ingress buffer overflow</td></tr>
+</table>
+<table><caption>Table 25 Other Notable NVSwitch SXid Errors</caption>
+<tr><th>SXid</th></tr><tr><td>10001</td></tr>
+</table>
+"""
 
 HEADER = """
 typedef enum nvswitch_err_type {
@@ -23,7 +39,7 @@ def test_range_markers_are_skipped() -> None:
 
     안 거르면 영영 안 나는 오류의 레코드가 생깁니다.
     """
-    assert [r.id for r in to_records(HEADER)] == ["GPU-SXID-10001", "GPU-SXID-11001"]
+    assert [r.id for r in to_records(HEADER, GUIDE)] == ["GPU-SXID-10001", "GPU-SXID-11001"]
 
 
 def test_signature_follows_the_documented_format() -> None:
@@ -31,52 +47,51 @@ def test_signature_follows_the_documented_format() -> None:
 
         nvidia-nvswitch3: SXid (PCI:0000:c1:00.0): 28006, Non-fatal, Link 46 ...
     """
-    (sig,) = to_records(HEADER)[0].signatures
+    (sig,) = to_records(HEADER, GUIDE)[0].signatures
     assert sig.source == "dmesg"
     assert sig.pattern == "SXid (<PCI_ADDR>): 10001,"
 
 
 def test_the_trailing_comma_stops_prefix_false_positives() -> None:
     """쉼표가 없으면 `: 11001`이 `: 110010`에 걸립니다. Xid에서 겪은 그대로입니다."""
-    assert all(r.signatures[0].pattern.endswith(",") for r in to_records(HEADER))
+    assert all(r.signatures[0].pattern.endswith(",") for r in to_records(HEADER, GUIDE))
 
 
 def test_records_judge_by_signature_only() -> None:
-    assert to_records(HEADER)[0].decided_by == (Axis.SIGNATURE,)
+    assert to_records(HEADER, GUIDE)[0].decided_by == (Axis.SIGNATURE,)
 
 
 def test_header_records_are_promoted() -> None:
     """코드도 형식도 문서·소스에서 왔습니다. 추론이 0이라 자동 승격입니다."""
-    assert all(r.status is Status.VERIFIED for r in to_records(HEADER))
+    assert all(r.status is Status.VERIFIED for r in to_records(HEADER, GUIDE))
 
 
-def test_severity_comes_from_the_guide_tables() -> None:
-    """가이드가 직접 분류해둔 것을 옮깁니다. 우리가 고르지 않습니다.
-
-        Table 24  Always Fatal      → 스위치가 죽은 것. 노드를 빼야 함 → critical
-        Table 23  Potential Fatal   → 서비스 영향. 리셋·점검 필요      → high
-    """
-    from t2.sxid import severity_of
-
-    assert severity_of(23001) is Severity.CRITICAL  # Table 24
-    assert severity_of(11001) is Severity.HIGH  # Table 23
+def test_the_classification_is_read_from_the_guide() -> None:
+    """손으로 베껴두면 가이드가 바뀔 때 **조용히 낡습니다.** 그래서 받아서 읽습니다."""
+    assert classified(GUIDE) == {"always": {12020, 23001}, "potential": {11001, 11009}}
 
 
-def test_codes_outside_the_tables_stay_at_the_default() -> None:
-    """모르는 것을 급하다고 올리지 않습니다."""
-    from t2.sxid import severity_of
+def test_severity_follows_the_guide() -> None:
+    """Always Fatal은 노드를 빼야 하고, Potential Fatal은 리셋·점검이 필요합니다."""
+    by_id = {r.id: r for r in to_records(HEADER, GUIDE)}
 
-    assert severity_of(10001) is Severity.MEDIUM  # Table 25는 Fatal 분류가 아닙니다
-    assert severity_of(99999) is Severity.MEDIUM
+    assert by_id["GPU-SXID-11001"].severity is Severity.HIGH  # Table 23
+    assert by_id["GPU-SXID-10001"].severity is Severity.MEDIUM  # 표 밖 — 기본값
 
-    # 예시 헤더의 11001은 Table 23에 있으므로 high 입니다. 10001만 기본값입니다.
-    by_id = {r.id: r for r in to_records(HEADER)}
-    assert by_id["GPU-SXID-10001"].severity is Severity.MEDIUM
-    assert by_id["GPU-SXID-11001"].severity is Severity.HIGH
+
+def test_an_unreadable_guide_is_refused_not_guessed() -> None:
+    """표를 못 읽으면 **멈춥니다.** 묵은 목록으로 조용히 넘어가지 않습니다."""
+    import pytest
+
+    with pytest.raises(RuntimeError, match="못 읽었습니다"):
+        classified("<html>표가 사라졌습니다</html>")
+
+    with pytest.raises(RuntimeError):
+        to_records(HEADER, "<html>표가 사라졌습니다</html>")
 
 
 def test_both_sources_are_referenced() -> None:
     """코드는 헤더에서, 형식은 가이드에서 왔습니다. 둘 다 적습니다."""
-    urls = [r.url for r in to_records(HEADER)[0].references]
+    urls = [r.url for r in to_records(HEADER, GUIDE)[0].references]
     assert any("ctrl_dev_nvswitch.h" in u for u in urls)
     assert any("fabric-manager" in u for u in urls)

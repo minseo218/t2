@@ -16,14 +16,15 @@ SXid는 NVSwitch(HGX·DGX)의 Xid입니다. 멀티 GPU 장비에서 GPU끼리 �
 둘 다 문서·소스라 추론이 없습니다. 그래서 `verified`로 냅니다.
 Xid와 똑같이 **번호 뒤 쉼표**를 넣습니다 — 안 넣으면 `: 11001,`이 `: 110010`에 걸립니다.
 
-심각도는 **가이드의 표에서 읽습니다**. 우리가 판단하지 않습니다.
-표에 없는 코드는 기본값(보통)으로 둡니다 — 모르는 것을 급하다고 올리지 않습니다.
+심각도도 **가이드의 표를 받아서 읽습니다.** 손으로 베껴두면 가이드가 바뀔 때
+조용히 낡습니다. 표가 안 읽히면 **거부합니다** — 묵은 목록으로 넘어가지 않습니다.
 """
 
 from __future__ import annotations
 
 import re
 import urllib.request
+from html.parser import HTMLParser
 
 from .models import Axis, IssueRecord, Reference, Severity, Signature, Status
 
@@ -35,34 +36,89 @@ GUIDE = "https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/"
 
 _ENUM = re.compile(r"(NVSWITCH_ERR_HW_[A-Z_0-9]+)\s*=\s*(\d+)")
 
-# Fabric Manager 사용자 가이드가 **직접 분류해둔** 코드들입니다. 우리가 고르지 않았습니다.
-#   Table 24  Always Fatal NVSwitch SXid Errors
-#   Table 23  Potential Fatal NVSwitch SXid Errors
-ALWAYS_FATAL = {
-    12020, 22003, 22011,
-    23001, 23002, 23003, 23004, 23005, 23006, 23007, 23008, 23009,
-    23010, 23011, 23012, 23013, 23014, 23015, 23016, 23017,
-}
-POTENTIAL_FATAL = {
-    11001, 11009, 11013, 11018, 11019, 11020,
-    12001, 12002, 12022, 12024, 12025, 12026, 12027, 12030, 12031, 12032,
-    14017, 15001, 15006, 15009, 15010, 15012, 15013,
-    19047, 19048, 19054, 19056, 19058, 19060, 19061, 19063, 19064,
-    19066, 19067, 19069, 19070,
-    20034, 22012, 24004, 24005, 24006, 24007,
-}
+class _Tables(HTMLParser):
+    """`<caption>`으로 표를 알아보고 **첫 칸만** 모읍니다.
+
+    가이드가 Sphinx로 만들어져서 표마다 캡션이 붙어 있습니다.
+    첫 칸이 SXid 번호입니다.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.tables: dict[str, list[str]] = {}
+        self.caption = ""
+        self.cells: list[str] = []
+        self.depth = 0
+        self.in_caption = False
+        self.in_cell = False
+        self.first = False
+
+    def handle_starttag(self, tag, attrs):  # noqa: ANN001, ARG002
+        if tag == "table":
+            self.depth += 1
+            self.caption, self.cells = "", []
+        elif tag == "caption" and self.depth:
+            self.in_caption = True
+        elif tag == "tr" and self.depth:
+            self.first = True
+        elif tag in ("td", "th") and self.depth and self.first:
+            self.in_cell, self.first = True, False
+            self.cells.append("")
+
+    def handle_endtag(self, tag):  # noqa: ANN001
+        if tag == "caption":
+            self.in_caption = False
+        elif tag in ("td", "th"):
+            self.in_cell = False
+        elif tag == "table" and self.depth:
+            self.depth -= 1
+            if self.caption:
+                self.tables[" ".join(self.caption.split())] = self.cells
+
+    def handle_data(self, data):  # noqa: ANN001
+        if self.in_caption:
+            self.caption += data
+        elif self.in_cell and self.cells:
+            self.cells[-1] += data
 
 
-def severity_of(code: int) -> Severity:
-    """가이드의 분류를 **조치 기준**으로 옮깁니다.
+def classified(guide_html: str) -> dict[str, set[int]]:
+    """가이드의 표에서 **분류된 코드**를 읽습니다. {"always": {...}, "potential": {...}}
+
+    손으로 베껴두면 가이드가 바뀔 때 **조용히 낡습니다.** 그래서 받아서 읽습니다.
+    읽히지 않으면 **거부합니다** — 묵은 목록으로 조용히 넘어가지 않습니다.
+    """
+    parser = _Tables()
+    parser.feed(guide_html)
+
+    out: dict[str, set[int]] = {"always": set(), "potential": set()}
+    for caption, cells in parser.tables.items():
+        if "SXid Errors" not in caption:
+            continue
+        codes = {int(c.strip()) for c in cells if c.strip().isdigit()}
+        if "Always Fatal" in caption:
+            out["always"] |= codes
+        elif "Potential Fatal" in caption:
+            out["potential"] |= codes
+
+    if not out["always"] or not out["potential"]:
+        raise RuntimeError(
+            "Fabric Manager 가이드에서 SXid 분류 표를 못 읽었습니다. "
+            "표 모양이 바뀌었을 수 있습니다 — 묵은 목록으로 넘어가지 않고 멈춥니다."
+        )
+    return out
+
+
+def severity_of(code: int, tables: dict[str, set[int]]) -> Severity:
+    """가이드의 분류를 **조치 기준**으로 옮깁니다. 우리가 고르지 않습니다.
 
     Always Fatal은 스위치가 죽은 것이라 노드를 빼야 합니다 → `critical`.
     Potential Fatal은 서비스에 영향이 가므로 리셋·점검이 필요합니다 → `high`.
     표에 없으면 기본값입니다. 모르는 것을 급하다고 올리지 않습니다.
     """
-    if code in ALWAYS_FATAL:
+    if code in tables["always"]:
         return Severity.CRITICAL
-    if code in POTENTIAL_FATAL:
+    if code in tables["potential"]:
         return Severity.HIGH
     return Severity.MEDIUM
 
@@ -72,12 +128,19 @@ def fetch(url: str = HEADER, timeout: int = 60) -> str:
         return r.read().decode("utf-8", "replace")
 
 
-def to_records(header: str, guide: str = GUIDE, source: str = HEADER) -> list[IssueRecord]:
+def fetch_guide(url: str = GUIDE, timeout: int = 90) -> str:
+    return fetch(url, timeout)
+
+
+def to_records(
+    header: str, guide_html: str, guide: str = GUIDE, source: str = HEADER
+) -> list[IssueRecord]:
     """헤더의 enum 한 줄을 레코드 한 건으로.
 
     1000의 배수는 **구간 기준점**이지 실제 오류가 아닙니다(`..._HW_NPORT_INGRESS = 11000`).
     건너뜁니다 — 안 그러면 안 나는 오류의 레코드가 생깁니다.
     """
+    tables = classified(guide_html)
     records: list[IssueRecord] = []
     for name, raw in _ENUM.findall(header):
         code = int(raw)
@@ -90,7 +153,7 @@ def to_records(header: str, guide: str = GUIDE, source: str = HEADER) -> list[Is
                 id=f"GPU-SXID-{code}",
                 title=f"SXid {code} ({mnemonic})",
                 status=Status.VERIFIED,  # 코드도 형식도 문서·소스에서 왔습니다
-                severity=severity_of(code),
+                severity=severity_of(code, tables),
                 decided_by=(Axis.SIGNATURE,),
                 signatures=[Signature(source="dmesg", pattern=f"SXid (<PCI_ADDR>): {code},")],
                 details=(
