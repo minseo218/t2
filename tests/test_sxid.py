@@ -66,8 +66,13 @@ def test_codes_outside_the_tables_stay_at_the_default() -> None:
     """모르는 것을 급하다고 올리지 않습니다."""
     from t2.sxid import severity_of
 
-    assert severity_of(10001) is Severity.MEDIUM
-    assert all(r.severity is Severity.MEDIUM for r in to_records(HEADER))
+    assert severity_of(10001) is Severity.MEDIUM  # Table 25는 Fatal 분류가 아닙니다
+    assert severity_of(99999) is Severity.MEDIUM
+
+    # 예시 헤더의 11001은 Table 23에 있으므로 high 입니다. 10001만 기본값입니다.
+    by_id = {r.id: r for r in to_records(HEADER)}
+    assert by_id["GPU-SXID-10001"].severity is Severity.MEDIUM
+    assert by_id["GPU-SXID-11001"].severity is Severity.HIGH
 
 
 def test_both_sources_are_referenced() -> None:
