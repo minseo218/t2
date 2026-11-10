@@ -207,7 +207,10 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list) -> None:
     if True:
         if kind == "nvidia_bulletins":
             for year in source.get("years", [2026]):
-                taken += fetch_bulletins(int(year))
+                got, missed = fetch_bulletins(int(year))
+                taken += got
+                # 버전 표기를 못 읽은 것은 **보고합니다.** 조용히 빠지면 못 봅니다.
+                skipped += [Skipped(f"공지 {year}", f"버전 표기를 못 읽었습니다: {why}") for why in missed]
         elif kind == "nvme_statuses":
             taken += nvme_records(*fetch_nvme())
         elif kind == "sxid_header":

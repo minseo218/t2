@@ -5,6 +5,8 @@ components:
     version_cmd: ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"]
   - name: cuda
     version_cmd: ["nvcc", "--version"]
+  - name: dcgm
+    version_cmd: ["dcgmi", "--version"]
 
 observations:
   - source: dmesg

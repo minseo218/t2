@@ -14,8 +14,11 @@ sources:
 
   # NVIDIA 보안 공지(CSAF). **버전형** 레코드가 여기서 나옵니다.
   # 색인(CVE_index.md)은 안 씁니다 — 플랫폼 칸이 없어 윈도우 번호를 리눅스와 견주게 됩니다.
+  #
+  # 받는 제품은 src/t2/bulletin.py 의 PRODUCTS 에 적혀 있습니다. 저장소에는 제품이
+  # 153종(Jetson, BlueField, Triton, NeMo ...) 있고, 서버 GPU 팩이 쓸 것만 받습니다.
   - type: nvidia_bulletins
-    years: [2026]
+    years: [2022, 2023, 2024, 2025, 2026]
 
   # 아직 어댑터가 없습니다. W2에 붙입니다.
   - type: github_issues

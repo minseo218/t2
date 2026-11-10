@@ -4,7 +4,7 @@
 **"이 버전에 이 결함이 있다"**입니다. 장애가 나기 전에 보는 쪽(`t2 scan`)이 쓰는 레코드고,
 지금 그게 2건뿐이라 점검 모드가 비어 있습니다.
 
-소스는 NVIDIA가 2026년 10월부터 GitHub에 내는 CSAF 공지입니다.
+소스는 NVIDIA가 GitHub에 내는 CSAF 공지입니다. 2022년치부터 있습니다.
 
     https://github.com/NVIDIA/product-security
 
@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.request
+from dataclasses import dataclass
 
 from .models import Affected, Axis, IssueRecord, Package, Reference, Severity, Status
 
@@ -34,10 +35,79 @@ COMPONENT = "nvidia-driver"
 PRODUCT = "Tesla"
 """데이터센터 GPU 드라이버. 서버에 깔리는 건 이것입니다."""
 
+
+@dataclass(frozen=True)
+class Product:
+    """공지에서 받을 제품 하나.
+
+    공지에는 제품이 153종 있습니다 — Jetson, BlueField, Triton, NeMo까지 전부
+    한 저장소에 들어옵니다. 서버 GPU 팩이 쓸 것만 적습니다.
+    """
+
+    name: str  # CSAF의 product_name 그대로
+    component: str  # 우리 레코드의 구성 요소 이름 (components.yaml과 같아야 합니다)
+    label: str  # 레코드 제목에 쓸 말
+    branched: bool = False
+    """브랜치별로 번호가 따로 도는가.
+
+    드라이버만 그렇습니다. `Linux(R535)`의 "prior to 535.247.01"은 R535 안에서만
+    뜻이 있어서 아래 경계가 필요합니다. CUDA는 한 줄기라 필요 없습니다.
+    """
+
+
+PRODUCTS = (
+    Product("Tesla", COMPONENT, "Tesla 드라이버", branched=True),
+    Product("NVIDIA CUDA Toolkit", "cuda", "CUDA 툴킷"),
+    Product("CUDA Toolkit", "cuda", "CUDA 툴킷"),
+    Product("DCGM", "dcgm", "DCGM"),
+    Product("DCGM Exporter", "dcgm-exporter", "DCGM Exporter"),
+)
+"""**모델별 공지는 여기 없습니다.** `HGX & DGX B300`, `GB200`, `GB300`, `DGX A100`
+같은 제품이 실제로 있지만 버전이 VBIOS·HMC·BMC·SBIOS, 즉 **펌웨어**입니다.
+수집기가 펌웨어 버전을 안 읽으므로 레코드를 만들어도 영원히 UNKNOWN입니다.
+안 걸리는 레코드를 쌓는 것은 양이지 정확도가 아닙니다 → docs/sources.md"""
+
+BY_NAME = {p.name: p for p in PRODUCTS}
+
 _LINUX_BRANCH = re.compile(r"^Linux\(R(\d+)\)$")
 """`Linux(R590)` 만 받습니다. `Linux(R580 vGPU 19)` 나 `Linux(Gaming)` 은 다른 제품입니다."""
 
-_PRIOR_TO = re.compile(r"[Aa]ll driver versions prior to\s+([\d.]+)")
+_ANY_PLATFORM = re.compile(r"^All\b")
+"""`All`, `All platforms`, `All(4.5)`. 브랜치 없는 제품이 쓰는 표기입니다."""
+
+_HAS_LINUX = re.compile(r"(?<![0-9A-Za-z])Linux(?![0-9A-Za-z])")
+"""`Windows, Linux` 처럼 묶여 있어도 리눅스가 들어 있으면 받습니다."""
+
+_V = r"(\d+(?:\.\d+)+)"
+"""점이 하나는 있어야 버전입니다. `12.6U1`, `12.9 Update 1` 은 여기 안 걸립니다 —
+`U1`을 `.1`로 읽는 순간 그게 추론입니다."""
+
+_FORMS: tuple[tuple[re.Pattern[str], bool], ...] = (
+    # (식, 위쪽 경계를 포함하는가)
+    (re.compile(rf"^All drivers? versions? prior to\s+{_V}$"), False),
+    (re.compile(rf"^All versions prior to and including\s+(?:CUDA Toolkit\s+)?v?{_V}$"), True),
+    (re.compile(rf"^All versions prior to\s+(?:CUDA Toolkit\s+)?v?{_V}$"), False),
+    (re.compile(rf"^All versions up to and including\s+(?:CUDA Toolkit\s+)?v?{_V}$"), True),
+    (re.compile(rf"^All versions up to\s+(?:CUDA Toolkit\s+)?v?{_V}$"), False),
+)
+"""받는 표기는 이것뿐입니다. **`"0 to 13.4.1"` 같은 `A to B` 형식은 안 받습니다** —
+공지 하나 안에서 뜻이 갈립니다. DCGM은 `0.0 to 4.5.2`인데 고침이 `4.5.3`이라
+위쪽 경계를 포함하는 뜻인데, 같은 공지의 DCGM Exporter는 `0.0 to 4.8.2`인데
+고침도 `4.8.2`입니다. 한쪽을 고르면 다른 쪽이 틀립니다.
+
+`driver`/`drivers`, `version`/`versions` 를 다 받는 건 관대해서가 아니라 공지에 오타가
+있기 때문입니다 — `All driver version prior to 570.172.08`(2025/5670),
+`All drivers versions prior to 470.103.01`(2022/5312). 복수형만 받던 때는
+이 세 줄이 **아무 말 없이 빠졌습니다.**
+
+`"up to X"`(including 없음)를 **미포함**으로 읽는 근거도 문서에 있습니다:
+`All versions up to CUDA Toolkit 12.8`의 고침이 `CUDA Toolkit 12.8`입니다.
+기억이 아니라 같은 공지가 말해 줍니다. `_contradicts`가 이걸 건건이 다시 봅니다.
+"""
+
+_FIXED = re.compile(rf"^(?:CUDA Toolkit\s+)?v?{_V}$")
+"""고침 버전은 **통째로 버전일 때만** 읽습니다. `12.6U1`을 `12.6`으로 자르면
+고침이 영향 범위 안에 있다고 잘못 읽고 멀쩡한 레코드를 버립니다."""
 
 SEVERITY = {
     "CRITICAL": Severity.CRITICAL,
@@ -65,43 +135,155 @@ def fetch(year: int, bulletin: str) -> dict:
     return json.loads(_get(f"{REPO}/{year}/{bulletin}/{bulletin}.json"))
 
 
-def fetch_year(year: int, pause: float = 0.4) -> list[IssueRecord]:
-    """그 해 공지를 전부 받아 레코드로. 하나가 깨져도 나머지는 받습니다.
+def fetch_year(year: int, pause: float = 0.4) -> tuple[list[IssueRecord], list[str]]:
+    """그 해 공지를 전부 받아 (레코드, 못 읽은 것). 하나가 깨져도 나머지는 받습니다.
 
     공지가 수십 개라 조금씩 쉬면서 받습니다. 한꺼번에 치면 막힙니다.
+
+    **못 읽은 것을 같이 돌려줍니다.** 버전 표기를 모른다고 조용히 버리면
+    공지 한 건이 통째로 사라진 걸 아무도 모릅니다.
     """
     import time
 
     out: list[IssueRecord] = []
+    missed: list[str] = []
     for number in bulletins(year):
         try:
-            out += to_records(fetch(year, number), year, number)
+            doc = fetch(year, number)
+            out += to_records(doc, year, number)
+            missed += [f"{year}/{number} {why}" for why in unreadable(doc)]
         except Exception:  # noqa: BLE001, S112 — 공지 하나가 나머지를 막으면 안 됩니다
             continue
         time.sleep(pause)
-    return out
+    return out, missed
 
 
-def linux_products(csaf: dict) -> dict[str, tuple[str, str]]:
-    """{product_id: (브랜치, 영향 버전)} — 리눅스 Tesla 행만."""
-    found: dict[str, tuple[str, str]] = {}
+def bound(text: str) -> tuple[str, bool] | None:
+    """영향 버전 문구 → (위쪽 경계, 포함 여부). 못 읽으면 None.
 
-    def walk(node: dict, arch: str | None = None, product: str | None = None) -> None:
+    **추측하지 않습니다.** 모르는 표기는 None이고, 부르는 쪽이 그걸 보고합니다.
+    조용히 버리면 공지 한 건이 통째로 사라진 걸 아무도 모릅니다.
+    """
+    clean = " ".join((text or "").split())
+    for form, inclusive in _FORMS:
+        hit = form.match(clean)
+        if hit:
+            return hit.group(1), inclusive
+    return None
+
+
+def _as_version(text: str) -> str | None:
+    hit = _FIXED.match(" ".join((text or "").split()))
+    return hit.group(1) if hit else None
+
+
+def _spec(branch: str | None, upper: str, inclusive: bool) -> str:
+    """버전 범위 식. 아래 경계가 **브랜치**입니다.
+
+    없으면 550 드라이버가 R535 범위에 걸립니다. CUDA는 한 줄기라 없습니다.
+    """
+    return (f">={branch}," if branch else "") + f"{'<=' if inclusive else '<'}{upper}"
+
+
+def _contradicts(branch: str | None, upper: str, inclusive: bool, fixes: list[str]) -> str | None:
+    """고침 버전이 영향 범위 **안에** 있으면 우리가 범위를 잘못 읽은 것입니다.
+
+    고쳐 놓은 버전이 아직 영향받는다는 말은 공지가 할 리 없습니다. 그러니
+    둘 중 하나가 틀렸고, 어느 쪽인지 모를 때 레코드를 내보내면 안 됩니다.
+
+    **브랜치 경계를 꼭 넣고 비교합니다.** 공지 하나에 브랜치가 여럿이면 고침도
+    여럿입니다. 경계 없이 보면 R580의 고침 `580.178.04`가 R595 범위 `<595.91.07`
+    안에 들어가서, 멀쩡한 R595 범위를 모순이라고 지웁니다.
+    """
+    from .models import VersionMatch
+    from .versions import version_state
+
+    spec = _spec(branch, upper, inclusive)
+    for raw in fixes:
+        got = _as_version(raw)
+        if not got:
+            continue  # 통째로 버전이 아니면 모릅니다. 모르는 걸로 레코드를 버리지 않습니다
+        if version_state(got, spec, "pep440") is VersionMatch.AFFECTED:
+            return f"고침 {got}이(가) 영향 범위({spec}) 안에 있습니다"
+    return None
+
+
+def linux_products(csaf: dict) -> dict[str, tuple[Product, str | None, str, bool]]:
+    """{product_id: (제품, 브랜치, 위쪽 경계, 경계 포함)} — 리눅스에서 도는 것만."""
+    found: dict[str, tuple[Product, str | None, str, bool]] = {}
+
+    def walk(node: dict, arch: str | None = None) -> None:
         for branch in node.get("branches", []):
             kind, name = branch.get("category"), branch.get("name", "")
             here_arch = name if kind == "architecture" else arch
-            here_product = name if kind == "product_name" else product
             entry = branch.get("product")
             if kind == "product_version" and entry and here_arch:
                 # 이 공지에서는 분기 이름이 제품("Tesla")이고, product.name 이 버전 문구입니다.
-                match = _LINUX_BRANCH.match(here_arch)
-                prior = _PRIOR_TO.search(entry.get("name") or "")
-                if match and prior and PRODUCT in name:
-                    found[entry["product_id"]] = (match.group(1), prior.group(1))
-            walk(branch, here_arch, here_product)
+                product = BY_NAME.get(name)
+                read = bound(entry.get("name") or "")
+                if product and read:
+                    upper, inclusive = read
+                    if product.branched:
+                        hit = _LINUX_BRANCH.match(here_arch)
+                        if hit:
+                            found[entry["product_id"]] = (product, hit.group(1), upper, inclusive)
+                    elif _ANY_PLATFORM.match(here_arch) or _HAS_LINUX.search(here_arch):
+                        found[entry["product_id"]] = (product, None, upper, inclusive)
+            walk(branch, here_arch)
 
     walk(csaf.get("product_tree", {}))
     return found
+
+
+def _in_scope(product: Product, arch: str) -> bool:
+    """이 플랫폼이 우리가 보는 범위인가. 윈도우 전용은 아닙니다."""
+    if product.branched:
+        return bool(_LINUX_BRANCH.match(arch or ""))
+    return bool(_ANY_PLATFORM.match(arch or "") or _HAS_LINUX.search(arch or ""))
+
+
+def unreadable(csaf: dict) -> list[str]:
+    """받기로 한 제품인데 **버전 표기를 못 읽은** 항목. 조용히 사라지지 않게 합니다.
+
+    `known_affected`에 실제로 들어간 것만 셉니다. `fixed` 쪽 버전은 애초에 안 읽고,
+    윈도우 플랫폼은 받기로 한 적이 없습니다. 둘을 같이 보고하면 진짜 빠진 것이 묻힙니다.
+    """
+    affected: set[str] = set()
+    for vuln in csaf.get("vulnerabilities", []):
+        affected |= set((vuln.get("product_status") or {}).get("known_affected", []))
+
+    out: list[str] = []
+
+    def walk(node: dict, arch: str | None = None) -> None:
+        for branch in node.get("branches", []):
+            kind, name = branch.get("category"), branch.get("name", "")
+            here_arch = name if kind == "architecture" else arch
+            entry = branch.get("product")
+            if kind == "product_version" and entry and entry.get("product_id") in affected:
+                product = BY_NAME.get(name)
+                raw = " ".join((entry.get("name") or "").split())
+                if product and _in_scope(product, here_arch or "") and not bound(raw):
+                    out.append(f"{name} [{here_arch}] {raw}")
+            walk(branch, here_arch)
+
+    walk(csaf.get("product_tree", {}))
+    return out
+
+
+def _fix_versions(csaf: dict, status: dict) -> list[str]:
+    """이 취약점이 고쳐졌다고 적힌 버전 문구들."""
+    names: dict[str, str] = {}
+
+    def walk(node: dict) -> None:
+        for branch in node.get("branches", []):
+            entry = branch.get("product")
+            if entry:
+                names[entry["product_id"]] = entry.get("name") or ""
+            walk(branch)
+
+    walk(csaf.get("product_tree", {}))
+    ids = [*status.get("fixed", []), *status.get("first_fixed", [])]
+    return [names[pid] for pid in ids if pid in names]
 
 
 def to_records(csaf: dict, year: int, bulletin: str) -> list[IssueRecord]:
@@ -116,37 +298,48 @@ def to_records(csaf: dict, year: int, bulletin: str) -> list[IssueRecord]:
     records: list[IssueRecord] = []
     for vuln in csaf.get("vulnerabilities", []):
         cve = vuln.get("cve")
-        affected_ids = (vuln.get("product_status") or {}).get("known_affected", [])
+        status = vuln.get("product_status") or {}
+        affected_ids = status.get("known_affected", [])
+        fixes = _fix_versions(csaf, status)
         ranges = {products[pid] for pid in affected_ids if pid in products}
+        ranges = {r for r in ranges if not _contradicts(r[1], r[2], r[3], fixes)}
         if not cve or not ranges:
             continue
 
-        worst = Severity.MEDIUM
-        for score in vuln.get("scores", []):
-            got = SEVERITY.get(((score.get("cvss_v3") or {}).get("baseSeverity") or "").upper())
-            if got and got.rank < worst.rank:
-                worst = got
+        # 공지가 등급을 말하면 **그대로** 씁니다. 여럿이면 제일 높은 것.
+        # 기본값에서 시작해 "더 높은 것만" 받으면 LOW가 영영 안 들어옵니다 —
+        # 공지에 LOW가 42건 있는데 전부 보통으로 올라가 있었습니다. 우리가 올린 것입니다.
+        graded = [
+            got
+            for score in vuln.get("scores", [])
+            if (got := SEVERITY.get(((score.get("cvss_v3") or {}).get("baseSeverity") or "").upper()))
+        ]
+        worst = min(graded, key=lambda s: s.rank) if graded else Severity.MEDIUM
 
         notes = [n.get("text", "") for n in vuln.get("notes", []) if n.get("category") == "summary"]
+        labels = sorted({p.label for p, _, _, _ in ranges})
         records.append(
             IssueRecord(
                 id=f"GPU-{cve}",
-                title=f"{cve} — Tesla 드라이버 결함 (공지 {bulletin})",
+                title=f"{cve} — {', '.join(labels)} 결함 (공지 {bulletin})",
                 status=Status.VERIFIED,  # 버전도 심각도도 공지에서 그대로 왔습니다
                 severity=worst,
                 decided_by=(Axis.VERSION,),
                 aliases=[cve],
                 affected=[
-                    # 아래 경계가 **브랜치**입니다. 없으면 550 드라이버가 R535 범위에 걸립니다.
+                    # 드라이버는 아래 경계가 **브랜치**입니다.
+                    # 없으면 550 드라이버가 R535 범위에 걸립니다. CUDA는 한 줄기라 없습니다.
                     Affected(
-                        package=Package(name=COMPONENT),
-                        versions=f">={branch},<{fixed}",
+                        package=Package(name=product.component),
+                        versions=_spec(branch, upper, inclusive),
                         scheme="pep440",
                     )
-                    for branch, fixed in sorted(ranges)
+                    for product, branch, upper, inclusive in sorted(
+                        ranges, key=lambda r: (r[0].component, r[1] or "", r[2])
+                    )
                 ],
                 details=(notes[0][:300] if notes else f"{cve}. 자세한 내용은 참조의 공지를 보세요."),
-                workaround="드라이버를 공지가 말한 버전 이상으로 올립니다.",
+                workaround=f"{', '.join(labels)} 버전을 공지가 말한 것 이상으로 올립니다.",
                 references=[
                     Reference(url=f"{PAGE}/tree/main/{year}/{bulletin}", type="ADVISORY"),
                     Reference(url=f"{REPO}/{year}/{bulletin}/{bulletin}.json", type="ADVISORY"),

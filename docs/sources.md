@@ -62,12 +62,74 @@
 | **nvidia-gpu** | NVIDIA Xid 카탈로그 (`Xid-Catalog.xlsx`) | **A** — 코드·니모닉·조치 분류·**적용 모델**만 가져오고 설명은 우리가 씁니다 |
 | **nvidia-gpu** | DCGM 오류표 (`dcgm_errors.c`/`.h`, Apache-2.0) | **A** — 코드·분류·메시지 틀 |
 | **nvidia-gpu** | NVSwitch SXid 헤더 + Fabric Manager 가이드 | **A** — 코드는 헤더, 형식은 가이드 |
-| **nvidia-gpu** | NVIDIA 보안 공지 (CSAF) | **A** — 제품·플랫폼·버전 범위. 색인(md)은 플랫폼이 없어 안 씁니다 |
+| **nvidia-gpu** | NVIDIA 보안 공지 (CSAF, 2022~) | **A** — 제품·플랫폼·버전 범위. 색인(md)은 플랫폼이 없어 안 씁니다 |
 | **linux** | NVMe 상태 코드표 (커널 소스) | **A** — 문자열·값·출력 형식 |
 | **linux** | (없음) | 커널 CVE는 받아도 배포판 버전과 대조가 안 됩니다 |
 | **k8s** (예찬) | osv.dev `Go` / `k8s.io/kubernetes` | **B** — 통째로 받으므로 허용 목록이 걸립니다 |
 
 `sources.yaml`에 적고 `t2 ingest --pack` 으로 돕니다.
+
+## 0-2-1. 보안 공지에는 제품이 153종 있습니다
+
+공지 203건(2022~2026)의 제품 트리를 전부 훑었습니다. 한 저장소에 Jetson, BlueField,
+Triton, NeMo, Isaac, Cumulus까지 들어옵니다. **서버 GPU 팩이 쓸 것만** 받습니다 —
+`src/t2/bulletin.py`의 `PRODUCTS`입니다.
+
+| 받습니다 | 구성 요소 | 왜 |
+|---|---|---|
+| `Tesla` | `nvidia-driver` | 데이터센터 GPU 드라이버 |
+| `NVIDIA CUDA Toolkit` · `CUDA Toolkit` | `cuda` | 이름이 두 가지로 적혀 있습니다 |
+| `DCGM` · `DCGM Exporter` | `dcgm` · `dcgm-exporter` | 서버에 깔리는 GPU 도구 |
+
+k8s 쪽(`NVIDIA GPU Operator`, `NVIDIA Kubernetes Device Plugin`, `NVIDIA MIG Manager`,
+`NVIDIA Container Toolkit`)은 **예찬님 팩 몫**이라 여기서 안 받습니다.
+
+### 모델별 공지는 있는데, 받을 수가 없습니다
+
+찾으시던 것이 실제로 있습니다 — `HGX & DGX B300`, `HGX & DGX GB200`,
+`HGX & DGX GB300`, `HGX, DGX Hopper`, `HGX, DGX Blackwell`, `DGX A100`,
+`Hopper HGX 8-GPU`. **그런데 버전이 펌웨어입니다:**
+
+| 제품 | 아키텍처 | 영향 버전 |
+|---|---|---|
+| HGX & DGX B300 | `HGX: HMC, DGX: HMC & BMC` | `B300 0.6` |
+| HGX, DGX Hopper | `VBIOS`, `LS10` | `All versions prior to and including 1.7.1` |
+| DGX A100 | `DGX A100` | `All BMC versions prior to 00.22.05` |
+
+VBIOS·HMC·BMC·SBIOS는 **수집기가 안 읽습니다**. 레코드를 만들어도 버전 축이
+영원히 `UNKNOWN`이라 한 번도 안 걸립니다. 안 걸리는 레코드를 쌓는 건 양이지
+정확도가 아닙니다. **수집기가 `nvidia-smi -q`의 VBIOS 버전을 읽게 되면 그날 열립니다** —
+LLM이 아니라 수집기 문제라 대기 목록(0-3)이 아닙니다.
+
+**H200은 공지에도 제품명이 없습니다.** Hopper 계열은 `HGX, DGX Hopper`로 묶여 나옵니다.
+
+### 못 읽는 버전 표기는 보고합니다
+
+공지 203건에서 **9건**은 버전 문구를 읽을 수 없어 안 받았습니다. 조용히 버리지 않고
+`t2 ingest`가 이유와 함께 보여줍니다.
+
+| 표기 | 왜 안 읽나 |
+|---|---|
+| `...CUDA Toolkit 12.5U1`, `...12.9 Update 1` | `U1`을 `.1`로 읽는 순간 그게 추론입니다 |
+| `0 to 13.4.1`, `0.0 to 4.5.2` | **한 공지 안에서 뜻이 갈립니다.** DCGM은 `0.0 to 4.5.2`인데 고침이 `4.5.3`(경계 포함), 같은 공지의 DCGM Exporter는 `0.0 to 4.8.2`인데 고침도 `4.8.2`(경계 미포함) |
+
+반대로 **읽는 근거도 문서에서 가져옵니다.** `All versions up to CUDA Toolkit 12.8`을
+경계 미포함(`<12.8`)으로 읽는 이유는 같은 공지의 고침이 `CUDA Toolkit 12.8`이기
+때문입니다. 그리고 레코드를 내기 전에 **고침 버전이 영향 범위 안에 들어가는지**
+다시 봅니다. 들어가면 둘 중 하나가 틀린 것이라 레코드를 안 냅니다.
+
+### 심각도를 우리가 올리고 있었습니다
+
+기본값 `medium`에서 시작해 "더 높은 등급만" 받도록 짜여 있어서, 공지가 `LOW`라고
+말해도 레코드는 `보통`으로 올라갔습니다. 공지 203건에 **LOW가 42건** 있습니다.
+심각도는 판정을 바꾸지 않고 순서만 정하지만, **벤더가 정한 것을 옮긴다**는 약속을
+어긴 것이라 고쳤습니다. 등급이 아예 없을 때만 기본값입니다.
+
+### 공지에 오타가 있습니다
+
+`All driver version prior to 570.172.08`(2025/5670), `All drivers versions prior to
+470.103.01`(2022/5312). 복수형만 받던 정규식에서 이 **세 줄이 아무 말 없이
+빠져 있었습니다.** 오탐이 아니라 조용히 놓침이라 더 나쁩니다.
 
 ## 0-3. 지금 안 넣는 것 — LLM 대기 목록
 
@@ -165,10 +227,5 @@
 
 ## 6. 남은 확인
 
-- **보안 공지에 Tesla 말고 무엇이 더 있나** — 지금 `bulletin.py`는 `PRODUCT = "Tesla"`로
-  좁혀 받습니다. CSAF 제품 트리에 **CUDA Toolkit**이나 모델 한정 제품이 따로 있는지
-  아직 못 봤습니다. GitHub API 요청 제한(시간당 60회)에 막혀서입니다.
-  **표가 아니라 JSON이라 LLM은 필요 없습니다** — 대기 목록(0-3)이 아니라 그냥 다음 할 일입니다.
-  CSAF는 2026년 10월부터라 그 이전 해는 색인(md)뿐이고, 색인에는 플랫폼이 없습니다
 - Debian / NVD·CVE 라이선스 — 허용 목록에 넣기 전까지는 **안 가져옵니다**
 - 사내 배포 시 WhaTap 법무 확인이 필요한지

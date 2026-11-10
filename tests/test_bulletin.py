@@ -4,7 +4,7 @@
 말하는 유일한 소스라 점검(`t2 scan`)이 쓸 레코드입니다.
 """
 
-from t2.bulletin import linux_products, to_records
+from t2.bulletin import PRODUCTS, bound, linux_products, to_records, unreadable
 from t2.models import Axis, Severity, Status
 
 
@@ -105,3 +105,230 @@ def test_severity_comes_from_the_cvss_rating() -> None:
     (record,) = to_records(CSAF, 2026, "5747")
     assert record.severity is Severity.HIGH
     assert record.status is Status.VERIFIED
+
+
+# --- 제품을 넓힌 뒤 ---------------------------------------------------------
+#
+# 공지 저장소에는 제품이 153종 있습니다 — Jetson, BlueField, Triton, NeMo까지
+# 한곳에 들어옵니다. 받을 것을 PRODUCTS 에 적고, 그 밖은 안 받습니다.
+
+_to = to_records
+
+
+def cuda(product_id: str, text: str, arch: str = "Windows, Linux") -> dict:
+    return {
+        "category": "architecture",
+        "name": arch,
+        "branches": [version("NVIDIA CUDA Toolkit", product_id, text)],
+    }
+
+
+def test_the_driver_sentence_has_typos_in_the_real_bulletins() -> None:
+    """복수형만 받던 때 세 줄이 아무 말 없이 빠졌습니다.
+
+    2025/5670 은 `driver version`(단수), 2022/5312 는 `drivers versions` 입니다.
+    """
+    assert bound("All driver versions prior to 580.126.09") == ("580.126.09", False)
+    assert bound("All driver version prior to 570.172.08") == ("570.172.08", False)
+    assert bound("All drivers versions prior to 470.103.01") == ("470.103.01", False)
+
+
+def test_up_to_excludes_and_including_includes() -> None:
+    """`up to`와 `up to and including`은 경계가 다릅니다.
+
+    근거는 기억이 아니라 공지입니다 — `All versions up to CUDA Toolkit 12.8`의
+    고침이 `CUDA Toolkit 12.8`입니다. 12.8 자신은 영향 밖입니다.
+    """
+    assert bound("All versions up to CUDA Toolkit 12.8") == ("12.8", False)
+    assert bound("All versions up to and including CUDA Toolkit 12.6") == ("12.6", True)
+    assert bound("All versions prior to CUDA Toolkit v12.4") == ("12.4", False)
+
+
+def test_update_suffixes_are_refused() -> None:
+    """`12.6U1`을 `12.6.1`로 읽는 순간 그게 추론입니다. 안 읽습니다."""
+    assert bound("All versions up to and including CUDA Toolkit 12.5U1") is None
+    assert bound("All versions prior to CUDA Toolkit 12.9 Update 1") is None
+
+
+def test_the_a_to_b_form_is_refused() -> None:
+    """`A to B`는 공지 하나 안에서 뜻이 갈립니다.
+
+    2026/5857 에서 DCGM은 `0.0 to 4.5.2`인데 고침이 `4.5.3`(경계 포함)이고,
+    같은 공지의 DCGM Exporter는 `0.0 to 4.8.2`인데 고침도 `4.8.2`(경계 미포함)입니다.
+    한쪽으로 읽으면 다른 쪽이 틀립니다.
+    """
+    assert bound("0 to 13.4.1") is None
+    assert bound("0.0 to 4.5.2") is None
+
+
+CUDA_CSAF = {
+    "product_tree": {
+        "branches": [
+            cuda("c126", "All versions up to and including CUDA Toolkit 12.6"),
+            cuda("c126u1", "CUDA Toolkit 12.6U1"),
+            cuda("c125u1", "All versions up to and including CUDA Toolkit 12.5U1"),
+        ]
+    },
+    "vulnerabilities": [
+        {
+            "cve": "CVE-2024-00110",
+            "product_status": {"known_affected": ["c126"], "fixed": ["c126u1"]},
+            "scores": [{"cvss_v3": {"baseSeverity": "MEDIUM"}}],
+        },
+        {
+            "cve": "CVE-2024-00102",
+            "product_status": {"known_affected": ["c125u1"], "fixed": ["c126u1"]},
+            "scores": [{"cvss_v3": {"baseSeverity": "HIGH"}}],
+        },
+    ],
+}
+
+
+def test_cuda_toolkit_becomes_a_record_without_a_branch() -> None:
+    """CUDA는 한 줄기라 아래 경계가 없습니다. 드라이버만 브랜치가 있습니다."""
+    (record,) = [r for r in _to(CUDA_CSAF, 2024, "5564") if r.id.endswith("00110")]
+    (affected,) = record.affected
+    assert affected.component == "cuda"
+    assert affected.versions == "<=12.6"
+    assert record.decided_by == (Axis.VERSION,)
+    assert record.status is Status.VERIFIED
+
+
+def test_an_unreadable_version_is_reported_not_dropped() -> None:
+    """못 읽은 것은 말합니다. 조용히 빠지면 공지 한 건이 사라진 걸 아무도 모릅니다."""
+    assert [r.id for r in _to(CUDA_CSAF, 2024, "5564")] == ["GPU-CVE-2024-00110"]
+    assert unreadable(CUDA_CSAF) == [
+        "NVIDIA CUDA Toolkit [Windows, Linux] All versions up to and including CUDA Toolkit 12.5U1"
+    ]
+
+
+def test_a_fix_inside_the_affected_range_kills_the_record() -> None:
+    """고쳐 둔 버전이 아직 영향받는다는 말은 공지가 할 리 없습니다.
+
+    둘 중 하나가 틀렸고 어느 쪽인지 모를 때 레코드를 내보내면 안 됩니다.
+    """
+    broken = {
+        "product_tree": {"branches": [cuda("c", "All versions up to and including CUDA Toolkit 12.6"), cuda("f", "CUDA Toolkit 12.5")]},
+        "vulnerabilities": [
+            {
+                "cve": "CVE-2024-99999",
+                "product_status": {"known_affected": ["c"], "fixed": ["f"]},
+                "scores": [{"cvss_v3": {"baseSeverity": "HIGH"}}],
+            }
+        ],
+    }
+    assert _to(broken, 2024, "9999") == []
+
+
+def test_only_declared_products_are_taken() -> None:
+    """Jetson도 BlueField도 Triton도 같은 저장소에 있습니다. 적은 것만 받습니다."""
+    names = {p.name for p in PRODUCTS}
+    assert "Tesla" in names and "NVIDIA CUDA Toolkit" in names
+    assert "GeForce" not in names and "Jetson Linux" not in names
+
+    jetson = {
+        "product_tree": {
+            "branches": [
+                {
+                    "category": "architecture",
+                    "name": "Linux",
+                    "branches": [version("Jetson Linux", "j", "All versions prior to 36.4")],
+                }
+            ]
+        },
+        "vulnerabilities": [
+            {"cve": "CVE-2025-00003", "product_status": {"known_affected": ["j"]}}
+        ],
+    }
+    assert _to(jetson, 2025, "1") == []
+
+
+def test_a_fix_in_another_branch_must_not_kill_this_one() -> None:
+    """공지 하나에 브랜치가 여럿이면 **고침도 여럿**입니다.
+
+    2026/5861(CVE-2026-47603)이 이걸로 깨졌습니다. 브랜치 경계 없이 고침을 보면
+    R580의 고침 `580.178.04`가 R595 범위 `<595.91.07` 안에 들어갑니다. 그래서
+    멀쩡한 R595·R610·R615 범위 셋이 "모순"으로 지워졌습니다. 조용히 사라졌습니다.
+    """
+    many = {
+        "product_tree": {
+            "branches": [
+                {
+                    "category": "architecture",
+                    "name": "Linux(R580)",
+                    "branches": [
+                        version("Tesla", "a580", "All driver versions prior to 580.178.04"),
+                        version("Tesla", "f580", "580.178.04"),
+                    ],
+                },
+                {
+                    "category": "architecture",
+                    "name": "Linux(R595)",
+                    "branches": [
+                        version("Tesla", "a595", "All driver versions prior to 595.91.07"),
+                        version("Tesla", "f595", "595.91.07"),
+                    ],
+                },
+            ]
+        },
+        "vulnerabilities": [
+            {
+                "cve": "CVE-2026-47603",
+                "product_status": {
+                    "known_affected": ["a580", "a595"],
+                    "fixed": ["f580", "f595"],
+                },
+                "scores": [{"cvss_v3": {"baseSeverity": "MEDIUM"}}],
+            }
+        ],
+    }
+    (record,) = _to(many, 2026, "5861")
+    assert [a.versions for a in record.affected] == [">=580,<580.178.04", ">=595,<595.91.07"]
+
+
+def test_a_low_score_is_not_rounded_up_to_medium() -> None:
+    """심각도는 벤더가 정합니다. 우리가 올리지 않습니다.
+
+    기본값 `medium`에서 시작해 "더 높은 것만" 받으면 LOW가 영영 안 들어옵니다.
+    공지에 LOW가 42건 있는데 전부 보통으로 올라가 있었습니다 (예: CVE-2024-53870).
+    """
+    low = {
+        "product_tree": {"branches": [cuda("c", "All versions up to CUDA Toolkit 12.8")]},
+        "vulnerabilities": [
+            {
+                "cve": "CVE-2024-53870",
+                "product_status": {"known_affected": ["c"]},
+                "scores": [{"cvss_v3": {"baseSeverity": "LOW"}}],
+            }
+        ],
+    }
+    (record,) = _to(low, 2025, "5594")
+    assert record.severity is Severity.LOW
+
+
+def test_the_worst_score_wins_when_there_are_several() -> None:
+    many = {
+        "product_tree": {"branches": [cuda("c", "All versions up to CUDA Toolkit 12.8")]},
+        "vulnerabilities": [
+            {
+                "cve": "CVE-2025-00009",
+                "product_status": {"known_affected": ["c"]},
+                "scores": [
+                    {"cvss_v3": {"baseSeverity": "LOW"}},
+                    {"cvss_v3": {"baseSeverity": "CRITICAL"}},
+                ],
+            }
+        ],
+    }
+    (record,) = _to(many, 2025, "1")
+    assert record.severity is Severity.CRITICAL
+
+
+def test_no_score_stays_at_the_default() -> None:
+    """등급을 안 말하면 우리가 지어내지 않습니다. 기본값입니다."""
+    none = {
+        "product_tree": {"branches": [cuda("c", "All versions up to CUDA Toolkit 12.8")]},
+        "vulnerabilities": [{"cve": "CVE-2025-00010", "product_status": {"known_affected": ["c"]}}],
+    }
+    (record,) = _to(none, 2025, "1")
+    assert record.severity is Severity.MEDIUM
