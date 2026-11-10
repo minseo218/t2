@@ -23,7 +23,7 @@ from .models import (
 )
 from .ingest import from_pack, ingest
 from .scan import diff, scan, snapshot, upgrade_options
-from .verify import check
+from .verify import Problem, check
 
 _LABEL = {
     Verdict.KNOWN: "Known — 알려진 문제입니다",
@@ -493,9 +493,18 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
         problems += unknown_metrics(records, get)
 
+        from .verify import UNREACHED
         from .xid import buckets, fetch_book
 
-        live = buckets(fetch_book())
+        # 여기도 못 받을 수 있습니다. 429 하나에 대조 전체가 역추적을 토하고
+        # 죽으면 안 됩니다 — 실제로 CI 에서 그렇게 깨졌습니다.
+        try:
+            live = buckets(fetch_book())
+        except Exception as why:  # noqa: BLE001 — 못 받은 모든 경우
+            live = None
+            problems.append(
+                Problem("xid.ACTIONS", UNREACHED, " ".join(str(why).split())[:90])
+            )
         for pack in sorted(Path(args.packs).iterdir()):
             if (pack / "buckets.yaml").is_file():
                 problems += reworded(pack, live)
@@ -506,6 +515,17 @@ def cmd_verify(args: argparse.Namespace) -> int:
         if not args.online:
             raise SystemExit("--promote 는 --online 과 같이 씁니다. 대조 없이 올리지 않습니다")
         _promote(args, records)
+    from .verify import UNREACHED as _UNREACHED
+
+    unreached = [p for p in problems if p.kind == _UNREACHED]
+    problems = [p for p in problems if p not in unreached]
+    if unreached:
+        # 보고는 합니다 — 안 적으면 대조한 줄 압니다. 실패로는 안 셉니다 —
+        # 바깥 사이트가 막은 것은 우리 레코드 잘못이 아닙니다.
+        print(f"\n바깥 문서를 못 받아 대조 못 한 것 {len(unreached)}건")
+        for p in unreached:
+            print(f"  {p.record_id:16} {p.detail[:80]}")
+
     if aside:
         print(f"\n대조할 수 없다고 적어 둔 것 {len(aside)}건 — 전부 draft 라 판정에 안 씁니다")
         for p in aside:

@@ -197,6 +197,14 @@ def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
     return out
 
 
+UNREACHED = "대조 못 함"
+"""바깥 문서를 못 받았습니다. **레코드 잘못이 아닙니다.**
+
+보고는 합니다 — 안 적으면 대조한 줄 알게 됩니다. 실패로는 안 셉니다 —
+비행기에서 돌렸다고, 사이트가 429 를 줬다고 레코드가 틀린 게 되면 안 됩니다.
+"""
+
+
 RAW_CODE = re.compile(r"NVIDIA 분류:|DCGM_FR_|DCGM_ERROR_|^[A-Z][A-Z0-9_/]{5,}$")
 """사람이 읽을 칸에 **벤더 내부 코드가 그대로** 새어 나온 흔적.
 
@@ -348,23 +356,30 @@ def drifted(
         **아무것도 대조하지 않는 것**이 됩니다.
         """
         # 수입할 때 팩의 마스크를 적용했으므로 대조도 같은 모양으로 해야 합니다.
-        out = {normalize(s.pattern, masks or [], s.source) for s in record.signatures}
-        out |= {f"{a.component} {a.versions}" for a in record.affected}
-        return out
+        claims = {normalize(s.pattern, masks or [], s.source) for s in record.signatures}
+        claims |= {f"{a.component} {a.versions}" for a in record.affected}
+        return claims
 
     def patterns(made):
         return {m for r in made for m in mark(r)}
 
-    if fetch_xid is not None:
-        tables["NVIDIA Xid Catalog"] = patterns(fetch_xid())
-    if fetch_dcgm is not None:
-        tables["NVIDIA DCGM"] = patterns(fetch_dcgm())
-    if fetch_sxid is not None:
-        tables["NVIDIA NVSwitch header"] = patterns(fetch_sxid())
-    if fetch_nvme is not None:
-        tables["Linux NVMe status table"] = patterns(fetch_nvme())
-    if fetch_bulletin is not None:
-        tables["NVIDIA security bulletin"] = patterns(fetch_bulletin())
+    # 받다 실패한 표는 **그 표만** 건너뜁니다. 하나가 429 를 맞았다고 대조 전체가
+    # 역추적을 토하고 죽으면, 멀쩡한 네 표도 안 봅니다. 그리고 못 본 것을 조용히
+    # 넘기지도 않습니다 — "대조 못 함" 으로 적습니다. 실패로는 세지 않습니다:
+    # 바깥 사이트가 막은 것은 우리 레코드 잘못이 아닙니다.
+    def gather(name: str, fetch) -> None:
+        if fetch is None:
+            return
+        try:
+            tables[name] = patterns(fetch())
+        except Exception as why:  # noqa: BLE001 — 못 받은 모든 경우
+            out.append(Problem(name, UNREACHED, " ".join(str(why).split())[:90]))
+
+    gather("NVIDIA Xid Catalog", fetch_xid)
+    gather("NVIDIA DCGM", fetch_dcgm)
+    gather("NVIDIA NVSwitch header", fetch_sxid)
+    gather("Linux NVMe status table", fetch_nvme)
+    gather("NVIDIA security bulletin", fetch_bulletin)
 
     for record in records:
         if record.source not in tables:

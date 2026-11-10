@@ -243,3 +243,51 @@ def test_version_records_are_drift_checked_too() -> None:
 
     assert same == []
     assert [p.kind for p in moved] == ["표에서 사라짐"]
+
+
+def test_a_source_we_could_not_fetch_is_reported_not_crashed() -> None:
+    """바깥 사이트가 429 를 주면 그 표만 건너뜁니다.
+
+    11/10에 CI 가 이것 때문에 깨졌습니다 — 하나가 429 를 맞자 대조 전체가
+    역추적을 토하고 죽었습니다. 멀쩡한 네 표도 안 봤습니다.
+    """
+    import urllib.error
+
+    from t2.models import Affected, IssueRecord, Package, Status
+    from t2.verify import UNREACHED, drifted
+
+    def boom():
+        raise urllib.error.HTTPError("https://x", 429, "Too Many Requests", {}, None)
+
+    record = IssueRecord(
+        id="X",
+        title="X",
+        status=Status.VERIFIED,
+        source="NVIDIA Xid Catalog",
+        affected=[Affected(package=Package(name="c"), versions="<1")],
+    )
+    found = drifted([record], [], fetch_xid=boom)
+    assert [p.kind for p in found] == [UNREACHED]
+    assert "429" in found[0].detail
+
+
+def test_an_unreachable_source_does_not_accuse_the_record() -> None:
+    """못 받은 것을 "표에서 사라짐" 으로 적으면 멀쩡한 레코드를 의심하게 됩니다."""
+    import urllib.error
+
+    from t2.models import IssueRecord, Signature, Status
+    from t2.verify import UNREACHED, drifted
+
+    def boom():
+        raise urllib.error.URLError("보낼 수 없음")
+
+    record = IssueRecord(
+        id="Y",
+        title="Y",
+        status=Status.VERIFIED,
+        source="NVIDIA DCGM",
+        signatures=[Signature(source="dcgm", pattern="무언가")],
+    )
+    found = drifted([record], [], fetch_dcgm=boom)
+    assert all(p.kind == UNREACHED for p in found)
+    assert all(p.record_id != "Y" for p in found)
