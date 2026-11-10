@@ -705,6 +705,52 @@ def cmd_collect(args: argparse.Namespace) -> int:
     return 0 if (taken.components or taken.observations or taken.metrics) else 2
 
 
+def cmd_redact(args: argparse.Namespace) -> int:
+    """바깥으로 보내기 전에 로그에서 신원을 지웁니다.
+
+    `normalize` 와 다릅니다 — 그건 비교용이라 뜻을 지켜야 하고, 이건 전송용이라
+    신원을 지워야 합니다. 목적이 반대입니다.
+    """
+    from .redact import known_values, redact
+
+    env = load_environment(Path(args.env))
+    known = known_values(env)
+    if args.also:
+        known = sorted({*known, *args.also}, key=len, reverse=True)
+
+    blocks = [(o.source, o.at, o.text) for o in env.observations]
+    if not blocks:
+        print("보낼 로그가 없습니다.")
+        return 2
+
+    counts: dict[str, int] = {}
+    out: list[str] = []
+    for source, at, text in blocks:
+        got = redact(text, known)
+        for kind, n in got.counts.items():
+            counts[kind] = counts.get(kind, 0) + n
+        out.append(f"# {source} ({at})\n{got.text}")
+
+    body = "\n".join(out)
+    if args.out:
+        Path(args.out).write_text(body, encoding="utf-8")
+    else:
+        print(body, end="")
+
+    where = sys.stdout if args.out else sys.stderr
+    print(
+        f"\n지움 — 로그 {len(blocks)}덩어리에서 {sum(counts.values())}곳",
+        file=where,
+    )
+    for kind, n in sorted(counts.items(), key=lambda kv: -kv[1]):
+        print(f"  {kind:9} {n}", file=where)
+    if known:
+        print(f"  (환경이 말한 신원 {len(known)}개를 먼저 지웠습니다)", file=where)
+    # 무엇을 지웠는지 보고하지 않으면 사람이 보내기 전에 확인할 수 없습니다.
+    print("  보내기 전에 위 결과를 한 번 보세요.", file=where)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -757,6 +803,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--resource", action="append", help="host.name=gpu-07 처럼. 리포트에만 씁니다")
     p.set_defaults(func=cmd_collect)
+
+    p = sub.add_parser("redact", help="바깥으로 보내기 전에 로그에서 신원을 지웁니다")
+    p.add_argument("--env", required=True, help="t2 collect 가 만든 env.yaml")
+    p.add_argument("--out", help="쓸 파일. 없으면 표준출력")
+    p.add_argument("--also", action="append", help="더 지울 값 (여러 번 줄 수 있습니다)")
+    p.set_defaults(func=cmd_redact)
 
     p = sub.add_parser("decode", help="Xid 144~150 을 풀어 조치를 찾습니다")
     p.add_argument("--env", help="t2 collect가 만든 env.yaml")

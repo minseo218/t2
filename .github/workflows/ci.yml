@@ -71,6 +71,26 @@ jobs:
           grep -q "DCGM_FI_DEV_FB_FREE" "$RUNNER_TEMP/m-env.yaml" && exit 1 || true   # 팩이 안 적은 건 안 담습니다
           t2 judge --env "$RUNNER_TEMP/m-env.yaml" | grep -q "gpu=3"
 
+      - name: t2 redact — 보내기 전에 신원이 지워지는지
+        run: |
+          # 지운 척만 하는 도구가 제일 위험합니다. 아는 값이 하나라도 남으면 실패입니다.
+          cat > "$RUNNER_TEMP/leaky.yaml" <<'YAML'
+          collected_at: "2026-11-10T06:30:00Z"
+          resource: {host.name: gpu-node-07}
+          observations:
+            - source: dmesg
+              at: "2026-11-10T06:29:58Z"
+              text: |
+                gpu-node-07 kernel: NVRM: Xid (PCI:0000:3b:00): 48, DBE at 10.0.3.14
+                ops@whatap.io dumped /home/minseo/report.log
+          YAML
+          t2 redact --env "$RUNNER_TEMP/leaky.yaml" --out "$RUNNER_TEMP/clean.txt"
+          for leak in gpu-node-07 10.0.3.14 ops@whatap.io minseo; do
+            grep -q "$leak" "$RUNNER_TEMP/clean.txt" && { echo "::error::$leak 가 남았습니다"; exit 1; }
+          done
+          grep -q "0000:3b:00" "$RUNNER_TEMP/clean.txt"   # PCI 는 신원이 아니라 남아야 합니다
+          grep -q "48," "$RUNNER_TEMP/clean.txt"          # 뜻도 남아야 합니다
+
       - name: t2 verify — 오프라인 검사 (겹침·출처·지어낸 분류 이름)
         run: t2 verify --packs packs
 
