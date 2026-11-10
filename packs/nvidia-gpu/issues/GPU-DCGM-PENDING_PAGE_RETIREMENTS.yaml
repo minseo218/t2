@@ -10,7 +10,8 @@ license: Apache-2.0
 signatures:
 - source: dcgm
   pattern: A pending retired page has been detected in GPU <NUM>.
-details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware memory.'
+details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware memory. DCGM 권장 조치: Monitor - this GPU can still perform
+  workload'
 workaround: GPU를 리셋합니다.
 references:
 - https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html

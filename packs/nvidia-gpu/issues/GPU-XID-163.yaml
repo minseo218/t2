@@ -12,6 +12,8 @@ signatures:
 models:
 - B100
 - GB200
-details: NVIDIA Xid 163. 니모닉 PSHC_DISENGAGED. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 163. 니모닉 PSHC_DISENGAGED. 발생 조건: No GPU reset required. If power smoothing functionality
+  is desired, the customer needs to resolve the thermal events. If disabled due to timeout, reload the
+  driver or reset the GPU. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

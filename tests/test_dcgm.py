@@ -21,6 +21,9 @@ MESSAGES = '''
 #define DCGM_FR_PCI_REPLAY_RATE_MSG "Detected more than %u PCIe replays per minute for GPU %u : %d"
 #define DCGM_FR_VOLATILE_SBE_DETECTED_MSG "More than %u single-bit ECC error(s) detected in GPU %u"
 #define DCGM_FR_CLOCK_THROTTLE_MSG "Detected clock throttling for GPU %u, reason %s during the test"
+#define DCGM_FR_OK_NEXT "N/A"
+#define DCGM_FR_VOLATILE_SBE_DETECTED_NEXT "Monitor - this GPU can still perform workload."
+#define DCGM_FR_CLOCK_THROTTLE_NEXT ""
 '''
 
 
@@ -65,3 +68,28 @@ def test_table_records_are_promoted() -> None:
     r = to_records(TABLE, MESSAGES)[0]
     assert r.status is Status.VERIFIED
     assert r.license == "Apache-2.0"
+
+
+def test_the_dcgm_suggestion_is_carried(): 
+    """DCGM 구조체의 `suggestion` 칸입니다. 통째로 버리고 있었습니다.
+
+    분류로 매긴 일반적인 조치보다 훨씬 구체적입니다. Apache-2.0 이라 원문을
+    그대로 실어도 됩니다.
+    """
+    by_id = {r.id: r for r in to_records(TABLE, MESSAGES)}
+    assert "DCGM 권장 조치: Monitor - this GPU can still perform workload." in (
+        by_id["GPU-DCGM-VOLATILE_SBE_DETECTED"].details
+    )
+
+
+def test_an_empty_or_na_suggestion_is_not_carried() -> None:
+    """`N/A` 와 빈 칸은 조치가 아닙니다. 적지 않습니다."""
+    by_id = {r.id: r for r in to_records(TABLE, MESSAGES)}
+    assert "DCGM 권장 조치" not in by_id["GPU-DCGM-CLOCK_THROTTLE"].details
+
+
+def test_the_suggestion_does_not_replace_the_action_column() -> None:
+    """점검은 **조치별로 묶습니다.** 원문을 조치 칸에 넣으면 한 줄짜리 묶음이 쏟아집니다."""
+    by_id = {r.id: r for r in to_records(TABLE, MESSAGES)}
+    action = by_id["GPU-DCGM-VOLATILE_SBE_DETECTED"].workaround
+    assert action and "Monitor" not in action

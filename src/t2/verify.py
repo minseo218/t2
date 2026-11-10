@@ -195,9 +195,27 @@ def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
     return out
 
 
+RAW_CODE = re.compile(r"NVIDIA 분류:|DCGM_FR_|DCGM_ERROR_|^[A-Z][A-Z0-9_/]{5,}$")
+"""사람이 읽을 칸에 **벤더 내부 코드가 그대로** 새어 나온 흔적.
+
+조치를 보려고 보는 칸에 `WORKFLOW_NVLINK5_ERR` 이 찍히면 레코드가 아니라
+파싱이 덜 된 것입니다. 어댑터에 분류 하나가 빠지면 조용히 이렇게 나갑니다.
+"""
+
+
+def leaking(records: list[IssueRecord]) -> list[Problem]:
+    """조치·설명 칸에 벤더 내부 코드가 남아 있는 레코드."""
+    out: list[Problem] = []
+    for record in records:
+        for where, text in (("조치", record.workaround), ("설명", record.details)):
+            if text and RAW_CODE.search(text):
+                out.append(Problem(record.id, "원문 코드 노출", f"{where} 칸에 {text[:60]!r}"))
+    return out
+
+
 def check(records: list[IssueRecord], get=None) -> list[Problem]:
     """오프라인 검사부터. `get`을 주면 원본 대조까지 합니다."""
-    found = overlapping(records) + unsourced(records)
+    found = overlapping(records) + unsourced(records) + leaking(records)
     if get is not None:
         found += unconfirmed(records, get)
     return found

@@ -14,6 +14,8 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 168. 니모닉 REDUCED_GPU_MEMORY_CAPACITY. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 168. 니모닉 REDUCED_GPU_MEMORY_CAPACITY. 발생 조건: Should only be seen when ECC is disabled.
+  Either ECC should be enabled (to enable row-remapping) or boot re-attempted with shifted WPR. 자세한 내용은
+  참조의 NVIDIA 카탈로그를 보세요.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

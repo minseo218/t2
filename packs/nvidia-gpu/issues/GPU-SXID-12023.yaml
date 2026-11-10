@@ -2,7 +2,7 @@
 id: GPU-SXID-12023
 title: SXid 12023 (NPORT_EGRESS_RAM_OUT_HDR_ECC_LIMIT_ERR)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

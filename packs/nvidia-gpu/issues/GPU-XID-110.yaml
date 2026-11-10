@@ -13,7 +13,10 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 110. 니모닉 SEC_FAULT_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 110. 니모닉 SEC_FAULT_ERROR. 발생 조건: This event should be uncommon unless there is a
+  hardware failure. To recover, revert any recent system hardware modifications and cold reset the system.
+  If this fails to correct the issue, contact your hardware vendor for assistance. 조사 조치: 사용자 또는 NVIDIA
+  소프트웨어 쪽을 더 봐야 합니다. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

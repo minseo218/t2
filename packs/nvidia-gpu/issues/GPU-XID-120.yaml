@@ -14,7 +14,12 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 120. 니모닉 GSP_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 120. 니모닉 GSP_ERROR. 발생 조건: These events (119/120) may be logged when an error occurs
+  in code running on the GSP core of the GPU and/or a timeout occurs while waiting for the GSP core of
+  the GPU to respond to an RPC message. A GPU reset or node power cycle may be needed if the error persists.
+  If this problem reoccurs after a power cycle, follow the NVIDIA GPU Debug Guidelines document for additional
+  debugging steps. 조사 조치: 사용자 또는 NVIDIA 소프트웨어 쪽을 더 봐야 합니다. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한
+  내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

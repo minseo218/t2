@@ -2,7 +2,7 @@
 id: GPU-XID-048
 title: Xid 48 (ROBUST_CHANNEL_GPU_ECC_DBE)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA Xid Catalog
@@ -14,7 +14,13 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 48. 니모닉 ROBUST_CHANNEL_GPU_ECC_DBE. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
-workaround: 'NVIDIA 분류: WORKFLOW_XID_48'
+details: 'NVIDIA Xid 48. 니모닉 ROBUST_CHANNEL_GPU_ECC_DBE. 발생 조건: This event is logged when the GPU detects
+  that an uncorrectable error occurs on the GPU. This is also reported back to the user application. A
+  GPU reset or node reboot is needed to clear this error. The tool nvidia-smi can provide a summary of
+  ECC errors. If the ECC error is reported for SRAM (excludes "framebuffer"), check for SRAM DBE thresholds
+  and follow RMA flow if exceeded - (nvidia-smi <sram_threshold_exceeded> or NSM Msg Type 0x3, Cmd Code
+  0x7D, bit 0). If flag is set, run field diag. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA
+  카탈로그를 보세요.'
+workaround: 혼자 났으면 GPU를 리셋합니다. 63·64와 같이 났으면 드레인 후 리셋하고, SRAM 임계 플래그가 서 있으면 필드 진단을 돌립니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

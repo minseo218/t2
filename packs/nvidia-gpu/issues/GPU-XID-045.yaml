@@ -2,7 +2,7 @@
 id: GPU-XID-045
 title: Xid 45 (ROBUST_CHANNEL_PREEMPTIVE_REMOVAL)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA Xid Catalog
@@ -14,7 +14,11 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 45. 니모닉 ROBUST_CHANNEL_PREEMPTIVE_REMOVAL. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
-workaround: 'NVIDIA 분류: WORKFLOW_XID_45'
+details: 'NVIDIA Xid 45. 니모닉 ROBUST_CHANNEL_PREEMPTIVE_REMOVAL. 발생 조건: This event is logged when the user
+  application aborts and the kernel driver tears down the GPU application running on the GPU. Control-C,
+  GPU resets, sigkill are all examples where the application is aborted and this event is created. In
+  many cases, this is not indicative of a bug but rather a user or system action. 자세한 내용은 참조의 NVIDIA 카탈로그를
+  보세요.'
+workaround: 혼자 났으면 Fabric Manager를 재시작합니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

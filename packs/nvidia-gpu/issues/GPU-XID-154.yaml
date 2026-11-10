@@ -14,7 +14,11 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 154. 니모닉 GPU_RECOVERY_ACTION_CHANGED. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
-workaround: 'NVIDIA 분류: XID_154'
+details: 'NVIDIA Xid 154. 니모닉 GPU_RECOVERY_ACTION_CHANGED. 발생 조건: "Xid 154 will be seen in conjunction
+  with other Xids and summarizes the recovery action required for other Xids. The string will be similar
+  to ""Xid 154 GPU recovery action changed from 0x0 (None) to 0x2 (Node Reboot Required)"" where the expected
+  values of the text are: ""None"", ""Drain P2P"", ""Drain and Reset"", ""GPU Reset Required"", ""Node
+  Reboot Required"". " 조사 조치: 알림용입니다. 같이 올라온 다른 Xid를 보세요. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 같이 올라온 Xid 154의 안내를 따릅니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

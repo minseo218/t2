@@ -2,7 +2,7 @@
 id: GPU-SXID-11021
 title: SXid 11021 (NPORT_INGRESS_REMAPTAB_ECC_LIMIT_ERR)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

@@ -82,6 +82,10 @@ class _Tables(HTMLParser):
             self.cells[-1] += data
 
 
+_CODE = re.compile(r"(?<!\d)(\d{5})(?!\d)")
+"""SXid 코드는 다섯 자리입니다. 설명 문장의 "30 seconds" 같은 숫자에 안 걸립니다."""
+
+
 def classified(guide_html: str) -> dict[str, set[int]]:
     """가이드의 표에서 **분류된 코드**를 읽습니다. {"always": {...}, "potential": {...}}
 
@@ -91,17 +95,23 @@ def classified(guide_html: str) -> dict[str, set[int]]:
     parser = _Tables()
     parser.feed(guide_html)
 
-    out: dict[str, set[int]] = {"always": set(), "potential": set()}
+    out: dict[str, set[int]] = {"always": set(), "potential": set(), "nonfatal": set()}
     for caption, cells in parser.tables.items():
         if "SXid Errors" not in caption:
             continue
         codes = {int(c.strip()) for c in cells if c.strip().isdigit()}
         if "Always Fatal" in caption:
             out["always"] |= codes
+        elif "Potential Non-Fatal" in caption:
+            # 이 표만 칸 모양이 다릅니다. 코드가 한 칸에 여럿 들어 있고 뒤에
+            # 설명이 붙습니다: "11012, 11021, ... 24003 (Single bit ECC errors)".
+            # 그래서 여는 괄호 앞까지만 보고 다섯 자리 숫자를 꺼냅니다.
+            for cell in cells:
+                out["nonfatal"] |= {int(n) for n in _CODE.findall(cell.split("(")[0])}
         elif "Potential Fatal" in caption:
             out["potential"] |= codes
 
-    if not out["always"] or not out["potential"]:
+    if not out["always"] or not out["potential"] or not out["nonfatal"]:
         raise RuntimeError(
             "Fabric Manager 가이드에서 SXid 분류 표를 못 읽었습니다. "
             "표 모양이 바뀌었을 수 있습니다 — 묵은 목록으로 넘어가지 않고 멈춥니다."
@@ -120,6 +130,11 @@ def severity_of(code: int, tables: dict[str, set[int]]) -> Severity:
         return Severity.CRITICAL
     if code in tables["potential"]:
         return Severity.HIGH
+    if code in tables.get("nonfatal", ()):
+        # 비치명입니다. 스위치는 계속 돕니다 — 리셋도 재시작도 필요 없고 지켜보면
+        # 됩니다. "무엇을 해야 하는가"로 매기니 낮음입니다. 이 표(가이드 22번)를
+        # 안 읽던 때는 21개 코드가 전부 보통으로 올라가 있었습니다.
+        return Severity.LOW
     return Severity.MEDIUM
 
 

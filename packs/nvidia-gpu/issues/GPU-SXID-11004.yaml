@@ -2,7 +2,7 @@
 id: GPU-SXID-11004
 title: SXid 11004 (NPORT_INGRESS_ACLFAIL)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

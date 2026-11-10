@@ -14,7 +14,15 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 95. 니모닉 ROBUST_CHANNEL_UNCONTAINED_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 95. 니모닉 ROBUST_CHANNEL_UNCONTAINED_ERROR. 발생 조건: These events (94/95) are logged
+  when GPU drivers handle errors in GPUs that support error containment, starting with NVIDIA® A100 GPUs.
+  For Xid 95, these errors affect multiple applications, and the affected GPU must be reset before applications
+  can restart. Refer https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities
+  & limitations One possible cause of containment errors is the handling of ECC memory errors. Review
+  the NVIDIA GPU Memory Error Management manual: https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping
+  for coverage of ECC-triggered containment errors. Xid 45 will be seen in relation to this error. 조사
+  조치: 다른 문제에 딸려 나오는 것입니다. 원래 문제를 찾으세요. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를
+  보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

@@ -12,6 +12,9 @@ signatures:
 models:
 - B100
 - GB200
-details: NVIDIA Xid 165. 니모닉 PSHC_ZERO_LIFETIME. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 165. 니모닉 PSHC_ZERO_LIFETIME. 발생 조건: Replace GPUs if power swings are not acceptable,
+  and power smoothing is desired. Power smoothing will be disabled by the driver and power swings will
+  occur. Analyze datacenter infrastructure to ensure ability to absorb power swings. 자세한 내용은 참조의 NVIDIA
+  카탈로그를 보세요.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

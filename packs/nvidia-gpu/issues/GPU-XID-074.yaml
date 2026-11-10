@@ -2,7 +2,7 @@
 id: GPU-XID-074
 title: Xid 74 (NVLINK_ERROR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA Xid Catalog
@@ -12,7 +12,15 @@ signatures:
 models:
 - A100
 - H100
-details: NVIDIA Xid 74. 니모닉 NVLINK_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
-workaround: 'NVIDIA 분류: WORKFLOW_NVLINK_ERR'
+details: 'NVIDIA Xid 74. 니모닉 NVLINK_ERROR. 발생 조건: This event is logged when the GPU detects that a problem
+  with a connection from the GPU to another GPU or NVSwitch over NVLink. A GPU reset or node reboot is
+  needed to clear this error. This event may indicate a hardware failure with the link itself, or may
+  indicate a problem with the device at the remote end of the link. For example, if a GPU fails, another
+  GPU connected to it over NVLink may report an Xid 74 simply because the link went down as a result.
+  The nvidia-smi nvlink command can provide additional details on NVLink errors, and connection information
+  on the links. If this error is seen repeatedly and GPU reset or node reboot fails to clear the condition,
+  contact your hardware vendor for support. 조사 조치: NVIDIA 지원에 문의합니다. Xid 154 연동: CUDA 12.7; GPU driver
+  R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: Xid 메시지의 레지스터 7개를 디코드해야 합니다. 카탈로그의 비트별 안내를 보세요.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

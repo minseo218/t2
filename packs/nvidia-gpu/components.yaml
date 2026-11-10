@@ -7,6 +7,11 @@ components:
     version_cmd: ["nvcc", "--version"]
   - name: dcgm
     version_cmd: ["dcgmi", "--version"]
+  # RTX·Quadro 전문가용 드라이버는 번호가 Tesla와 다릅니다(공지에서 2건 확인).
+  # 그래서 칸을 따로 둡니다. Tesla 드라이버가 깔린 장비에서는 비어 있고,
+  # 비어 있으면 RTX 레코드가 안 걸립니다 — 그게 맞는 동작입니다.
+  - name: nvidia-driver-rtx
+    version_cmd: ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"]
 
 observations:
   - source: dmesg

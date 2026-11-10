@@ -10,7 +10,8 @@ license: Apache-2.0
 signatures:
 - source: dcgm
   pattern: ECC memory for GPU <NUM> is in a pending state.
-details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware memory.'
+details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware memory. DCGM 권장 조치: Reboot to complete activation of
+  the ECC memory.'
 workaround: 지켜봅니다. 지금 당장 할 일은 없습니다.
 references:
 - https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html

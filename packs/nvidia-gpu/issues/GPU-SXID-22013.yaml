@@ -2,7 +2,7 @@
 id: GPU-SXID-22013
 title: SXid 22013 (MINION_NONFATAL)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

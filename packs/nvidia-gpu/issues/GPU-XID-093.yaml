@@ -11,7 +11,13 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 93,'
 models:
 - A100
-details: NVIDIA Xid 93. 니모닉 INFOROM_ERASE_LIMIT_EXCEEDED. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 93. 니모닉 INFOROM_ERASE_LIMIT_EXCEEDED. 발생 조건: This event is logged when the GPU driver
+  fails to update the InfoROM due to violation of the provisioned InfoROM wear limit that was set for
+  the GPU using NVFlash using nvflash --=elsessionstart. In most cases this is not indicative of a driver
+  or flash failure, but rather the intentional use of the InfoROM wear protection feature as set by NVFlash.
+  Recovery steps: The GPU can be recovered from Xid 93 by clearing InfoROM erase limit using ./nvflash
+  –-elsessionclear. If clearing the limit using nvflash doesn’t help, report the issue to NVIDIA. 조사 조치:
+  NVIDIA 지원에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

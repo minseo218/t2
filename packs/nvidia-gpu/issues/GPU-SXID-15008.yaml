@@ -2,7 +2,7 @@
 id: GPU-SXID-15008
 title: SXid 15008 (NPORT_ROUTE_GLT_ECC_LIMIT_ERR)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

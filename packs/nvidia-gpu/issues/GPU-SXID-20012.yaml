@@ -2,7 +2,7 @@
 id: GPU-SXID-20012
 title: SXid 20012 (DLPL_RX_CRC_COUNTER)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

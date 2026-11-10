@@ -113,3 +113,27 @@ def test_unknown_bucket_falls_back_to_medium() -> None:
 
     rows = [HEADER, ["XID", "99", "M", "뭔가", "YES", "NO", "NO", "NO", "WORKFLOW_SOMETHING"]]
     assert to_records(rows)[0].severity is Severity.MEDIUM
+
+
+def test_every_bucket_in_the_table_has_korean_words() -> None:
+    """표에 쓰인 조치 분류가 ACTIONS 에 빠지면 레코드에 **영문 분류 이름이 그대로** 나갑니다.
+
+    조치를 보려고 보는 칸에 `WORKFLOW_NVLINK5_ERR` 이 찍히는 건 안 됩니다.
+    11/10 기준으로 12개 코드가 그 상태였습니다. 표가 늘면 여기서 잡힙니다.
+    """
+    from t2.xid import ACTIONS, SKIP
+
+    used = set()
+    for row in ROWS[1:]:
+        cell = (row + [""] * 12)[:12]
+        if not cell[1].strip().isdigit() or cell[3].strip() in SKIP:
+            continue
+        used |= {" ".join(cell[8].split()), " ".join(cell[9].split())}
+    missing = {b for b in used if b and b not in SKIP and b not in ACTIONS}
+    assert not missing, f"우리 말로 안 옮긴 조치 분류: {sorted(missing)}"
+
+
+def test_no_record_leaks_the_bucket_name() -> None:
+    for record in to_records(ROWS):
+        assert "NVIDIA 분류:" not in (record.workaround or "")
+        assert "NVIDIA 분류:" not in (record.details or "")

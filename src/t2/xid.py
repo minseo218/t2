@@ -53,6 +53,40 @@ ACTIONS = {
     "CONTACT_SUPPORT": "NVIDIA 지원에 문의합니다.",
     "CHECK_APP/CUDA": "애플리케이션이 잘못된 데이터나 사용법을 쓴 쪽을 먼저 봅니다.",
     "INVESTIGATE_SW": "사용자 또는 NVIDIA 소프트웨어 쪽을 더 봐야 합니다.",
+    # --- 11/10에 채운 것 ---------------------------------------------------
+    # 카탈로그의 "Resolution Buckets" 시트에 33종이 적혀 있는데 11종만 옮겨 둬서,
+    # 나머지는 레코드에 "NVIDIA 분류: WORKFLOW_NVLINK5_ERR" 처럼 **분류 이름이 그대로**
+    # 나가고 있었습니다. 조치를 보려고 보는 칸에 영문 코드가 찍히는 건 안 됩니다.
+    # 빠진 것이 또 생기면 CI가 잡습니다(test_xid.py).
+    "WORKFLOW_XID_13": "같은 SM에서 반복되면 DCGM 진단을, 통과하면 필드 진단을 돌립니다. 한 번뿐이면 애플리케이션 쪽을 봅니다.",
+    "WORKFLOW_XID_31": "같은 GPU에 MMU 오류가 반복되면 DCGM 진단을, 통과하면 필드 진단을 돌립니다. 다른 GPU에 흩어지면 애플리케이션 쪽입니다.",
+    "WORKFLOW_XID_45": "혼자 났으면 Fabric Manager를 재시작합니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다.",
+    "WORKFLOW_XID_48": "혼자 났으면 GPU를 리셋합니다. 63·64와 같이 났으면 드레인 후 리셋하고, SRAM 임계 플래그가 서 있으면 필드 진단을 돌립니다.",
+    "WORKFLOW_NVLINK_ERR": "Xid 메시지의 레지스터 7개를 디코드해야 합니다. 카탈로그의 비트별 안내를 보세요.",
+    "WORKFLOW_NVLINK5_ERR": "서브코드와 IntrInfo·ErrStatus 레지스터를 디코드해야 조치가 정해집니다. 카탈로그의 \"XID 144-150 Decode\" 시트를 보세요.",
+    "XID_154": "같이 올라온 Xid 154의 안내를 따릅니다.",
+    "XID_154_EVAL": "Xid 154가 같이 보이면 그쪽을 따르고, 없으면 작업을 다시 시작합니다.",
+    "XID_137_FLOW": "NVLink 피어 접근이 잘못된 경우입니다. cuda-gdb나 compute-sanitizer로 돌려 보세요.",
+    "CHECK_UVM": "UVM이나 vGPU를 쓰면 GPU를 리셋하고, 아니면 무시해도 됩니다.",
+    "INVESTIGATE_SW_USER": "의도한 동작이 아니면 소프트웨어나 사용자 조작 쪽을 봅니다.",
+    "INVESTIGATE_SW_USER_LINK_SI": "소프트웨어·사용자 조작을 보고, 필요하면 링크 신호 품질까지 봅니다.",
+    "INVESTIGATE_LINK_SI": "링크 텔레메트리로 신호 품질을 봅니다. GB200은 복원력 서비스 흐름을 따릅니다.",
+    "INVESTIGATE_LINK_SI_AND_CABLES": "케이블·온도·트랜시버·체결까지 넓혀서 봅니다.",
+    "INVESTIGATE_HOST": "다른 로그를 같이 봅니다. 대개 다른 문제의 2차 증상입니다.",
+    "INVESTIGATE_PEER_DEVICE": "상대 장치에서 난 문제입니다. 144-150 디코드 표의 비고를 보세요.",
+    "SYMPATHETIC_REPORT_SOLO": "다른 문제에 딸려 나오는 것입니다. 혼자 났을 때만 신고합니다.",
+    "CHECK_NVLINK_FAILURE_FLOW": "30초 안에 파티션에서 링크가 끊겼는지 봅니다. 끊겼으면 그쪽이 원인입니다.",
+    "REPORT_ISSUE": "NVIDIA에 신고합니다.",
+    "REPORT_ISSUE (if seen >1 per day)": "하루 한 번을 넘으면 NVIDIA에 신고합니다.",
+    "RUN_DCGMEUD": "DCGM EUD 진단을 돌립니다.",
+    "RUN_FIELDDIAG": "필드 진단을 돌립니다.",
+    "RUN_FIELDDIAGS": "필드 진단을 돌립니다.",
+    "RESTART_FM": "Fabric Manager를 재시작합니다.",
+    "DRAIN_AND_RESET": "작업을 내리고 GPU를 리셋합니다.",
+    "N/A Informational only regarding another Xid": "알림용입니다. 같이 올라온 다른 Xid를 보세요.",
+    "Solo: RESTART_FM Not Solo: IGNORE (follow other Xid)": (
+        "혼자 났으면 Fabric Manager를 재시작합니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다."
+    ),
 }
 
 # 심각도는 **NVIDIA가 정한 조치 분류를 그대로 옮긴 것**입니다. 우리가 판단하지 않습니다.
@@ -69,6 +103,19 @@ SEVERITY = {
     "CHECK_MECHANICALS": Severity.HIGH,
     "UPDATE_SWFW": Severity.HIGH,
     "CONTACT_SUPPORT": Severity.HIGH,
+    # 아래도 "무엇을 해야 하는가"로 매깁니다. 리셋·재부팅이 필요하면 높음,
+    # 더 봐야 하는 것이면 보통, 안 해도 되는 것이면 참고입니다.
+    "XID_154": Severity.MEDIUM,
+    "XID_154_EVAL": Severity.MEDIUM,
+    "XID_137_FLOW": Severity.MEDIUM,
+    "WORKFLOW_XID_13": Severity.MEDIUM,
+    "WORKFLOW_XID_31": Severity.MEDIUM,
+    "WORKFLOW_XID_45": Severity.HIGH,
+    "WORKFLOW_XID_48": Severity.HIGH,
+    "WORKFLOW_NVLINK_ERR": Severity.HIGH,
+    "WORKFLOW_NVLINK5_ERR": Severity.HIGH,
+    "DRAIN_AND_RESET": Severity.HIGH,
+    "RESTART_FM": Severity.HIGH,
 }
 
 SKIP = {"", "Unused", "N/A"}
@@ -99,14 +146,44 @@ def catalog_url(page: str = PAGE, timeout: int = 60) -> str:
     return urljoin(page, m.group(1))
 
 
+XIDS_SHEET = 1
+BUCKETS_SHEET = 3
+"""카탈로그의 시트 번호. 1=Xids, 2=XID 144-150 Decode, 3=Resolution Buckets,
+4=Customer User Guide(칸 설명서)."""
+
+
 def fetch(url: str | None = None, timeout: int = 60) -> list[list[str]]:
     url = url or catalog_url()
     with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310
-        return _rows(zipfile.ZipFile(BytesIO(r.read())), 1)
+        return _rows(zipfile.ZipFile(BytesIO(r.read())), XIDS_SHEET)
+
+
+def fetch_book(url: str | None = None, timeout: int = 60) -> zipfile.ZipFile:
+    """엑셀 통째로. 조치 분류 시트처럼 1번 시트 밖을 볼 때 씁니다."""
+    url = url or catalog_url()
+    with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310
+        return zipfile.ZipFile(BytesIO(r.read()))
+
+
+def buckets(book: zipfile.ZipFile) -> list[str]:
+    """"Resolution Buckets" 시트가 정의한 조치 분류 이름들."""
+    return [" ".join(r[0].split()) for r in _rows(book, BUCKETS_SHEET)[1:] if r and r[0].strip()]
+
+
+def _said(bucket: str) -> str | None:
+    """조치 분류 하나를 우리 말로. 모르는 분류는 **이름을 그대로 내지 않습니다**."""
+    if not bucket:
+        return None
+    return ACTIONS.get(bucket) or f"NVIDIA 분류: {bucket}"
 
 
 def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord]:
-    """표 한 줄을 레코드 한 건으로. 쓰이지 않는 코드는 건너뜁니다."""
+    """표 한 줄을 레코드 한 건으로. 쓰이지 않는 코드는 건너뜁니다.
+
+    칸을 **빠짐없이** 씁니다. 카탈로그의 "Customer User Guide" 시트가 칸마다
+    무슨 뜻인지 적어 둔 설명서입니다. 거기 적힌 아홉 칸 중 여덟 칸을 씁니다
+    (`Type XID`만 안 씁니다 — 줄이 Xid라는 표시일 뿐 내용이 없습니다).
+    """
     records: list[IssueRecord] = []
     for row in rows[1:]:
         cell = (row + [""] * 12)[:12]
@@ -120,9 +197,27 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
             continue
 
         applies = [name for name, yes in zip(("A100", "H100", "B100", "GB200"), cell[4:8]) if yes == "YES"]
-        action = ACTIONS.get(bucket, f"NVIDIA 분류: {bucket}" if bucket else None)
+        action = _said(bucket)
+
+        # 조사 조치(9번 칸)는 즉시 조치와 다릅니다 — "지금 살리려면"과
+        # "다시 안 나게 하려면"입니다. 표의 109줄 중 97줄에 들어 있습니다.
+        investigatory = _said(" ".join(cell[9].split()))
+        if investigatory == action:
+            investigatory = None  # 같은 말을 두 번 적지 않습니다
+        # Xid 154 연동(10번 칸)은 **버전 정보**입니다. 이 코드가 Xid 154로도
+        # 올라오기 시작한 CUDA·드라이버 버전을 적어 둔 칸입니다.
+        linkage = " ".join(cell[10].split())
+        # 발생 조건(11번 칸)은 NVIDIA가 쓴 설명입니다. CVE 설명을 그대로 싣는 것과
+        # 같은 자리라 원문을 그대로 두고 출처를 밝힙니다.
+        trigger = " ".join(cell[11].split())
 
         details = f"NVIDIA Xid {code}. 니모닉 {mnemonic}." if mnemonic else f"NVIDIA Xid {code}."
+        if trigger and trigger not in SKIP:
+            details += f" 발생 조건: {trigger}"
+        if investigatory:
+            details += f" 조사 조치: {investigatory}"
+        if linkage and linkage not in SKIP:
+            details += f" Xid 154 연동: {linkage}."
         details += " 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요."
 
         records.append(

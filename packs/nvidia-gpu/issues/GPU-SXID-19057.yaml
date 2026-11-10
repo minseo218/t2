@@ -2,7 +2,7 @@
 id: GPU-SXID-19057
 title: SXid 19057 (NVLTLC_RX_SYS_DAT0_RAM_ECC_LIMIT_ERR)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

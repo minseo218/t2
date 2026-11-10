@@ -13,7 +13,8 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 156. 니모닉 RESOURCE_RETIREMENT_EVENT. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 156. 니모닉 RESOURCE_RETIREMENT_EVENT. 조사 조치: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요. Xid
+  154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

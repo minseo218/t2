@@ -55,8 +55,23 @@ class Product:
     """
 
 
+RTX = "nvidia-driver-rtx"
+"""RTX·Quadro 전문가용 드라이버. **Tesla와 같은 칸에 넣으면 안 됩니다.**
+
+번호가 다릅니다. 같은 공지·같은 브랜치에서 2건을 확인했습니다 —
+2022/5353 Linux(R510)은 Tesla 510.73.08 / RTX 510.73.05,
+2025/5614 Linux(R570)은 Tesla 570.86.15 / RTX 570.86.16.
+합치면 570.86.15 장비가 RTX 범위 `<570.86.16` 에 걸려 오탐이 납니다.
+"""
+
 PRODUCTS = (
     Product("Tesla", COMPONENT, "Tesla 드라이버", branched=True),
+    # RTX 는 공지마다 표기가 다릅니다. 네 가지 다 받습니다.
+    Product("NVIDIA RTX, Quadro, NVS", RTX, "RTX·Quadro 드라이버", branched=True),
+    Product("NVIDIA RTX/Quadro, NVS", RTX, "RTX·Quadro 드라이버", branched=True),
+    Product("NVIDIA RTX/ Quadro, NVS", RTX, "RTX·Quadro 드라이버", branched=True),
+    Product("NVIDIA RTX PRO, RTX, Quadro", RTX, "RTX·Quadro 드라이버", branched=True),
+    Product("GeForce, NVIDIA RTX/Quadro, NVS", RTX, "RTX·Quadro 드라이버", branched=True),
     Product("NVIDIA CUDA Toolkit", "cuda", "CUDA 툴킷"),
     Product("CUDA Toolkit", "cuda", "CUDA 툴킷"),
     Product("DCGM", "dcgm", "DCGM"),

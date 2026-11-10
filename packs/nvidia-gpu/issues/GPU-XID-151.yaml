@@ -13,7 +13,8 @@ models:
 - H100
 - B100
 - GB200
-details: NVIDIA Xid 151. 니모닉 ROBUST_CHANNEL_KEY_ROTATION_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 151. 니모닉 ROBUST_CHANNEL_KEY_ROTATION_ERROR. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의
+  NVIDIA 카탈로그를 보세요.'
 workaround: 해당 GPU를 쓰는 VM을 재시작합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

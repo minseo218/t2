@@ -2,7 +2,7 @@
 id: GPU-SXID-19065
 title: SXid 19065 (NVLTLC_TX_LNK_RSP_RAM_ECC_LIMIT_ERR)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

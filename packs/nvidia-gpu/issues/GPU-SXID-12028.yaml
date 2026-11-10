@@ -2,7 +2,7 @@
 id: GPU-SXID-12028
 title: SXid 12028 (NPORT_EGRESS_PRIVRSPERR)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

@@ -11,7 +11,8 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 136,'
 models:
 - H100
-details: NVIDIA Xid 136. 니모닉 ALI_TRAINING_FAIL. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 136. 니모닉 ALI_TRAINING_FAIL. 조사 조치: 링크 텔레메트리로 신호 품질을 봅니다. GB200은 복원력 서비스 흐름을 따릅니다.
+  Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

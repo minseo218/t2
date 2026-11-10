@@ -2,7 +2,7 @@
 id: GPU-SXID-24001
 title: SXid 24001 (NPORT_SOURCETRACK_CREQ_TCEN0_CRUMBSTORE_ECC_LIMIT_ERR)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

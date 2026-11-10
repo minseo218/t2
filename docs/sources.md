@@ -59,8 +59,8 @@
 
 | 팩 | 소스 | 방식 |
 |---|---|---|
-| **nvidia-gpu** | NVIDIA Xid 카탈로그 (`Xid-Catalog.xlsx`) | **A** — 코드·니모닉·조치 분류·**적용 모델**만 가져오고 설명은 우리가 씁니다 |
-| **nvidia-gpu** | DCGM 오류표 (`dcgm_errors.c`/`.h`, Apache-2.0) | **A** — 코드·분류·메시지 틀 |
+| **nvidia-gpu** | NVIDIA Xid 카탈로그 (`Xid-Catalog.xlsx`) | **A** — 코드·니모닉·조치 분류·적용 모델·조사 조치·Xid 154 연동. 발생 조건만 원문 |
+| **nvidia-gpu** | DCGM 오류표 (`dcgm_errors.c`/`.h`, Apache-2.0) | **A** — 코드·분류·메시지 틀. 권장 조치는 원문 (Apache-2.0) |
 | **nvidia-gpu** | NVSwitch SXid 헤더 + Fabric Manager 가이드 | **A** — 코드는 헤더, 형식은 가이드 |
 | **nvidia-gpu** | NVIDIA 보안 공지 (CSAF, 2022~) | **A** — 제품·플랫폼·버전 범위. 색인(md)은 플랫폼이 없어 안 씁니다 |
 | **linux** | NVMe 상태 코드표 (커널 소스) | **A** — 문자열·값·출력 형식 |
@@ -68,6 +68,72 @@
 | **k8s** (예찬) | osv.dev `Go` / `k8s.io/kubernetes` | **B** — 통째로 받으므로 허용 목록이 걸립니다 |
 
 `sources.yaml`에 적고 `t2 ingest --pack` 으로 돕니다.
+
+## 0-2-0. 표에서 버리고 있던 칸 (11/10 전수 감사)
+
+레코드를 만들 때 **표의 어느 칸을 안 쓰는지** 한 번도 세어 본 적이 없었습니다.
+네 소스를 칸 단위로 훑었습니다.
+
+### Xid 카탈로그 — 시트가 4개인데 1개만 쓰고 있었습니다
+
+엑셀에 `Xids`, `XID 144-150 Decode`, `Resolution Buckets`,
+`Customer User Guide`가 들어 있습니다. 마지막 시트가 **칸 설명서**라
+무엇을 빠뜨렸는지 거기서 바로 나옵니다.
+
+| 칸 | 전 | 후 |
+|---|---|---|
+| Code · Mnemonic · Description | 씀 | 그대로 |
+| Applies to A100/H100/B100/GB200 | 설명 문장에만 | `models` 칸 (11/10) |
+| Resolution Bucket (Immediate) | 씀 | 그대로 |
+| **Resolution Bucket (Investigatory)** | **버림** | 설명에 "조사 조치" — 109줄 중 97줄 |
+| **Xid 154 linkage** | **버림** | 설명에 "Xid 154 연동" — **버전 정보입니다** (`CUDA 12.7; GPU driver R565`) |
+| **Trigger Conditions** | **버림** | 설명에 "발생 조건" — 29줄 |
+| Type XID | 안 씀 | 그대로. 줄이 Xid라는 표시일 뿐 내용이 없습니다 |
+
+**조치 분류를 우리 말로 옮긴 표가 11종뿐이었습니다.** 카탈로그의
+`Resolution Buckets` 시트에는 33종이 있습니다. 그래서 12개 코드가
+조치 칸에 `NVIDIA 분류: WORKFLOW_NVLINK5_ERR` 처럼 **영문 분류 이름을 그대로**
+내보내고 있었습니다. 전부 채웠고, `t2 verify`가 이제 벤더 내부 코드가
+사람 읽는 칸에 새는지 검사합니다.
+
+`XID 144-150 Decode` 시트(95줄)는 **안 씁니다.** (Xid, 서브코드) 짝 20개 중
+**12개가 ErrStatus 값에 따라 조치가 갈립니다.** 서브코드만으로는 조치를 못 정하고,
+정하려면 IntrInfo 비트마스크를 디코드해야 하는데 시그니처 정규식으로는 안 됩니다.
+그래서 144~150 레코드의 조치가 "디코드가 필요하다"고 말합니다 — 그게 사실입니다.
+
+### DCGM — 구조체에 칸이 5개인데 3개만 쓰고 있었습니다
+
+`dcgm_error_meta_t`는 `errorId`, `msgFormat`, `suggestion`, `severity`, `category`입니다.
+**`suggestion`(`_NEXT` 매크로)을 통째로 버리고 있었습니다.** 13건에 내용이 있고,
+분류로 매긴 일반적인 문장보다 훨씬 구체적입니다 —
+`Flash the InfoROM to clear this corruption.` 같은 식입니다.
+Apache-2.0이라 원문 그대로 싣습니다.
+
+조치 칸이 아니라 **설명 칸에** 넣었습니다. 점검이 조치별로 묶는데, 원문을 조치 칸에
+넣으면 한 줄짜리 묶음이 쏟아집니다.
+
+### SXid — 가이드의 분류 표 4개 중 2개만 읽고 있었습니다
+
+| 표 | 전 | 후 |
+|---|---|---|
+| 23 Potential Fatal | 읽음 → 높음 | 그대로 |
+| 24 Always Fatal | 읽음 → 심각 | 그대로 |
+| **22 Potential Non-Fatal** | **안 읽음** | → **낮음** (25개 코드) |
+| 25 Other Notable | 안 읽음 | 그대로 — 심각도가 아니라 분류가 없습니다 |
+
+22번 표만 칸 모양이 다릅니다. 코드가 한 칸에 여럿 들어 있고 뒤에 설명이 붙습니다:
+`11012, 11021, 11022. 11023, 24003 (Single bit ECC errors)`. 여는 괄호 앞까지만 보고
+**다섯 자리** 숫자를 꺼냅니다 — 설명 문장의 `30 seconds` 에 안 걸리게.
+
+안 읽던 때는 이 25개가 전부 `보통`이었습니다. 스위치가 계속 도는 건데 리셋이
+필요한 것과 같은 줄에 서 있었습니다.
+
+### NVMe — 버리는 칸이 없습니다
+
+커널 `constants.c`에는 상태 코드 문자열 말고 다른 표가 없습니다. 메시지의
+`DNR`이나 LBA는 **건건이 달라지는 값**이지 표의 칸이 아닙니다.
+
+---
 
 ## 0-2-1. 보안 공지에는 제품이 153종 있습니다
 

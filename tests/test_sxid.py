@@ -5,9 +5,13 @@
 """
 
 from t2.models import Axis, Severity, Status
-from t2.sxid import classified, to_records
+from t2.sxid import classified, severity_of, to_records
 
 GUIDE = """
+<table><caption>Table 22 Potential Non-Fatal NVSwitch SXid Errors</caption>
+<tr><th>SXid &amp; Error String</th></tr>
+<tr><td>20001 (TX Replay Error)</td></tr>
+</table>
 <table><caption>Table 23 Potential Fatal NVSwitch SXid Errors</caption>
 <tr><th>SXid</th><th>SXid Error String</th></tr>
 <tr><td>11001</td><td>ingress invalid command</td></tr>
@@ -68,7 +72,11 @@ def test_header_records_are_promoted() -> None:
 
 def test_the_classification_is_read_from_the_guide() -> None:
     """손으로 베껴두면 가이드가 바뀔 때 **조용히 낡습니다.** 그래서 받아서 읽습니다."""
-    assert classified(GUIDE) == {"always": {12020, 23001}, "potential": {11001, 11009}}
+    assert classified(GUIDE) == {
+        "always": {12020, 23001},
+        "potential": {11001, 11009},
+        "nonfatal": {20001},
+    }
 
 
 def test_severity_follows_the_guide() -> None:
@@ -95,3 +103,49 @@ def test_both_sources_are_referenced() -> None:
     urls = [r.url for r in to_records(HEADER, GUIDE)[0].references]
     assert any("ctrl_dev_nvswitch.h" in u for u in urls)
     assert any("fabric-manager" in u for u in urls)
+
+
+def test_non_fatal_codes_are_read_from_the_guide() -> None:
+    """가이드 22번 표(Potential Non-Fatal)를 안 읽던 때는 21개 코드가 보통이었습니다.
+
+    이 표만 칸 모양이 다릅니다 — 코드가 한 칸에 여럿 들어 있고 뒤에 설명이 붙습니다.
+    """
+    html = """
+    <table><caption>Table 22 Potential Non-Fatal NVSwitch SXid Errors</caption>
+      <tr><td>SXid &amp; Error String</td></tr>
+      <tr><td>11004 (Ingress invalid ACL) This can happen within 30 seconds of a reset.</td></tr>
+      <tr><td>11012, 11021, 11022. 11023, 24003 (Single bit ECC errors)</td></tr>
+    </table>
+    <table><caption>Table 23 Potential Fatal NVSwitch SXid Errors</caption>
+      <tr><td>SXid</td></tr><tr><td>11001</td></tr>
+    </table>
+    <table><caption>Table 24 Always Fatal NVSwitch SXid Errors</caption>
+      <tr><td>SXid</td></tr><tr><td>12020</td></tr>
+    </table>
+    """
+    got = classified(html)
+    assert got["nonfatal"] == {11004, 11012, 11021, 11022, 11023, 24003}
+    assert 30 not in got["nonfatal"]  # "30 seconds" 는 코드가 아닙니다
+
+
+def test_non_fatal_is_low_not_medium() -> None:
+    """스위치가 계속 돕니다. 리셋도 재시작도 필요 없으니 낮음입니다."""
+    tables = {"always": {12020}, "potential": {11001}, "nonfatal": {20001}}
+    assert severity_of(20001, tables) is Severity.LOW
+    assert severity_of(11001, tables) is Severity.HIGH
+    assert severity_of(12020, tables) is Severity.CRITICAL
+    assert severity_of(99999, tables) is Severity.MEDIUM
+
+
+def test_an_unreadable_non_fatal_table_is_refused() -> None:
+    """못 읽으면 묵은 기본값으로 조용히 넘어가지 않고 멈춥니다."""
+    import pytest
+
+    only_fatal = """
+    <table><caption>Table 23 Potential Fatal NVSwitch SXid Errors</caption>
+      <tr><td>SXid</td></tr><tr><td>11001</td></tr></table>
+    <table><caption>Table 24 Always Fatal NVSwitch SXid Errors</caption>
+      <tr><td>SXid</td></tr><tr><td>12020</td></tr></table>
+    """
+    with pytest.raises(RuntimeError):
+        classified(only_fatal)

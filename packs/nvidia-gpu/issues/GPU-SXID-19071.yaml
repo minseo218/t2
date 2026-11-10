@@ -2,7 +2,7 @@
 id: GPU-SXID-19071
 title: SXid 19071 (NVLTLC_TX_LNK_RSP1_RAM_ECC_LIMIT_ERR)
 status: verified
-severity: medium
+severity: low
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

@@ -12,7 +12,9 @@ signatures:
 models:
 - B100
 - GB200
-details: NVIDIA Xid 155. 니모닉 NVLINK_SW_DEFINED_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 155. 니모닉 NVLINK_SW_DEFINED_ERROR. 발생 조건: Link down events which are flagged as “intentional”
+  (including transitions to SLEEP) will trigger this Xid 조사 조치: 의도한 동작이 아니면 소프트웨어나 사용자 조작 쪽을 봅니다. Xid
+  154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

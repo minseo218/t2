@@ -57,6 +57,12 @@ ACTIONS = {
 
 _ENTRY = re.compile(r"DCGM_ERROR_TABLE_ENTRY\(\s*(DCGM_FR_\w+)\s*,\s*(\w+)\s*,\s*(\w+)\s*\)")
 _MESSAGE = re.compile(r'#define\s+(DCGM_FR_\w+?)_MSG\s+"((?:[^"\\]|\\.)*)"')
+_NEXT = re.compile(r'#define\s+(DCGM_FR_\w+?)_NEXT\s+"((?:[^"\\]|\\.)*)"')
+"""`_NEXT` 는 DCGM 구조체의 `suggestion` 칸입니다 — **그 오류에서 뭘 하라는지**.
+
+헤더에 52개가 있고 그중 21개가 실제 내용입니다. 우리는 분류(`severity` 칸)만
+옮기고 이걸 통째로 버리고 있었습니다. 분류로 매긴 일반적인 조치보다 훨씬 구체적입니다.
+DCGM 은 Apache-2.0 이라 원문을 그대로 실어도 됩니다."""
 _NUMERIC = re.compile(r"%[-+ #0-9.]*(?:l{0,2}|h{0,2}|z)[diufFeEgGxXou]")
 
 
@@ -83,6 +89,11 @@ def signature_of(message: str) -> str | None:
 
 def to_records(table: str, messages: str, reference: str = DOC) -> list[IssueRecord]:
     msgs = dict(_MESSAGE.findall(messages))
+    hints = {
+        code: " ".join(text.split())
+        for code, text in _NEXT.findall(messages)
+        if text.strip() and text.strip() != "N/A"
+    }
     records: list[IssueRecord] = []
 
     for code, bucket, category in _ENTRY.findall(table):
@@ -105,7 +116,14 @@ def to_records(table: str, messages: str, reference: str = DOC) -> list[IssueRec
                 severity=SEVERITY.get(bucket, Severity.MEDIUM),
                 decided_by=(Axis.SIGNATURE,),
                 signatures=[Signature(source=SOURCE, pattern=pattern)],
-                details=f"DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: {area}.",
+                details=(
+                    f"DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: {area}."
+                    # DCGM 이 이 오류에 직접 적어 둔 조치. 분류로 매긴 일반적인 문장보다
+                    # 구체적이라 같이 싣습니다. 원문 그대로입니다 — Apache-2.0 이라 됩니다.
+                    # 조치 칸에 넣지 않는 이유는 점검의 **조치별 묶기** 때문입니다.
+                    # 원문을 거기 넣으면 한 줄짜리 묶음이 50개가 넘게 생깁니다.
+                    + (f" DCGM 권장 조치: {hints[code]}" if code in hints else "")
+                ),
                 workaround=ACTIONS.get(bucket),
                 references=[Reference(url=reference, type="ADVISORY")],
                 source="NVIDIA DCGM",

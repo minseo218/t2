@@ -332,3 +332,45 @@ def test_no_score_stays_at_the_default() -> None:
     }
     (record,) = _to(none, 2025, "1")
     assert record.severity is Severity.MEDIUM
+
+
+def test_rtx_is_a_separate_component_from_tesla() -> None:
+    """번호가 다릅니다. 합치면 Tesla 장비에 RTX 범위가 걸려 오탐이 납니다.
+
+    2025/5614 Linux(R570): Tesla 570.86.15, RTX 570.86.16.
+    합쳐 두면 570.86.15 장비가 RTX 범위 `<570.86.16` 안에 들어갑니다.
+    """
+    both = {
+        "product_tree": {
+            "branches": [
+                {
+                    "category": "architecture",
+                    "name": "Linux(R570)",
+                    "branches": [
+                        version("Tesla", "t", "All driver versions prior to 570.86.15"),
+                        version(
+                            "NVIDIA RTX, Quadro, NVS", "r", "All driver versions prior to 570.86.16"
+                        ),
+                    ],
+                }
+            ]
+        },
+        "vulnerabilities": [
+            {
+                "cve": "CVE-2025-23244",
+                "product_status": {"known_affected": ["t", "r"]},
+                "scores": [{"cvss_v3": {"baseSeverity": "HIGH"}}],
+            }
+        ],
+    }
+    (record,) = _to(both, 2025, "5614")
+    got = {(a.component, a.versions) for a in record.affected}
+    assert got == {
+        ("nvidia-driver", ">=570,<570.86.15"),
+        ("nvidia-driver-rtx", ">=570,<570.86.16"),
+    }
+
+
+def test_geforce_alone_is_still_not_taken() -> None:
+    """RTX 를 받는다고 GeForce 단독까지 받지는 않습니다. 서버가 아닙니다."""
+    assert "GeForce" not in {p.name for p in PRODUCTS}

@@ -12,6 +12,7 @@ signatures:
 models:
 - B100
 - GB200
-details: NVIDIA Xid 166. 니모닉 NVLINK_SECURE_CRYPTO_ERR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+details: 'NVIDIA Xid 166. 니모닉 NVLINK_SECURE_CRYPTO_ERR. 발생 조건: Applicable to CC (confidential computing)
+  mode only. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
