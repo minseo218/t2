@@ -747,3 +747,48 @@ def test_a_version_only_record_does_not_make_it_not_solo() -> None:
     got = judge([sympathetic, standing], env, masks=[])
     assert got.evidence[0].action == "혼자 났으면 신고합니다."
     assert [e.record_id for e in got.context] == ["CVE-1"]
+
+
+def test_a_withdrawn_record_is_not_used_for_a_new_judgement() -> None:
+    """벤더가 공지를 철회하면 **없는 문제를 보고**하게 됩니다.
+
+    점검(`t2 scan`)은 이미 건너뛰고 있었는데 판정만 안 하고 있었습니다.
+    지우지는 않습니다 — 과거 판정을 설명해야 합니다.
+    """
+    from dataclasses import replace
+
+    live = IssueRecord(
+        id="LIVE",
+        title="살아 있는 것",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="boom")],
+    )
+    env = Environment(observations=[Observation(source="dmesg", text="boom here")])
+
+    assert judge([live], env, masks=[]).verdict is Verdict.KNOWN
+
+    gone = replace(live, withdrawn="2026-11-10")
+    got = judge([gone], env, masks=[])
+    assert got.verdict is Verdict.UNKNOWN
+    assert got.evidence == []
+
+
+def test_scan_and_judge_agree_about_withdrawn() -> None:
+    """같은 레코드가 어디서 보느냐에 따라 달라지면 안 됩니다."""
+    from dataclasses import replace
+
+    from t2.scan import scan
+
+    record = IssueRecord(
+        id="W",
+        title="철회됨",
+        status=Status.VERIFIED,
+        decided_by=(Axis.VERSION,),
+        affected=[Affected(package=Package(name="kernel"), versions="<99")],
+        withdrawn="2026-11-10",
+    )
+    env = Environment(components={"kernel": "5.15.0"})
+
+    assert scan([record], env, masks=[]).findings == []
+    assert judge([record], env, masks=[]).context == []

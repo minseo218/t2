@@ -508,6 +508,10 @@ def judge(
     않습니다. 원인일 수도 있으니까요.
     """
     masks = masks or []
+    # 철회된 레코드는 새 판정에 쓰지 않습니다. 지우지는 않습니다 — 과거 판정을
+    # 설명해야 하니까요. 점검(`t2 scan`)은 이미 이렇게 하고 있었는데 판정만
+    # 안 하고 있었습니다. 벤더가 공지를 철회하면 **없는 문제를 보고**하게 됩니다.
+    records = [r for r in records if not r.withdrawn]
     looked = [match(r, env, masks, freshness) for r in records]
     evidence = [e for e, _ in looked if e is not None]
     by_id = {r.id: r for r in records}

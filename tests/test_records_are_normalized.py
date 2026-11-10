@@ -142,3 +142,29 @@ def test_an_and_group_does_not_repeat_a_component(pack: Path) -> None:
         if r.affected_all and len({a.component for a in r.affected_all}) != len(r.affected_all)
     ]
     assert not doubled, "affected_all 에 같은 구성 요소가 두 번 있습니다: " + ", ".join(doubled)
+
+
+def test_judge_and_scan_filter_records_the_same_way() -> None:
+    """두 경로가 레코드를 다르게 거르면 **같은 레코드가 어디서 보느냐에 따라
+    달라 보입니다.**
+
+    11/10에 `withdrawn` 이 그랬습니다 — 점검은 건너뛰는데 판정은 안 건너뛰어서,
+    벤더가 철회한 공지로 "알려진 문제입니다" 가 나올 수 있었습니다.
+
+    이 검사는 **거르는 칸을 양쪽이 다 보는지**만 봅니다. 새 칸을 넣고 한쪽만
+    고치면 여기서 걸립니다.
+    """
+    import re
+
+    src = Path(__file__).resolve().parents[1] / "src" / "t2"
+    judge_text = (src / "judge.py").read_text(encoding="utf-8")
+    scan_text = (src / "scan.py").read_text(encoding="utf-8")
+
+    # 레코드를 통째로 빼는 근거가 되는 칸들
+    for field in ("withdrawn",):
+        assert re.search(rf"record\.{field}|r\.{field}", judge_text), (
+            f"판정이 {field} 을(를) 안 봅니다"
+        )
+        assert re.search(rf"record\.{field}|r\.{field}", scan_text), (
+            f"점검이 {field} 을(를) 안 봅니다"
+        )
