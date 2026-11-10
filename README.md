@@ -31,6 +31,10 @@ T2는 이 대조를 자동화합니다. 환경을 수집해서 Known Issue 레�
 pip install -e ".[dev]"
 t2 collect --out env.yaml          # 장애 난 서버에서 자료를 뜹니다
 t2 judge --env env.yaml
+
+t2 judge --env examples/demo/known.yaml      # 아는 문제입니다
+t2 judge --env examples/demo/possible.yaml   # 걸리는데 아직 못 믿습니다
+t2 judge --env examples/demo/unknown.yaml    # 아는 것 중엔 없습니다
 ```
 
 ```

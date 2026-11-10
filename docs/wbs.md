@@ -17,6 +17,8 @@
 발표에서 공개적으로 약속한 내용입니다. 이게 2단계의 완료 기준입니다.
 
 - 데모 시나리오 3개가 각각 Known / Possible / Unknown으로 맞게 판정
+  → **11/10 됩니다.** `examples/demo/`, `tests/test_demo.py`, CI 가 매번 확인합니다.
+  재현 절차(실제 장비)는 예찬님 몫으로 남아 있습니다
 - Unknown 건이 **실제 GitHub 이슈로 등록**
 - Known Issue 레코드 50건
 - 수집 → 판정 → 리포트가 끊김 없이 연결

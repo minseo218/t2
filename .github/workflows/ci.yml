@@ -40,6 +40,13 @@ jobs:
         run: |
           t2 scan --env examples/scan.sample.yaml | grep -q "마지막 수집"
 
+      - name: 데모 3종이 각각 맞는 판정을 내는지
+        run: |
+          # WBS 의 끝났다는 기준입니다. 레코드를 늘리다 깨지면 여기서 잡습니다.
+          t2 judge --env examples/demo/known.yaml    | head -1 | grep -q "^Known"
+          t2 judge --env examples/demo/possible.yaml | head -1 | grep -q "^Possible"
+          t2 judge --env examples/demo/unknown.yaml  | head -1 | grep -q "^Unknown"
+
       - name: t2 collect — 아무 명령도 없는 곳에서 조용히 죽지 않는지
         run: |
           # GitHub 러너에는 nvidia-smi 도 dcgmi 도 없습니다. 그래도 떠지는 건
