@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -135,12 +136,21 @@ def unsourced(records: list[IssueRecord]) -> list[Problem]:
     ]
 
 
-def _get(url: str, timeout: int = 30) -> str | None:
-    try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310
-            return r.read().decode("utf-8", "replace")
-    except (urllib.error.URLError, ValueError, TimeoutError):
-        return None
+def _get(url: str, timeout: int = 30, tries: int = 3) -> str | None:
+    """못 받으면 None. 잠깐 막힌 것(429·일시 오류)은 한 번 더 기다렸다 받습니다.
+
+    받기 실패를 "원본에 없음"으로 보고하면 **멀쩡한 레코드를 의심하게** 됩니다.
+    둘은 다른 문제입니다.
+    """
+    for attempt in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310
+                return r.read().decode("utf-8", "replace")
+        except (urllib.error.URLError, ValueError, TimeoutError):
+            if attempt == tries - 1:
+                return None
+            time.sleep(2 * (attempt + 1))
+    return None
 
 
 def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
@@ -171,6 +181,10 @@ def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
                 out.append(Problem(record.id, "URL 죽음", ref.url))
             else:
                 bodies.append(body)
+
+        if not bodies:
+            # 출처를 하나도 못 받았습니다. 레코드가 틀린 게 아니라 **우리가 못 본** 겁니다.
+            continue
 
         for sig in record.signatures:
             probe = probe_of(sig)

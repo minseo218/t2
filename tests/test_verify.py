@@ -208,3 +208,18 @@ def test_unrelated_body_confirms_nothing_even_with_fragments() -> None:
     from t2.verify import confirm
 
     assert confirm("I/O error, dev <DEVICE>, sector", "완전히 다른 내용입니다") is None
+
+
+def test_a_failed_fetch_is_not_blamed_on_the_record() -> None:
+    """못 받은 것과 원본에 없는 것은 다릅니다.
+
+    섞으면 멀쩡한 레코드를 의심하게 됩니다. 실제로 그랬습니다 —
+    받기가 한 번 막혔는데 "원본에 없음"으로 나왔습니다.
+    """
+    from t2.verify import unconfirmed
+
+    one = rec("A", "nf_conntrack: table full", refs=["https://x.test/"])
+    kinds = [p.kind for p in unconfirmed([one], lambda _: None)]
+
+    assert kinds == ["URL 죽음"]
+    assert "원본에 없음" not in kinds
