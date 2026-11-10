@@ -424,3 +424,74 @@ def test_an_unverified_record_does_not_block_a_deploy() -> None:
                 severity=Severity.HIGH),
     ]
     assert _exit_code(_gate(with_sure)) == 1
+
+
+# --- 뭘 보고 있어야 하나 ---------------------------------------------------
+
+def test_the_watch_list_covers_required_signatures() -> None:
+    """`signatures`(택일)만 보던 때는 `all` 로만 쓰인 레코드가 "볼 게 없다"고
+    나왔습니다.
+
+    Xid 48 분기 레코드가 그 모양이라, 정작 **Xid 48 을 봐야 한다**는 말을
+    못 했습니다.
+    """
+    from t2.models import IssueRecord, Signature, Status
+    from t2.scan import _watch
+
+    record = IssueRecord(
+        id="R",
+        title="t",
+        status=Status.VERIFIED,
+        all_of=[Signature(source="dmesg", pattern="Xid 48,")],
+        none_of=[Signature(source="dmesg", pattern="Xid 63,")],
+    )
+    watched = _watch(record)
+    assert any("Xid 48," in w for w in watched)
+
+
+def test_the_watch_list_says_which_one_excludes() -> None:
+    """"이게 보이면 이 레코드" 라고만 하고 제외 조건을 빼면 보고 있어도 틀립니다."""
+    from t2.models import IssueRecord, Signature, Status
+    from t2.scan import _watch
+
+    record = IssueRecord(
+        id="R",
+        title="t",
+        status=Status.VERIFIED,
+        all_of=[Signature(source="dmesg", pattern="Xid 48,")],
+        none_of=[Signature(source="dmesg", pattern="Xid 63,")],
+    )
+    (excluded,) = [w for w in _watch(record) if "Xid 63," in w]
+    assert "아닙니다" in excluded
+
+
+def test_the_watch_list_says_how_many_times() -> None:
+    """한 번이면 일시적인데 반복되면 진짜인 것들이 있습니다.
+
+    횟수를 빼면 한 번 보고 "이 레코드다" 라고 합니다.
+    """
+    from t2.models import IssueRecord, Signature, Status
+    from t2.scan import _watch
+
+    record = IssueRecord(
+        id="R",
+        title="t",
+        status=Status.VERIFIED,
+        signatures=[Signature(source="dmesg", pattern="I/O error", times=3)],
+    )
+    (one,) = _watch(record)
+    assert "3번 이상" in one
+
+
+def test_no_record_in_the_packs_has_an_empty_watch_list() -> None:
+    """시그니처가 있는데 볼 게 없다고 나오면, 사람이 뭘 봐야 할지 모릅니다."""
+    from pathlib import Path
+
+    from t2.loader import load_pack
+    from t2.scan import _watch
+
+    for pack in sorted(p for p in (Path(__file__).resolve().parents[1] / "packs").iterdir()
+                       if (p / "issues").is_dir()):
+        records, _, _ = load_pack(pack)
+        blind = [r.id for r in records if (r.signatures or r.all_of) and not _watch(r)]
+        assert not blind, f"{pack.name}: 볼 게 없다고 나오는 레코드 — {blind[:5]}"
