@@ -197,3 +197,22 @@ def test_assembled_pieces_really_make_up_the_signature(pack: Path) -> None:
             assert sig.pattern in joined, (
                 f"{record.id}: 조각을 이어 붙여도 {sig.pattern!r} 가 안 나옵니다 — {joined!r}"
             )
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_an_alarming_record_says_what_to_do(pack: Path) -> None:
+    """**"심각" 이라고만 하고 조치를 안 적으면 제일 나쁩니다.**
+
+    최대 경보에 지시는 0입니다. 받는 사람은 급한 줄은 아는데 뭘 할지 모릅니다.
+    11/10에 SXid 20건이 그 상태였습니다 — 가이드에서 분류만 읽고 조치는 안
+    읽고 있었습니다.
+    """
+    from t2.models import Severity
+
+    records, _, _ = load_pack(pack)
+    mute = [
+        r.id
+        for r in records
+        if r.severity in (Severity.CRITICAL, Severity.HIGH) and not (r.workaround or "").strip()
+    ]
+    assert not mute, f"{pack.name}: 급하다면서 조치가 없습니다 — {mute[:8]}"

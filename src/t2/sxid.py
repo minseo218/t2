@@ -147,6 +147,42 @@ def fetch_guide(url: str = GUIDE, timeout: int = 90) -> str:
     return fetch(url, timeout)
 
 
+# 분류마다 가이드가 할 일을 적어 둡니다. 우리 말로 옮긴 것이고, 원문은 CLAIMS 가
+# 매번 확인합니다. **"심각" 이라고만 하고 조치를 안 적으면 제일 나쁩니다** —
+# 최대 경보에 지시는 0입니다. 20건이 그 상태였습니다.
+ACTIONS = {
+    # "the guest VM partitions need to be shut down and one of the following
+    #  tasks must occur: The host needs to be restarted. After the NVSwitches
+    #  and GPUs are SBRed, restart the service VM."
+    "always": (
+        "파티션의 게스트 VM 을 모두 내립니다. 그다음 호스트를 재시작하거나, "
+        "NVSwitch 와 GPU 를 SBR 한 뒤 서비스 VM 을 다시 올립니다."
+    ),
+    # "The hypervisor must track these SXid source ports (NVLink) to determine
+    #  whether the error occurred on an NVSwitch trunk port or NVSwitch access
+    #  port. The fatal SXid will be propagated to the GPU as Xid 74 when applicable."
+    "potential": (
+        "어느 포트에서 났는지부터 봅니다 — 트렁크 포트면 그 포트를 쓰는 파티션을, "
+        "액세스 포트면 해당 게스트 VM 을 내립니다. GPU 쪽에는 Xid 74 로 전달됩니다."
+    ),
+    # Table 22 는 줄마다 영향과 복구가 다릅니다. 한 문장으로 뭉뚱그리지 않습니다.
+    "nonfatal": (
+        "스위치는 계속 돕니다. 가이드의 비치명 표에서 그 코드의 영향과 복구를 봅니다."
+    ),
+}
+
+
+def action_of(code: int, tables: dict[str, set[int]]) -> str | None:
+    """이 코드의 조치. 분류가 없으면 **아무 말도 안 합니다.**
+
+    모르는 코드에 아무 조치나 붙이면, 그 말을 믿고 움직이게 됩니다.
+    """
+    for kind in ("always", "potential", "nonfatal"):
+        if code in tables.get(kind, ()):
+            return ACTIONS[kind]
+    return None
+
+
 def to_records(
     header: str, guide_html: str, guide: str = GUIDE, source: str = HEADER
 ) -> list[IssueRecord]:
@@ -174,6 +210,7 @@ def to_records(
                 title=f"SXid {code} ({mnemonic})",
                 status=Status.VERIFIED,  # 코드도 형식도 문서·소스에서 왔습니다
                 severity=severity_of(code, tables),
+                workaround=action_of(code, tables),
                 decided_by=(Axis.SIGNATURE,),
                 signatures=[Signature(source="dmesg", pattern=f"SXid (<PCI_ADDR>): {code},")],
                 details=(
@@ -196,6 +233,18 @@ def to_records(
 from .claims import Claim  # noqa: E402
 
 CLAIMS = (
+    Claim(
+        what="sxid 치명 조치",
+        url=GUIDE,
+        probe="the guest VM partitions need to be shut down",
+        why="Always Fatal 일 때 할 일입니다. 우리 말로 옮긴 원문",
+    ),
+    Claim(
+        what="sxid 부분 치명 조치",
+        url=GUIDE,
+        probe="whether the error occurred on an NVSwitch trunk port",
+        why="Potential Fatal 은 어느 포트인지부터 봐야 합니다",
+    ),
     Claim(
         what="sxid 열거 접두어",
         url=HEADER,

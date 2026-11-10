@@ -11,6 +11,7 @@ signatures:
   pattern: 'SXid (<PCI_ADDR>): 11018,'
 details: NVSwitch SXid 11018. 식별자 NVSWITCH_ERR_HW_NPORT_INGRESS_RIDTAB_ECC_DBE_ERR. 멀티 GPU 장비(HGX·DGX)의
   스위치에서 나는 오류입니다. 자세한 분류는 참조의 Fabric Manager 가이드를 보세요.
+workaround: 어느 포트에서 났는지부터 봅니다 — 트렁크 포트면 그 포트를 쓰는 파티션을, 액세스 포트면 해당 게스트 VM 을 내립니다. GPU 쪽에는 Xid 74 로 전달됩니다.
 references:
 - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
 - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/

@@ -11,6 +11,7 @@ signatures:
   pattern: 'SXid (<PCI_ADDR>): 23010,'
 details: NVSwitch SXid 23010. 식별자 NVSWITCH_ERR_HW_NXBAR_TILEOUT_INGRESS_BUFFER_OVERFLOW. 멀티 GPU 장비(HGX·DGX)의
   스위치에서 나는 오류입니다. 자세한 분류는 참조의 Fabric Manager 가이드를 보세요.
+workaround: 파티션의 게스트 VM 을 모두 내립니다. 그다음 호스트를 재시작하거나, NVSwitch 와 GPU 를 SBR 한 뒤 서비스 VM 을 다시 올립니다.
 references:
 - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
 - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
