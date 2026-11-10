@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import json
 from pathlib import Path
 
@@ -606,6 +607,58 @@ def cmd_decode(args: argparse.Namespace) -> int:
     return 2 if unsettled else 0
 
 
+def cmd_collect(args: argparse.Namespace) -> int:
+    """장애 난 서버에서 자료를 떠서 env.yaml 을 만듭니다.
+
+    **무엇을 뜰지는 팩이 정합니다.** 수집기는 분야를 모릅니다.
+    """
+    from .collect import as_yaml, collect
+
+    packs = sorted(d for d in Path(args.packs).iterdir() if d.is_dir())
+    if args.pack:
+        want = set(args.pack)
+        packs = [d for d in packs if d.name in want]
+    if not packs:
+        print(f"{args.packs} 에 팩이 없습니다.")
+        return 2
+
+    resource = {}
+    for item in args.resource or []:
+        name, sep, value = item.partition("=")
+        if not sep:
+            raise SystemExit(f"--resource 는 이름=값 형태여야 합니다: {item!r}")
+        resource[name.strip()] = value.strip()
+
+    taken = collect(packs)
+    text = as_yaml(taken, resource)
+
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        where = f"{args.out} 에 썼습니다"
+    else:
+        print(text, end="")
+        where = None
+
+    # 떠온 것과 못 뜬 것을 **둘 다** 말합니다. 못 뜬 걸 숨기면 판정이 왜
+    # "수집부터 고치세요" 라고 하는지 알 수 없습니다.
+    out = sys.stderr if where is None else sys.stdout
+    print(
+        f"수집 — 구성 요소 {len(taken.components)}개, 로그 {len(taken.observations)}개"
+        + (f", 못 뜬 것 {len(taken.missed)}개" if taken.missed else ""),
+        file=out,
+    )
+    for miss in taken.missed:
+        print(f"  {miss.what}: {miss.why}", file=out)
+    if where:
+        print(where, file=out)
+        if taken.components or taken.observations:
+            print(f"  t2 judge --env {args.out}", file=out)
+
+    # 아무것도 못 떴으면 0 으로 끝내지 않습니다. 빈 파일을 쥐고 판정하면
+    # "걸리는 레코드가 없습니다" 가 나오는데, 그건 괜찮다는 뜻이 아닙니다.
+    return 0 if (taken.components or taken.observations) else 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -646,6 +699,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--out", help="초안을 쓸 디렉터리. 없으면 요약만 봅니다")
     p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("collect", help="장애 난 서버에서 자료를 떠 env.yaml 을 만듭니다")
+    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument("--pack", action="append", help="이 팩만 (여러 번 줄 수 있습니다)")
+    p.add_argument("--out", help="쓸 파일. 없으면 표준출력")
+    p.add_argument("--resource", action="append", help="host.name=gpu-07 처럼. 리포트에만 씁니다")
+    p.set_defaults(func=cmd_collect)
 
     p = sub.add_parser("decode", help="Xid 144~150 을 풀어 조치를 찾습니다")
     p.add_argument("--env", help="t2 collect가 만든 env.yaml")

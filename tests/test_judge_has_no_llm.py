@@ -32,6 +32,12 @@ FORBIDDEN = {
     "transformers",
     "sentence_transformers",
     "torch",
+    # 11/10: t2 collect 가 생기면서 패키지 안에 명령을 돌리는 모듈이 들어왔습니다.
+    # **판정은 아무것도 실행하면 안 됩니다.** 같은 env.yaml 이면 같은 답이어야
+    # 하는데, 명령을 돌리는 순간 그게 깨집니다 — 장비 상태에 따라 답이 달라집니다.
+    "subprocess",
+    "os",
+    "shutil",
 }
 
 

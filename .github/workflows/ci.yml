@@ -40,6 +40,15 @@ jobs:
         run: |
           t2 scan --env examples/scan.sample.yaml | grep -q "마지막 수집"
 
+      - name: t2 collect — 아무 명령도 없는 곳에서 조용히 죽지 않는지
+        run: |
+          # GitHub 러너에는 nvidia-smi 도 dcgmi 도 없습니다. 그래도 떠지는 건
+          # 뜨고, 못 뜬 건 이유와 같이 말해야 합니다.
+          t2 collect --out "$RUNNER_TEMP/env.yaml" && code=0 || code=$?
+          test "$code" -eq 0            # uname 은 있으니 구성 요소가 하나는 떠야 합니다
+          grep -q "못 뜬 것" "$RUNNER_TEMP/env.yaml"
+          t2 judge --env "$RUNNER_TEMP/env.yaml" > /dev/null
+
       - name: t2 verify — 오프라인 검사 (겹침·출처·지어낸 분류 이름)
         run: t2 verify --packs packs
 

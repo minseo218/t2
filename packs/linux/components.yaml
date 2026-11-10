@@ -5,8 +5,10 @@ components:
     scheme: kernel          # 5.15.0-91-generic 같은 값은 pep440으로 못 읽습니다
   - name: glibc
     version_cmd: ["ldd", "--version"]
+    version_re: '([0-9]+\.[0-9]+)\s*$' 
   - name: systemd
     version_cmd: ["systemctl", "--version"]
+    version_re: 'systemd ([0-9]+)' 
 
 observations:
   - source: dmesg
