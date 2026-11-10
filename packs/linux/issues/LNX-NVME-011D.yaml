@@ -1,0 +1,15 @@
+# Linux NVMe status table에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-NVME-011D
+title: NVMe — Device Self-test In Progress
+status: verified
+severity: medium
+decided_by:
+- signature
+source: Linux NVMe status table
+signatures:
+- source: dmesg
+  pattern: Device Self-test In Progress (sct 0x
+details: NVMe 상태 코드 0x11D (NVME_SC_SELF_TEST_IN_PROGRESS). 분류 1.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h

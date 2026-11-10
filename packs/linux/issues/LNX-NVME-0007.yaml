@@ -1,0 +1,15 @@
+# Linux NVMe status table에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-NVME-0007
+title: NVMe — Command Abort Requested
+status: verified
+severity: medium
+decided_by:
+- signature
+source: Linux NVMe status table
+signatures:
+- source: dmesg
+  pattern: Command Abort Requested (sct 0x
+details: NVMe 상태 코드 0x7 (NVME_SC_ABORT_REQ). 분류 0.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h

@@ -28,6 +28,8 @@ from .dcgm import fetch as fetch_dcgm
 from .dcgm import to_records as dcgm_records
 from .loader import load_masks
 from .normalize import normalize
+from .nvme import fetch as fetch_nvme
+from .nvme import to_records as nvme_records
 from .osv import from_osv
 from .sxid import fetch as fetch_sxid
 from .sxid import fetch_guide as fetch_sxid_guide
@@ -190,7 +192,21 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
 
     for source in declared:
         kind = source.get("type")
-        if kind == "sxid_header":
+        try:
+            _one(source, kind, taken, skipped)
+        except Exception as why:  # noqa: BLE001 — 소스 하나가 나머지를 막으면 안 됩니다
+            skipped.append(Skipped(str(kind), f"받다가 실패했습니다: {why}"))
+
+    masks = load_masks(pack_dir)
+    return [_masked(r, masks) for r in taken], skipped
+
+
+def _one(source: dict, kind: str | None, taken: list, skipped: list) -> None:
+    """소스 한 종류를 받습니다. 실패는 부르는 쪽이 모읍니다."""
+    if True:
+        if kind == "nvme_statuses":
+            taken += nvme_records(*fetch_nvme())
+        elif kind == "sxid_header":
             taken += sxid_records(fetch_sxid(source.get("url", SXID_HEADER)), fetch_sxid_guide())
         elif kind == "dcgm_errors":
             taken += dcgm_records(*fetch_dcgm())
@@ -202,6 +218,3 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
             skipped += miss
         else:
             skipped.append(Skipped(str(kind), "아직 어댑터가 없습니다"))
-
-    masks = load_masks(pack_dir)
-    return [_masked(r, masks) for r in taken], skipped

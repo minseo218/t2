@@ -1,0 +1,15 @@
+# Linux NVMe status table에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-NVME-001A
+title: NVMe — Keep Alive Timeout Invalid
+status: verified
+severity: medium
+decided_by:
+- signature
+source: Linux NVMe status table
+signatures:
+- source: dmesg
+  pattern: Keep Alive Timeout Invalid (sct 0x
+details: NVMe 상태 코드 0x1A (NVME_SC_KA_TIMEOUT_INVALID). 분류 0.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h

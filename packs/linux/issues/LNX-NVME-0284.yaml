@@ -1,0 +1,16 @@
+# Linux NVMe status table에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-NVME-0284
+title: NVMe — End-to-end Reference Tag Check Error
+status: verified
+severity: high
+decided_by:
+- signature
+source: Linux NVMe status table
+signatures:
+- source: dmesg
+  pattern: End-to-end Reference Tag Check Error (sct 0x
+details: NVMe 상태 코드 0x284 (NVME_SC_REFTAG_CHECK). 분류 2 — 매체·데이터 무결성 오류입니다.
+workaround: 해당 장치의 SMART 값과 재할당 섹터 수를 봅니다. 늘고 있으면 교체입니다.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h

@@ -7,6 +7,45 @@
 
 ## 2026-11-10
 
+### NVMe 상태 코드 — linux 팩의 첫 자동 소스
+
+GPU 쪽은 표가 셋인데 linux 팩은 15건 전부 손으로 쓴 것이었습니다. 커널에 표가 있습니다.
+
+| | 어디 |
+|---|---|
+| 상태 문자열 | `drivers/nvme/host/constants.c` 의 `nvme_statuses[]` |
+| 숫자 값 | `include/linux/nvme.h` |
+| 출력 형식 | `drivers/nvme/host/core.c` |
+
+```c
+core.c:  pr_err_ratelimited("%s: %s(0x%x) @ LBA %llu, %u blocks, %s (sct 0x%x / sc 0x%x) %s%s\n", ...)
+실제:    nvme0n1: Read(0x2) @ LBA 98765, 8 blocks, Unrecovered Read Error (sct 0x2 / sc 0x81) DNR
+```
+
+→ **105건.** `Success`와 값을 모르는 것은 뺍니다.
+
+**시그니처에 `(sct 0x` 를 붙입니다.** `Internal Error` 같은 흔한 말이 아무 로그에나
+걸리면 안 되니까요. 형식이 소스에 있어서 안전하게 붙일 수 있습니다.
+
+### 심각도 — 한 단계 낮췄습니다
+
+값의 윗바이트가 **규격이 정한 분류**입니다. `NVME_SC_WRITE_FAULT = 0x280` → 분류 2
+= Media and Data Integrity Errors. 처음엔 이걸 `critical`로 올렸는데, 같은 분류에
+`Deallocated or Unwritten Logical Block` 처럼 **고장이 아닌 것**도 들어 있습니다.
+
+**이 분류는 "종류"지 "조치"가 아닙니다.** Xid의 Resolution Bucket이나 DCGM의
+ISOLATE와 다릅니다. 그래서 `high`까지만 올립니다 — "리셋·점검이 필요하다"는
+말할 수 있지만 **"하드웨어를 바꿔라"는 우리 판단**이라 못 합니다.
+
+### 소스 하나가 죽어도 나머지는 받습니다
+
+linux 팩의 `sources.yaml`에 `package` 없는 osv 항목이 있어서 **수입 전체가
+죽었습니다.** 한 줄 잘못으로 105건이 다 날아가면 안 됩니다 → 소스마다 따로 잡고
+실패는 "안 받은 이유"에 적습니다.
+
+그 osv 항목은 아예 뺐습니다. 커널 CVE는 upstream 버전 범위라 배포판 커널과
+대조가 안 됩니다(11/9 확인).
+
 ### SXid 심각도 — 손으로 베낀 목록을 지웠습니다
 
 처음엔 가이드의 표를 **읽어서 코드에 박아놨습니다**.
