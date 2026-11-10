@@ -431,6 +431,63 @@ def _promote(args: argparse.Namespace, records) -> None:
         print(f"  {rid}  (확인된 조각: {', '.join(repr(x) for x in proven[rid])})")
 
 
+def cmd_decode(args: argparse.Namespace) -> int:
+    """Xid 144~150 을 풀어 조치를 찾습니다.
+
+    이 일곱 코드만 번호가 조치를 말해 주지 않습니다. 판정은 "Xid 145가 났다"까지
+    할 수 있고, 무엇을 해야 하는지는 메시지 안의 서브코드와 레지스터에 있습니다.
+    """
+    from . import nvlink5
+    from .xid import ACTIONS
+
+    pack = Path(args.pack)
+    table = nvlink5.load(pack / nvlink5.FILE)
+    if not table:
+        print(f"{pack / nvlink5.FILE} 가 없습니다. t2 ingest --pack {pack} 를 먼저 도세요.")
+        return 2
+
+    env = load_environment(Path(args.env)) if args.env else None
+    driver = args.driver or (env.components.get("nvidia-driver") if env else None)
+
+    lines: list[str] = []
+    if env:
+        lines += [ln for o in env.observations for ln in o.text.splitlines()]
+    if args.log:
+        lines += Path(args.log).read_text(encoding="utf-8", errors="replace").splitlines()
+
+    events = [e for e in (nvlink5.parse(ln) for ln in lines) if e]
+    if not events:
+        print("Xid 144~150 줄이 없습니다. 디코드할 것이 없습니다.")
+        return 0
+
+    print(f"NVLink5 Xid {len(events)}건 — 표 {len(table)}줄과 대조합니다")
+    if not driver:
+        print("  (드라이버 버전을 모릅니다. R575 전후로 해석이 달라서 둘 다 봅니다.)")
+
+    unsettled = 0
+    for event in events:
+        got = nvlink5.decode(event, table, driver)
+        print(f"\n  Xid {event.xid} {event.subcode}  Link {event.link}")
+        print(f"    IntrInfo 0x{event.intr_info:08x}  ErrStatus 0x{event.err_status:08x}")
+        if not got.rows:
+            unsettled += 1
+            print(f"    → {got.note or '표에 맞는 줄이 없습니다'}")
+            continue
+        if not got.settled:
+            unsettled += 1
+            print(f"    → 표에서 {len(got.rows)}줄이 걸립니다. 하나로 고르지 않습니다:")
+        for row in got.rows:
+            action = ACTIONS.get(row.immediate, row.immediate)
+            print(f"    → {action}")
+            if row.investigatory and row.investigatory != row.immediate:
+                print(f"       조사: {ACTIONS.get(row.investigatory, row.investigatory)}")
+            print(f"       표: {row.severity} · {row.hw_sw} · {row.impact[:80]}")
+        if got.note:
+            print(f"    ! {got.note}")
+
+    return 2 if unsettled else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -471,6 +528,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("--out", help="초안을 쓸 디렉터리. 없으면 요약만 봅니다")
     p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("decode", help="Xid 144~150 을 풀어 조치를 찾습니다")
+    p.add_argument("--env", help="t2 collect가 만든 env.yaml")
+    p.add_argument("--log", help="로그 파일 (env 없이 줄만 볼 때)")
+    p.add_argument("--pack", default="packs/nvidia-gpu", help="디코드 표가 있는 팩")
+    p.add_argument("--driver", help="드라이버 버전. 안 주면 env에서 읽습니다")
+    p.set_defaults(func=cmd_decode)
 
     p = sub.add_parser("verify", help="레코드가 원본과 맞는지 대조합니다")
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")

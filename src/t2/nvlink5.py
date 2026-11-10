@@ -1,0 +1,291 @@
+"""Xid 144~150(NVLink5)의 서브코드·레지스터를 풀어 조치를 찾습니다.
+
+이 일곱 코드만 다릅니다. 다른 Xid는 번호 하나가 곧 조치인데, 여기는 **번호가
+조치를 말해 주지 않습니다.** 카탈로그의 조치 분류가 `WORKFLOW_NVLINK5_ERR`,
+즉 "메시지를 디코드해서 정하라"입니다. 그래서 레코드가 할 수 있는 말이
+"디코드가 필요합니다"까지였습니다.
+
+디코드에 필요한 것은 카탈로그의 `XID 144-150 Decode` 시트(95줄)와 로그 한 줄입니다.
+추론은 없습니다 — 표를 찾는 것뿐입니다.
+
+메시지 형식은 **커널 모듈 소스에서** 가져왔습니다. 카탈로그 산문에는 레지스터가
+일곱 개라고 적혀 있는데 실제로 찍히는 건 여섯 개입니다. 소스가 맞습니다.
+
+    kernel-open/nvidia/nv-tracepoint.h
+        TP_printk("Xid (PCI:%s): %u, %s", ...)
+    src/nvidia/interface/events/gpu/nvlink/nvlink_events.c
+        "%s %s XC%01u i%01u Link %02d (0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x)"
+         ^subcode
+            ^severity          ^link  ^intrInfo ^errorStatus ^debugData[0..3]
+
+합치면 이렇게 찍힙니다.
+
+    Xid (PCI:0000:3b:00): 145, RLW_REMAP Fatal XC0 i0 Link 05 (0x00000021 0x00000004 ...)
+
+**드라이버 버전에 따라 해석이 다릅니다.** R575 미만은 서브코드가 IntrInfo[9:5]에,
+R575 이상은 IntrInfo[6:0]에 들어갑니다. 표에도 마스크가 두 벌 있습니다.
+버전을 모르면 **두 벌 다 보고, 답이 갈리면 갈린다고 말합니다.** 하나를 고르지 않습니다.
+
+여기도 판정 경로가 아닙니다. 네트워크는 표를 받을 때만 씁니다.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+XIDS = range(144, 151)
+"""이 디코드가 적용되는 Xid. 카탈로그 시트 이름 그대로입니다."""
+
+V2_FROM = 575
+"""서브코드 자리가 바뀐 드라이버 브랜치. 표의 칸 이름이 `V1(<R575)/V2(>=R575)` 입니다."""
+
+MASK_BITS = 32
+
+
+@dataclass(frozen=True)
+class Row:
+    """디코드 표 한 줄."""
+
+    xid: int
+    subcodes: tuple[str, ...]
+    """V1/V2 이름이 다르면 표가 `NETIR/NETIR_INT` 처럼 빗금으로 적어 둡니다. 둘 다 받습니다."""
+    mask_v1: str
+    mask_v2: str
+    """`------000000----------0000100001`. `-`는 안 보는 자리, 0/1은 맞아야 하는 자리입니다.
+    왼쪽 끝이 31번 비트입니다."""
+    err_status: tuple[int, ...] = ()
+    """빈 칸이면 ErrStatus를 안 봅니다. `0x0/0xFFFFFFFF` 처럼 둘인 줄도 있습니다."""
+    immediate: str = ""
+    investigatory: str = ""
+    action2: str = ""
+    severity: str = ""
+    """표의 원문입니다 — `Fatal`, `Link Fatal`, `Non-fatal`. 우리가 고쳐 쓰지 않습니다."""
+    hw_sw: str = ""
+    impact: str = ""
+
+
+@dataclass(frozen=True)
+class Event:
+    """로그 한 줄에서 읽어낸 것."""
+
+    xid: int
+    subcode: str
+    intr_info: int
+    err_status: int
+    link: str = ""
+    raw: str = ""
+
+
+@dataclass(frozen=True)
+class Decoded:
+    """디코드 결과. 여러 줄이 걸리면 **고르지 않고 다 돌려줍니다.**"""
+
+    event: Event
+    rows: list[Row] = field(default_factory=list)
+    version: str | None = None
+    """어느 해석을 썼는지. `v1`, `v2`, 또는 모르면 `None`."""
+    note: str | None = None
+
+    @property
+    def settled(self) -> bool:
+        return len(self.rows) == 1
+
+
+MESSAGE = re.compile(
+    r"Xid\s+\((?:PCI:)?[^)]*\):\s*(\d+),\s+"  # Xid (PCI:0000:3b:00): 145,
+    r"(?P<subcode>.+?)\s+"  # RLW_REMAP  /  MSE degraded (공백이 들어갑니다)
+    r"\S+\s+XC\d+\s+i\d+\s+Link\s+(?P<link>\d+)\s+"  # Fatal XC0 i0 Link 05
+    r"\((?P<regs>0x[0-9a-fA-F]+(?:\s+0x[0-9a-fA-F]+)+)\)"  # (0x.. 0x.. ...)
+)
+"""서브코드 자리를 `.+?`로 둔 이유가 있습니다 — **공백이 들어갑니다.**
+소스의 `_nvlinkMseLegacyXidErrorNameToString` 이 `"MSE degraded"` 를 돌려줍니다.
+`XC\\d+` 를 닻으로 삼고 그 앞 한 낱말을 심각도로 떼면 둘 다 읽힙니다.
+
+심각도 문자열은 `\\S+`로 둡니다. 호출부가 넘기는 값이라 고정이 아닙니다 —
+모양을 모르는 자리에 모양을 지어내지 않습니다."""
+
+
+def parse(line: str) -> Event | None:
+    """Xid 144~150 한 줄을 읽습니다. 다른 줄이면 None."""
+    hit = MESSAGE.search(line)
+    if not hit:
+        return None
+    xid = int(hit.group(1))
+    if xid not in XIDS:
+        return None
+    regs = [int(r, 16) for r in hit.group("regs").split()]
+    if len(regs) < 2:
+        return None
+    return Event(
+        xid=xid,
+        subcode=" ".join(hit.group("subcode").split()),
+        intr_info=regs[0],
+        err_status=regs[1],
+        link=hit.group("link"),
+        raw=line.strip(),
+    )
+
+
+def fits(mask: str, value: int) -> bool:
+    """비트마스크 한 벌이 IntrInfo 값에 맞는가.
+
+    왼쪽 끝이 31번 비트입니다. 길이가 32가 아니면 **맞다고 하지 않습니다** —
+    표 모양이 바뀐 것이라 조용히 넘어가면 안 됩니다.
+    """
+    if len(mask) != MASK_BITS:
+        return False
+    for i, want in enumerate(mask):
+        if want == "-":
+            continue
+        if want != str((value >> (MASK_BITS - 1 - i)) & 1):
+            return False
+    return True
+
+
+def _hits(row: Row, event: Event, mask: str) -> bool:
+    if row.xid != event.xid:
+        return False
+    # 대소문자를 안 봅니다. 표는 `MSE Degraded`, 소스는 `MSE degraded` 입니다.
+    # 글자 그대로 맞춰 두면 이 한 줄이 아무 말 없이 안 걸립니다.
+    if event.subcode.lower() not in {s.lower() for s in row.subcodes}:
+        return False
+    if row.err_status and event.err_status not in row.err_status:
+        return False
+    return fits(mask, event.intr_info)
+
+
+def is_v2(driver: str | None) -> bool | None:
+    """R575 이상인가. 버전을 못 읽으면 None — 찍지 않습니다."""
+    if not driver:
+        return None
+    hit = re.match(r"\s*(\d+)", driver)
+    return int(hit.group(1)) >= V2_FROM if hit else None
+
+
+def decode(event: Event, table: list[Row], driver: str | None = None) -> Decoded:
+    """표에서 이 사건에 맞는 줄을 찾습니다.
+
+    버전을 알면 그 해석만 봅니다. 모르면 **두 벌 다 보고**, 답이 갈리면
+    갈린다고 적습니다. 반반이면 반반이라고 말하는 게 맞습니다.
+    """
+    v2 = is_v2(driver)
+    if v2 is not None:
+        label = "v2" if v2 else "v1"
+        found = [r for r in table if _hits(r, event, r.mask_v2 if v2 else r.mask_v1)]
+        return Decoded(event, found, label, None if found else "표에 맞는 줄이 없습니다")
+
+    by_v1 = [r for r in table if _hits(r, event, r.mask_v1)]
+    by_v2 = [r for r in table if _hits(r, event, r.mask_v2)]
+    if by_v1 and by_v2 and _answer(by_v1) != _answer(by_v2):
+        return Decoded(
+            event,
+            by_v2,
+            None,
+            "드라이버 버전을 몰라 해석이 갈립니다 — "
+            f"R575 미만이면 {_answer(by_v1)}, 이상이면 {_answer(by_v2)}",
+        )
+    found = by_v2 or by_v1
+    return Decoded(
+        event,
+        found,
+        "v2" if by_v2 else ("v1" if by_v1 else None),
+        None if found else "표에 맞는 줄이 없습니다",
+    )
+
+
+def _answer(rows: list[Row]) -> str:
+    return ", ".join(sorted({r.immediate for r in rows})) or "없음"
+
+
+# --- 표 읽기 ---------------------------------------------------------------
+#
+# 표는 Xid 카탈로그 엑셀의 두 번째 시트입니다. 장애가 났을 때 네트워크가
+# 있으리라는 보장이 없으므로, 받아서 **팩 안에 두고** 그걸 읽습니다.
+
+DECODE_SHEET = 2
+FILE = "nvlink5.yaml"
+
+_COLUMNS = 13
+
+
+def _statuses(cell: str) -> tuple[int, ...]:
+    """`0x00000000/0xFFFFFFFF` 처럼 둘인 칸이 있습니다. 빈 칸은 안 봅니다."""
+    return tuple(int(part, 16) for part in re.findall(r"0x[0-9a-fA-F]+", cell))
+
+
+def to_rows(sheet: list[list[str]]) -> list[Row]:
+    """디코드 시트를 표 줄들로. 머리글과 빈 줄은 건너뜁니다."""
+    out: list[Row] = []
+    for raw in sheet[1:]:
+        cell = [" ".join(str(c).split()) for c in (list(raw) + [""] * _COLUMNS)[:_COLUMNS]]
+        if not cell[0].isdigit():
+            continue
+        out.append(
+            Row(
+                xid=int(cell[0]),
+                subcodes=tuple(s for s in cell[1].split("/") if s),
+                mask_v1=cell[2],
+                mask_v2=cell[3],
+                err_status=_statuses(cell[4]),
+                immediate=cell[5],
+                investigatory=cell[9],
+                action2=cell[8],
+                severity=cell[10],
+                hw_sw=cell[11],
+                impact=cell[12],
+            )
+        )
+    return out
+
+
+def dump(table: list[Row]) -> str:
+    """팩에 둘 모양으로. 표를 그대로 옮긴 것이라 손댈 것이 없습니다."""
+    import yaml
+
+    body = {
+        "source": "NVIDIA Xid Catalog — XID 144-150 Decode",
+        "rows": [
+            {
+                "xid": r.xid,
+                "subcodes": list(r.subcodes),
+                "mask_v1": r.mask_v1,
+                "mask_v2": r.mask_v2,
+                "err_status": [f"0x{v:08x}" for v in r.err_status],
+                "immediate": r.immediate,
+                "investigatory": r.investigatory,
+                "action2": r.action2,
+                "severity": r.severity,
+                "hw_sw": r.hw_sw,
+                "impact": r.impact,
+            }
+            for r in table
+        ],
+    }
+    head = "# NVIDIA Xid 카탈로그의 'XID 144-150 Decode' 시트를 그대로 옮긴 것입니다.\n# t2 ingest 가 씁니다. 손으로 고치지 마세요.\n"
+    return head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=120)
+
+
+def load(path) -> list[Row]:
+    """팩에 둔 표를 읽습니다. 없으면 빈 목록 — 디코드를 못 한다고 말할 수 있게."""
+    import yaml
+
+    if not path.is_file():
+        return []
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return [
+        Row(
+            xid=int(r["xid"]),
+            subcodes=tuple(r.get("subcodes", [])),
+            mask_v1=r.get("mask_v1", ""),
+            mask_v2=r.get("mask_v2", ""),
+            err_status=tuple(int(v, 16) for v in r.get("err_status", [])),
+            immediate=r.get("immediate", ""),
+            investigatory=r.get("investigatory", ""),
+            action2=r.get("action2", ""),
+            severity=r.get("severity", ""),
+            hw_sw=r.get("hw_sw", ""),
+            impact=r.get("impact", ""),
+        )
+        for r in raw.get("rows", [])
+    ]

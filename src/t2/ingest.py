@@ -36,6 +36,7 @@ from .sxid import fetch as fetch_sxid
 from .sxid import fetch_guide as fetch_sxid_guide
 from .sxid import to_records as sxid_records
 from .xid import fetch as fetch_xid
+from .xid import fetch_book as fetch_xid_book
 from .sxid import HEADER as SXID_HEADER
 from .xid import PAGE as PAGE_XID
 from .xid import to_records as xid_records
@@ -177,6 +178,22 @@ def _masked(record: IssueRecord, masks: list) -> IssueRecord:
     )
 
 
+def _decode_table(source: dict, pack_dir: Path) -> list[Skipped]:
+    """Xid 144-150 디코드 시트를 받아 팩에 둡니다. 실패해도 나머지는 돕니다."""
+    from . import nvlink5
+    from .xid import _rows, catalog_url
+
+    try:
+        book = fetch_xid_book(source.get("url") or catalog_url())
+        table = nvlink5.to_rows(_rows(book, nvlink5.DECODE_SHEET))
+        if not table:
+            return [Skipped("xid_catalog", "144-150 디코드 시트가 비어 있습니다")]
+        (pack_dir / nvlink5.FILE).write_text(nvlink5.dump(table), encoding="utf-8")
+    except Exception as why:  # noqa: BLE001 — 표 하나가 수입 전체를 막으면 안 됩니다
+        return [Skipped("xid_catalog", f"144-150 디코드 표를 못 받았습니다: {why}")]
+    return []
+
+
 def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
     """팩이 `sources.yaml`에 적어둔 소스를 전부 돕니다.
 
@@ -194,6 +211,11 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
     for source in declared:
         kind = source.get("type")
         try:
+            if kind == "xid_catalog":
+                # Xid 144~150 은 번호가 조치를 말해 주지 않습니다. 디코드 표가 있어야
+                # 조치가 정해집니다. 장애 때 네트워크가 있으리라는 보장이 없으므로
+                # **팩 안에 받아 둡니다.** 레코드가 아니라 참고 자료라 drafts 에 안 갑니다.
+                skipped += _decode_table(source, pack_dir)
             _one(source, kind, taken, skipped)
         except Exception as why:  # noqa: BLE001 — 소스 하나가 나머지를 막으면 안 됩니다
             skipped.append(Skipped(str(kind), f"받다가 실패했습니다: {why}"))

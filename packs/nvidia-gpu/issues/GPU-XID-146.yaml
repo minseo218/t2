@@ -14,6 +14,6 @@ models:
 - GB200
 details: 'NVIDIA Xid 146. 니모닉 NVLINK_TLW_ERROR. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA
   카탈로그를 보세요.'
-workaround: 서브코드와 IntrInfo·ErrStatus 레지스터를 디코드해야 조치가 정해집니다. 카탈로그의 "XID 144-150 Decode" 시트를 보세요.
+workaround: 서브코드와 IntrInfo·ErrStatus 레지스터를 풀어야 조치가 정해집니다. `t2 decode --env env.yaml` 이 풀어 줍니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

@@ -21,6 +21,6 @@ details: 'NVIDIA Xid 74. 니모닉 NVLINK_ERROR. 발생 조건: This event is lo
   on the links. If this error is seen repeatedly and GPU reset or node reboot fails to clear the condition,
   contact your hardware vendor for support. 조사 조치: NVIDIA 지원에 문의합니다. Xid 154 연동: CUDA 12.7; GPU driver
   R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: Xid 메시지의 레지스터 7개를 디코드해야 합니다. 카탈로그의 비트별 안내를 보세요.
+workaround: Xid 메시지의 레지스터를 비트별로 봐야 합니다. 카탈로그의 안내를 보세요 (Hopper 이전이라 t2 decode 범위 밖입니다).
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

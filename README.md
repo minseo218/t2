@@ -54,6 +54,24 @@ t2 scan --env ... --state .t2/last.json         # 매일: 달라진 것만
       증상이 나면 이 레코드입니다 — dmesg: Xid (PCI:<PCI_ADDR>): 48
 ```
 
+Xid 중 일곱 개(144~150)만 **번호가 조치를 말해 주지 않습니다.** 메시지 안의
+서브코드와 레지스터를 풀어야 정해집니다 — 같은 `SAW_MVB` 인데 ErrStatus가
+`0x1`이면 무시, `0x2`면 GPU 리셋입니다.
+
+```bash
+t2 decode --env env.yaml
+```
+
+```
+  Xid 144 SAW_MVB  Link 05
+    IntrInfo 0x00000001  ErrStatus 0x00000002
+    → GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+       조사: NVIDIA 지원에 문의합니다.
+       표: Fatal · HW · Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss(possible)
+```
+
+추론이 아니라 **표를 찾는 것**입니다. 표는 팩 안에 있어서 네트워크 없이 돕니다.
+
 레코드를 손으로만 쓰지 않습니다. **팩이 자기 소스를 선언하고** 수입기가 그걸 돕니다.
 
 ```bash
