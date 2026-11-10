@@ -46,7 +46,9 @@ metrics:
     names:
       - DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
       - DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
-      - DCGM_FI_DEV_GPU_TEMP_CELSIUS
+      # 85 같은 숫자를 우리가 고르지 않습니다. 카드가 자기 임계까지의
+      # 여유를 직접 줍니다 — 0 이하면 그 카드의 임계에 닿은 것입니다.
+      - DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS
       - DCGM_FI_DEV_ROW_REMAP_FAILED
       - DCGM_FI_DEV_ECC_MODE
 

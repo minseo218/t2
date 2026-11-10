@@ -1,20 +1,29 @@
-# 온도가 높아 클럭을 스스로 낮춘 상태. 장애는 아닌데 성능이 안 나옵니다.
+# 11/10: 전에는 "GPU_TEMP >= 85" 였습니다. **85는 제가 지어낸 숫자입니다.**
+# 슬로다운 임계는 카드마다 다릅니다 — 한 숫자로 박으면 어떤 카드는 일찍 울고
+# 어떤 카드는 넘어도 조용합니다.
+#
+# DCGM 이 카드가 말하는 여유를 그대로 줍니다:
+#   DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS —
+#     "Thermal margin temperature (distance to nearest slowdown threshold)"
+# 여유가 0 이하면 **그 카드 자신의 임계**에 닿은 것입니다. 숫자를 고를 일이 없습니다.
 id: GPU-0009
-title: "온도 때문에 클럭이 내려가 있습니다"
-status: draft
-severity: low
+title: "슬로다운 임계에 닿았습니다"
+status: verified
+severity: low               # DCGM 이 열 때문의 클럭 이벤트를 MONITOR 로 분류합니다
 decided_by: [metric]
 
 metrics:
-  - name: DCGM_FI_DEV_GPU_TEMP_CELSIUS
-    condition: ">= 85"
+  - name: DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS
+    condition: "<= 0"
 
 details: |
-  GPU가 슬로틀링 임계에 닿아 클럭을 낮췄습니다. 작업이 죽지는 않지만 처리량이
-  눈에 띄게 떨어집니다. 한 대만 그러면 그 장비 냉각을, 랙 전체가 그러면 공조를 봅니다.
+  DCGM 필드 정의: Thermal margin temperature (distance to nearest slowdown threshold)
+  for this GPU. 여유가 0 이하라는 건 카드가 클럭을 낮추기 시작하는 지점에 닿았다는
+  뜻입니다. 작업이 죽지는 않지만 처리량이 떨어집니다.
 
 workaround: |
-  팬과 흡배기, 랙 앞뒤 온도를 봅니다. 특정 슬롯만 반복되면 히트싱크 체결과 서멀을 봅니다.
+  지켜봅니다. 지금 당장 할 일은 없습니다. 반복되면 냉각을 봅니다 —
+  한 대만 그러면 그 장비를, 랙 전체가 그러면 공조를 봅니다.
 
 references:
-  - https://docs.nvidia.com/datacenter/dcgm/latest/
+  - https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_fields.h

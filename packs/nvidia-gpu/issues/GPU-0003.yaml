@@ -1,22 +1,28 @@
-# 지표로 판정하는 레코드의 예. 로그에 안 찍혀도, 버전과 무관해도 숫자가 말해줍니다.
+# 조건과 조치를 **문서에서** 받칩니다.
+#   DCGM_FI_DEV_ECC_DBE_VOL_TOTAL — "Total double bit volatile ECC errors"
+#     세는 값이라 0보다 크면 DBE 가 났다는 뜻입니다. 문턱값을 우리가 고른 게 아닙니다.
+#   조치는 DCGM 이 이 오류에 직접 적어 둔 것입니다(DCGM_FR_VOLATILE_DBE_DETECTED_NEXT):
+#     "Drain the GPU and reset it or reboot the node."
+#
+# 11/10: 전에는 "교체를 검토합니다" 라고 썼습니다. **문서에 없는 말이었습니다.**
+# 벤더는 리셋이나 재부팅까지 말합니다. 더 센 말을 우리가 보태면 안 됩니다.
 id: GPU-0003
-title: "ECC 복구 불가 오류(DBE) 누적 — 메모리 소자 열화 (예시)"
-status: draft
-severity: critical
-
-# 드라이버 버전과 무관하고 로그에도 티가 안 납니다. 지표만 봅니다.
+title: "ECC 복구 불가 오류(DBE)가 났습니다"
+status: verified
+severity: critical          # DCGM 이 이 오류를 ISOLATE 로 분류합니다
 decided_by: [metric]
 
 metrics:
   - name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
-    condition: "> 0"      # 식으로 적습니다. ">0,<100"처럼 이으면 전부 맞아야 합니다
+    condition: "> 0"
+
+details: |
+  DCGM 필드 정의: Total double bit volatile ECC errors.
+  volatile 은 재부팅하면 0으로 돌아간다는 뜻이지, 문제가 없어졌다는 뜻이 아닙니다.
 
 workaround: |
-  해당 GPU를 드레인하고 교체를 검토합니다. DBE는 재부팅으로 없어지지 않습니다.
+  해당 GPU를 작업에서 빼고 리셋하거나 노드를 재부팅합니다.
 
-# 11/10: verified 에서 내렸습니다. 지표 이름은 DCGM 소스에서 온 진짜 이름이지만,
-# "> 0 이면 교체 검토"라는 **문턱값과 조치는 우리가 쓴 것**입니다. 참조도 문서
-# 첫 페이지일 뿐 그 문장이 거기 있지 않습니다. 문서로 뒷받침되는 지표 레코드가
-# 생기기 전까지 draft 로 둡니다 — 판정에 쓰지 않는다는 뜻입니다.
 references:
-  - https://docs.nvidia.com/datacenter/dcgm/latest/
+  - https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_fields.h
+  - https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_errors.h

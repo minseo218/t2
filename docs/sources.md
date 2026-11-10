@@ -174,6 +174,38 @@ PR 이 빨개지지 않도록 테스트와 분리된 잡으로 뒀습니다 — 
 다른 분류의 문장 **안에** 나오는 단어를 분류인 양 적어 둔 것이었습니다.
 정확히 "기억으로 쓴 것"이고, 지웠습니다.
 
+### 지표 문턱값도 문서에서 받칩니다 (11/10)
+
+지표 레코드 넷이 전부 `draft` 였습니다. 지표 **이름**은 진짜인데 **문턱값과
+조치가 우리 말**이었기 때문입니다. DCGM 의 `dcgm_fields.h` 와 `dcgm_errors.h`
+에서 셋을 받칠 수 있었습니다.
+
+| 전 | 후 | 근거 |
+|---|---|---|
+| `GPU_TEMP_CELSIUS >= 85` | `GPU_TEMP_MARGIN_CELSIUS <= 0` | 필드 정의가 *"distance to nearest slowdown threshold"* 입니다. **카드가 자기 임계까지의 여유를 직접 줍니다** |
+| `ROW_REMAP_FAILED > 0` (critical) | 같은 조건, **high** | 필드 정의가 *"Whether remapping of rows has failed"* — 참/거짓입니다. 심각도는 DCGM 분류(`ROW_REMAP_FAILURE`) |
+| `ECC_DBE_VOL_TOTAL > 0` | 같은 조건 | 필드 정의가 *"Total double bit volatile ECC errors"* — 세는 값입니다 |
+
+**85는 제가 지어낸 숫자였습니다.** 슬로다운 임계는 카드마다 다릅니다. 한 숫자로
+박으면 어떤 카드는 일찍 울고 어떤 카드는 넘어도 조용합니다. 카드가 여유를 직접
+주는데 우리가 고를 일이 아니었습니다.
+
+### 조치와 심각도도 부풀려 있었습니다
+
+| 레코드 | 우리가 썼던 말 | 벤더가 하는 말 |
+|---|---|---|
+| DBE | "교체를 **검토**합니다" | *"Drain the GPU and reset it or reboot the node."* |
+| 행 리매핑 실패 | "교체를 **잡습니다**" · `critical` | DCGM 분류 `high`, 리셋까지 |
+
+둘 다 **문서보다 센 말**이었습니다. 심각도를 올린 것과 같은 실수입니다 — 그때는
+낮은 쪽을 못 받아 올라갔고, 이번엔 우리가 보탰습니다. 벤더가 말하는 데까지만
+적습니다.
+
+`ECC_MODE == 0` 은 **아직 `draft`** 입니다. 필드 정의가 *"Current ECC mode for the
+device"* 까지만 말하고 **0이 꺼짐이라는 말이 어디에도 없습니다.** nvidia-smi 는
+Enabled/Disabled 로 보여주는데 그 맵을 공개 문서에서 못 찾았습니다. 모르는 채로
+판정에 쓰지 않습니다.
+
 ### 못 받은 것은 보고하되 실패로 세지 않습니다
 
 11/10에 CI 가 이것 때문에 깨졌습니다. 바깥 사이트가 `429 Too Many Requests` 를
