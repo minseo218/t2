@@ -327,3 +327,100 @@ def test_target_mode_asks_only_for_what_it_was_given() -> None:
 
     assert scan(records, env).findings  # 그냥 돌리면 지표를 요구합니다
     assert scan(records, env, axes=frozenset({Axis.VERSION})).findings == []
+
+
+# --- 검증 안 된 레코드를 확정된 것과 섞지 않습니다 -------------------------
+
+def test_a_draft_record_is_not_shown_as_applying() -> None:
+    """판정은 draft 를 Known 으로 안 올립니다. 점검만 섞으면 같은 레코드가
+    어디서 보느냐에 따라 달라 보입니다.
+
+    숨기지는 않습니다 — 따로 놓습니다.
+    """
+    import io
+    from contextlib import redirect_stdout
+
+    from t2.cli import _report
+    from t2.models import Applies, Finding, ScanResult, Severity, Status
+
+    result = ScanResult(
+        findings=[
+            Finding(
+                record_id="SURE",
+                title="확인된 것",
+                applies=Applies.YES,
+                status=Status.VERIFIED,
+                severity=Severity.HIGH,
+                workaround="고칩니다",
+            ),
+            Finding(
+                record_id="UNSURE",
+                title="아직 못 믿는 것",
+                applies=Applies.YES,
+                status=Status.DRAFT,
+                severity=Severity.HIGH,
+                workaround="고칩니다",
+            ),
+        ],
+        checked=2,
+    )
+
+    out = io.StringIO()
+    with redirect_stdout(out):
+        _report(result, Environment(), show_all=False)
+    text = out.getvalue()
+
+    # "해당" 줄은 확인된 것만 셉니다.
+    assert "해당 1건" in text
+    assert "아직 검증 안 된 레코드 1건" in text
+    # 숨기지 않습니다 — 이름은 나옵니다.
+    assert "UNSURE" in text
+
+
+def test_the_unverified_block_says_it_is_not_used_for_judging() -> None:
+    """적어 두지 않으면 "걸렸는데 왜 판정에 안 나오지?" 가 됩니다."""
+    import io
+    from contextlib import redirect_stdout
+
+    from t2.cli import _report
+    from t2.models import Applies, Finding, ScanResult, Severity, Status
+
+    result = ScanResult(
+        findings=[
+            Finding(
+                record_id="UNSURE",
+                title="t",
+                applies=Applies.YES,
+                status=Status.DRAFT,
+                severity=Severity.LOW,
+            )
+        ],
+        checked=1,
+    )
+    out = io.StringIO()
+    with redirect_stdout(out):
+        _report(result, Environment(), show_all=False)
+    assert "판정에는 안 씁니다" in out.getvalue()
+
+
+def test_an_unverified_record_does_not_block_a_deploy() -> None:
+    """draft 는 원본 대조를 안 거친 것입니다.
+
+    그걸로 배포를 막으면 **우리가 아직 못 믿는 말 때문에 남의 일이 멈춥니다.**
+    화면에는 보여주되 게이트는 확인된 것만 봅니다.
+    """
+    from t2.cli import _gate, _exit_code
+    from t2.models import Applies, Finding, Severity, Status
+
+    draft_only = [
+        Finding(record_id="D", title="t", applies=Applies.YES, status=Status.DRAFT,
+                severity=Severity.HIGH)
+    ]
+    assert _exit_code(_gate(draft_only)) == 0
+
+    with_sure = [
+        *draft_only,
+        Finding(record_id="S", title="t", applies=Applies.YES, status=Status.VERIFIED,
+                severity=Severity.HIGH),
+    ]
+    assert _exit_code(_gate(with_sure)) == 1

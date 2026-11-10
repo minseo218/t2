@@ -194,7 +194,12 @@ def _report(result: ScanResult, env: Environment, show_all: bool) -> None:
     할 일이 없습니다. 장애가 났을 때 judge가 후보를 좁히는 데 쓰는 목록입니다.
     그래서 개수만 보여주고 `--all`에서 펼칩니다. **숨기는 게 아니라 접는 겁니다.**
     """
-    groups = {a: [f for f in result.findings if f.applies is a] for a in Applies}
+    # **검증 안 된 레코드를 확정된 것과 같이 놓지 않습니다.** 판정(`t2 judge`)은
+    # draft 를 Known 으로 안 올리는데 점검만 섞어 보여주면, 같은 레코드가 어디서
+    # 보느냐에 따라 달라 보입니다. 숨기지는 않고 따로 놓습니다.
+    sure = [f for f in result.findings if f.status is Status.VERIFIED]
+    unsure = [f for f in result.findings if f.status is not Status.VERIFIED]
+    groups = {a: [f for f in sure if f.applies is a] for a in Applies}
 
     if hit := groups[Applies.YES]:
         print()
@@ -217,6 +222,17 @@ def _report(result: ScanResult, env: Environment, show_all: bool) -> None:
         print("한 번에 해소되는 것")
         for u in options:
             print(f"  {u.component} {u.installed} → {u.to}   {u.of}건 중 {u.resolves}건")
+
+    if raw := [f for f in unsure if f.applies is Applies.YES]:
+        print()
+        print(
+            f"아직 검증 안 된 레코드 {len(raw)}건 — 걸리기는 하는데 원본 대조를 안 거쳤습니다"
+        )
+        if show_all:
+            _show_grouped(raw, show_all)
+        else:
+            print(f"  {', '.join(f.record_id for f in raw)}")
+            print("  (--all로 펼칩니다. 판정에는 안 씁니다)")
 
     if blocked := groups[Applies.UNCHECKED]:
         print()
@@ -257,6 +273,16 @@ def _exit_code(states: set[Applies]) -> int:
     if Applies.UNCHECKED in states:
         return EXIT_INCOMPLETE
     return 0
+
+
+def _gate(findings) -> set[Applies]:
+    """배포 게이트가 볼 것. **검증 안 된 레코드로는 막지 않습니다.**
+
+    draft 는 원본 대조를 안 거친 것입니다. 그걸로 배포를 막으면, 우리가 아직
+    못 믿는 말 때문에 남의 일이 멈춥니다. 화면에는 보여주되(`_report`) 게이트는
+    확인된 것만 봅니다 — 판정이 draft 를 Known 으로 안 올리는 것과 같은 선입니다.
+    """
+    return {f.applies for f in findings if f.status is Status.VERIFIED}
 
 
 def cmd_scan(args: argparse.Namespace) -> int:
@@ -304,7 +330,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         for why in result.problems:
             print(f"  - {why}")
 
-    return _exit_code({f.applies for f in result.findings})
+    return _exit_code(_gate(result.findings))
 
 
 def _draft_yaml(record) -> str:
