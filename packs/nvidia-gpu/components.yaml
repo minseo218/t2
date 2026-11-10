@@ -33,6 +33,11 @@ hardware:
 observations:
   - source: dmesg
     cmd: ["dmesg", "--time-format", "iso"]
+    # dmesg_restrict=1 이면 CAP_SYSLOG 없이는 막힙니다(커널 문서). 흔한 설정입니다.
+    # 막히면 Xid 레코드가 통째로 죽으므로 같은 커널 줄을 주는 명령으로 갈아탑니다 —
+    # journalctl -k 는 _TRANSPORT=kernel 로 커널 줄만 뽑습니다(systemd 문서).
+    instead:
+      - ["journalctl", "-k", "--since", "-1h", "-o", "short-iso"]
   - source: nvidia-smi
     cmd: ["nvidia-smi", "-q"]
   - source: dcgm

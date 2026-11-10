@@ -65,3 +65,13 @@ grounds:
     url: https://raw.githubusercontent.com/NVIDIA/dcgm-exporter/main/internal/pkg/rendermetrics/render_metrics.go
     probe: 'builder.add("modelName", metric.GPUModelName)'
     why: "카드 모델이 여기서 옵니다. models 판정이 이 라벨을 읽습니다"
+
+  - what: "수집: dmesg 가 막히는 조건"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/sysctl/kernel.rst
+    probe: "users must have ``CAP_SYSLOG`` to use ``dmesg(8)``"
+    why: "dmesg_restrict=1 이면 막힙니다. 그래서 대안 명령을 둡니다"
+
+  - what: "수집: journalctl -k 가 주는 것"
+    url: https://raw.githubusercontent.com/systemd/systemd/main/man/journalctl.xml
+    probe: "Show only kernel messages. This adds the match"
+    why: "같은 커널 줄입니다. dmesg 가 막히면 이걸로 갈아탑니다"

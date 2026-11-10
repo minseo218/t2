@@ -154,7 +154,8 @@ def collect(packs: list[Path], runner=run) -> Taken:
     두 배로 세집니다.**
     """
     taken = Taken()
-    seen_cmd: set[tuple[str, ...]] = set()
+    seen_cmd: set[tuple[str, tuple[str, ...]]] = set()
+    _ran: dict[tuple[str, ...], tuple[str | None, str | None]] = {}
 
     for pack in packs:
         raw = _declared(pack)
@@ -190,14 +191,38 @@ def collect(packs: list[Path], runner=run) -> Taken:
             source, argv = one.get("source"), one.get("cmd")
             if not source or not argv:
                 continue
-            key = tuple(argv)
-            if key in seen_cmd:
+            if (source, tuple(argv)) in seen_cmd:
                 continue
-            seen_cmd.add(key)
+            seen_cmd.add((source, tuple(argv)))
+            if any(o["source"] == source for o in taken.observations):
+                continue  # 다른 팩이 같은 소스를 이미 떴습니다
+
             at = now()
-            out, why = runner(list(argv))
+            out, why = _ran.get(tuple(argv), (None, None))[0], None
+            if tuple(argv) in _ran:
+                out, why = _ran[tuple(argv)]
+            else:
+                out, why = runner(list(argv))
+                _ran[tuple(argv)] = (out, why)
+
+            # 첫 명령이 막히면 팩이 적어 둔 대안을 씁니다. `dmesg` 는
+            # `dmesg_restrict=1` 인 호스트에서 CAP_SYSLOG 없이는 막히는데,
+            # **같은 커널 줄이 다른 명령으로도 나옵니다.** 그걸 못 쓰면 그
+            # 호스트에서는 Xid 레코드가 통째로 죽습니다.
+            used = list(argv)
             if out is None:
-                taken.missed.append(Missed(f"{source} 로그", why))
+                for other in one.get("instead", []):
+                    again, why2 = runner(list(other))
+                    if again is not None:
+                        out, used, why = again, list(other), None
+                        taken.missed.append(
+                            Missed(f"{source} 로그", f"{argv[0]} 대신 {other[0]} 로 떴습니다")
+                        )
+                        break
+                    why = why2 or why
+
+            if out is None:
+                taken.missed.append(Missed(f"{source} 로그", why or "못 떴습니다"))
                 continue
             taken.observations.append({"source": source, "at": at, "text": out})
 

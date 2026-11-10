@@ -9,3 +9,13 @@ grounds:
     url: https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/core.c
     probe: "(sct 0x%x / sc 0x%x)"
     why: 상태 문자열 뒤에 이 괄호가 붙습니다. 시그니처가 여기서 끝납니다
+
+  - what: "수집: dmesg 가 막히는 조건"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/sysctl/kernel.rst
+    probe: "users must have ``CAP_SYSLOG`` to use ``dmesg(8)``"
+    why: "dmesg_restrict=1 이면 막힙니다. 그래서 대안 명령을 둡니다"
+
+  - what: "수집: journalctl -k 가 주는 것"
+    url: https://raw.githubusercontent.com/systemd/systemd/main/man/journalctl.xml
+    probe: "Show only kernel messages. This adds the match"
+    why: "같은 커널 줄입니다. dmesg 가 막히면 이걸로 갈아탑니다"
