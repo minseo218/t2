@@ -108,7 +108,7 @@ judge  scan  ingest  collect  redact  decode  verify
 - **`decode`** — Xid 144~150 은 번호가 조치를 말해 주지 않습니다. 같은 `SAW_MVB`
   인데 ErrStatus 가 `0x1` 이면 무시, `0x2` 면 리셋입니다
 
-### 레코드 894건 (verified 890 / draft 4)
+### 레코드 906건 (verified 904 / draft 2)
 
 | 출처 | 건수 |
 |---|---:|
@@ -117,8 +117,31 @@ judge  scan  ingest  collect  redact  decode  verify
 | Xid 카탈로그 | 110 |
 | NVMe 커널 소스 | 105 |
 | DCGM 소스 | 56 |
+| SCSI 센스 키 (커널 소스) | 12 |
 | CUDA 릴리즈노트 | 3 |
 | 손으로 쓴 것 | 22 |
+
+팩별로는 `nvidia-gpu` 775건, `linux` 131건입니다. 자동 소스가 **여덟 개**입니다.
+
+### 레코드가 틀려 있던 것도 찾았습니다
+
+"비공개라 대조 못 한다"고 묶어 둔 3건 중 하나는 **우리가 틀리게 적은** 것이었습니다.
+
+```c
+// 오픈 커널 모듈 소스
+"NVRM: API mismatch: the client '%s' (pid %u)\n"
+"NVRM: has the version %s, but this kernel module has\n"
+
+// 우리가 적어 둔 것
+"NVRM: API mismatch: the client has the version"
+```
+
+그렇게 이어진 줄은 세상에 없습니다 — **어떤 로그에도 안 걸렸을 것**입니다.
+대조 못 하는 레코드는 3건에서 1건으로 줄었습니다.
+
+그리고 `심각` 41건 중 **21건에 조치가 없었습니다.** 최대 경보에 지시는 0입니다.
+가이드에 적혀 있는데 분류만 읽고 할 일은 안 읽고 있었습니다. 지금은 `심각`·`높음`
+레코드에 조치가 없으면 CI 가 실패합니다.
 
 ### 상수마다 출처를 걸어 두고 CI 가 대조합니다
 
