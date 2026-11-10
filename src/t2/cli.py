@@ -565,7 +565,13 @@ def cmd_decode(args: argparse.Namespace) -> int:
     if env:
         lines += [ln for o in env.observations for ln in o.text.splitlines()]
     if args.log:
-        lines += Path(args.log).read_text(encoding="utf-8", errors="replace").splitlines()
+        log = Path(args.log)
+        if not log.is_file():
+            # 역추적을 토하지 않습니다. 장애 때 쓰는 도구가 파이썬 스택을 뱉으면
+            # 쓰는 사람은 도구가 깨진 줄 압니다.
+            print(f"{log} 를 열 수 없습니다.")
+            return 2
+        lines += log.read_text(encoding="utf-8", errors="replace").splitlines()
 
     events = [e for e in (nvlink5.parse(ln) for ln in lines) if e]
     if not events:

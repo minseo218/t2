@@ -221,3 +221,17 @@ def test_every_action_2_row_of_the_real_table_decodes_too() -> None:
         assert got.settled, f"Xid {row.xid} Action 2 가 {len(got.rows)}줄에 걸립니다"
         assert got.rows[0].by_action2
         assert got.rows[0].immediate == row.action2
+
+
+def test_a_missing_log_file_does_not_throw_a_traceback() -> None:
+    """장애 때 쓰는 도구가 파이썬 스택을 뱉으면 쓰는 사람은 도구가 깨진 줄 압니다."""
+    import io
+    from contextlib import redirect_stdout
+
+    from t2.cli import main
+
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = main(["decode", "--log", "없는파일.log", "--driver", "575.51.02"])
+    assert code == 2
+    assert "열 수 없습니다" in out.getvalue()
