@@ -1,0 +1,57 @@
+# 이 팩이 쓰는 **마스크와 수집 명령**의 근거.
+#
+# 레코드마다 손으로 다듬는 대신 여기 한 번 적습니다. `t2 verify --online` 이
+# 파일을 받아 글자가 아직 있는지 봅니다. 레코드를 늘려도 비용이 안 늡니다.
+#
+# 11/10에 이걸 넣으면서 `dcgmi --version` 이 **없는 플래그**라는 걸 알았습니다.
+# DCGM 소스는 `SwitchArg versionArg("v", "vv", ...)` 입니다.
+grounds:
+  - what: PCI_ADDR 마스크
+    url: https://docs.nvidia.com/deploy/xid-errors/working-with-xid-errors.html
+    probe: "Xid (0000:03:00): 14,"
+    why: "네 자리:두 자리:두 자리 모양입니다. 실제 로그는 앞에 PCI: 가 더 붙습니다"
+
+  - what: NUM 마스크 (dcgm 전용)
+    url: https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmlib/dcgm_errors.h
+    probe: "%u PCIe replays per minute for GPU %u"
+    why: DCGM 메시지는 숫자가 장비마다 박혀 나옵니다. dmesg 에는 걸지 않습니다
+
+  - what: "수집: nvidia-smi 질의 형식"
+    url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
+    probe: "--query-gpu"
+    why: 드라이버 버전을 이 질의로 읽습니다
+
+  - what: "수집: nvidia-smi csv 출력"
+    url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
+    probe: "csv,noheader"
+    why: 머리글 없이 값만 받습니다
+
+  - what: "수집: nvidia-smi -q"
+    url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
+    probe: "-q, --query"
+    why: 장비 상태 전체를 뜨는 관측 소스입니다
+
+  - what: "수집: nvcc --version"
+    url: https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/index.html
+    probe: "--version"
+    why: CUDA 툴킷 버전을 읽습니다
+
+  - what: "수집: dcgmi -v"
+    url: https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmi/CommandLineParser.cpp
+    probe: 'versionArg("v", "vv"'
+    why: dcgmi 에 --version 은 없습니다. -v 또는 --vv 입니다
+
+  - what: "수집: dcgmi diag -r"
+    url: https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmi/CommandLineParser.cpp
+    probe: 'make_pair("diag"'
+    why: 진단 하위명령입니다
+
+  - what: "수집: dmesg --time-format iso"
+    url: https://raw.githubusercontent.com/util-linux/util-linux/master/sys-utils/dmesg.c
+    probe: '"time-format"'
+    why: 줄마다 시각을 ISO 로 받습니다. 묵은 데이터를 가리려면 시각이 필요합니다
+
+  - what: "수집: journalctl -o short-iso"
+    url: https://raw.githubusercontent.com/systemd/systemd/main/src/shared/output-mode.c
+    probe: "short-iso"
+    why: Fabric Manager 로그의 시각 형식입니다

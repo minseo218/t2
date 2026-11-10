@@ -1,0 +1,11 @@
+# 이 팩이 쓰는 마스크와 수집 명령의 근거. t2 verify --online 이 봅니다.
+grounds:
+  - what: "수집: uname -r"
+    url: https://raw.githubusercontent.com/coreutils/coreutils/master/src/uname.c
+    probe: "kernel-release"
+    why: -r 이 커널 릴리스입니다. 5.15.0-91-generic 같은 값이 나옵니다
+
+  - what: NVMe 줄 형식
+    url: https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/core.c
+    probe: "(sct 0x%x / sc 0x%x)"
+    why: 상태 문자열 뒤에 이 괄호가 붙습니다. 시그니처가 여기서 끝납니다

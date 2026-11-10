@@ -440,7 +440,15 @@ def cmd_verify(args: argparse.Namespace) -> int:
         from .verify import _get, drifted
 
         get = _get
+    packs = [d for d in Path(args.packs).iterdir() if d.is_dir()]
     problems = check(records, get)
+
+    # 팩이 "대조할 수 없다"고 적어 둔 것은 문제에서 뺍니다. 대신 따로 알립니다.
+    from .verify import declared_unconfirmable
+
+    known = declared_unconfirmable(packs)
+    aside = [p for p in problems if p.kind == "원본에 없음" and p.record_id in known]
+    problems = [p for p in problems if p not in aside]
 
     # 우리가 우리 말로 옮긴 조치 분류. 오프라인에서는 **지어낸 분류가 있는지**만,
     # --online 이면 원문이 바뀌었는지까지 봅니다.
@@ -473,7 +481,11 @@ def cmd_verify(args: argparse.Namespace) -> int:
         from .verify import ungrounded
 
         # 어댑터 상수의 근거. 레코드 수와 무관하게 한 번씩만 봅니다.
-        problems += ungrounded(get)
+        problems += ungrounded(get, packs)
+
+        from .verify import unknown_metrics
+
+        problems += unknown_metrics(records, get)
 
         from .xid import buckets, fetch_book
 
@@ -488,6 +500,11 @@ def cmd_verify(args: argparse.Namespace) -> int:
         if not args.online:
             raise SystemExit("--promote 는 --online 과 같이 씁니다. 대조 없이 올리지 않습니다")
         _promote(args, records)
+    if aside:
+        print(f"\n대조할 수 없다고 적어 둔 것 {len(aside)}건 — 전부 draft 라 판정에 안 씁니다")
+        for p in aside:
+            print(f"  {p.record_id:16} {known[p.record_id][:80]}")
+
     if not problems:
         print("문제 없습니다.")
         return 0

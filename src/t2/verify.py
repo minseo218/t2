@@ -223,7 +223,58 @@ def check(records: list[IssueRecord], get=None) -> list[Problem]:
     return found
 
 
-def ungrounded(get) -> list[Problem]:
+FIELDS = "https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmlib/dcgm_fields.h"
+
+
+def unknown_metrics(records: list[IssueRecord], get) -> list[Problem]:
+    """레코드가 거는 **지표 이름이 실제로 있는 이름인지** 봅니다.
+
+    지표 이름을 틀리면 조건이 영영 안 맞습니다. 값이 안 와서 `UNKNOWN` 이 되고,
+    그건 "괜찮다"처럼 보입니다. **조용히 놓칩니다.**
+
+    예전에 레코드 3건이 안 쓰는 옛 이름(`GPU_TEMP`, `ROW_REMAP_FAILURE`,
+    `ECC_CURRENT`)을 쓰고 있었습니다. 그때는 손으로 찾았습니다. 이제 기계가 봅니다.
+    """
+    wanted = sorted({m.name for r in records for m in r.metrics})
+    if not wanted:
+        return []
+    body = get(FIELDS)
+    if body is None:
+        return []  # 못 받은 것을 레코드 탓으로 돌리지 않습니다
+    return [
+        Problem(
+            next(r.id for r in records if any(m.name == name for m in r.metrics)),
+            "없는 지표 이름",
+            f"{name!r} 가 DCGM 필드 목록에 없습니다",
+        )
+        for name in wanted
+        if name not in body
+    ]
+
+
+DECLARED = "unconfirmable.yaml"
+
+
+def declared_unconfirmable(packs) -> dict[str, str]:
+    """팩이 "대조할 수 없다"고 **적어 둔** 레코드. {id: 이유}
+
+    비공개 소스라 못 맞추는 게 있습니다. 매번 경고로 올리면 그 경고가 쌓여서
+    **진짜 경고를 묻습니다.** 적어 두면 아는 상태가 되고, **안 적힌 것이
+    나왔을 때 실패합니다.**
+    """
+    import yaml
+
+    out: dict[str, str] = {}
+    for pack in packs or []:
+        path = pack / DECLARED
+        if not path.is_file():
+            continue
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        out.update(raw.get("unconfirmable", {}))
+    return out
+
+
+def ungrounded(get, packs=None) -> list[Problem]:
     """어댑터가 쓰는 **상수마다 근거가 아직 있는지** 봅니다.
 
     레코드를 늘릴 때마다 손으로 다듬는 건 지속되지 않습니다. 상수마다 출처를
@@ -232,6 +283,8 @@ def ungrounded(get) -> list[Problem]:
     from . import bulletin, claims, dcgm, nvlink5, nvme, sxid, xid
 
     every = [c for mod in (nvme, xid, sxid, dcgm, nvlink5, bulletin) for c in mod.CLAIMS]
+    for pack in sorted((packs or []) if packs else []):
+        every += claims.from_pack(pack)
     return [
         Problem(claim.what, "근거가 사라짐", f"{why} — {claim.why}")
         for claim, why in claims.unproven(every, get)

@@ -79,3 +79,29 @@ def _flat(text: str) -> str:
     거짓 경보는 진짜 경보를 묻습니다.
     """
     return " ".join(text.split())
+
+
+FILE = "grounds.yaml"
+
+
+def from_pack(pack_dir) -> list[Claim]:
+    """팩이 선언한 근거. 마스크와 수집 명령은 **팩 소유**라 팩이 적습니다.
+
+    엔진은 "근거를 받아 글자가 있는지 본다"까지만 압니다. 무엇이 근거인지는
+    분야마다 다릅니다 — GPU 팩은 NVIDIA 문서를, 리눅스 팩은 커널 소스를 봅니다.
+    """
+    import yaml
+
+    path = pack_dir / FILE
+    if not path.is_file():
+        return []
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return [
+        Claim(
+            what=f"{pack_dir.name}: {g['what']}",
+            url=g["url"],
+            probe=g["probe"],
+            why=g.get("why", ""),
+        )
+        for g in raw.get("grounds", [])
+    ]

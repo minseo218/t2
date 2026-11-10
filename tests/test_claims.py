@@ -59,3 +59,31 @@ def test_each_url_is_fetched_once() -> None:
 
     unproven([Claim("a", "u", "가"), Claim("b", "u", "나"), Claim("c", "u", "다")], get)
     assert hits == ["u"]
+
+
+def test_an_unknown_metric_name_is_caught() -> None:
+    """지표 이름을 틀리면 조건이 영영 안 맞습니다. UNKNOWN 은 "괜찮다"처럼 보입니다."""
+    from t2.models import Axis, IssueRecord, MetricCheck, Status
+    from t2.verify import unknown_metrics
+
+    rs = [
+        IssueRecord(
+            id="M-1", title="t", status=Status.VERIFIED, decided_by=(Axis.METRIC,),
+            metrics=[MetricCheck(name="DCGM_FI_DEV_GPU_TEMP", condition="> 85")],
+        ),
+        IssueRecord(
+            id="M-2", title="t", status=Status.VERIFIED, decided_by=(Axis.METRIC,),
+            metrics=[MetricCheck(name="DCGM_FI_DEV_NOPE", condition="> 0")],
+        ),
+    ]
+    found = unknown_metrics(rs, lambda _: "DCGM_FI_DEV_GPU_TEMP = 150,")
+    assert [p.record_id for p in found] == ["M-2"]
+
+
+def test_a_metric_check_without_the_field_list_blames_nobody() -> None:
+    from t2.models import Axis, IssueRecord, MetricCheck, Status
+    from t2.verify import unknown_metrics
+
+    rs = [IssueRecord(id="M", title="t", status=Status.VERIFIED, decided_by=(Axis.METRIC,),
+                      metrics=[MetricCheck(name="X", condition="> 0")])]
+    assert unknown_metrics(rs, lambda _: None) == []
