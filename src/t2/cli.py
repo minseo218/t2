@@ -441,6 +441,15 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
         get = _get
     problems = check(records, get)
+
+    # 우리가 우리 말로 옮긴 조치 분류. 오프라인에서는 **지어낸 분류가 있는지**만,
+    # --online 이면 원문이 바뀌었는지까지 봅니다.
+    from .verify import reworded
+
+    for pack in sorted(Path(args.packs).iterdir()):
+        if (pack / "buckets.yaml").is_file():
+            problems += reworded(pack)
+
     if args.online:
         from .dcgm import fetch as fetch_dcgm_src
         from .dcgm import to_records as dcgm_records
@@ -460,6 +469,13 @@ def cmd_verify(args: argparse.Namespace) -> int:
             fetch_sxid=lambda: sxid_records(fetch_sxid_src(), fetch_sxid_guide()),
             fetch_nvme=lambda: nvme_records(*fetch_nvme_src()),
         )
+
+        from .xid import buckets, fetch_book
+
+        live = buckets(fetch_book())
+        for pack in sorted(Path(args.packs).iterdir()):
+            if (pack / "buckets.yaml").is_file():
+                problems += reworded(pack, live)
 
     where = "원본 대조까지" if args.online else "오프라인 검사만 (--online으로 원본까지)"
     print(f"검증 — 레코드 {len(records)}건, {where}")

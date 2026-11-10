@@ -223,6 +223,43 @@ def check(records: list[IssueRecord], get=None) -> list[Problem]:
     return found
 
 
+def reworded(pack_dir, live: dict[str, str] | None = None) -> list[Problem]:
+    """**우리가 우리 말로 옮긴 조치**가 낡았는지 봅니다.
+
+    기계는 우리 한국어가 맞는지 못 봅니다. 대신 **원문이 바뀌었는지는 봅니다.**
+    바뀌면 사람이 다시 읽어야 합니다. `기억으로 쓴 것`을 잡는 유일한 자물쇠입니다.
+
+    - 팩에 받아 둔 원문과 지금 원문이 다르면 → 다시 읽으세요
+    - 우리 말 표에 있는데 원문에 없는 분류가 있으면 → 우리가 지어낸 것입니다
+    """
+    from .xid import ACTIONS, BUCKETS_FILE, load_buckets
+
+    stored = load_buckets(pack_dir / BUCKETS_FILE)
+    out: list[Problem] = []
+
+    if stored:
+        invented = sorted(set(ACTIONS) - set(stored))
+        for name in invented:
+            out.append(
+                Problem("xid.ACTIONS", "원문에 없는 분류", f"{name!r} 가 카탈로그 분류표에 없습니다")
+            )
+
+    if live is None:
+        return out
+
+    for name, text in sorted(live.items()):
+        was = stored.get(name)
+        if was is None:
+            out.append(Problem("xid.ACTIONS", "새 분류", f"{name!r} 가 생겼습니다 — 우리 말이 필요합니다"))
+        elif was != text:
+            out.append(
+                Problem("xid.ACTIONS", "원문이 바뀜", f"{name!r} 의 정의가 달라졌습니다 — 우리 말을 다시 보세요")
+            )
+    for name in sorted(set(stored) - set(live)):
+        out.append(Problem("xid.ACTIONS", "사라진 분류", f"{name!r} 가 카탈로그에서 빠졌습니다"))
+    return out
+
+
 def drifted(
     records: list[IssueRecord], masks=None, fetch_xid=None, fetch_dcgm=None, fetch_sxid=None, fetch_nvme=None, fetch_bulletin=None
 ) -> list[Problem]:

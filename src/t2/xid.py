@@ -54,6 +54,10 @@ ACTIONS = {
     "CHECK_APP/CUDA": "애플리케이션이 잘못된 데이터나 사용법을 쓴 쪽을 먼저 봅니다.",
     "INVESTIGATE_SW": "사용자 또는 NVIDIA 소프트웨어 쪽을 더 봐야 합니다.",
     # --- 11/10에 채운 것 ---------------------------------------------------
+    # **여기 키는 카탈로그 "Resolution Buckets" 시트에 있는 이름만** 넣습니다.
+    # 다른 분류의 문장 안에 나오는 단어(DRAIN_AND_RESET, RUN_FIELDDIAG 등)를
+    # 분류인 양 넣었다가 `t2 verify` 에 6건 잡혔습니다. 원문에 없는 것을
+    # 적어 두면 그게 바로 "기억으로 쓴 것"입니다.
     # 카탈로그의 "Resolution Buckets" 시트에 33종이 적혀 있는데 11종만 옮겨 둬서,
     # 나머지는 레코드에 "NVIDIA 분류: WORKFLOW_NVLINK5_ERR" 처럼 **분류 이름이 그대로**
     # 나가고 있었습니다. 조치를 보려고 보는 칸에 영문 코드가 찍히는 건 안 됩니다.
@@ -76,13 +80,7 @@ ACTIONS = {
     "INVESTIGATE_PEER_DEVICE": "상대 장치에서 난 문제입니다. 144-150 디코드 표의 비고를 보세요.",
     "SYMPATHETIC_REPORT_SOLO": "다른 문제에 딸려 나오는 것입니다. 혼자 났을 때만 신고합니다.",
     "CHECK_NVLINK_FAILURE_FLOW": "30초 안에 파티션에서 링크가 끊겼는지 봅니다. 끊겼으면 그쪽이 원인입니다.",
-    "REPORT_ISSUE": "NVIDIA에 신고합니다.",
     "REPORT_ISSUE (if seen >1 per day)": "하루 한 번을 넘으면 NVIDIA에 신고합니다.",
-    "RUN_DCGMEUD": "DCGM EUD 진단을 돌립니다.",
-    "RUN_FIELDDIAG": "필드 진단을 돌립니다.",
-    "RUN_FIELDDIAGS": "필드 진단을 돌립니다.",
-    "RESTART_FM": "Fabric Manager를 재시작합니다.",
-    "DRAIN_AND_RESET": "작업을 내리고 GPU를 리셋합니다.",
     "N/A Informational only regarding another Xid": "알림용입니다. 같이 올라온 다른 Xid를 보세요.",
     "Solo: RESTART_FM Not Solo: IGNORE (follow other Xid)": (
         "혼자 났으면 Fabric Manager를 재시작합니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다."
@@ -114,8 +112,6 @@ SEVERITY = {
     "WORKFLOW_XID_48": Severity.HIGH,
     "WORKFLOW_NVLINK_ERR": Severity.HIGH,
     "WORKFLOW_NVLINK5_ERR": Severity.HIGH,
-    "DRAIN_AND_RESET": Severity.HIGH,
-    "RESTART_FM": Severity.HIGH,
 }
 
 # 혼자 났을 때와 다른 Xid와 같이 났을 때 **조치가 갈리는** 분류입니다.
@@ -140,12 +136,15 @@ class Branch:
     한쪽만 말하게 됩니다. 그래서 코드 하나에서 레코드를 둘 만듭니다.
     """
 
-    __slots__ = ("codes", "suffix", "title", "bucket", "investigatory")
+    __slots__ = ("action", "codes", "investigatory", "severity", "suffix", "title")
 
-    def __init__(self, suffix: str, codes: tuple[str, ...], title: str, bucket: str,
-                 investigatory: str = "") -> None:
+    def __init__(self, suffix: str, codes: tuple[str, ...], title: str, action: str,
+                 severity: Severity, investigatory: str = "") -> None:
         self.suffix, self.codes, self.title = suffix, codes, title
-        self.bucket, self.investigatory = bucket, investigatory
+        # 분기의 조치는 **분류표가 아니라 분류 문장 안**에 있습니다
+        # ("Solo: RESET_GPU w/ 63 or 64: DRAIN_AND_RESET"). 그래서 분류 이름으로
+        # 찾지 않고 여기에 바로 적습니다. 문장이 바뀌면 CI 가 잡습니다.
+        self.action, self.severity, self.investigatory = action, severity, investigatory
 
 
 BRANCHES: dict[str, tuple[str, tuple[Branch, ...]]] = {
@@ -154,8 +153,15 @@ BRANCHES: dict[str, tuple[str, tuple[Branch, ...]]] = {
     "48": (
         "Solo: RESET_GPU w/ 63 or 64: DRAIN_AND_RESET",
         (
-            Branch("", ("63", "64"), "63·64 없이", "RESET_GPU", "RUN_FIELDDIAG"),
-            Branch("-WITH-63-64", ("63", "64"), "63·64와 같이", "DRAIN_AND_RESET"),
+            Branch(
+                "", ("63", "64"), "63·64 없이",
+                "GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.",
+                Severity.HIGH, "필드 진단을 돌립니다.",
+            ),
+            Branch(
+                "-WITH-63-64", ("63", "64"), "63·64와 같이",
+                "작업을 내리고 GPU를 리셋합니다.", Severity.HIGH,
+            ),
         ),
     ),
 }
@@ -213,9 +219,41 @@ def fetch_book(url: str | None = None, timeout: int = 60) -> zipfile.ZipFile:
         return zipfile.ZipFile(BytesIO(r.read()))
 
 
-def buckets(book: zipfile.ZipFile) -> list[str]:
-    """"Resolution Buckets" 시트가 정의한 조치 분류 이름들."""
-    return [" ".join(r[0].split()) for r in _rows(book, BUCKETS_SHEET)[1:] if r and r[0].strip()]
+BUCKETS_FILE = "buckets.yaml"
+
+
+def buckets(book: zipfile.ZipFile) -> dict[str, str]:
+    """"Resolution Buckets" 시트: {분류 이름: NVIDIA가 쓴 정의}.
+
+    **우리 말(ACTIONS)과 짝을 맞춰 두기 위한 것입니다.** 우리가 옮긴 문장이 맞는지
+    기계는 못 봅니다. 대신 **원문이 바뀌었는지는 볼 수 있습니다.** 바뀌면 사람이
+    다시 읽어야 한다고 알립니다. 그게 "기억으로 쓴 것"을 잡는 유일한 자물쇠입니다.
+    """
+    out: dict[str, str] = {}
+    for row in _rows(book, BUCKETS_SHEET)[1:]:
+        cell = [" ".join(str(c).split()) for c in (list(row) + ["", ""])[:2]]
+        if cell[0]:
+            out[cell[0]] = cell[1]
+    return out
+
+
+def dump_buckets(defs: dict[str, str]) -> str:
+    import yaml
+
+    head = (
+        "# NVIDIA Xid 카탈로그의 'Resolution Buckets' 시트를 그대로 옮긴 것입니다.\n"
+        "# src/t2/xid.py 의 ACTIONS 가 이걸 우리 말로 옮긴 결과입니다.\n"
+        "# t2 verify --online 이 원문이 바뀌었는지 봅니다. 손으로 고치지 마세요.\n"
+    )
+    return head + yaml.safe_dump(defs, allow_unicode=True, sort_keys=True, width=200)
+
+
+def load_buckets(path) -> dict[str, str]:
+    import yaml
+
+    if not path.is_file():
+        return {}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 
 def _said(bucket: str) -> str | None:
@@ -288,7 +326,7 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
                     Signature(source="dmesg", pattern=f"Xid (<PCI_ADDR>): {c},")
                     for c in branch.codes
                 ]
-                extra = _said(branch.investigatory)
+                extra = branch.investigatory
                 records.append(
                     IssueRecord(
                         **{
@@ -302,11 +340,11 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
                             else base["details"],
                         },
                         id=f"GPU-XID-{int(code):03d}{branch.suffix}",
-                        severity=SEVERITY.get(branch.bucket, Severity.MEDIUM),
+                        severity=branch.severity,
                         all_of=[here],
                         none_of=others if n == 0 else [],
                         signatures=others if n else [],
-                        workaround=_said(branch.bucket),
+                        workaround=branch.action,
                     )
                 )
             continue

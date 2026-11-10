@@ -1,7 +1,7 @@
 # 지표로 판정하는 레코드의 예. 로그에 안 찍혀도, 버전과 무관해도 숫자가 말해줍니다.
 id: GPU-0003
 title: "ECC 복구 불가 오류(DBE) 누적 — 메모리 소자 열화 (예시)"
-status: verified
+status: draft
 severity: critical
 
 # 드라이버 버전과 무관하고 로그에도 티가 안 납니다. 지표만 봅니다.
@@ -14,5 +14,9 @@ metrics:
 workaround: |
   해당 GPU를 드레인하고 교체를 검토합니다. DBE는 재부팅으로 없어지지 않습니다.
 
+# 11/10: verified 에서 내렸습니다. 지표 이름은 DCGM 소스에서 온 진짜 이름이지만,
+# "> 0 이면 교체 검토"라는 **문턱값과 조치는 우리가 쓴 것**입니다. 참조도 문서
+# 첫 페이지일 뿐 그 문장이 거기 있지 않습니다. 문서로 뒷받침되는 지표 레코드가
+# 생기기 전까지 draft 로 둡니다 — 판정에 쓰지 않는다는 뜻입니다.
 references:
   - https://docs.nvidia.com/datacenter/dcgm/latest/

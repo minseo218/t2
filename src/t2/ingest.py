@@ -189,6 +189,11 @@ def _decode_table(source: dict, pack_dir: Path) -> list[Skipped]:
         if not table:
             return [Skipped("xid_catalog", "144-150 디코드 시트가 비어 있습니다")]
         (pack_dir / nvlink5.FILE).write_text(nvlink5.dump(table), encoding="utf-8")
+        # 조치 분류 정의도 받아 둡니다. 우리가 우리 말로 옮긴 ACTIONS 의 원본이라,
+        # 원문이 바뀌면 우리 말이 조용히 낡습니다.
+        from .xid import buckets, dump_buckets, BUCKETS_FILE
+
+        (pack_dir / BUCKETS_FILE).write_text(dump_buckets(buckets(book)), encoding="utf-8")
     except Exception as why:  # noqa: BLE001 — 표 하나가 수입 전체를 막으면 안 됩니다
         return [Skipped("xid_catalog", f"144-150 디코드 표를 못 받았습니다: {why}")]
     return []
