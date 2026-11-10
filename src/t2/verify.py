@@ -204,7 +204,7 @@ def check(records: list[IssueRecord], get=None) -> list[Problem]:
 
 
 def drifted(
-    records: list[IssueRecord], masks=None, fetch_xid=None, fetch_dcgm=None, fetch_sxid=None, fetch_nvme=None
+    records: list[IssueRecord], masks=None, fetch_xid=None, fetch_dcgm=None, fetch_sxid=None, fetch_nvme=None, fetch_bulletin=None
 ) -> list[Problem]:
     """표에서 만든 레코드가 **지금 표에도 있는지** 다시 받아 대조합니다.
 
@@ -216,9 +216,19 @@ def drifted(
     out: list[Problem] = []
     tables: dict[str, set[str]] = {}
 
-    def patterns(made):
+    def mark(record) -> set[str]:
+        """레코드가 **무엇을 주장하는지**를 한 줄로. 시그니처든 버전 범위든 바뀌면 드러납니다.
+
+        버전형 레코드(보안 공지)는 시그니처가 없습니다. 시그니처만 보면 그쪽은
+        **아무것도 대조하지 않는 것**이 됩니다.
+        """
         # 수입할 때 팩의 마스크를 적용했으므로 대조도 같은 모양으로 해야 합니다.
-        return {normalize(s.pattern, masks or [], s.source) for r in made for s in r.signatures}
+        out = {normalize(s.pattern, masks or [], s.source) for s in record.signatures}
+        out |= {f"{a.component} {a.versions}" for a in record.affected}
+        return out
+
+    def patterns(made):
+        return {m for r in made for m in mark(r)}
 
     if fetch_xid is not None:
         tables["NVIDIA Xid Catalog"] = patterns(fetch_xid())
@@ -228,14 +238,16 @@ def drifted(
         tables["NVIDIA NVSwitch header"] = patterns(fetch_sxid())
     if fetch_nvme is not None:
         tables["Linux NVMe status table"] = patterns(fetch_nvme())
+    if fetch_bulletin is not None:
+        tables["NVIDIA security bulletin"] = patterns(fetch_bulletin())
 
     for record in records:
         if record.source not in tables:
             continue
-        for sig in record.signatures:
-            if sig.pattern not in tables[record.source]:
+        for claim in sorted(mark(record)):
+            if claim not in tables[record.source]:
                 out.append(
-                    Problem(record.id, "표에서 사라짐", f"{sig.pattern!r} 가 지금 표에 없습니다")
+                    Problem(record.id, "표에서 사라짐", f"{claim!r} 가 지금 표에 없습니다")
                 )
     return out
 

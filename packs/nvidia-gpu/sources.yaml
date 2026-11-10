@@ -12,6 +12,11 @@ sources:
   # NVSwitch SXid 코드표. 열린 헤더에 있고, 메시지 형식은 Fabric Manager 가이드에 있습니다.
   - type: sxid_header
 
+  # NVIDIA 보안 공지(CSAF). **버전형** 레코드가 여기서 나옵니다.
+  # 색인(CVE_index.md)은 안 씁니다 — 플랫폼 칸이 없어 윈도우 번호를 리눅스와 견주게 됩니다.
+  - type: nvidia_bulletins
+    years: [2026]
+
   # 아직 어댑터가 없습니다. W2에 붙입니다.
   - type: github_issues
     repo: NVIDIA/open-gpu-kernel-modules

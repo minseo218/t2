@@ -28,6 +28,7 @@ from .dcgm import fetch as fetch_dcgm
 from .dcgm import to_records as dcgm_records
 from .loader import load_masks
 from .normalize import normalize
+from .bulletin import fetch_year as fetch_bulletins
 from .nvme import fetch as fetch_nvme
 from .nvme import to_records as nvme_records
 from .osv import from_osv
@@ -204,7 +205,10 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
 def _one(source: dict, kind: str | None, taken: list, skipped: list) -> None:
     """소스 한 종류를 받습니다. 실패는 부르는 쪽이 모읍니다."""
     if True:
-        if kind == "nvme_statuses":
+        if kind == "nvidia_bulletins":
+            for year in source.get("years", [2026]):
+                taken += fetch_bulletins(int(year))
+        elif kind == "nvme_statuses":
             taken += nvme_records(*fetch_nvme())
         elif kind == "sxid_header":
             taken += sxid_records(fetch_sxid(source.get("url", SXID_HEADER)), fetch_sxid_guide())

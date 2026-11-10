@@ -223,3 +223,23 @@ def test_a_failed_fetch_is_not_blamed_on_the_record() -> None:
 
     assert kinds == ["URL 죽음"]
     assert "원본에 없음" not in kinds
+
+
+def test_version_records_are_drift_checked_too() -> None:
+    """버전형 레코드는 시그니처가 없습니다. 시그니처만 보면 **아무것도 대조 안 하는 것**이 됩니다."""
+    from t2.models import Affected, Axis, Package
+    from t2.verify import drifted
+
+    def made(upper: str) -> IssueRecord:
+        return IssueRecord(
+            id="GPU-CVE-1", title="x", status=Status.VERIFIED,
+            decided_by=(Axis.VERSION,),
+            affected=[Affected(package=Package(name="nvidia-driver"), versions=f">=535,<{upper}")],
+            source="NVIDIA security bulletin",
+        )
+
+    same = drifted([made("535.288.01")], [], fetch_bulletin=lambda: [made("535.288.01")])
+    moved = drifted([made("535.288.01")], [], fetch_bulletin=lambda: [made("535.300.00")])
+
+    assert same == []
+    assert [p.kind for p in moved] == ["표에서 사라짐"]
