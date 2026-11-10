@@ -9,7 +9,11 @@ source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 168,'
-details: 'NVIDIA Xid 168. 니모닉 REDUCED_GPU_MEMORY_CAPACITY. 적용: A100, H100, B100, GB200. 자세한 내용은 참조의 NVIDIA
-  카탈로그를 보세요.'
+models:
+- A100
+- H100
+- B100
+- GB200
+details: NVIDIA Xid 168. 니모닉 REDUCED_GPU_MEMORY_CAPACITY. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

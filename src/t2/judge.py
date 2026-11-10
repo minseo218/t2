@@ -12,6 +12,8 @@ CI에 이 규칙을 강제하는 검사가 있습니다 (tests/test_judge_has_no
 
 from __future__ import annotations
 
+import re
+
 from . import freshness as fresh
 from .metrics import condition_is_readable, metric_state
 from .models import (
@@ -293,6 +295,49 @@ def _metric_axis(
     return AxisState.UNSATISFIED, notes, [], []
 
 
+def gpu_models(env: Environment) -> list[str]:
+    """환경이 말하는 하드웨어 모델명. `hardware`와 지표 라벨을 합칩니다.
+
+    dcgm-exporter는 샘플마다 `modelName` 라벨을 답니다. 수집기가 hardware를
+    안 채웠어도 지표가 있으면 모델을 압니다. 둘 다 없으면 빈 목록입니다.
+    """
+    found = list(env.hardware.values())
+    for sample in env.metrics:
+        name = sample.entity.get("modelName")
+        if name and name not in found:
+            found.append(name)
+    return found
+
+
+def _names(model: str, text: str) -> bool:
+    """모델명 안에 이 이름이 **토막으로** 들어 있나.
+
+    `A100`은 `NVIDIA A100-SXM4-40GB` 안에 있습니다. 그냥 부분 문자열로 보면
+    `H200`이 `GH200`(Grace Hopper)에 걸립니다 — 다른 칩입니다. 앞뒤가 영숫자면
+    다른 이름의 일부이므로 아닙니다.
+    """
+    return re.search(rf"(?<![0-9A-Za-z]){re.escape(model)}(?![0-9A-Za-z])", text, re.I) is not None
+
+
+def model_note(record: IssueRecord, env: Environment) -> str | None:
+    """레코드가 정의된 모델과 이 장비가 어긋나면 한 줄. 아니면 None.
+
+    **판정을 바꾸지 않습니다.** 떨어뜨리지도 않습니다 — 시그니처가 찍혔다는 건
+    그 일이 일어났다는 뜻이고, 어긋난 것은 환경 정보 쪽입니다.
+    """
+    if not record.models:
+        return None
+    here = gpu_models(env)
+    if not here:
+        return None
+    if any(_names(m, text) for m in record.models for text in here):
+        return None
+    return (
+        f"이 코드는 {', '.join(record.models)}에만 정의돼 있는데 "
+        f"장비는 {', '.join(here)}입니다 — 로그 출처나 모델 정보를 확인하세요"
+    )
+
+
 def match(
     record: IssueRecord,
     env: Environment,
@@ -346,6 +391,10 @@ def match(
     # 관련 없음이 아니라 한 줄만 더 받으면 답이 나오는 상태입니다.
     if AxisState.SATISFIED not in states.values() and not hits:
         return None, problems
+
+    mismatch = model_note(record, env)
+    if mismatch:
+        notes.append(mismatch)
 
     return Evidence(
         record_id=record.id,

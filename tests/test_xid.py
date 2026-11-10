@@ -80,8 +80,14 @@ def test_mnemonic_newlines_are_flattened() -> None:
     assert "\n" not in to_records(ROWS)[1].title
 
 
-def test_applicable_gpus_are_kept_as_fact() -> None:
-    assert "A100, H100" in to_records(ROWS)[1].details
+def test_applicable_gpus_become_structure_not_prose() -> None:
+    """표의 `Applies to` 칸은 설명이 아니라 레코드의 칸으로 갑니다.
+
+    산문에 넣으면 사람만 읽습니다. 칸에 넣어야 엔진이 대조할 수 있습니다.
+    """
+    r = to_records(ROWS)[1]
+    assert r.models == ["A100", "H100"]
+    assert "A100" not in (r.details or "")
 
 
 def test_source_is_recorded() -> None:

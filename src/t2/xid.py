@@ -123,8 +123,6 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
         action = ACTIONS.get(bucket, f"NVIDIA 분류: {bucket}" if bucket else None)
 
         details = f"NVIDIA Xid {code}. 니모닉 {mnemonic}." if mnemonic else f"NVIDIA Xid {code}."
-        if applies:
-            details += f" 적용: {', '.join(applies)}."
         details += " 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요."
 
         records.append(
@@ -135,6 +133,7 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
                 severity=SEVERITY.get(bucket, Severity.MEDIUM),
                 decided_by=(Axis.SIGNATURE,),
                 signatures=[Signature(source="dmesg", pattern=f"Xid (<PCI_ADDR>): {code},")],
+                models=applies,
                 details=details,
                 workaround=action,
                 references=[Reference(url=reference, type="ADVISORY")],

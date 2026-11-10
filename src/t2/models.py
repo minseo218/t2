@@ -241,6 +241,17 @@ class IssueRecord:
     none_of: list[Signature] = field(default_factory=list)
     """**하나라도 보이면 이 레코드가 아님** (NOT). YAML 키는 `none`. 오탐을 거릅니다."""
     metrics: list[MetricCheck] = field(default_factory=list)
+    models: list[str] = field(default_factory=list)
+    """이 문제가 **정의된 하드웨어 모델**. 비어 있으면 모델을 가리지 않습니다.
+
+    Xid 카탈로그는 코드마다 `Applies to A100 / H100 / B100 / GB200`를 따로 적습니다.
+    28개 코드는 B100·GB200에만 있고 A100에는 없습니다.
+
+    **판정을 바꾸지 않습니다.** 로그에 그 줄이 찍혔으면 그 일은 일어난 것입니다.
+    모델이 안 맞으면 틀린 건 레코드가 아니라 **환경 정보**입니다 — 로그를 다른
+    호스트 것으로 붙였거나 모델을 잘못 적은 것입니다. 그래서 떨어뜨리지 않고
+    경고만 답니다. 떨어뜨리면 조용히 놓칩니다.
+    """
     details: str | None = None  # OSV의 details
     workaround: str | None = None
     references: list[Reference] = field(default_factory=list)
@@ -307,6 +318,13 @@ class Environment:
     """
 
     components: dict[str, str] = field(default_factory=dict)  # 이름 -> 버전
+    hardware: dict[str, str] = field(default_factory=dict)
+    """이름 -> 모델명. `{"gpu": "NVIDIA H100 80GB HBM3"}`.
+
+    components와 나눈 이유는 **버전이 아니기 때문**입니다. 모델명에는 대소 관계가
+    없어서 `>=535` 같은 식을 쓸 수 없습니다. 억지로 한 칸에 넣으면 버전 비교가
+    모델명을 만나 조용히 UNKNOWN을 냅니다.
+    """
     observations: list[Observation] = field(default_factory=list)
     metrics: list[MetricSample] = field(default_factory=list)
     resource: dict[str, str] = field(default_factory=dict)

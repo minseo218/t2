@@ -9,6 +9,9 @@ source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 166,'
-details: 'NVIDIA Xid 166. 니모닉 NVLINK_SECURE_CRYPTO_ERR. 적용: B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+models:
+- B100
+- GB200
+details: NVIDIA Xid 166. 니모닉 NVLINK_SECURE_CRYPTO_ERR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

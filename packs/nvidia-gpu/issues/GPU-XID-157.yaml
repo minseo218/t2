@@ -9,8 +9,11 @@ source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 157,'
-details: 'NVIDIA Xid 157. 니모닉 RESOURCE_RETIREMENT_FAILURE. 적용: H100, B100, GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를
-  보세요.'
+models:
+- H100
+- B100
+- GB200
+details: NVIDIA Xid 157. 니모닉 RESOURCE_RETIREMENT_FAILURE. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
 workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

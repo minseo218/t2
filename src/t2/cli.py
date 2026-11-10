@@ -292,6 +292,8 @@ def _draft_yaml(record) -> str:
             ]
     if record.metrics:
         body["metrics"] = [{"name": m.name, "condition": m.condition} for m in record.metrics]
+    if record.models:
+        body["models"] = list(record.models)
     for key, value in (("details", record.details), ("workaround", record.workaround)):
         if value:
             body[key] = value

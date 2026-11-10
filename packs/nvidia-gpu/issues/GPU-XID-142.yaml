@@ -9,7 +9,9 @@ source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 142,'
-details: 'NVIDIA Xid 142. 니모닉 ROBUST_CHANNEL_NVENC3_ERROR. 적용: GB200. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+models:
+- GB200
+details: NVIDIA Xid 142. 니모닉 ROBUST_CHANNEL_NVENC3_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
 workaround: NVIDIA 지원에 문의합니다.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html

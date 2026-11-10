@@ -85,6 +85,7 @@ def load_record(path: Path) -> IssueRecord:
         all_of=[Signature(**s) for s in raw.get("all", [])],
         none_of=[Signature(**s) for s in raw.get("none", [])],
         metrics=[MetricCheck(**m) for m in raw.get("metrics", [])],
+        models=raw.get("models", []),
         details=raw.get("details"),
         workaround=raw.get("workaround"),
         references=[_reference(r) for r in raw.get("references", [])],
@@ -143,6 +144,7 @@ def load_environment(path: Path) -> Environment:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     return Environment(
         components=raw.get("components", {}),
+        hardware=raw.get("hardware", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
         metrics=[MetricSample(**m) for m in raw.get("metrics", [])],
         resource=raw.get("resource", {}),
