@@ -166,3 +166,19 @@ def test_modified_and_withdrawn_survive_a_round_trip() -> None:
     assert r.modified == "2026-11-03T00:00:00Z"
     assert r.withdrawn == "2026-11-03T00:00:00Z"
     assert to_osv(r)["withdrawn"] == "2026-11-03T00:00:00Z"
+
+
+def test_ingest_does_not_need_a_pack() -> None:
+    """팩 밖에서도 돌아야 합니다. 마스크는 팩이 거는 것이지 여기가 아닙니다.
+
+    11/10 이전에는 이 함수가 `load_masks(pack_dir)` 를 불렀는데 그런 이름이
+    함수에 없었습니다. osv 소스를 선언한 팩에서 돌리면 NameError 로 터집니다.
+    nvidia-gpu·linux 팩에 osv 소스가 없어서 안 드러났을 뿐입니다.
+    """
+    from unittest.mock import patch
+
+    from t2.ingest import ingest
+
+    with patch("t2.ingest.fetch", return_value=[]):
+        taken, skipped = ingest("Go", "k8s.io/kubernetes")
+    assert taken == [] and skipped == []

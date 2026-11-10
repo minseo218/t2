@@ -157,8 +157,13 @@ def ingest(
         record = replace(record, source="osv.dev", license=licence)
         taken.append(rename(record, component) if component else record)
 
-    masks = load_masks(pack_dir)
-    return [_masked(r, masks) for r in taken], skipped
+    # 마스크는 **팩이 정합니다.** 여기는 어느 팩인지 모르므로 걸지 않습니다.
+    # `from_pack` 이 돌려받은 뒤 한 번에 겁니다.
+    #
+    # 11/10: 여기서 `load_masks(pack_dir)` 를 부르고 있었는데 `pack_dir` 이라는
+    # 이름이 이 함수에 없습니다. osv 소스를 선언한 팩에서 돌면 NameError 로
+    # 터집니다. nvidia-gpu·linux 팩에 osv 소스가 없어서 안 드러났을 뿐입니다.
+    return taken, skipped
 
 
 def _masked(record: IssueRecord, masks: list) -> IssueRecord:
