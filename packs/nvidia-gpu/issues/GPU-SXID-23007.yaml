@@ -2,7 +2,7 @@
 id: GPU-SXID-23007
 title: SXid 23007 (NXBAR_TILE_INGRESS_BURST_GT_9_DATA_VC)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

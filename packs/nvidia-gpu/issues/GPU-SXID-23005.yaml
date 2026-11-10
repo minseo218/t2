@@ -2,7 +2,7 @@
 id: GPU-SXID-23005
 title: SXid 23005 (NXBAR_TILE_INGRESS_NON_BURSTY_PKT)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

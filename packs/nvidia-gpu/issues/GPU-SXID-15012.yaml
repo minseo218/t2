@@ -2,7 +2,7 @@
 id: GPU-SXID-15012
 title: SXid 15012 (NPORT_ROUTE_NVS_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

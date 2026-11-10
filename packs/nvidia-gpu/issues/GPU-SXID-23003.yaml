@@ -2,7 +2,7 @@
 id: GPU-SXID-23003
 title: SXid 23003 (NXBAR_TILE_EGRESS_CREDIT_OVERFLOW)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

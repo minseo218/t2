@@ -2,7 +2,7 @@
 id: GPU-SXID-22003
 title: SXid 22003 (MINION_HALT)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

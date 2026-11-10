@@ -2,7 +2,7 @@
 id: GPU-SXID-11018
 title: SXid 11018 (NPORT_INGRESS_RIDTAB_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

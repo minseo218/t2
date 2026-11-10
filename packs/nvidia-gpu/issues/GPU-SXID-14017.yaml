@@ -2,7 +2,7 @@
 id: GPU-SXID-14017
 title: SXid 14017 (NPORT_TSTATE_ATO_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

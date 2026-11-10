@@ -7,6 +7,19 @@
 
 ## 2026-11-10
 
+### SXid 심각도를 가이드 표에서 읽었습니다
+
+Fabric Manager 가이드가 **직접 분류**해둔 것을 옮겼습니다. 우리가 고르지 않았습니다.
+
+| 가이드 | 우리 | 왜 |
+|---|---|---|
+| Table 24 **Always Fatal** (20건) | `critical` | 스위치가 죽은 것이라 **노드를 빼야** 합니다 |
+| Table 23 **Potential Fatal** (42건) | `high` | 서비스에 영향. 리셋·점검이 필요합니다 |
+| 표에 없는 337건 | `medium` | **모르는 것을 급하다고 올리지 않습니다** |
+
+Xid는 Resolution Bucket, DCGM은 ISOLATE/RESET/MONITOR, SXid는 Fatal 분류 —
+**셋 다 벤더가 정한 걸 옮기기만** 합니다.
+
 ### SXid 표 — 세 번째 자동 소스
 
 NVSwitch(HGX·DGX)의 Xid입니다. 멀티 GPU 장비에서 GPU끼리 못 통신하면 여기 찍히는데,

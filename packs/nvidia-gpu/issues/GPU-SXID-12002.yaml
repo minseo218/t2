@@ -2,7 +2,7 @@
 id: GPU-SXID-12002
 title: SXid 12002 (NPORT_EGRESS_PKTROUTEERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

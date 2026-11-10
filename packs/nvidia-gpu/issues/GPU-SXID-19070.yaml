@@ -2,7 +2,7 @@
 id: GPU-SXID-19070
 title: SXid 19070 (NVLTLC_TX_LNK_RSP1_RAM_DAT_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

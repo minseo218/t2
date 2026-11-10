@@ -2,7 +2,7 @@
 id: GPU-SXID-15009
 title: SXid 15009 (NPORT_ROUTE_GLT_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

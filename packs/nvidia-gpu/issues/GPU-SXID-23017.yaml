@@ -2,7 +2,7 @@
 id: GPU-SXID-23017
 title: SXid 23017 (NXBAR_TILEOUT_EGRESS_CDT_PARITY_ERROR)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

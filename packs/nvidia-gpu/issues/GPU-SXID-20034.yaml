@@ -2,7 +2,7 @@
 id: GPU-SXID-20034
 title: SXid 20034 (DLPL_LTSSM_FAULT_UP)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

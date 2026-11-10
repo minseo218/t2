@@ -2,7 +2,7 @@
 id: GPU-SXID-23014
 title: SXid 23014 (NXBAR_TILEOUT_INGRESS_NON_BURSTY_PKT)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

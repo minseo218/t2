@@ -2,7 +2,7 @@
 id: GPU-SXID-23013
 title: SXid 23013 (NXBAR_TILEOUT_EGRESS_CREDIT_UNDERFLOW)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

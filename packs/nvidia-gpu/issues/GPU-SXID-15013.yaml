@@ -2,7 +2,7 @@
 id: GPU-SXID-15013
 title: SXid 15013 (NPORT_ROUTE_CDTPARERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

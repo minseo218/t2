@@ -2,7 +2,7 @@
 id: GPU-SXID-12026
 title: SXid 12026 (NPORT_EGRESS_REQTGTIDMISMATCHERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

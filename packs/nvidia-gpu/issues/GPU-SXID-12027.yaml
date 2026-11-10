@@ -2,7 +2,7 @@
 id: GPU-SXID-12027
 title: SXid 12027 (NPORT_EGRESS_RSPREQIDMISMATCHERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

@@ -2,7 +2,7 @@
 id: GPU-SXID-19047
 title: SXid 19047 (NVLTLC_TX_SYS_NCISOC_HDR_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

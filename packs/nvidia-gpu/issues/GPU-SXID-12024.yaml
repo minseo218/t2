@@ -2,7 +2,7 @@
 id: GPU-SXID-12024
 title: SXid 12024 (NPORT_EGRESS_RAM_OUT_HDR_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

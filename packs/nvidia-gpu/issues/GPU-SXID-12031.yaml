@@ -2,7 +2,7 @@
 id: GPU-SXID-12031
 title: SXid 12031 (NPORT_EGRESS_NCISOC_CREDIT_PARITY_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

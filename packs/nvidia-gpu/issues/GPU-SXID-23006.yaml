@@ -2,7 +2,7 @@
 id: GPU-SXID-23006
 title: SXid 23006 (NXBAR_TILE_INGRESS_NON_STICKY_PKT)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

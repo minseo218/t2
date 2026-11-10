@@ -2,7 +2,7 @@
 id: GPU-SXID-22011
 title: SXid 22011 (MINION_EXTERR)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

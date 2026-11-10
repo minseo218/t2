@@ -16,8 +16,8 @@ SXid는 NVSwitch(HGX·DGX)의 Xid입니다. 멀티 GPU 장비에서 GPU끼리 �
 둘 다 문서·소스라 추론이 없습니다. 그래서 `verified`로 냅니다.
 Xid와 똑같이 **번호 뒤 쉼표**를 넣습니다 — 안 넣으면 `: 11001,`이 `: 110010`에 걸립니다.
 
-심각도는 **달지 않습니다**(기본 보통). 가이드가 Fatal/Non-Fatal을 나눠놓긴 했는데
-그 표를 아직 안 읽었습니다. 추측해서 올리지 않습니다.
+심각도는 **가이드의 표에서 읽습니다**. 우리가 판단하지 않습니다.
+표에 없는 코드는 기본값(보통)으로 둡니다 — 모르는 것을 급하다고 올리지 않습니다.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from __future__ import annotations
 import re
 import urllib.request
 
-from .models import Axis, IssueRecord, Reference, Signature, Status
+from .models import Axis, IssueRecord, Reference, Severity, Signature, Status
 
 HEADER = (
     "https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main"
@@ -34,6 +34,37 @@ HEADER = (
 GUIDE = "https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/"
 
 _ENUM = re.compile(r"(NVSWITCH_ERR_HW_[A-Z_0-9]+)\s*=\s*(\d+)")
+
+# Fabric Manager 사용자 가이드가 **직접 분류해둔** 코드들입니다. 우리가 고르지 않았습니다.
+#   Table 24  Always Fatal NVSwitch SXid Errors
+#   Table 23  Potential Fatal NVSwitch SXid Errors
+ALWAYS_FATAL = {
+    12020, 22003, 22011,
+    23001, 23002, 23003, 23004, 23005, 23006, 23007, 23008, 23009,
+    23010, 23011, 23012, 23013, 23014, 23015, 23016, 23017,
+}
+POTENTIAL_FATAL = {
+    11001, 11009, 11013, 11018, 11019, 11020,
+    12001, 12002, 12022, 12024, 12025, 12026, 12027, 12030, 12031, 12032,
+    14017, 15001, 15006, 15009, 15010, 15012, 15013,
+    19047, 19048, 19054, 19056, 19058, 19060, 19061, 19063, 19064,
+    19066, 19067, 19069, 19070,
+    20034, 22012, 24004, 24005, 24006, 24007,
+}
+
+
+def severity_of(code: int) -> Severity:
+    """가이드의 분류를 **조치 기준**으로 옮깁니다.
+
+    Always Fatal은 스위치가 죽은 것이라 노드를 빼야 합니다 → `critical`.
+    Potential Fatal은 서비스에 영향이 가므로 리셋·점검이 필요합니다 → `high`.
+    표에 없으면 기본값입니다. 모르는 것을 급하다고 올리지 않습니다.
+    """
+    if code in ALWAYS_FATAL:
+        return Severity.CRITICAL
+    if code in POTENTIAL_FATAL:
+        return Severity.HIGH
+    return Severity.MEDIUM
 
 
 def fetch(url: str = HEADER, timeout: int = 60) -> str:
@@ -59,6 +90,7 @@ def to_records(header: str, guide: str = GUIDE, source: str = HEADER) -> list[Is
                 id=f"GPU-SXID-{code}",
                 title=f"SXid {code} ({mnemonic})",
                 status=Status.VERIFIED,  # 코드도 형식도 문서·소스에서 왔습니다
+                severity=severity_of(code),
                 decided_by=(Axis.SIGNATURE,),
                 signatures=[Signature(source="dmesg", pattern=f"SXid (<PCI_ADDR>): {code},")],
                 details=(

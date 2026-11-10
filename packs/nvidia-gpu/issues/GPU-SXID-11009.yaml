@@ -2,7 +2,7 @@
 id: GPU-SXID-11009
 title: SXid 11009 (NPORT_INGRESS_INVALIDVCSET)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

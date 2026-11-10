@@ -2,7 +2,7 @@
 id: GPU-SXID-22012
 title: SXid 22012 (MINION_FATAL_LINK_INTR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

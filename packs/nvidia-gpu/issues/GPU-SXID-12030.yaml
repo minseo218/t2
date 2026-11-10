@@ -2,7 +2,7 @@
 id: GPU-SXID-12030
 title: SXid 12030 (NPORT_EGRESS_NXBAR_HDR_PARITY_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

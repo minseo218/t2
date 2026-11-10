@@ -2,7 +2,7 @@
 id: GPU-SXID-12025
 title: SXid 12025 (NPORT_EGRESS_NCISOCCREDITOVFL)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

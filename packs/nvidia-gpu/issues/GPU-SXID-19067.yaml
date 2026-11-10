@@ -2,7 +2,7 @@
 id: GPU-SXID-19067
 title: SXid 19067 (NVLTLC_TX_LNK_COM_RAM_DAT_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

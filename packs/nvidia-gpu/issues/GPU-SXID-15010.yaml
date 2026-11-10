@@ -2,7 +2,7 @@
 id: GPU-SXID-15010
 title: SXid 15010 (NPORT_ROUTE_PDCTRLPARERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

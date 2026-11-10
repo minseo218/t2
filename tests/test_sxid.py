@@ -50,11 +50,23 @@ def test_header_records_are_promoted() -> None:
     assert all(r.status is Status.VERIFIED for r in to_records(HEADER))
 
 
-def test_severity_is_not_guessed() -> None:
-    """가이드가 Fatal/Non-Fatal을 나눠놨지만 그 표를 아직 안 읽었습니다.
+def test_severity_comes_from_the_guide_tables() -> None:
+    """가이드가 직접 분류해둔 것을 옮깁니다. 우리가 고르지 않습니다.
 
-    추측해서 올리지 않습니다. 기본값으로 둡니다.
+        Table 24  Always Fatal      → 스위치가 죽은 것. 노드를 빼야 함 → critical
+        Table 23  Potential Fatal   → 서비스 영향. 리셋·점검 필요      → high
     """
+    from t2.sxid import severity_of
+
+    assert severity_of(23001) is Severity.CRITICAL  # Table 24
+    assert severity_of(11001) is Severity.HIGH  # Table 23
+
+
+def test_codes_outside_the_tables_stay_at_the_default() -> None:
+    """모르는 것을 급하다고 올리지 않습니다."""
+    from t2.sxid import severity_of
+
+    assert severity_of(10001) is Severity.MEDIUM
     assert all(r.severity is Severity.MEDIUM for r in to_records(HEADER))
 
 

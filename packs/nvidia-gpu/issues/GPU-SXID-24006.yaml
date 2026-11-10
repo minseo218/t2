@@ -2,7 +2,7 @@
 id: GPU-SXID-24006
 title: SXid 24006 (NPORT_SOURCETRACK_CREQ_TCEN1_CRUMBSTORE_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

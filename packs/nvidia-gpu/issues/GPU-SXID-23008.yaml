@@ -2,7 +2,7 @@
 id: GPU-SXID-23008
 title: SXid 23008 (NXBAR_TILE_INGRESS_PKT_INVALID_DST)
 status: verified
-severity: medium
+severity: critical
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

@@ -2,7 +2,7 @@
 id: GPU-SXID-19056
 title: SXid 19056 (NVLTLC_RX_SYS_DAT0_RAM_ECC_DBE_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

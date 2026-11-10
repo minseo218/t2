@@ -2,7 +2,7 @@
 id: GPU-SXID-11020
 title: SXid 11020 (NPORT_INGRESS_NCISOC_PARITY_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header

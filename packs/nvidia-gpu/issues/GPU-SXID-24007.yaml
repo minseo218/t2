@@ -2,7 +2,7 @@
 id: GPU-SXID-24007
 title: SXid 24007 (NPORT_SOURCETRACK_SOURCETRACK_TIME_OUT_ERR)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 source: NVIDIA NVSwitch header
