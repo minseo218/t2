@@ -87,3 +87,25 @@ def test_a_metric_check_without_the_field_list_blames_nobody() -> None:
     rs = [IssueRecord(id="M", title="t", status=Status.VERIFIED, decided_by=(Axis.METRIC,),
                       metrics=[MetricCheck(name="X", condition="> 0")])]
     assert unknown_metrics(rs, lambda _: None) == []
+
+
+def test_every_adapter_is_actually_checked() -> None:
+    """어댑터를 새로 만들고 **목록에 넣는 걸 잊으면** 근거가 안 봐집니다.
+
+    11/10에 cuda 와 scsi 가 그랬습니다 — CLAIMS 는 적어 뒀는데 ungrounded 가
+    안 보고 있었습니다. 적어 두고 안 보면 적어 둔 적 없는 것과 같습니다.
+    """
+    import inspect
+    from pathlib import Path
+
+    from t2 import verify
+
+    source = inspect.getsource(verify.ungrounded)
+    src = Path(__file__).resolve().parents[1] / "src" / "t2"
+    adapters = [
+        f.stem
+        for f in src.glob("*.py")
+        if "CLAIMS = (" in f.read_text(encoding="utf-8")
+    ]
+    missing = [name for name in adapters if name not in source]
+    assert not missing, f"근거를 안 보는 어댑터: {missing}"

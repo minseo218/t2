@@ -8,3 +8,8 @@ sources:
   # 대조가 안 됩니다. 받아도 전부 "확인 못 함"이 됩니다 — 그래서 안 받습니다.
   - type: web
     url: https://www.kernel.org/doc/html/latest/admin-guide/bug-hunting.html
+
+  # 커널 SCSI 센스 키. 표(constants.c)와 출력 형식(scsi_logging.c)이 다른 파일에
+  # 있어서 둘 다 봅니다. ASC/ASCQ 700여 개는 안 씁니다 — 레코드만 늘고 조치는
+  # 대부분 같습니다. 센스 키가 "무엇을 해야 하는가"를 가르는 칸입니다.
+  - type: scsi_sense_keys

@@ -249,6 +249,11 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list) -> None:
             taken += sxid_records(fetch_sxid(source.get("url", SXID_HEADER)), fetch_sxid_guide())
         elif kind == "dcgm_errors":
             taken += dcgm_records(*fetch_dcgm())
+        elif kind == "scsi_sense_keys":
+            from .scsi import fetch as fetch_scsi
+            from .scsi import to_records as scsi_records
+
+            taken += scsi_records(*fetch_scsi())
         elif kind == "cuda_driver_table":
             from .cuda import PAGE as CUDA_PAGE
             from .cuda import fetch as fetch_cuda
