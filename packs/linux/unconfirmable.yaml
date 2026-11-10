@@ -1,3 +1,3 @@
 # 대조할 수 없다고 선언한 레코드. 윗글은 packs/nvidia-gpu/unconfirmable.yaml 참고.
-unconfirmable:
-  LNX-0013: HW_ERR 접두어가 매크로로 조립돼서 소스에 글자 그대로 없습니다
+# 11/10: LNX-0013 을 뺐습니다. 조각(assembled_from)으로 대조하니 받칠 수 있습니다.
+unconfirmable: {}

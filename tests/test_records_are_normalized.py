@@ -168,3 +168,32 @@ def test_judge_and_scan_filter_records_the_same_way() -> None:
         assert re.search(rf"record\.{field}|r\.{field}", scan_text), (
             f"점검이 {field} 을(를) 안 봅니다"
         )
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_assembled_pieces_really_make_up_the_signature(pack: Path) -> None:
+    """조각을 지어내면 소용없습니다.
+
+    `assembled_from` 은 "통째로는 소스에 없지만 조각은 있다" 를 말하는 칸입니다.
+    조각이 시그니처와 상관없는 글자면, 대조를 통과하면서 **아무것도 증명하지
+    않습니다.**
+
+    그래서 **조각을 이어 붙인 것 안에 시그니처가 들어 있는지** 봅니다. 조각이
+    시그니처 안에 있는지가 아닙니다 — 커널이 붙이는 글자가 우리 시그니처보다
+    길 수 있습니다(`"[Hardware Error]: "` 의 끝 콜론처럼).
+    """
+    import re
+
+    records, _, _ = load_pack(pack)
+    for record in records:
+        if not record.assembled_from:
+            continue
+        # 매크로 표기를 걷어냅니다: 따옴표와 뒤따르는 `fmt`.
+        joined = "".join(
+            re.sub(r'\s*fmt\s*$', "", piece.strip()).strip('"')
+            for piece in record.assembled_from
+        )
+        for sig in record.every_signature:
+            assert sig.pattern in joined, (
+                f"{record.id}: 조각을 이어 붙여도 {sig.pattern!r} 가 안 나옵니다 — {joined!r}"
+            )

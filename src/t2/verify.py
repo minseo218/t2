@@ -170,7 +170,14 @@ def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
     for record in records:
         if record.source:
             continue  # 표에서 온 것 — drifted()가 봅니다
-        probes = [p for p in (probe_of(s) for s in record.signatures) if len(p) >= MIN_PROBE]
+        # 조각으로 적어 둔 레코드는 **조각마다** 봅니다. 커널은 접두어를 매크로로
+        # 붙여서, 합쳐진 글자는 한 군데도 그렇게 적혀 있지 않습니다. 통째로 찾으면
+        # 멀쩡한 레코드가 "원본에 없음" 이 됩니다.
+        probes = (
+            list(record.assembled_from)
+            if record.assembled_from
+            else [p for p in (probe_of(s) for s in record.signatures) if len(p) >= MIN_PROBE]
+        )
         if not probes or not record.references:
             continue
 
@@ -186,6 +193,15 @@ def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
 
         if not bodies:
             # 출처를 하나도 못 받았습니다. 레코드가 틀린 게 아니라 **우리가 못 본** 겁니다.
+            continue
+
+        if record.assembled_from:
+            # 조각은 **어느 참조에 있든** 됩니다. 매크로가 파일마다 흩어져 있습니다.
+            for piece in record.assembled_from:
+                if not any(piece in body for body in bodies):
+                    out.append(
+                        Problem(record.id, "원본에 없음", f"조각 {piece!r} 를 출처에서 못 찾았습니다")
+                    )
             continue
 
         for sig in record.signatures:

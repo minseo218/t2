@@ -1,12 +1,27 @@
+# 11/10: draft 에서 올렸습니다.
+#
+# 이 접두어는 **한 군데도 그렇게 적혀 있지 않습니다.** 커널이 매크로 둘을 합쳐
+# 만듭니다. 그래서 통째로 찾으면 "원본에 없음" 이 됐습니다 — 멀쩡한 레코드인데요.
+#
+#   include/linux/printk.h                   #define HW_ERR "[Hardware Error]: "
+#   arch/x86/kernel/cpu/mce/internal.h       #define pr_fmt(fmt) "mce: " fmt
+#
+# 조각을 적어 두면 verify 가 조각마다 봅니다.
 id: LNX-0013
 title: "하드웨어 오류가 보고됐습니다 (MCE)"
-status: draft
+status: verified
 severity: critical
 decided_by: [signature]
 
 signatures:
   - source: dmesg
     pattern: "mce: [Hardware Error]"
+
+# 합쳐서 위 시그니처가 됩니다. 조각마다 참조에서 찾습니다.
+assembled_from:
+  - '"mce: " fmt'
+  - '"[Hardware Error]: "'
+
 
 details: |
   CPU가 하드웨어 오류를 보고했습니다. 메모리, CPU, 캐시, PCIe 어디든 될 수 있습니다.
@@ -16,4 +31,5 @@ workaround: |
   mcelog 나 rasdaemon 기록으로 어느 뱅크인지 봅니다. 반복되면 해당 부품 교체입니다.
 
 references:
-  - https://docs.kernel.org/arch/x86/x86_64/machinecheck.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/include/linux/printk.h
+  - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/kernel/cpu/mce/internal.h

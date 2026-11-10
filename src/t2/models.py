@@ -246,6 +246,21 @@ class IssueRecord:
     사실에는 저작권이 없습니다(docs/sources.md).
     """
     withdrawn: str | None = None  # 철회된 레코드. 지우지 않습니다 — 과거 판정을 설명해야 합니다
+    assembled_from: list[str] = field(default_factory=list)
+    """시그니처가 **여러 조각이 합쳐진** 것일 때, 그 조각들.
+
+    커널은 접두어를 매크로로 붙입니다. `mce: [Hardware Error]` 는 한 군데도
+    그렇게 적혀 있지 않습니다 —
+
+        include/linux/printk.h            #define HW_ERR "[Hardware Error]: "
+        arch/x86/.../mce/internal.h       #define pr_fmt(fmt) "mce: " fmt
+
+    통째로 찾으면 "원본에 없음" 이 됩니다. 멀쩡한 레코드인데요. 조각을 적어 두면
+    `t2 verify --online` 이 **조각마다** 참조 중 어디에 있는지 봅니다.
+
+    쓰는 쪽이 조각을 지어내면 소용없으므로, 조각은 **합쳐서 시그니처가 되어야**
+    합니다. CI 가 그걸 봅니다.
+    """
     affected: list[Affected] = field(default_factory=list)
     """**하나라도** 범위 안이면 만족 (OR). 같은 결함이 여러 브랜치에 있을 때 씁니다."""
     affected_all: list[Affected] = field(default_factory=list)
