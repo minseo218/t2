@@ -792,3 +792,61 @@ def test_scan_and_judge_agree_about_withdrawn() -> None:
 
     assert scan([record], env, masks=[]).findings == []
     assert judge([record], env, masks=[]).context == []
+
+
+# --- 묵은 로그 ------------------------------------------------------------
+
+def _xid48() -> IssueRecord:
+    return IssueRecord(
+        id="X48",
+        title="Xid 48",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid 48,")],
+    )
+
+
+def test_a_stale_log_still_counts_but_says_so() -> None:
+    """로그는 지표와 다릅니다.
+
+    지표가 묵으면 "지금 그렇다"를 말 못 하니 안 씁니다. 로그 한 줄은 **일어난
+    일의 기록**이라 묵어도 사실입니다 — 버리면 진짜 장애를 놓칩니다.
+
+    그렇다고 그냥 두면 30시간 전 Xid 가 "방금 난 장애"의 답으로 나옵니다.
+    """
+    old = Environment(
+        collected_at="2026-11-10T07:00:00Z",
+        observations=[
+            Observation(source="dmesg", at="2026-11-09T01:00:00Z", text="Xid 48, bad")
+        ],
+    )
+    got = judge([_xid48()], old, masks=[], freshness={"dmesg": "10m"})
+
+    assert got.verdict is Verdict.KNOWN, "묵었다고 버리면 진짜 장애를 놓칩니다"
+    note = " ".join(got.evidence[0].notes)
+    assert "묵었습니다" in note
+    assert "못 봤습니다" in note, "그 뒤에 난 일은 못 본 것이기도 합니다"
+
+
+def test_a_fresh_log_is_not_nagged() -> None:
+    """매번 경고를 달면 진짜 경고가 안 읽힙니다."""
+    now = Environment(
+        collected_at="2026-11-10T07:00:00Z",
+        observations=[
+            Observation(source="dmesg", at="2026-11-10T06:59:00Z", text="Xid 48, bad")
+        ],
+    )
+    got = judge([_xid48()], now, masks=[], freshness={"dmesg": "10m"})
+    assert "묵었습니다" not in " ".join(got.evidence[0].notes)
+
+
+def test_without_a_declared_freshness_nothing_is_called_stale() -> None:
+    """얼마나 묵으면 묵은 건지는 **팩이 정합니다.** 엔진이 숫자를 고르지 않습니다."""
+    old = Environment(
+        collected_at="2026-11-10T07:00:00Z",
+        observations=[
+            Observation(source="dmesg", at="2026-11-01T01:00:00Z", text="Xid 48, bad")
+        ],
+    )
+    got = judge([_xid48()], old, masks=[], freshness={})
+    assert "묵었습니다" not in " ".join(got.evidence[0].notes)

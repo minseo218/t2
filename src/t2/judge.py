@@ -56,9 +56,22 @@ def _hit(sig: Signature, cleaned: dict) -> bool | None:
     return None if found is None else len(found) >= sig.times
 
 
-def _when(sig: Signature, cleaned: dict, env: Environment) -> str:
+def _when(sig: Signature, cleaned: dict, env: Environment, freshness: dict | None = None) -> str:
+    """언제 뜬 로그인지. **묵었으면 묵었다고 말합니다.**
+
+    로그는 지표와 다릅니다. 지표가 묵으면 "지금 그렇다"를 말 못 하니 안 씁니다.
+    로그 한 줄은 **일어난 일의 기록**이라 묵어도 사실입니다 — 지우면 안 됩니다.
+
+    그렇다고 그냥 두면, 30시간 전에 난 Xid 가 "방금 난 장애"의 답으로 나옵니다.
+    버리지는 않되 **눈에 띄게** 합니다. 그리고 그만큼 **그 뒤에 난 일은 못 본
+    것**이라는 뜻이기도 합니다.
+    """
     when = cleaned[sig.source][1] or env.collected_at
     seen = f" ({sig.source} {fresh.label(when)} 기준)" if when else f" ({sig.source})"
+    if when and fresh.stale(when, env.collected_at, (freshness or {}).get(sig.source)):
+        seconds = fresh.age_seconds(when, env.collected_at)
+        ago = fresh.describe(seconds) if seconds is not None else "오래"
+        seen += f" ⚠ 묵었습니다 ({ago}). 그 뒤에 난 일은 못 봤습니다"
     if sig.times > 1:
         n = len(_matches(sig, cleaned) or [])
         seen = f" ({n}번, {sig.times}번 이상 필요)" + seen
@@ -66,7 +79,7 @@ def _when(sig: Signature, cleaned: dict, env: Environment) -> str:
 
 
 def _signature_axis(
-    record: IssueRecord, env: Environment, masks: list[Mask]
+    record: IssueRecord, env: Environment, masks: list[Mask], freshness: dict | None = None
 ) -> tuple[AxisState, list[str], list[str], list[str], list[str], list[str]]:
     """(상태, 걸린 시그니처, 근거 줄, 필요한데 없는 것, 레코드 문제, **걸린 원본 줄**)
 
@@ -118,7 +131,7 @@ def _signature_axis(
     for sig in record.none_of:
         seen = _hit(sig, cleaned)
         if seen:
-            notes.append(f"제외 시그니처가 보입니다: {sig.pattern}{_when(sig, cleaned, env)}")
+            notes.append(f"제외 시그니처가 보입니다: {sig.pattern}{_when(sig, cleaned, env, freshness)}")
             keep(sig)
             return AxisState.UNSATISFIED, [], notes, [], [], observed
         if seen is None:
@@ -129,7 +142,7 @@ def _signature_axis(
         seen = _hit(sig, cleaned)
         if seen:
             hits.append(sig.pattern)
-            notes.append(f"시그니처 일치(필수): {sig.pattern}{_when(sig, cleaned, env)}")
+            notes.append(f"시그니처 일치(필수): {sig.pattern}{_when(sig, cleaned, env, freshness)}")
             keep(sig)
         elif seen is None:
             missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
@@ -143,7 +156,7 @@ def _signature_axis(
         if found:
             for sig in found:
                 hits.append(sig.pattern)
-                notes.append(f"시그니처 일치: {sig.pattern}{_when(sig, cleaned, env)}")
+                notes.append(f"시그니처 일치: {sig.pattern}{_when(sig, cleaned, env, freshness)}")
                 keep(sig)
         else:
             sources = {sig.source for sig in record.signatures}
@@ -404,7 +417,9 @@ def match(
     version = VersionMatch.AFFECTED
 
     if Axis.SIGNATURE in record.decided_by:
-        state, hits, lines, missing, broken, seen = _signature_axis(record, env, masks)
+        state, hits, lines, missing, broken, seen = _signature_axis(
+            record, env, masks, freshness
+        )
         states[Axis.SIGNATURE] = state
         notes += lines
         needs += missing
