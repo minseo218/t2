@@ -1,0 +1,38 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-3008
+title: "mlx5 ACCESS_REG 실패 — 제한된 PF 접근 (모니터링 잡음)"
+status: verified
+decided_by: [signature]
+aliases: [access_reg_failed]
+
+signatures:
+  - source: dmesg
+    pattern: "ACCESS_REG(0x805) op_mod("
+
+details: |
+  규칙: NVIDIA/NVSentinel · access_reg_failed (키 Mlx5AccessRegFailed)
+  NVIDIA 분류: 비치명적, 조치 NONE
+  원본 정규식: mlx5_cmd_out_err.*ACCESS_REG.*failed
+  로그를 찍는 코드: torvalds/linux@v6.8 drivers/net/ethernet/mellanox/mlx5/core/cmd.c
+  시그니처 도출: format
+
+workaround: |
+  즉시 조치 [NONE]: 모니터링 조회에서 나는 무해한 로그입니다.
+  의미: NIC 레지스터 조회(ACCESS_REG)가 거부됐습니다. 펌웨어가 접근을 제한한 PF의 정보를 모니터링 도구가 읽으려 할 때 나는 로그입니다.
+  영향: 장애가 아닙니다. NVIDIA는 비치명적, 조치 없음으로 분류합니다.
+  확인:
+    - 같은 장치에 다른 mlx5 오류(health, timeout)가 없는지 봅니다
+  조치:
+    1. 조치하지 않습니다. 로그가 거슬리면 그 장치를 조회하는 모니터링 도구의 수집 대상에서 뺍니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 비치명적, RecommendedAction NONE.
+
+references:
+  - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  - https://github.com/torvalds/linux/blob/v6.8/drivers/net/ethernet/mellanox/mlx5/core/cmd.c
+
+provenance:
+  source: NVIDIA/NVSentinel
+  url: https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  commit: 8dbe1a1568de86574b09387501a1b24801555b94
+  license: Apache-2.0
+  retrieved: "2026-11-08"

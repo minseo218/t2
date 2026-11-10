@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4008
+title: "파드 샌드박스 상태 조회 실패"
+status: verified
+decided_by: [signature]
+aliases: [FailedPodSandBoxStatus]
+
+# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: k8s-events
+    pattern: "reason=\"FailedPodSandBoxStatus\""
+
+details: |
+  Event reason: FailedPodSandBoxStatus
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/events/event.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: 샌드박스 상태 조회 실패 — 컨테이너 런타임을 확인합니다.
+  의미: kubelet이 파드 샌드박스 상태를 런타임에서 읽지 못했습니다.
+  영향: 파드 상태가 갱신되지 않거나 정리가 늦어집니다.
+  확인:
+    - (그 노드) systemctl status containerd, journalctl -u containerd --since "1 hour ago"
+    - (그 노드) crictl pods | head
+  조치:
+    1. 런타임 오류를 고치고, 런타임이 멈췄으면 다시 시작합니다(systemctl restart containerd).
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+
+references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: "2026-11-08"

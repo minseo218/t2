@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4001
+title: "파드를 배치할 노드가 없음 (FailedScheduling)"
+status: verified
+decided_by: [signature]
+aliases: [FailedScheduling]
+
+# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: k8s-events
+    pattern: "reason=\"FailedScheduling\""
+
+details: |
+  Event reason: FailedScheduling
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/scheduler/schedule_one.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: 파드가 배치되지 못한 이유를 Event 메시지로 확인합니다.
+  의미: 스케줄러가 파드를 둘 노드를 찾지 못했습니다. 메시지에 노드별 탈락 이유(자원 부족, taint, affinity, PVC 등)가 나옵니다.
+  영향: 파드가 Pending에 머뭅니다.
+  확인:
+    - kubectl -n <네임스페이스> describe pod <파드>   (Events의 "0/N nodes are available: …" 문구)
+    - kubectl describe node <노드>   (Allocatable, Allocated resources, Taints — GPU 같은 확장 자원 포함)
+  조치:
+    1. Insufficient cpu·memory·nvidia.com/gpu면 요청을 줄이거나 노드·GPU를 확보합니다.
+    2. taint·nodeSelector·affinity 때문이면 파드 쪽 toleration·selector를 맞춥니다.
+    3. PVC가 묶이지 않았다는 메시지면 볼륨 문제(FailedBinding 등)를 먼저 고칩니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Debug Pods"(My pod stays pending), "Assigning Pods to Nodes".
+
+references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/scheduler/schedule_one.go
+
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/scheduler/schedule_one.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: "2026-11-08"

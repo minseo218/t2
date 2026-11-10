@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2008
+title: "KubeStatefulSetUpdateNotRolledOut — StatefulSet update has not been rolled out."
+status: verified
+decided_by: [signature]
+aliases: [KubeStatefulSetUpdateNotRolledOut]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeStatefulSetUpdateNotRolledOut\""
+
+details: |
+  경보 이름: KubeStatefulSetUpdateNotRolledOut
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-apps
+  심각도와 지속 조건: warning(for 15m)
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: StatefulSet 업데이트가 멈춘 원인을 확인합니다.
+  의미: StatefulSet의 새 리비전이 일부 파드에만 적용되고 15분 넘게 진행되지 않습니다.
+  영향: 버전이 섞인 채로 운영됩니다. 서비스 저하 가능.
+  확인:
+    - kubectl -n <네임스페이스> describe statefulset <이름>   (currentRevision·updateRevision, partition, updateStrategy)
+    - kubectl -n <네임스페이스> get pods -l <selector> -L controller-revision-hash
+    - 새 리비전 파드의 Events와 로그
+  조치:
+    1. updateStrategy.rollingUpdate.partition이 설정돼 있으면 의도한 단계적 업데이트인지 확인하고 값을 조정합니다.
+    2. updateStrategy가 OnDelete면 파드를 직접 지워야 새 리비전이 적용됩니다.
+    3. 새 파드가 Ready가 안 되면 KubePodNotReady 절차로 고칩니다.
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다. 참고 — Kubernetes 문서 "StatefulSets / Update strategies".
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubestatefulsetupdatenotrolledout
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

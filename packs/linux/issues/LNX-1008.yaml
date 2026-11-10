@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/npd.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: LNX-1008
+title: "XFS 파일시스템 강제 종료"
+status: verified
+decided_by: [signature]
+aliases: [XfsHasShutdown]
+
+# NPD 정규식에서 뽑은 고정 구간입니다. 원본 정규식이 잡는 로그에는 반드시 들어 있습니다.
+signatures:
+  - source: dmesg
+    pattern: "Shutting down filesystem"
+
+details: |
+  NPD reason: XfsHasShutdown
+  NPD 규칙: config/kernel-monitor.json · reason XfsHasShutdown · type permanent
+  노드 컨디션: XfsShutdown
+  원본 정규식: XFS .* Shutting down filesystem.?
+
+workaround: |
+  즉시 조치 [REPAIR_FS]: 강제 종료된 XFS를 xfs_repair로 복구합니다.
+  의미: XFS가 메타데이터 손상이나 I/O 오류를 감지해 파일시스템을 강제로 멈췄습니다. 이후 그 파일시스템에 대한 모든 접근이 실패합니다.
+  영향: 그 파일시스템을 쓰는 모든 프로세스가 오류를 받습니다. NPD는 노드 컨디션 XfsShutdown을 true로 둡니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -B10 "Shutting down filesystem"   (직전의 I/O 오류나 Corruption 메시지)
+    - (그 노드) smartctl -a /dev/<디스크>
+  조치:
+    1. 디스크 I/O 오류가 원인이면 디스크를 먼저 점검·교체합니다.
+    2. 그 파일시스템을 쓰는 워크로드를 멈추거나 kubectl drain 후 umount <마운트 위치>로 해제합니다.
+    3. 다시 마운트해 로그를 재생(replay)한 뒤 해제하고, xfs_repair /dev/<장치>로 복구합니다.
+    4. 마운트가 안 돼 로그를 재생할 수 없을 때만 xfs_repair -L을 씁니다. 로그를 버리므로 최근 변경이 사라질 수 있습니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — xfs_repair 매뉴얼.
+
+references:
+  - https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json
+
+provenance:
+  source: kubernetes/node-problem-detector
+  url: https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json
+  commit: 3593d9fa577ea2ea4f2296237bc85013fecfaffc
+  license: Apache-2.0
+  retrieved: "2026-11-08"

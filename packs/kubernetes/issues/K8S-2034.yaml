@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2034
+title: "KubeAPITerminatedRequests — The kubernetes apiserver has terminated {{ $value | humanizePercentage }} of its incoming requests."
+status: verified
+decided_by: [signature]
+aliases: [KubeAPITerminatedRequests]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeAPITerminatedRequests\""
+
+details: |
+  경보 이름: KubeAPITerminatedRequests
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-apiserver
+  심각도와 지속 조건: warning(for 5m)
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: API 요청을 막고 있는 flow schema를 찾습니다.
+  의미: API 서버가 들어온 요청의 20% 넘게를 거부(API Priority and Fairness 제한)하고 있습니다.
+  영향: 클라이언트가 클러스터와 통신하지 못하고 클러스터 안 서비스가 저하됩니다.
+  확인:
+    - apiserver_flowcontrol_rejected_requests_total 지표에서 거부가 많은 flow_schema·priority_level을 봅니다
+    - kubectl get flowschemas
+    - kubectl get --raw /debug/api_priority_and_fairness/dump_priority_levels
+  조치:
+    1. 그 flow schema에 걸리는 클라이언트(사용자·서비스 어카운트)를 찾아 요청량을 줄입니다.
+    2. 정당한 트래픽이면 Kubernetes 문서 "API Priority and Fairness"에 따라 PriorityLevelConfiguration을 조정합니다.
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubeapiterminatedrequests
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-5010
+title: "TCP 메모리 부족 (tcp_mem 한도)"
+status: verified
+decided_by: [signature]
+aliases: [TcpMemPressure]
+
+signatures:
+  - source: dmesg
+    pattern: "out of memory -- consider tuning tcp_mem"
+
+details: |
+  규칙 도구 없음 (키 TcpMemPressure). 로그를 찍는 코드와 공식 문서로 확인했습니다.
+  로그를 찍는 코드: torvalds/linux@v6.8 net/ipv4/tcp.c
+  공식 문서: torvalds/linux@v6.8 Documentation/networking/ip-sysctl.rst
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [ADJUST_CAPACITY]: TCP 메모리 사용량과 tcp_mem 한도를 확인합니다.
+  의미: TCP가 쓰는 메모리가 tcp_mem의 max에 닿아 소켓 버퍼를 할당하지 못했습니다.
+  영향: TCP 연결이 끊기거나 전송이 지연됩니다.
+  확인:
+    - (그 노드) cat /proc/net/sockstat   (TCP mem 값 — 페이지 단위)
+    - (그 노드) sysctl net.ipv4.tcp_mem
+    - (그 노드) free -h
+  조치:
+    1. 소켓을 과도하게 쓰는 애플리케이션을 찾아 고칩니다.
+    2. 노드 메모리가 충분하면 net.ipv4.tcp_mem을 올리고 /etc/sysctl.d/에 적어 유지합니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/networking/ip-sysctl.rst(tcp_mem).
+
+references:
+  - https://github.com/torvalds/linux/blob/v6.8/net/ipv4/tcp.c
+  - https://github.com/torvalds/linux/blob/v6.8/Documentation/networking/ip-sysctl.rst
+
+provenance:
+  source: torvalds/linux
+  url: https://github.com/torvalds/linux/blob/v6.8/net/ipv4/tcp.c
+  commit: v6.8
+  retrieved: "2026-11-08"

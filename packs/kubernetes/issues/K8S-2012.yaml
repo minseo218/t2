@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2012
+title: "KubeDaemonSetMisScheduled — DaemonSet pods are misscheduled."
+status: verified
+decided_by: [signature]
+aliases: [KubeDaemonSetMisScheduled]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeDaemonSetMisScheduled\""
+
+details: |
+  경보 이름: KubeDaemonSetMisScheduled
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-apps
+  심각도와 지속 조건: warning(for 15m)
+
+workaround: |
+  즉시 조치 [FIX_WORKLOAD]: 엉뚱한 노드에 뜬 DaemonSet 파드를 정리합니다.
+  의미: DaemonSet 파드가 뜨면 안 되는 노드에서 돌고 있습니다. 노드 라벨·taint가 바뀌었는데 기존 파드가 남은 경우가 많습니다.
+  영향: 불필요한 자원 사용, 잘못된 노드에서의 동작.
+  확인:
+    - kubectl -n <네임스페이스> describe daemonset <이름>
+    - kubectl get nodes --show-labels   (DaemonSet nodeSelector와 비교)
+    - kubectl describe node <노드>   (Taints)
+    - GPU 노드라면 node-feature-discovery·gpu-feature-discovery 로그로 라벨이 바뀐 이유를 봅니다
+  조치:
+    1. DaemonSet의 nodeSelector·affinity·toleration을 의도대로 고쳐 적용합니다.
+    2. 남은 파드는 kubectl -n <네임스페이스> delete pod <파드>로 지웁니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubedaemonsetmisscheduled
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

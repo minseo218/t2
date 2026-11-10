@@ -1,0 +1,38 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2049
+title: "KubeControllerManagerInstanceUnreachable — KubeControllerManager instance is unreachable."
+status: verified
+decided_by: [signature]
+aliases: [KubeControllerManagerInstanceUnreachable]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeControllerManagerInstanceUnreachable\""
+
+details: |
+  경보 이름: KubeControllerManagerInstanceUnreachable
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-controller-manager
+  심각도와 지속 조건: warning(for 15m)
+
+workaround: |
+  즉시 조치 [CHECK_SERVICE]: 응답 없는 controller-manager 인스턴스를 확인합니다.
+  의미: kube-controller-manager 한 인스턴스가 15분 넘게 모니터링에서 접근되지 않습니다.
+  영향: 이중화가 깨졌습니다. 리더가 그 인스턴스면 조정 작업이 멈출 수 있습니다.
+  확인:
+    - kubectl -n kube-system get pods -l component=kube-controller-manager -o wide
+    - kubectl -n kube-system logs <해당 controller-manager 파드>
+  조치:
+    1. 그 인스턴스의 컨테이너·노드 문제를 고칩니다.
+    2. 정상인데 지표만 안 오면 bind-address와 방화벽을 봅니다(KubeControllerManagerDown 참고).
+  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 참고 runbook — KubeControllerManagerDown.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

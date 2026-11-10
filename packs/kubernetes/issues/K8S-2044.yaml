@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2044
+title: "KubeletInstanceUnreachable — Kubelet instance is unreachable."
+status: verified
+decided_by: [signature]
+aliases: [KubeletInstanceUnreachable]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeletInstanceUnreachable\""
+
+details: |
+  경보 이름: KubeletInstanceUnreachable
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-kubelet
+  심각도와 지속 조건: warning(for 15m)
+
+workaround: |
+  즉시 조치 [CHECK_SERVICE]: 지표가 안 오는 노드의 kubelet을 확인합니다.
+  의미: kubelet 한 곳이 15분 넘게 모니터링에서 접근되지 않습니다.
+  영향: 그 노드의 지표가 빠지고, kubelet이 실제로 죽었다면 노드가 NotReady가 됩니다.
+  확인:
+    - kubectl get nodes   (그 노드가 Ready인지)
+    - (그 노드) systemctl status kubelet, journalctl -u kubelet --since "1 hour ago"
+    - Prometheus targets 화면의 kubelet 오류 — 401·403이면 kubelet의 webhook 인증·인가 설정 문제입니다
+  조치:
+    1. kubelet이 죽었으면 원인을 고쳐 다시 시작합니다.
+    2. 노드는 Ready인데 지표만 안 오면 Prometheus에서 노드 10250 포트로 가는 네트워크·방화벽을 봅니다.
+    3. 401·403이면 kubelet에 --authentication-token-webhook=true, --authorization-mode=Webhook을 켭니다.
+  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 참고 runbook — KubeletDown, kube-prometheus 문서 troubleshooting.md.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

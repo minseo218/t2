@@ -1,0 +1,38 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4012
+title: "postStart 훅 실패"
+status: verified
+decided_by: [signature]
+aliases: [FailedPostStartHook]
+
+# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: k8s-events
+    pattern: "reason=\"FailedPostStartHook\""
+
+details: |
+  Event reason: FailedPostStartHook
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/events/event.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+
+workaround: |
+  즉시 조치 [FIX_WORKLOAD]: 실패한 postStart 훅을 고칩니다.
+  의미: 컨테이너의 postStart 훅 명령이 실패했습니다. 훅이 실패하면 kubelet이 컨테이너를 종료합니다.
+  영향: 컨테이너가 재시작을 반복할 수 있습니다.
+  확인:
+    - kubectl -n <네임스페이스> describe pod <파드>   (Event 메시지의 훅 오류)
+  조치:
+    1. 훅 명령·대상(HTTP 경로, 실행 파일)을 고칩니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Container Lifecycle Hooks".
+
+references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: "2026-11-08"

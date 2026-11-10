@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-7001
+title: "디스크 읽기 불가 섹터 발생 (SMART Currently unreadable / pending)"
+status: verified
+decided_by: [signature]
+aliases: [DiskBadBlock]
+
+signatures:
+  - source: smartd
+    pattern: "Currently unreadable (pending) sectors"
+
+details: |
+  규칙: kubernetes/node-problem-detector · DiskBadBlock (키 SmartPendingSectors)
+  원본 판정 기준: .*([1-9]\\d{2,}) (Currently unreadable.*sectors|Offline uncorrectable sectors).*
+  로그를 찍는 코드: smartmontools/smartmontools@RELEASE_7_4 smartmontools/smartd.cpp
+  대조 대상: 관측 source smartd (components.yaml의 수집 명령)
+  시그니처 도출: format
+
+workaround: |
+  즉시 조치 [REPLACE_HW]: 읽기 불가 섹터가 생긴 디스크를 점검합니다.
+  의미: smartd가 디스크의 현재 읽을 수 없는(pending) 섹터 수를 보고했습니다. 아직 다른 섹터로 대체되지 않은 불량 후보입니다.
+  영향: 그 섹터의 데이터를 읽지 못할 수 있습니다. 늘어나면 디스크 고장이 가까운 것입니다. NPD는 100개 이상일 때 노드 컨디션을 겁니다.
+  확인:
+    - (그 노드) journalctl -t smartd --since "-1d"   (장치와 개수 추이)
+    - (그 노드) smartctl -a /dev/<디스크>   (Current_Pending_Sector, Reallocated_Sector_Ct)
+  조치:
+    1. 개수가 늘거나 100개 이상이면(NPD 기준) kubectl drain 후 디스크를 교체합니다.
+    2. 적고 늘지 않으면 smartctl -t long /dev/<디스크>로 전체 검사를 돌리고 추세를 봅니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. 규칙은 kubernetes/node-problem-detector의 DiskBadBlock, 문구는 smartmontools smartd.cpp에서 확인했습니다(벤더 규칙은 아니지만 조치 기준을 NPD에서 가져왔습니다).
+
+references:
+  - https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/disk-log-message-filelog.json
+  - https://github.com/smartmontools/smartmontools/blob/RELEASE_7_4/smartmontools/smartd.cpp
+
+provenance:
+  source: kubernetes/node-problem-detector
+  url: https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/disk-log-message-filelog.json
+  commit: 3593d9fa577ea2ea4f2296237bc85013fecfaffc
+  license: Apache-2.0
+  retrieved: "2026-11-08"

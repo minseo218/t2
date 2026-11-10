@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-2003
+title: "NVMe 경로 없음 — I/O 실패 (multipath)"
+status: verified
+decided_by: [signature]
+aliases: [nvme_path_failure]
+
+signatures:
+  - source: dmesg
+    pattern: ": no available path - failing I/O"
+
+details: |
+  규칙: leptonai/gpud · nvme_path_failure (키 NvmeNoPath)
+  원본 정규식: block nvme.*: no available path - failing I/O
+  로그를 찍는 코드: torvalds/linux@v6.8 drivers/nvme/host/multipath.c
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: NVMe 경로가 모두 끊긴 원인을 확인합니다.
+  의미: NVMe 멀티패스 장치로 가는 사용 가능한 경로(컨트롤러)가 하나도 없어 커널이 I/O를 실패 처리했습니다. 로컬 NVMe에서도 컨트롤러가 리셋·제거되는 동안 날 수 있습니다.
+  영향: 그 장치의 I/O가 모두 실패합니다. 파일시스템 오류·읽기 전용 전환으로 이어질 수 있습니다.
+  확인:
+    - (그 노드) nvme list-subsys   (경로별 상태 — live, connecting 등)
+    - (그 노드) journalctl -k -b | grep -i nvme   (직전의 timeout, reset, disabling 메시지)
+    - NVMe-oF(원격 스토리지)면 스토리지 대상과 네트워크(RDMA·TCP) 경로 상태
+  조치:
+    1. 직전에 컨트롤러 리셋·비활성화 로그가 있으면 그 절차(NvmeTimeoutReset, NvmeDisabled)를 따릅니다.
+    2. NVMe-oF면 대상 스토리지와 네트워크 경로를 복구하고 nvme connect로 다시 연결합니다.
+    3. gpud 기준으로 처음이면 kubectl drain 후 재부팅하고, 재부팅 뒤에도 2번 이상 반복되면 하드웨어 점검으로 넘어갑니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. gpud 디스크 조치 REBOOT_SYSTEM → HARDWARE_INSPECTION. 참고 — nvme-cli 매뉴얼.
+
+references:
+  - https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/disk/kmsg_matcher.go
+  - https://github.com/torvalds/linux/blob/v6.8/drivers/nvme/host/multipath.c
+
+provenance:
+  source: leptonai/gpud
+  url: https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/disk/kmsg_matcher.go
+  commit: 241a9300d1ce50369cde1e305d5ec3f57f5e498c
+  license: Apache-2.0
+  retrieved: "2026-11-08"

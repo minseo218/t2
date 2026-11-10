@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2055
+title: "KubeletTooManyPods — Kubelet is running at capacity."
+status: verified
+decided_by: [signature]
+aliases: [KubeletTooManyPods]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeletTooManyPods\""
+
+details: |
+  경보 이름: KubeletTooManyPods
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-kubelet
+  심각도와 지속 조건: info(for 15m)
+  info 경보 — 상시로 떠 있을 수 있습니다. scan을 배포 게이트로 쓰면 자주 걸립니다.
+
+workaround: |
+  즉시 조치 [ADJUST_CAPACITY]: 파드가 한도 가까이 몰린 노드의 파드를 분산합니다.
+  의미: 노드에서 도는 파드 수가 kubelet 파드 용량(기본 110)의 95%를 넘었습니다.
+  영향: 컨테이너 런타임·CNI·OS에 부담이 커져 노드 성능과 가용성이 떨어질 수 있습니다.
+  확인:
+    - kubectl get pods --all-namespaces --field-selector spec.nodeName=<노드>
+  조치:
+    1. 파드를 다른 노드로 옮기거나 워커 노드를 추가합니다(공식 지원은 노드당 110 파드).
+    2. 노드가 더 감당할 수 있다고 확실하면 KubeletConfiguration의 maxPods를 올립니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubelettoomanypods
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

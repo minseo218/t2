@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: LNX-4008
+title: "NodeTextFileCollectorScrapeError — Node Exporter text file collector failed to scrape."
+status: verified
+decided_by: [signature]
+aliases: [NodeTextFileCollectorScrapeError]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"NodeTextFileCollectorScrapeError\""
+
+details: |
+  경보 이름: NodeTextFileCollectorScrapeError
+  kube-prometheus 경보 규칙 · 그룹 node-exporter
+  심각도와 지속 조건: warning(for 0s)
+
+workaround: |
+  즉시 조치 [CHECK_SERVICE]: textfile 수집 스크립트를 확인합니다.
+  의미: node-exporter의 textfile collector가 파일을 읽지 못했습니다.
+  영향: 추가 스크립트로 내보내던 지표가 빠집니다.
+  확인:
+    - node-exporter 로그 — kubectl -n <모니터링 네임스페이스> logs <그 노드의 node-exporter 파드>
+    - textfile 디렉터리의 .prom 파일 형식과 이름
+    - 파일을 만드는 스크립트의 실행 기록(systemd timer, cron)
+  조치:
+    1. 형식이 틀린 파일이나 업그레이드 중 이름이 바뀐 파일을 고칩니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/node/nodetextfilecollectorscrapeerror
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

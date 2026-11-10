@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2040
+title: "KubeletClientCertificateExpiration — Kubelet client certificate is about to expire."
+status: verified
+decided_by: [signature]
+aliases: [KubeletClientCertificateExpiration]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeletClientCertificateExpiration\""
+
+details: |
+  경보 이름: KubeletClientCertificateExpiration
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-kubelet
+  심각도와 지속 조건: warning(for 0s), critical(for 0s)
+
+workaround: |
+  즉시 조치 [RENEW_CERT]: kubelet 클라이언트 인증서를 갱신합니다.
+  의미: 노드 kubelet의 클라이언트 인증서가 7일(warning) 또는 24시간(critical) 안에 만료됩니다.
+  영향: 만료되면 그 노드는 API 서버에 접속하지 못해 클러스터에서 쓸 수 없습니다.
+  확인:
+    - (그 노드) openssl x509 -in /var/lib/kubelet/pki/kubelet-client-current.pem -noout -enddate
+    - kubelet 설정에 rotateCertificates가 켜져 있는지(기본 true) 봅니다
+    - (그 노드) journalctl -u kubelet | grep -i certificate
+  조치:
+    1. 자동 갱신이 켜져 있으면 갱신 실패 원인(KubeletClientCertificateRenewalErrors)을 고칩니다.
+    2. kubeadm 클러스터에서 자동 갱신이 안 됐으면 Kubernetes 문서 "Certificate Management with kubeadm"의 kubelet 인증서 절차를 따릅니다.
+    3. 노드 1대만 문제면 노드를 지우고 다시 조인하는 방법도 있습니다.
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubeletclientcertificateexpiration
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

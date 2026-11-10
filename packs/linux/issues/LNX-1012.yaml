@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/npd.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: LNX-1012
+title: "UEFI CPER 하드웨어 오류 — 치명적"
+status: verified
+decided_by: [signature]
+aliases: [CperHardwareErrorFatal]
+
+# NPD 정규식에서 뽑은 고정 구간입니다. 원본 정규식이 잡는 로그에는 반드시 들어 있습니다.
+signatures:
+  - source: dmesg
+    pattern: "[Hardware Error]: event severity: fatal"
+
+details: |
+  NPD reason: CperHardwareErrorFatal
+  NPD 규칙: config/kernel-monitor.json · reason CperHardwareErrorFatal · type permanent
+  노드 컨디션: CperHardwareErrorFatal
+  원본 정규식: .*\[Hardware Error\]: event severity: fatal$
+
+workaround: |
+  즉시 조치 [CONTACT_SUPPORT]: 치명적 하드웨어 오류로 노드를 빼고 벤더에 요청합니다.
+  의미: 펌웨어(UEFI APEI)가 치명적 하드웨어 오류를 보고했습니다. 대개 시스템이 멈추거나 재부팅되고, 재부팅 뒤 이전 기록으로 남습니다.
+  영향: 노드를 신뢰할 수 없습니다. NPD는 노드 컨디션 CperHardwareErrorFatal을 true로 둡니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -A20 "\[Hardware Error\]"   (section type과 부품 위치)
+    - BMC(iLO 등)의 하드웨어 로그(IML·SEL)
+  조치:
+    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 서비스에서 뺍니다.
+    2. 오류 기록(커널 로그, BMC 로그)을 모아 서버 벤더에 진단과 부품 교체를 요청합니다.
+    3. 수리 뒤 하드웨어 진단을 통과하면 kubectl uncordon <노드>로 되돌립니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/admin-guide/ras.rst.
+
+references:
+  - https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json
+
+provenance:
+  source: kubernetes/node-problem-detector
+  url: https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json
+  commit: 3593d9fa577ea2ea4f2296237bc85013fecfaffc
+  license: Apache-2.0
+  retrieved: "2026-11-08"

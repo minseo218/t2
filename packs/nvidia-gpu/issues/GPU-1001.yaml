@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: GPU-1001
+title: "nvidia-peermem invalid context — GPU 간 통신(GPUDirect RDMA) 오류"
+status: verified
+decided_by: [signature]
+aliases: [nvidia_peermem_invalid_context]
+
+signatures:
+  - source: dmesg
+    pattern: "ERROR detected invalid context, skipping further processing"
+
+details: |
+  규칙: leptonai/gpud · nvidia_peermem_invalid_context (키 PeermemInvalidContext)
+  원본 정규식: .*ERROR detected invalid context, skipping further processing
+  로그를 찍는 코드: NVIDIA/open-gpu-kernel-modules@580.95.05 kernel-open/nvidia-peermem/nvidia-peermem.c
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: GPUDirect RDMA 경로의 GPU·NIC 오류를 확인합니다.
+  의미: nvidia-peermem(GPU 메모리를 RDMA NIC에 직접 연결하는 모듈)이 메모리 해제 콜백에서 유효하지 않은 컨텍스트를 만나 처리를 건너뛰었습니다. GPU나 NIC에 일시적인 문제가 있을 때 반복해서 납니다.
+  영향: GPUDirect RDMA를 쓰는 분산 학습·추론 통신이 실패하거나 멈출 수 있습니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -iE "Xid|mlx5_core|nvidia-peermem"   (같은 시각의 GPU·NIC 오류)
+    - (그 노드) lsmod | grep nvidia_peermem, modinfo nvidia-peermem | grep ^version
+    - (그 노드) nvidia-smi   (드라이버 버전 — nvidia-peermem 버전과 같아야 합니다)
+  조치:
+    1. 함께 난 Xid·NIC 오류가 있으면 그 레코드의 조치를 먼저 따릅니다.
+    2. 통신이 멈춘 워크로드를 다시 시작합니다.
+    3. 계속 나면 kubectl drain 후 노드를 재부팅합니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. gpud는 이 로그를 이벤트로만 기록하고 조치를 정하지 않습니다. 참고 — NVIDIA GPUDirect RDMA 문서.
+
+references:
+  - https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/accelerator/nvidia/peermem/kmsg_matcher.go
+  - https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.95.05/kernel-open/nvidia-peermem/nvidia-peermem.c
+
+provenance:
+  source: leptonai/gpud
+  url: https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/accelerator/nvidia/peermem/kmsg_matcher.go
+  commit: 241a9300d1ce50369cde1e305d5ec3f57f5e498c
+  license: Apache-2.0
+  retrieved: "2026-11-08"

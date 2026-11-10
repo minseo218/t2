@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: LNX-4006
+title: "NodeNetworkTransmitErrs — Network interface is reporting many transmit errors."
+status: verified
+decided_by: [signature]
+aliases: [NodeNetworkTransmitErrs]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"NodeNetworkTransmitErrs\""
+
+details: |
+  경보 이름: NodeNetworkTransmitErrs
+  kube-prometheus 경보 규칙 · 그룹 node-exporter
+  심각도와 지속 조건: warning(for 1h)
+
+workaround: |
+  즉시 조치 [CHECK_NETWORK]: 송신 오류가 나는 NIC와 케이블을 점검합니다.
+  의미: 네트워크 인터페이스(device 라벨)의 송신 오류가 최근 2분 동안 보낸 패킷의 1%를 넘었습니다.
+  영향: 다른 서비스와 통신이 불안정해지고, 네트워크 스토리지 성능 저하나 데이터 손실이 생길 수 있습니다.
+  확인:
+    - (그 노드) ip -s link show <인터페이스>
+    - (그 노드) ethtool -S <인터페이스> | grep -iE "err|drop"
+    - 인터페이스 포화와 CPU 포화를 봅니다
+  조치:
+    1. 케이블·트랜시버를 교체하거나 스위치 포트를 바꿉니다.
+    2. 송신 큐 부족이면 TX 큐 길이를 늘립니다(ip link set <인터페이스> txqueuelen <값>).
+    3. 노드에 네트워크 처리를 위한 CPU·메모리 여유를 남기고 부하를 분산합니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/node/nodenetworktransmiterrs
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

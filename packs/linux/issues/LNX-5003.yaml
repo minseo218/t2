@@ -1,0 +1,44 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-5003
+title: "PCIe AER 정정 불가 오류 — 치명 (Uncorrectable Fatal)"
+status: verified
+decided_by: [signature]
+aliases: [PcieAerFatal]
+
+signatures:
+  - source: dmesg
+    pattern: "PCIe Bus Error: severity=Uncorrectable (Fatal)"
+  - source: dmesg
+    pattern: "PCIe Bus Error: severity=Uncorrected (Fatal)"
+
+details: |
+  규칙 도구 없음 (키 PcieAerFatal). 로그를 찍는 코드와 공식 문서로 확인했습니다.
+  로그를 찍는 코드: torvalds/linux@v6.8 drivers/pci/pcie/aer.c
+  로그를 찍는 코드: torvalds/linux@v6.1 drivers/pci/pcie/aer.c
+  공식 문서: torvalds/linux@v6.8 Documentation/PCI/pcieaer-howto.rst
+  시그니처 도출: format
+
+workaround: |
+  즉시 조치 [DRAIN_NODE]: PCIe 치명 오류가 난 노드를 빼고 장치를 점검합니다.
+  의미: PCIe 링크가 신뢰할 수 없는 상태가 됐습니다. 커널은 링크를 리셋해 복구를 시도합니다. 커널 6.x는 Uncorrectable (Fatal), 그 이전은 Uncorrected (Fatal)로 찍힙니다.
+  영향: 그 장치(GPU·NIC·NVMe)가 동작을 멈추거나 버스에서 빠질 수 있습니다(GPU면 Xid 79).
+  확인:
+    - (그 노드) journalctl -k -b | grep -A6 "PCIe Bus Error"   (장치 주소, 오류 비트, 링크 리셋 결과)
+    - (그 노드) lspci -s <PCI 주소>   (장치가 아직 보이는지)
+    - BMC(iLO 등) 로그의 PCIe 오류
+  조치:
+    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.
+    2. 노드를 재부팅해 장치가 다시 정상 인식되는지 확인합니다.
+    3. 다시 나면 서버 벤더에 장치·슬롯·라이저 진단과 교체를 요청합니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/PCI/pcieaer-howto.rst. HPE 서버처럼 펌웨어가 AER을 먼저 처리하면 이 로그 대신 [Hardware Error] CPER 로그(LNX-1010~1012)로 찍힙니다.
+
+references:
+  - https://github.com/torvalds/linux/blob/v6.8/drivers/pci/pcie/aer.c
+  - https://github.com/torvalds/linux/blob/v6.1/drivers/pci/pcie/aer.c
+  - https://github.com/torvalds/linux/blob/v6.8/Documentation/PCI/pcieaer-howto.rst
+
+provenance:
+  source: torvalds/linux
+  url: https://github.com/torvalds/linux/blob/v6.8/drivers/pci/pcie/aer.c
+  commit: v6.8
+  retrieved: "2026-11-08"

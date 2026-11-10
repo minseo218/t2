@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-3003
+title: "mlx5 복구 불가 하드웨어 오류"
+status: verified
+decided_by: [signature]
+aliases: [unrecoverable_err]
+
+signatures:
+  - source: dmesg
+    pattern: "unrecoverable hardware error"
+
+details: |
+  규칙: NVIDIA/NVSentinel · unrecoverable_err (키 Mlx5UnrecoverableError)
+  NVIDIA 분류: 치명적, 조치 REPLACE_VM
+  원본 정규식: mlx5_core.*unrecoverable hardware error
+  로그를 찍는 코드: torvalds/linux@v6.8 drivers/net/ethernet/mellanox/mlx5/core/health.c
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [REPLACE_HW]: 복구 불가 오류가 난 NIC를 교체합니다.
+  의미: NIC 펌웨어가 상태 신드롬으로 복구할 수 없는 하드웨어 오류를 보고했습니다.
+  영향: NIC를 쓸 수 없습니다. NVIDIA는 치명적 오류로 분류합니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -A10 "Health issue observed"   (syndrome, severity, 보조 정보)
+    - (그 노드) devlink health show   (<PCI 주소>의 fw·fw_fatal 리포터 상태)
+    - (그 노드) lspci -s <PCI 주소> -vvv   (장치가 보이는지)
+  조치:
+    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 서비스에서 뺍니다.
+    2. 로그(신드롬 값 포함)를 모아 NIC 교체를 진행합니다. 재부팅으로 일시 회복돼도 하드웨어 점검을 받습니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 치명적, RecommendedAction REPLACE_VM.
+
+references:
+  - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  - https://github.com/torvalds/linux/blob/v6.8/drivers/net/ethernet/mellanox/mlx5/core/health.c
+
+provenance:
+  source: NVIDIA/NVSentinel
+  url: https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  commit: 8dbe1a1568de86574b09387501a1b24801555b94
+  license: Apache-2.0
+  retrieved: "2026-11-08"

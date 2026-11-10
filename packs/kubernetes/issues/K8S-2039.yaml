@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2039
+title: "KubeletPodStartUpLatencyHigh — Kubelet Pod startup latency is too high."
+status: verified
+decided_by: [signature]
+aliases: [KubeletPodStartUpLatencyHigh]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeletPodStartUpLatencyHigh\""
+
+details: |
+  경보 이름: KubeletPodStartUpLatencyHigh
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-kubelet
+  심각도와 지속 조건: warning(for 15m)
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: 파드 시작이 느린 노드의 디스크 I/O를 확인합니다.
+  의미: 노드에서 파드 시작 시간의 99% 값이 60초를 넘습니다.
+  영향: 배포·확장이 느려집니다.
+  확인:
+    - (그 노드) iostat -x 1 5   (노드 저장장치 IOPS 포화가 흔한 원인)
+    - (그 노드) journalctl -u kubelet --since "1 hour ago"
+    - 이미지 pull 시간이 긴지 kubectl describe pod의 Events를 봅니다
+  조치:
+    1. kubectl cordon·drain으로 워크로드를 옮기고 노드를 점검합니다.
+    2. 계속되면 노드 로그와 저장장치를 점검합니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubeletpodstartuplatencyhigh
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

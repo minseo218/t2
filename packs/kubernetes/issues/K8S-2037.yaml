@@ -1,0 +1,42 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2037
+title: "KubeNodeReadinessFlapping — Node readiness status is flapping."
+status: verified
+decided_by: [signature]
+aliases: [KubeNodeReadinessFlapping]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeNodeReadinessFlapping\""
+
+details: |
+  경보 이름: KubeNodeReadinessFlapping
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-kubelet
+  심각도와 지속 조건: warning(for 15m)
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: Ready 상태가 오락가락하는 노드의 원인을 찾습니다.
+  의미: 노드의 Ready 상태가 최근 15분 동안 2번 넘게 바뀌었습니다.
+  영향: 워크로드가 불안정해지고 축출·재스케줄이 반복될 수 있습니다.
+  확인:
+    - kubectl get node <노드> -o yaml
+    - kubectl get events --field-selector involvedObject.kind=Node,involvedObject.name=<노드>
+    - (그 노드) journalctl -u kubelet --since "1 hour ago"
+    - 같은 시각의 네트워크 링크(NodeNetworkInterfaceFlapping)·커널 로그를 봅니다
+  조치:
+    1. 네트워크·스토리지 이중화 문제면 고칩니다.
+    2. kubelet이 반복 재시작하면 원인을 고칩니다.
+    3. 점검이 필요하면 kubectl cordon·drain 후 작업합니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubenodereadinessflapping
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

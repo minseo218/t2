@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-5004
+title: "CPU·메모리 Machine Check 하드웨어 오류 기록"
+status: verified
+decided_by: [signature]
+aliases: [MceEventsLogged]
+
+signatures:
+  - source: dmesg
+    pattern: "Machine check events logged"
+
+details: |
+  규칙 도구 없음 (키 MceEventsLogged). 로그를 찍는 코드와 공식 문서로 확인했습니다.
+  로그를 찍는 코드: torvalds/linux@v6.8 arch/x86/kernel/cpu/mce/core.c
+  공식 문서: torvalds/linux@v6.8 Documentation/admin-guide/ras.rst
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: MCE 기록을 해석해 오류 부품을 확인합니다.
+  의미: CPU가 하드웨어 오류(Machine Check)를 감지해 기록했습니다. 대개 정정된 메모리·캐시·버스 오류입니다.
+  영향: 정정된 오류면 당장 영향이 없습니다. 같은 부품에서 반복되면 고장의 전조입니다.
+  확인:
+    - rasdaemon을 쓰면 ras-mc-ctl --summary, ras-mc-ctl --errors
+    - mcelog를 쓰면 mcelog --client 또는 /var/log/mcelog
+    - BMC(iLO 등)의 하드웨어 로그(IML·SEL)
+  조치:
+    1. 해석 결과로 어느 CPU·메모리 채널인지 확인합니다.
+    2. 같은 부품에서 반복되면 점검 일정을 잡아 kubectl drain 후 벤더 진단·교체를 진행합니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/admin-guide/ras.rst, Documentation/arch/x86/x86_64/machinecheck.rst.
+
+references:
+  - https://github.com/torvalds/linux/blob/v6.8/arch/x86/kernel/cpu/mce/core.c
+  - https://github.com/torvalds/linux/blob/v6.8/Documentation/admin-guide/ras.rst
+
+provenance:
+  source: torvalds/linux
+  url: https://github.com/torvalds/linux/blob/v6.8/arch/x86/kernel/cpu/mce/core.c
+  commit: v6.8
+  retrieved: "2026-11-08"

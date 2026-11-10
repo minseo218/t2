@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/xid.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: GPU-XID-054
+title: "Xid 54 — Auxiliary power is not connected to the GPU board"
+status: verified
+decided_by: [signature]
+aliases: [SILENT_RUNNING_PWR_REDUCED_CLOCKING]
+
+# 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.
+signatures:
+  - source: dmesg
+    pattern: "Xid (PCI:<PCI_ADDR>): 54,"
+
+details: |
+  Mnemonic: SILENT_RUNNING_PWR_REDUCED_CLOCKING
+  적용 GPU: A100, H100, B100
+  예전 GPU 문서(Volta 이전): Auxiliary power is not connected to the GPU board · 원인 후보: 표시 없음
+
+workaround: |
+  즉시 조치 [CHECK_MECHANICALS]: GPU 장착 상태와 전원 등 연결부가 단단히 체결돼 있는지 확인합니다.
+  조사 조치 [CONTACT_SUPPORT]: 지원 조직(NVIDIA 또는 서버 벤더)에 추가 조사를 요청합니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
+  조치:
+    1. kubectl drain 후 서버를 끄고, 서버 벤더 절차에 따라 GPU 장착 상태와 보조 전원 케이블 체결을 확인합니다.
+    2. 재발하거나 예상하지 못한 경우: 그 노드에서 nvidia-bug-report.sh를 실행해 로그 묶음(nvidia-bug-report.log.gz)을 만듭니다.
+    3. 재발하거나 예상하지 못한 경우: 로그 묶음과 Xid 메시지 원문을 NVIDIA 또는 서버 벤더에 보내 조사를 요청합니다.
+  NVIDIA 조치 분류(원문):
+    [CHECK_MECHANICALS] Check to ensure that device seating and all applicable connections to it are secure.
+    [CONTACT_SUPPORT] Please contact your support organization for further investigation.
+  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+
+references:
+  - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
+  - https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html
+
+provenance:
+  source: NVIDIA Xid Catalog
+  url: https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx
+  retrieved: "2026-11-08"

@@ -1,0 +1,43 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2032
+title: "KubeAPIDown — Target disappeared from Prometheus target discovery."
+status: verified
+decided_by: [signature]
+aliases: [KubeAPIDown]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeAPIDown\""
+
+details: |
+  경보 이름: KubeAPIDown
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-apiserver
+  심각도와 지속 조건: critical(for 15m)
+
+workaround: |
+  즉시 조치 [CHECK_SERVICE]: API 서버 응답을 확인하고 복구합니다.
+  의미: 모든 API 서버가 15분 넘게 모니터링 대상에서 사라졌습니다.
+  영향: 클러스터 변경이 불가능합니다. API를 직접 쓰는 서비스는 오동작하고, 그렇지 않은 애플리케이션은 계속 동작합니다.
+  확인:
+    - kubectl cluster-info   (직접 접속되는지)
+    - 접속되면 Prometheus와 API 서버 사이 네트워크 문제일 수 있습니다 — kubectl -n kube-system get pods
+    - kubectl -n kube-system logs -l component=kube-apiserver
+    - (컨트롤 플레인 노드) crictl ps -a --name kube-apiserver, crictl logs <컨테이너 ID>
+    - 노드 네트워크·방화벽, kube-proxy 로그, NetworkPolicy를 확인합니다
+  조치:
+    1. API 서버 컨테이너가 죽어 있으면 로그의 원인(인증서 만료, etcd 연결 실패, 설정 오류)을 고칩니다.
+    2. kubeadm이면 /etc/kubernetes/manifests/kube-apiserver.yaml을 고치면 kubelet이 다시 띄웁니다.
+    3. 전혀 복구되지 않으면 재해 복구(etcd 백업 복원) 절차로 갑니다.
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubeapidown
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

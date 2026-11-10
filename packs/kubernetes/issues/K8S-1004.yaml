@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/k8s_cve.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-1004
+title: "CVE-2025-0426 — Node Denial of Service via kubelet Checkpoint API"
+status: verified
+decided_by: [version]
+aliases: [CVE-2025-0426]
+
+# CNA(kubernetes)가 CVE 레코드에 적은 영향 버전을 그대로 옮겼습니다. 하나라도 맞으면 해당입니다.
+affected:
+  - component: kubelet
+    versions: ">=1.32.0,<=1.32.1"
+  - component: kubelet
+    versions: ">=1.31.0,<=1.31.5"
+  - component: kubelet
+    versions: ">=1.30.0,<=1.30.9"
+
+details: |
+  공식 CVE 피드 게시: 2025-02-06
+
+workaround: |
+  즉시 조치 [UPGRADE]: kubelet을 올리거나 checkpoint API를 막습니다.
+  의미: 인증 없는 kubelet 읽기 전용 HTTP 포트로 컨테이너 checkpoint 요청을 대량으로 보내면 노드 디스크가 차서 노드 서비스 거부가 납니다.
+  영향: kubelet 읽기 전용 포트(보통 10255)가 켜져 있고, 컨테이너 런타임이 checkpoint를 지원하는 경우만 해당합니다(CRI-O v1.25.0+에서 enable_criu_support=true, 또는 containerd v2.0+에 criu 설치).
+  확인:
+    - kubelet 설정의 readOnlyPort가 0이 아닌지(켜져 있는지)
+    - 컨테이너 런타임이 checkpoint를 지원하는지 — containerd 버전과 criu 설치 여부
+    - 악용 흔적 — kubelet 읽기 전용 포트의 /checkpoint 요청이 많거나, /var/lib/kubelet/checkpoints 아래 checkpoint 파일이 많음
+  조치:
+    1. kubelet을 수정 버전으로 올립니다(수정 버전은 checkpoint API에 인증을 요구합니다). 수정 버전(CVE 레코드): 1.30.10, 1.31.6, 1.32.2
+    2. 업그레이드 전까지는 kubelet 설정에서 ContainerCheckpoint 기능 게이트를 false로 끄고, 읽기 전용 포트를 끄고(readOnlyPort: 0), kubelet API 접근을 제한합니다.
+    3. v1.25~v1.29에서는 ContainerCheckpoint가 기본으로 꺼진 알파 기능이었습니다.
+  근거: Kubernetes 보안 공지(공식 CVE 피드의 이슈) 원문을 번역·정리했습니다.
+
+references:
+  - https://github.com/kubernetes/kubernetes/issues/130016
+  - https://www.cve.org/cverecord?id=CVE-2025-0426
+
+provenance:
+  source: Kubernetes Official CVE Feed + CVE List (cvelistV5)
+  url: https://kubernetes.io/docs/reference/issues-security/official-cve-feed/index.json
+  retrieved: "2026-11-08"

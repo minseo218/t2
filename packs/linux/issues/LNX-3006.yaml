@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-3006
+title: "mlx5 PCIe 슬롯 전력 부족"
+status: verified
+decided_by: [signature]
+aliases: [pci_power_insufficient]
+
+signatures:
+  - source: dmesg
+    pattern: "Detected insufficient power on the PCIe slot"
+
+details: |
+  규칙: NVIDIA/NVSentinel · pci_power_insufficient (키 Mlx5PcieSlotPower)
+  NVIDIA 분류: 비치명적, 조치 NONE
+  원본 정규식: mlx5_core.*Detected insufficient power on the PCIe slot
+  로그를 찍는 코드: torvalds/linux@v6.8 drivers/net/ethernet/mellanox/mlx5/core/events.c
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [REPLACE_HW]: NIC가 꽂힌 PCIe 슬롯의 전력 공급을 확인합니다.
+  의미: NIC가 꽂힌 PCIe 슬롯이 NIC에 필요한 전력을 주지 못한다고 보고했습니다(괄호 안이 슬롯이 주는 전력).
+  영향: NIC가 정상 성능으로 동작하지 못하거나 불안정해질 수 있습니다.
+  확인:
+    - (그 노드) lspci -s <PCI 주소> -vvv | grep -iE "LnkSta|Power"
+    - 서버 구성 문서에서 그 슬롯(라이저)의 지원 전력과 NIC의 요구 전력
+  조치:
+    1. NIC를 전력 사양이 맞는 슬롯으로 옮기거나 라이저·보조 전원 구성을 서버 벤더 문서대로 맞춥니다.
+    2. 구성이 맞는데도 나면 서버 벤더에 확인합니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 비치명적, RecommendedAction NONE. 점검 절차는 T2가 덧붙였습니다.
+
+references:
+  - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  - https://github.com/torvalds/linux/blob/v6.8/drivers/net/ethernet/mellanox/mlx5/core/events.c
+
+provenance:
+  source: NVIDIA/NVSentinel
+  url: https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  commit: 8dbe1a1568de86574b09387501a1b24801555b94
+  license: Apache-2.0
+  retrieved: "2026-11-08"

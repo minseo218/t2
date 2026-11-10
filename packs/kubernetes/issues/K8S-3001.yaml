@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-3001
+title: "etcdMembersDown — etcd cluster members are down."
+status: verified
+decided_by: [signature]
+aliases: [etcdMembersDown]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"etcdMembersDown\""
+
+details: |
+  경보 이름: etcdMembersDown
+  etcd mixin 경보 규칙 · 그룹 etcd
+  심각도와 지속 조건: warning(for 20m)
+  조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
+
+workaround: |
+  즉시 조치 [CHECK_SERVICE]: 내려간 etcd 멤버와 그 컨트롤 플레인 노드를 확인합니다.
+  의미: etcd 멤버 하나 이상이 내려갔거나 멤버 간 통신이 실패하고 있습니다(20분 넘게).
+  영향: 3대 중 1대가 내려가도 정족수(2대)는 유지됩니다. 그러나 더 내려가면 클러스터가 멈춥니다.
+  확인:
+    - kubectl get nodes -l node-role.kubernetes.io/control-plane
+    - kubectl -n kube-system get pods -l component=etcd -o wide
+    - <etcdctl> endpoint health -w table   (<etcdctl>은 레코드 details 아래 설명)
+  조치:
+    1. 업그레이드·재부팅 중이면 끝나기를 기다립니다.
+    2. 아니면 내려간 노드의 etcd 컨테이너 로그(crictl logs)와 노드 간 네트워크(2379·2380 포트)를 확인해 복구합니다.
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다. <etcdctl> = kubectl -n kube-system exec etcd-<노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key. 참고 — Kubernetes 문서 "Operating etcd clusters for Kubernetes".
+
+references:
+  - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet
+  - https://runbooks.prometheus-operator.dev/runbooks/etcd/etcdmembersdown
+
+provenance:
+  source: etcd-io/etcd
+  url: https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet
+  commit: 68c065e562994b89e333e77b039ad066f933c586
+  license: Apache-2.0
+  retrieved: "2026-11-08"

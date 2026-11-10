@@ -1,0 +1,26 @@
+# 이 팩이 환경에서 무엇을 수집할지. t2 collect가 읽습니다.
+components:
+  - name: kernel
+    version_cmd: ["uname", "-r"]
+
+observations:
+  # 커널 로그. nvidia-gpu 팩도 dmesg를 수집하므로 같은 관측을 같이 씁니다.
+  - source: dmesg
+    cmd: ["dmesg", "--time-format", "iso"]
+  # 발생 중인 경보. 라벨이 alertname="이름" 형태로 들어 있으면 됩니다
+  # (amtool -o extended 출력, Prometheus ALERTS 시계열 표기와 같음).
+  - source: alertmanager
+    cmd: ["amtool", "alert", "query", "-o", "extended", "--alertmanager.url", "${ALERTMANAGER_URL}"]
+  # InfiniBand 포트 상태. 포트마다 한 줄: "<포트 경로> state=4: ACTIVE phys_state=5: LinkUp link_layer=InfiniBand"
+  # 값은 커널 sysfs 그대로입니다. 설계상 꺼 둔 포트는 이 명령에서 빼야 오탐이 나지 않습니다.
+  - source: infiniband
+    cmd: ["sh", "-c", "for p in /sys/class/infiniband/*/ports/*; do [ -e \"$p/state\" ] && echo \"$p state=$(cat $p/state) phys_state=$(cat $p/phys_state) link_layer=$(cat $p/link_layer)\"; done; true"]
+  # 디스크 SMART 경고. smartd(smartmontools)가 돌고 있어야 합니다.
+  - source: smartd
+    cmd: ["journalctl", "-t", "smartd", "--since", "-1d", "--no-pager", "-o", "cat"]
+
+freshness:
+  dmesg: 10m
+  alertmanager: 5m
+  infiniband: 10m
+  smartd: 1d

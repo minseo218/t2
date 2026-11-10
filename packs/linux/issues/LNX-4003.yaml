@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: LNX-4003
+title: "NodeFilesystemFilesFillingUp — Filesystem is predicted to run out of inodes within the next 24 hours."
+status: verified
+decided_by: [signature]
+aliases: [NodeFilesystemFilesFillingUp]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"NodeFilesystemFilesFillingUp\""
+
+details: |
+  경보 이름: NodeFilesystemFilesFillingUp
+  kube-prometheus 경보 규칙 · 그룹 node-exporter
+  심각도와 지속 조건: warning(for 1h), critical(for 1h)
+
+workaround: |
+  즉시 조치 [FREE_SPACE]: 노드 파일시스템의 inode를 확보합니다.
+  의미: 노드 파일시스템의 남은 inode가 40% 미만이면서 24시간 안에(warning), 또는 20% 미만이면서 4시간 안에(critical) 바닥날 것으로 예측됩니다.
+  영향: 공간이 남아 있어도 새 파일을 만들 수 없습니다.
+  확인:
+    - 경보의 instance·mountpoint 라벨 확인
+    - (그 노드) df -hi <마운트 포인트>
+    - (그 노드) du --inodes -x -d1 <마운트 포인트> | sort -n | tail   (작은 파일이 많은 디렉터리)
+  조치:
+    1. 작은 파일을 대량으로 만드는 애플리케이션을 찾아 설정을 고치거나 전용 저장소를 줍니다.
+    2. inode 수는 보통 볼륨 크기에 비례하므로 볼륨을 늘려 시간을 벌 수 있습니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/node/nodefilesystemfilesfillingup
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

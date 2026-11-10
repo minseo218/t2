@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2017
+title: "KubePdbNotEnoughHealthyPods — PDB does not have enough healthy pods."
+status: verified
+decided_by: [signature]
+aliases: [KubePdbNotEnoughHealthyPods]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubePdbNotEnoughHealthyPods\""
+
+details: |
+  경보 이름: KubePdbNotEnoughHealthyPods
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-apps
+  심각도와 지속 조건: warning(for 15m)
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: PDB가 요구하는 정상 파드가 모자란 원인을 찾습니다.
+  의미: PodDisruptionBudget이 요구하는 정상 파드 수를 15분 넘게 채우지 못했습니다.
+  영향: 노드 drain·업그레이드가 이 PDB 때문에 막힙니다. 서비스 여유분도 없습니다.
+  확인:
+    - kubectl -n <네임스페이스> describe pdb <PDB>   (Allowed disruptions, Current/Desired healthy)
+    - kubectl -n <네임스페이스> get pods -l <PDB의 selector> -o wide
+    - 정상이 아닌 파드의 describe Events와 로그
+  조치:
+    1. 정상이 아닌 파드의 원인을 KubePodNotReady·KubePodCrashLooping 절차로 고칩니다.
+    2. PDB의 minAvailable·maxUnavailable이 복제본 수에 비해 과하지 않은지 봅니다.
+  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 참고 — Kubernetes 문서 "Specifying a Disruption Budget for your Application".
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

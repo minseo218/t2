@@ -1,0 +1,43 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2001
+title: "KubePodCrashLooping — Pod is crash looping."
+status: verified
+decided_by: [signature]
+aliases: [KubePodCrashLooping]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubePodCrashLooping\""
+
+details: |
+  경보 이름: KubePodCrashLooping
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-apps
+  심각도와 지속 조건: warning(for 15m)
+
+workaround: |
+  즉시 조치 [FIX_WORKLOAD]: 컨테이너가 죽는 원인을 로그로 찾아 고칩니다.
+  의미: 컨테이너가 시작 직후 계속 종료되고 kubelet이 재시작을 반복하고 있습니다(CrashLoopBackOff).
+  영향: 서비스 저하 또는 중단. 롤링 업데이트가 진행되지 않습니다.
+  확인:
+    - kubectl -n <네임스페이스> describe pod <파드>   (Last State의 Reason·Exit Code, Events)
+    - kubectl -n <네임스페이스> logs <파드> -c <컨테이너> --previous   (직전에 죽은 컨테이너의 로그)
+    - Reason이 OOMKilled면 메모리 limit 부족, Exit Code 1·2면 애플리케이션 오류, 137이면 SIGKILL(OOM·probe 실패)입니다
+    - liveness probe의 포트·경로·timeout이 맞는지, ConfigMap·Secret·볼륨이 있는지 봅니다
+  조치:
+    1. 로그의 오류(설정 누락, 의존 서비스 미기동, 권한·securityContext, 읽기 전용 파일시스템)를 고칩니다.
+    2. OOMKilled면 resources.limits.memory를 올리거나 메모리 누수를 고칩니다.
+    3. probe가 원인이면 initialDelaySeconds·timeoutSeconds·failureThreshold를 실제 기동 시간에 맞춥니다.
+    4. 고친 뒤 kubectl -n <네임스페이스> get pod <파드> -w 로 Running·Ready가 유지되는지 확인합니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubepodcrashlooping
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

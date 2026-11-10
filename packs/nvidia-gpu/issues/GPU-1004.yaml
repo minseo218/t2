@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: GPU-1004
+title: "NVRM: GPU가 버스에서 떨어져 응답 없음"
+status: verified
+decided_by: [signature]
+aliases: [gpu_fallen_off_bus]
+
+signatures:
+  - source: dmesg
+    pattern: "fallen off the bus and is not responding to commands"
+
+details: |
+  규칙: NVIDIA/NVSentinel · gpu_fallen_off_bus (키 FallenOffBus)
+  원본 정규식: (?s)NVRM: The NVIDIA GPU ([0-9a-fA-F:.]+).*?fallen off the bus and is not responding to commands
+  로그를 찍는 코드: NVIDIA/open-gpu-kernel-modules@580.95.05 src/nvidia/arch/nvalloc/unix/src/osapi.c
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [REBOOT_NODE]: GPU가 버스에서 빠진 서버를 재부팅합니다.
+  의미: NVIDIA 드라이버가 GPU에 접근하지 못합니다(PCIe 버스에서 사라짐). Xid 79와 같은 상황입니다.
+  영향: 그 GPU를 쓸 수 없습니다. 그 GPU의 작업이 모두 실패하고, GPU 리셋으로는 복구되지 않습니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -E "NVRM|Xid"   (어느 PCI 주소의 GPU인지, 같은 시각의 Xid 79)
+    - (그 노드) nvidia-smi   (GPU 목록에서 빠졌는지)
+    - (그 노드) lspci | grep -i nvidia
+    - BMC(iLO 등) 로그의 PCIe·전원·온도 오류
+  조치:
+    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 서버를 재부팅합니다(NVIDIA 즉시 조치 RESTART_BM).
+    2. 재부팅 뒤에도 다시 나면 서버 벤더·NVIDIA에 조사를 요청합니다(NVIDIA 조사 조치 CONTACT_SUPPORT). 전원·온도·장착 상태를 함께 점검합니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVIDIA Xid 카탈로그의 Xid 79 조치 — 즉시 RESTART_BM, 조사 CONTACT_SUPPORT.
+
+references:
+  - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/gpufallen/types.go
+  - https://github.com/NVIDIA/open-gpu-kernel-modules/blob/580.95.05/src/nvidia/arch/nvalloc/unix/src/osapi.c
+
+provenance:
+  source: NVIDIA/NVSentinel
+  url: https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/gpufallen/types.go
+  commit: 8dbe1a1568de86574b09387501a1b24801555b94
+  license: Apache-2.0
+  retrieved: "2026-11-08"

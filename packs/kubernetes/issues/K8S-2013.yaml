@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2013
+title: "KubeJobNotCompleted — Job did not complete in time"
+status: verified
+decided_by: [signature]
+aliases: [KubeJobNotCompleted]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeJobNotCompleted\""
+
+details: |
+  경보 이름: KubeJobNotCompleted
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-apps
+  심각도와 지속 조건: warning(for 0s)
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: 12시간 넘게 끝나지 않는 Job을 확인합니다.
+  의미: Job이 시작한 지 12시간(43200초)이 넘었는데 아직 활성 상태입니다.
+  영향: 배치 처리 지연. 같은 CronJob의 다음 실행이 밀리거나 겹칠 수 있습니다.
+  확인:
+    - kubectl -n <네임스페이스> describe job <Job>
+    - kubectl -n <네임스페이스> get pods -l job-name=<Job> -o wide
+    - kubectl -n <네임스페이스> logs <Job 파드>
+  조치:
+    1. 파드가 Pending이면 자원·스케줄 문제를 고칩니다.
+    2. 파드가 돌고 있는데 느리면 자원을 늘리거나 작업을 나눕니다.
+    3. 원래 오래 걸리는 Job이면 Job에 라벨 excluded_from_alerts="true"를 붙여 경보에서 뺍니다(규칙이 이 라벨을 제외합니다).
+    4. 오래 걸리지 않게 하려면 spec.activeDeadlineSeconds를 설정합니다.
+  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 참고 runbook — KubeJobCompletion(이 경보의 예전 이름), Kubernetes 문서 "Jobs".
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

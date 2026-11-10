@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4032
+title: "컨테이너 가비지 컬렉션 실패"
+status: verified
+decided_by: [signature]
+aliases: [ContainerGCFailed]
+
+# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: k8s-events
+    pattern: "reason=\"ContainerGCFailed\""
+
+details: |
+  Event reason: ContainerGCFailed
+  분류: 노드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/events/event.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: 컨테이너 정리 실패 원인(런타임)을 확인합니다.
+  의미: kubelet이 끝난 컨테이너를 정리(GC)하지 못했습니다.
+  영향: 끝난 컨테이너가 쌓여 디스크를 차지합니다.
+  확인:
+    - (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i "garbage\|gc"
+    - (그 노드) systemctl status containerd
+  조치:
+    1. 런타임 오류를 고치고, 필요하면 containerd를 다시 시작합니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Garbage Collection"(Containers and images).
+
+references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: "2026-11-08"

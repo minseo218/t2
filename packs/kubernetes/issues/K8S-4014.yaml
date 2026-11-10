@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4014
+title: "종료 유예 시간 안에 컨테이너가 끝나지 않음"
+status: verified
+decided_by: [signature]
+aliases: [ExceededGracePeriod]
+
+# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: k8s-events
+    pattern: "reason=\"ExceededGracePeriod\""
+
+details: |
+  Event reason: ExceededGracePeriod
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/events/event.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+
+workaround: |
+  즉시 조치 [FIX_WORKLOAD]: 종료가 늦는 컨테이너의 종료 처리와 유예 시간을 맞춥니다.
+  의미: 컨테이너가 종료 유예 시간(terminationGracePeriodSeconds) 안에 끝나지 않아 강제 종료됐습니다.
+  영향: 정리 작업이 중간에 끊겼을 수 있습니다.
+  확인:
+    - kubectl -n <네임스페이스> get pod <파드> -o jsonpath='{.spec.terminationGracePeriodSeconds}'
+  조치:
+    1. 애플리케이션이 SIGTERM을 받으면 빨리 끝나게 고칩니다.
+    2. 정리에 시간이 필요하면 terminationGracePeriodSeconds를 늘립니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Pod Lifecycle"(Termination of Pods).
+
+references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: "2026-11-08"

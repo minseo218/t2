@@ -1,0 +1,42 @@
+# 자동 생성 — tools/import/xid.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: GPU-XID-078
+title: "Xid 78 — vGPU Start Error"
+status: verified
+decided_by: [signature]
+aliases: [VGPU_START_ERROR]
+
+# 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.
+signatures:
+  - source: dmesg
+    pattern: "Xid (PCI:<PCI_ADDR>): 78,"
+
+details: |
+  Mnemonic: VGPU_START_ERROR
+  적용 GPU: A100, H100, B100, GB200
+  예전 GPU 문서(Volta 이전): vGPU Start Error · 원인 후보: Driver Error
+
+workaround: |
+  즉시 조치 [UPDATE_SWFW]: 펌웨어와 소프트웨어를 최신 버전으로 올립니다.
+  조사 조치 [UPDATE_SWFW]: 펌웨어와 소프트웨어를 최신 버전으로 올립니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
+  조치:
+    1. GPU 드라이버와 펌웨어(VBIOS 등)를 지원되는 최신 버전으로 올립니다.
+  NVIDIA 조치 분류(원문):
+    [UPDATE_SWFW] Update Firmware and Software to latest versions
+      XID 78: basic issues will keep vGPU functionality from being able to operate; must resolve to progress
+      1. Guest driver version is incompatible with the host driver
+      * In this case error string should be “Guest driver is incompatible with host driver”
+      2. This vGPU type is not compatible with the guest OS type/GPU type. For example, user is trying to use a compute profile on an old Maxwell GPU on windows guest.
+      * In this case error string should be “vGPU type is not supported”
+  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+
+references:
+  - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
+  - https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html
+
+provenance:
+  source: NVIDIA Xid Catalog
+  url: https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx
+  retrieved: "2026-11-08"

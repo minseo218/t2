@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2056
+title: "KubeNodeEviction — Node is evicting pods."
+status: verified
+decided_by: [signature]
+aliases: [KubeNodeEviction]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeNodeEviction\""
+
+details: |
+  경보 이름: KubeNodeEviction
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-kubelet
+  심각도와 지속 조건: info(for 0s)
+  info 경보 — 상시로 떠 있을 수 있습니다. scan을 배포 게이트로 쓰면 자주 걸립니다.
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: 파드를 축출하는 노드의 원인 자원을 확인합니다.
+  의미: kubelet이 축출 신호(eviction_signal 라벨 — memory.available, nodefs.available 등) 때문에 파드를 축출하고 있습니다.
+  영향: 축출된 파드가 다른 노드로 옮겨지거나 Pending이 됩니다.
+  확인:
+    - kubectl get events -A --field-selector reason=Evicted
+    - kubectl describe node <노드>   (Conditions, Allocated resources)
+  조치:
+    1. 축출 신호에 해당하는 자원(메모리·디스크)을 확보합니다.
+    2. 메모리·임시 저장소 limit을 넘는 파드를 고칩니다.
+  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 공식 runbook이 없어 경보 설명과 Kubernetes 문서 "Node-pressure Eviction"으로 작성했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

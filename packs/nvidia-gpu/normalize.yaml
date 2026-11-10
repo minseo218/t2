@@ -1,13 +1,16 @@
 # 로그에서 장비마다 달라지는 자리를 가립니다.
-# 레코드의 시그니처는 처음부터 이 형태로 씁니다: "Xid (PCI:<PCI_ADDR>): 79"
+# 레코드의 시그니처는 처음부터 이 형태로 씁니다: "Xid (PCI:<PCI_ADDR>): 79,"
 # 가려지지 않은 값이 시그니처에 남아 있으면 CI가 잡습니다.
 #
 # 순서대로 적용되므로 넓은 규칙을 뒤에 둡니다.
 masks:
+  # PCI 주소 + (있으면) 기능 번호 + (있으면) MIG 인스턴스까지 한 번에 가립니다.
+  #   0000:65:00                       → <PCI_ADDR>
+  #   0000:65:00.0                     → <PCI_ADDR>
+  #   0000:65:00.0 GPU-I:3 GPU-CI:1    → <PCI_ADDR>   (MIG에서 찍히는 형태)
+  # MIG 부분을 같이 가려야 같은 Xid 레코드가 MIG 장비에서도 맞습니다.
   - name: PCI_ADDR
-    pattern: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
-  - name: PCI_ADDR
-    pattern: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+    pattern: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}(?:\.[0-9a-fA-F])?(?: GPU-I:\d+)?(?: GPU-CI:\d+)?'
   - name: UUID
     pattern: 'GPU-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
   - name: TIMESTAMP

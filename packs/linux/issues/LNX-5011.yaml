@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-5011
+title: "TCP 고아 소켓 한도 초과 (too many orphaned sockets)"
+status: verified
+decided_by: [signature]
+aliases: [TcpTooManyOrphans]
+
+signatures:
+  - source: dmesg
+    pattern: "too many orphaned sockets"
+
+details: |
+  규칙 도구 없음 (키 TcpTooManyOrphans). 로그를 찍는 코드와 공식 문서로 확인했습니다.
+  로그를 찍는 코드: torvalds/linux@v6.8 net/ipv4/tcp.c
+  공식 문서: torvalds/linux@v6.8 Documentation/networking/ip-sysctl.rst
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [ADJUST_CAPACITY]: 고아 TCP 소켓을 만드는 애플리케이션을 찾습니다.
+  의미: 어느 프로세스에도 붙지 않은 TCP 소켓(고아 소켓) 수가 tcp_max_orphans를 넘어 커널이 연결을 강제로 끊었습니다.
+  영향: 정상 종료되던 연결이 리셋됩니다.
+  확인:
+    - (그 노드) cat /proc/net/sockstat   (orphan 수)
+    - (그 노드) sysctl net.ipv4.tcp_max_orphans
+    - (그 노드) ss -tan state fin-wait-1 | wc -l
+  조치:
+    1. 연결을 대량으로 열고 닫는 애플리케이션을 찾아 고칩니다.
+    2. 정당한 부하면 net.ipv4.tcp_max_orphans를 올립니다(고아 소켓 하나가 최대 약 64KB 메모리를 씁니다 — 커널 문서).
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/networking/ip-sysctl.rst(tcp_max_orphans).
+
+references:
+  - https://github.com/torvalds/linux/blob/v6.8/net/ipv4/tcp.c
+  - https://github.com/torvalds/linux/blob/v6.8/Documentation/networking/ip-sysctl.rst
+
+provenance:
+  source: torvalds/linux
+  url: https://github.com/torvalds/linux/blob/v6.8/net/ipv4/tcp.c
+  commit: v6.8
+  retrieved: "2026-11-08"

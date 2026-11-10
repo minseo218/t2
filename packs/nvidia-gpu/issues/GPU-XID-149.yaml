@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/xid.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: GPU-XID-149
+title: "Xid 149 — NVLINK: NETIR Error"
+status: verified
+decided_by: [signature]
+aliases: [NVLINK_NETIR_ERROR]
+
+# 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.
+signatures:
+  - source: dmesg
+    pattern: "Xid (PCI:<PCI_ADDR>): 149,"
+
+details: |
+  Mnemonic: NVLINK_NETIR_ERROR
+  적용 GPU: B100, GB200
+  Xid 154 연계: CUDA 12.7; GPU driver R565
+
+workaround: |
+  즉시 조치 [WORKFLOW_NVLINK5_ERR]: Xid 메시지를 카탈로그의 "Xid 144-150 Decode" 표로 해석해 조치를 정합니다.
+  조사 조치 [WORKFLOW_NVLINK5_ERR]: Xid 메시지를 카탈로그의 "Xid 144-150 Decode" 표로 해석해 조치를 정합니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
+    - (그 노드) nvidia-smi nvlink --status -i <PCI 주소>   (링크 상태)
+  조치:
+    1. Xid 메시지를 카탈로그의 "Xid 144-150 Decode" 표로 해석해 조치를 정합니다. 세부 절차는 아래 NVIDIA 원문의 [WORKFLOW_NVLINK5_ERR]에 있습니다.
+  NVIDIA 조치 분류(원문):
+    [WORKFLOW_NVLINK5_ERR] Please see the “XID 144-150 Decode” (was “Customer Doc 144-150”)tab for further guidance in evaluating these Xids. These errors need decoding of XID message as follows to determine the resolution action:
+      Format of the XID error message: Xid (PCI:0000:BB:DF): <Xid Number> <sub component> <fatal vs nonfatal> <Crosscontain> <injected> <link> (<intrInfo> <errorStatus> <errorDebugData[0]> <errorDebugData[1]> <errorDebugData[2]> <errorDebugData[3]> <errorDebugData[4]>)
+      From the above message, <intrInfo>, <errorStatus> must be decoded and evaluated using “XID 144-150 Decode” to derive the final resolution.
+  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+
+references:
+  - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
+  - https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html
+
+provenance:
+  source: NVIDIA Xid Catalog
+  url: https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx
+  retrieved: "2026-11-08"

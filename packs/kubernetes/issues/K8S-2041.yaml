@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2041
+title: "KubeletServerCertificateExpiration — Kubelet server certificate is about to expire."
+status: verified
+decided_by: [signature]
+aliases: [KubeletServerCertificateExpiration]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeletServerCertificateExpiration\""
+
+details: |
+  경보 이름: KubeletServerCertificateExpiration
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-kubelet
+  심각도와 지속 조건: warning(for 0s), critical(for 0s)
+
+workaround: |
+  즉시 조치 [RENEW_CERT]: kubelet 서버 인증서를 갱신합니다.
+  의미: 노드 kubelet의 서버 인증서가 곧 만료되거나 이미 만료됐습니다.
+  영향: kubectl logs·exec, 지표 수집 등 API 서버에서 kubelet으로 가는 통신이 실패합니다.
+  확인:
+    - (그 노드) openssl x509 -in /var/lib/kubelet/pki/kubelet.crt -noout -enddate   (serverTLSBootstrap이면 kubelet-server-current.pem)
+    - kubectl get csr   (serverTLSBootstrap을 쓰면 승인 대기 중인 kubelet-serving CSR)
+  조치:
+    1. serverTLSBootstrap을 쓰면 kubectl certificate approve <CSR>로 대기 중인 CSR을 승인합니다.
+    2. 자체 서명 인증서(kubelet.crt)면 파일을 지우고 kubelet을 다시 시작해 새로 만들게 합니다.
+    3. 노드 1대만 문제면 노드를 다시 조인하는 방법도 있습니다.
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다. 참고 — Kubernetes 문서 "TLS bootstrapping", "Certificate Management with kubeadm".
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubeletservercertificateexpiration
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

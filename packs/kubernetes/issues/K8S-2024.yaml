@@ -1,0 +1,38 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2024
+title: "KubePersistentVolumeInodesFillingUp — PersistentVolumeInodes are filling up."
+status: verified
+decided_by: [signature]
+aliases: [KubePersistentVolumeInodesFillingUp]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubePersistentVolumeInodesFillingUp\""
+
+details: |
+  경보 이름: KubePersistentVolumeInodesFillingUp
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-storage
+  심각도와 지속 조건: critical(for 1m), warning(for 1h)
+
+workaround: |
+  즉시 조치 [FREE_SPACE]: PV의 작은 파일을 정리하거나 볼륨을 늘립니다.
+  의미: PVC의 남은 inode가 3% 미만(critical)이거나, 15% 미만이면서 4일 안에 바닥날 것으로 예측됩니다(warning).
+  영향: inode가 없으면 공간이 남아 있어도 새 파일을 만들 수 없습니다.
+  확인:
+    - kubectl -n <네임스페이스> exec <파드> -- df -i <마운트 경로>
+    - 작은 파일을 많이 만드는 디렉터리를 찾습니다(예 du --inodes -x -d1 <마운트 경로> | sort -n | tail)
+  조치:
+    1. 필요 없는 작은 파일(캐시, 임시 파일, 오래된 로그)을 지우고 보존 기간을 둡니다.
+    2. inode 수는 보통 볼륨 크기에 비례하므로 볼륨을 늘리면 inode도 늘어납니다(KubePersistentVolumeFillingUp 절차).
+  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 참고 runbook — KubePersistentVolumeFillingUp, NodeFilesystemFilesFillingUp.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

@@ -1,0 +1,42 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2010
+title: "KubeContainerWaiting — Pod container waiting longer than 1 hour"
+status: verified
+decided_by: [signature]
+aliases: [KubeContainerWaiting]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeContainerWaiting\""
+
+details: |
+  경보 이름: KubeContainerWaiting
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-apps
+  심각도와 지속 조건: warning(for 1h)
+
+workaround: |
+  즉시 조치 [FIX_WORKLOAD]: 컨테이너가 시작되지 못하는 원인을 고칩니다.
+  의미: 컨테이너가 1시간 넘게 Waiting 상태입니다(ImagePullBackOff, CreateContainerConfigError, ContainerCreating 등. CrashLoopBackOff는 KubePodCrashLooping이 따로 봅니다).
+  영향: 서비스 저하 또는 중단.
+  확인:
+    - kubectl -n <네임스페이스> describe pod <파드>   (Waiting의 Reason과 Events)
+    - kubectl -n <네임스페이스> logs <파드> -c <컨테이너>
+    - ImagePullBackOff면 이미지 이름·태그와 사내(폐쇄망) 레지스트리에 그 이미지가 있는지, imagePullSecrets가 맞는지 봅니다
+    - CreateContainerConfigError면 참조한 ConfigMap·Secret·키가 있는지 봅니다
+    - ContainerCreating이 길면 볼륨 마운트(FailedMount)와 GPU 등 특수 자원 할당을 봅니다
+  조치:
+    1. Reason에 맞춰 이미지·레지스트리·ConfigMap·Secret·볼륨을 고칩니다.
+    2. 노드 taint와 특수 자원(GPU) 상태도 확인합니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubecontainerwaiting
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

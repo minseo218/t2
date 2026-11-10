@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-3002
+title: "etcdInsufficientMembers — etcd cluster has insufficient number of members."
+status: verified
+decided_by: [signature]
+aliases: [etcdInsufficientMembers]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"etcdInsufficientMembers\""
+
+details: |
+  경보 이름: etcdInsufficientMembers
+  etcd mixin 경보 규칙 · 그룹 etcd
+  심각도와 지속 조건: critical(for 3m)
+  조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
+
+workaround: |
+  즉시 조치 [CHECK_SERVICE]: etcd 정족수 부족 — 컨트롤 플레인 노드를 즉시 복구합니다.
+  의미: 살아 있는 etcd 멤버 수가 정족수(과반)보다 적습니다.
+  영향: Kubernetes API가 쓰기를 거부합니다. 상태는 읽을 수 있지만 바꿀 수 없어 워크로드를 지키는 동작이 멈춥니다.
+  확인:
+    - kubectl get nodes -l node-role.kubernetes.io/control-plane   (API가 응답하면)
+    - 컨트롤 플레인 노드 전원과 노드 간 네트워크(BMC·콘솔로 확인)
+    - <etcdctl> endpoint health -w table
+  조치:
+    1. 꺼지거나 끊긴 컨트롤 플레인 노드를 먼저 살립니다.
+    2. 살릴 수 없으면 etcd 백업(스냅샷)으로 재해 복구 절차를 진행합니다(Kubernetes 문서 "Operating etcd clusters" — Restoring an etcd cluster).
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다. <etcdctl>은 etcdMembersDown 레코드와 같습니다.
+
+references:
+  - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet
+  - https://runbooks.prometheus-operator.dev/runbooks/etcd/etcdinsufficientmembers
+
+provenance:
+  source: etcd-io/etcd
+  url: https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet
+  commit: 68c065e562994b89e333e77b039ad066f933c586
+  license: Apache-2.0
+  retrieved: "2026-11-08"

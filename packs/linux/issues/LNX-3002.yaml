@@ -1,0 +1,42 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-3002
+title: "mlx5 펌웨어 하트비트 끊김 — 장치 상태 손상"
+status: verified
+decided_by: [signature]
+aliases: [health_poll_failed]
+
+signatures:
+  - source: dmesg
+    pattern: "device's health compromised"
+
+details: |
+  규칙: NVIDIA/NVSentinel · health_poll_failed (키 Mlx5HealthCompromised)
+  NVIDIA 분류: 치명적, 조치 REPLACE_VM
+  원본 정규식: mlx5_core.*device's health compromised.*reached miss count
+  로그를 찍는 코드: torvalds/linux@v6.8 drivers/net/ethernet/mellanox/mlx5/core/health.c
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [DRAIN_NODE]: 펌웨어 하트비트가 끊긴 NIC를 점검합니다.
+  의미: mlx5 드라이버의 상태 점검(health poll)에서 NIC 펌웨어 하트비트가 정해진 횟수만큼 연속으로 응답하지 않았습니다. 드라이버가 장치를 오류 상태로 처리합니다.
+  영향: NIC가 동작을 멈추거나 드라이버가 복구(재초기화)를 시도하는 동안 통신이 끊깁니다. NVIDIA는 치명적 오류로 분류합니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -E "mlx5_core <PCI 주소>"   (뒤따르는 health 오류 내용 — syndrome, severity)
+    - (그 노드) devlink health show   (<PCI 주소>의 fw·fw_fatal 리포터 상태)
+    - (그 노드) ip link show <인터페이스>, ethtool <인터페이스>   (링크가 살아 있는지)
+  조치:
+    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.
+    2. 노드를 재부팅해 NIC를 초기화합니다.
+    3. 다시 나면 NIC 펌웨어를 올리고, 그래도 나면 NIC 교체를 진행합니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 치명적, RecommendedAction REPLACE_VM.
+
+references:
+  - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  - https://github.com/torvalds/linux/blob/v6.8/drivers/net/ethernet/mellanox/mlx5/core/health.c
+
+provenance:
+  source: NVIDIA/NVSentinel
+  url: https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  commit: 8dbe1a1568de86574b09387501a1b24801555b94
+  license: Apache-2.0
+  retrieved: "2026-11-08"

@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2019
+title: "KubeMemoryOvercommit — Cluster has overcommitted memory resource requests."
+status: verified
+decided_by: [signature]
+aliases: [KubeMemoryOvercommit]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeMemoryOvercommit\""
+
+details: |
+  경보 이름: KubeMemoryOvercommit
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-resources
+  심각도와 지속 조건: warning(for 10m)
+
+workaround: |
+  즉시 조치 [ADJUST_CAPACITY]: 노드 1대 장애 시 메모리 요청을 감당할 용량을 확보합니다.
+  의미: 파드 메모리 요청 합계가 클러스터 할당 가능 용량에서 가장 큰 노드 1대를 뺀 값을 넘었습니다.
+  영향: 노드 1대에 장애가 나면 일부 파드가 Pending이 됩니다.
+  확인:
+    - kubectl describe nodes | grep -A5 "Allocated resources"
+    - 요청이 실제 사용량보다 과한 워크로드가 있는지 봅니다
+    - cordon된 노드가 있는지 kubectl get nodes
+  조치:
+    1. 과한 메모리 요청을 실제 사용량에 맞게 줄입니다.
+    2. 노드를 추가합니다.
+    3. 중요한 서비스에 PriorityClass를 줘서 장애 시 먼저 자리를 받게 합니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubememoryovercommit
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

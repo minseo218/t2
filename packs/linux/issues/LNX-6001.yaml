@@ -1,0 +1,43 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-6001
+title: "InfiniBand 포트 물리 링크 Disabled"
+status: verified
+decided_by: [signature]
+aliases: [ib_port_state]
+
+signatures:
+  - source: infiniband
+    pattern: "phys_state=3: Disabled link_layer=InfiniBand"
+
+details: |
+  규칙: NVIDIA/NVSentinel · ib_port_state (키 IbPortDisabled)
+  NVIDIA 분류: 치명적, 조치 REPLACE_VM
+  원본 판정 기준: IBPhysDisabled          = "Disabled"
+  로그를 찍는 코드: torvalds/linux@v6.8 drivers/infiniband/core/sysfs.c
+  대조 대상: 관측 source infiniband (components.yaml의 수집 명령)
+  시그니처 도출: format
+
+workaround: |
+  즉시 조치 [DRAIN_NODE]: Disabled 된 InfiniBand 포트를 확인하고 노드를 뺍니다.
+  의미: InfiniBand 포트의 물리 링크 상태가 Disabled입니다. 포트가 꺼져 있어 패브릭에 닿지 못합니다.
+  영향: 그 포트를 쓰는 GPU 간 통신(RDMA·NCCL)이 실패합니다. NVIDIA는 치명적 오류로 분류합니다.
+  확인:
+    - (그 노드) for p in /sys/class/infiniband/*/ports/*; do echo "$p $(cat $p/state) $(cat $p/phys_state)"; done
+    - 원래 쓰지 않는 포트(설계상 Disabled)인지 확인합니다 — 그렇다면 수집 대상에서 빼야 합니다
+    - (그 노드) dmesg -T | grep -iE "mlx5|ib"   (링크 다운 기록)
+  조치:
+    1. 쓰는 포트면 kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.
+    2. 포트가 관리적으로 꺼졌는지(스위치·서브넷 매니저) 확인하고, 아니면 케이블·트랜시버·스위치 포트를 점검합니다.
+    3. 해결되지 않으면 NIC 교체를 진행합니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 치명적, RecommendedAction REPLACE_VM. 값 문자열은 커널 drivers/infiniband/core/sysfs.c에서 확인했습니다.
+
+references:
+  - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/nic-health-monitor/pkg/checks/types.go
+  - https://github.com/torvalds/linux/blob/v6.8/drivers/infiniband/core/sysfs.c
+
+provenance:
+  source: NVIDIA/NVSentinel
+  url: https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/nic-health-monitor/pkg/checks/types.go
+  commit: 8dbe1a1568de86574b09387501a1b24801555b94
+  license: Apache-2.0
+  retrieved: "2026-11-08"

@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4033
+title: "이미지 가비지 컬렉션 실패"
+status: verified
+decided_by: [signature]
+aliases: [ImageGCFailed]
+
+# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: k8s-events
+    pattern: "reason=\"ImageGCFailed\""
+
+details: |
+  Event reason: ImageGCFailed
+  분류: 노드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/events/event.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+
+workaround: |
+  즉시 조치 [FREE_SPACE]: 이미지 정리 실패 원인과 디스크 사용량을 확인합니다.
+  의미: kubelet이 이미지 가비지 컬렉션으로 디스크를 확보하지 못했습니다(지울 수 있는 이미지가 부족하거나 오류).
+  영향: 이미지 파일시스템이 차서 DiskPressure로 이어집니다.
+  확인:
+    - (그 노드) df -h /var/lib/containerd, crictl images
+    - (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i image
+  조치:
+    1. 쓰지 않는 이미지를 지웁니다(crictl rmi --prune).
+    2. 이미지가 아닌 다른 파일(로그 등)이 디스크를 차지하면 그것을 정리합니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Garbage Collection"(imageGCHighThresholdPercent).
+
+references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: "2026-11-08"

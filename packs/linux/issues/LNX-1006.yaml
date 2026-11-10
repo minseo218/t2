@@ -1,0 +1,38 @@
+# 자동 생성 — tools/import/npd.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: LNX-1006
+title: "ext4 파일시스템 경고"
+status: verified
+decided_by: [signature]
+aliases: [Ext4Warning]
+
+# NPD 정규식에서 뽑은 고정 구간입니다. 원본 정규식이 잡는 로그에는 반드시 들어 있습니다.
+signatures:
+  - source: dmesg
+    pattern: "EXT4-fs warning"
+
+details: |
+  NPD reason: Ext4Warning
+  NPD 규칙: config/kernel-monitor.json · reason Ext4Warning · type temporary
+  원본 정규식: EXT4-fs warning .*
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: ext4 경고 내용을 확인합니다.
+  의미: ext4가 경고를 냈습니다. 오류는 아니지만 디렉터리 인덱스가 가득 참, 할당 문제 같은 이상 상황입니다.
+  영향: 경고 내용에 따라 다릅니다. 예를 들어 "Directory index full"이면 그 디렉터리에 파일을 더 만들 수 없습니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep "EXT4-fs warning"   (device와 함수 이름, 메시지)
+    - 같은 장치의 EXT4-fs error나 I/O 오류가 함께 있는지 봅니다
+  조치:
+    1. 메시지가 가리키는 상황을 해결합니다(예 한 디렉터리의 파일 수가 너무 많으면 하위 디렉터리로 나눕니다).
+    2. 오류나 I/O 오류가 함께 나면 Ext4Error 절차로 점검합니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/admin-guide/ext4.rst.
+
+references:
+  - https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json
+
+provenance:
+  source: kubernetes/node-problem-detector
+  url: https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json
+  commit: 3593d9fa577ea2ea4f2296237bc85013fecfaffc
+  license: Apache-2.0
+  retrieved: "2026-11-08"

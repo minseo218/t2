@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: LNX-4009
+title: "NodeClockSkewDetected — Clock skew detected."
+status: verified
+decided_by: [signature]
+aliases: [NodeClockSkewDetected]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"NodeClockSkewDetected\""
+
+details: |
+  경보 이름: NodeClockSkewDetected
+  kube-prometheus 경보 규칙 · 그룹 node-exporter
+  심각도와 지속 조건: warning(for 10m)
+
+workaround: |
+  즉시 조치 [FIX_TIME]: 노드의 시간 동기화를 복구합니다.
+  의미: 노드 시계가 0.05초 넘게 어긋나 있습니다.
+  영향: TLS 인증서 검증, 분산 시스템(etcd 등) 같은 시간에 민감한 기능에 문제가 생깁니다.
+  확인:
+    - (그 노드) timedatectl status
+    - (그 노드) chronyc tracking, chronyc sources -v   (chrony를 쓰는 경우)
+  조치:
+    1. 시간 동기화 서비스(chronyd 등)가 동작하는지 확인하고 다시 시작합니다.
+    2. 폐쇄망이면 사내 NTP 서버 주소가 설정돼 있는지, 그 서버에 닿는지 확인합니다.
+    3. 부팅 시 바로 동기화하도록 설정합니다(chrony의 makestep).
+    4. 물리 서버면 메인보드 배터리, 하드웨어 오류, 펌웨어 업데이트를 확인합니다.
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/node/nodeclockskewdetected
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4038
+title: "노드 OOM — 커널이 프로세스를 강제 종료함 (SystemOOM)"
+status: verified
+decided_by: [signature]
+aliases: [SystemOOM]
+
+# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: k8s-events
+    pattern: "reason=\"SystemOOM\""
+
+details: |
+  Event reason: SystemOOM
+  분류: 노드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/oom/oom_watcher_linux.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+
+workaround: |
+  즉시 조치 [ADJUST_CAPACITY]: 노드 OOM으로 죽은 프로세스와 메모리 여유를 확인합니다.
+  의미: kubelet이 커널 OOM killer의 프로세스 종료를 감지했습니다. 메시지에 종료된 프로세스가 나옵니다.
+  영향: 종료된 프로세스(컨테이너·시스템 데몬)의 기능이 멈췄습니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -iE "invoked oom-killer|Killed process"
+    - kubectl describe node <노드>   (Allocated resources, MemoryPressure)
+  조치:
+    1. 컨테이너 한도 초과면 그 파드의 memory limit을 고칩니다.
+    2. 노드 전체 부족이면 워크로드를 분산하고 kubelet의 system-reserved·eviction 설정을 확인합니다(LNX-1001 OOMKilling과 같은 절차).
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+
+references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/oom/oom_watcher_linux.go
+
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/oom/oom_watcher_linux.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: "2026-11-08"

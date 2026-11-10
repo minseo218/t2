@@ -1,0 +1,38 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-3005
+title: "etcdHighNumberOfFailedGRPCRequests — etcd cluster has high number of failed grpc requests."
+status: verified
+decided_by: [signature]
+aliases: [etcdHighNumberOfFailedGRPCRequests]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"etcdHighNumberOfFailedGRPCRequests\""
+
+details: |
+  경보 이름: etcdHighNumberOfFailedGRPCRequests
+  etcd mixin 경보 규칙 · 그룹 etcd
+  심각도와 지속 조건: warning(for 10m), critical(for 5m)
+  조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: 실패하는 etcd gRPC 요청의 오류 로그를 확인합니다.
+  의미: etcd gRPC 요청 중 1%(warning) 또는 5%(critical) 넘게 실패하고 있습니다(grpc_method 라벨이 실패한 메서드).
+  영향: API 서버의 etcd 읽기·쓰기가 실패합니다.
+  확인:
+    - kubectl -n kube-system logs etcd-<노드> --tail=200   (실패한 요청의 오류)
+  조치:
+    1. 로그의 원인을 고칩니다. 대개 네트워크 문제입니다(runbook).
+  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다.
+
+references:
+  - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet
+  - https://runbooks.prometheus-operator.dev/runbooks/etcd/etcdhighnumberoffailedgrpcrequests
+
+provenance:
+  source: etcd-io/etcd
+  url: https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet
+  commit: 68c065e562994b89e333e77b039ad066f933c586
+  license: Apache-2.0
+  retrieved: "2026-11-08"

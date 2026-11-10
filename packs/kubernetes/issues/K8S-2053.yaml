@@ -1,0 +1,42 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2053
+title: "CPUThrottlingHigh — Processes experience elevated CPU throttling."
+status: verified
+decided_by: [signature]
+aliases: [CPUThrottlingHigh]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"CPUThrottlingHigh\""
+
+details: |
+  경보 이름: CPUThrottlingHigh
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-resources
+  심각도와 지속 조건: info(for 15m)
+  info 경보 — 상시로 떠 있을 수 있습니다. scan을 배포 게이트로 쓰면 자주 걸립니다.
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: CPU 스로틀링이 서비스에 영향을 주는지 확인합니다.
+  의미: 컨테이너의 CPU 실행 구간 중 25% 넘게 CPU limit 때문에 스로틀링됐습니다(최근 5분, 15분 넘게 지속).
+  영향: 그 자체로는 정보성입니다(runbook). 지연에 민감한 서비스(추론 서버 등)면 응답 시간이 늘어날 수 있습니다.
+  확인:
+    - 애플리케이션이 정상 동작하는지, 같은 네임스페이스에 다른 경보가 떠 있는지 봅니다
+    - kubectl -n <네임스페이스> get pod <파드> -o jsonpath='{.spec.containers[*].resources}'   (CPU requests·limits)
+    - 노드 커널 버전 — 오래된 커널에는 CFS 할당 문제가 알려져 있습니다(runbook)
+  조치:
+    1. 애플리케이션에 문제가 없으면 조치하지 않습니다. CPU limit을 무조건 올리지 않습니다(runbook).
+    2. 다른 경보와 같이 나거나 지연이 문제면 그 컨테이너의 CPU limit을 올립니다(requests는 그대로 둬도 됩니다).
+    3. 지연에 민감한 워크로드는 CPU 고정(static CPU manager 정책)을 검토하고, 애플리케이션이 cgroup CPU 수를 인식하게(스레드 수 제한) 설정합니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/cputhrottlinghigh
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

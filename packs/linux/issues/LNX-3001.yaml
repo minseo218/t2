@@ -1,0 +1,42 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: LNX-3001
+title: "mlx5 명령 타임아웃 — 펌웨어/드라이버 제어 경로 고장"
+status: verified
+decided_by: [signature]
+aliases: [cmd_exec_timeout]
+
+signatures:
+  - source: dmesg
+    pattern: "timeout. Will cause a leak of a command resource"
+
+details: |
+  규칙: NVIDIA/NVSentinel · cmd_exec_timeout (키 Mlx5CmdTimeout)
+  NVIDIA 분류: 치명적, 조치 REPLACE_VM
+  원본 정규식: mlx5_core.*timeout\. Will cause a leak of a command resource
+  로그를 찍는 코드: torvalds/linux@v6.8 drivers/net/ethernet/mellanox/mlx5/core/cmd.c
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [DRAIN_NODE]: mlx5 펌웨어가 응답하지 않는 NIC를 점검합니다.
+  의미: mlx5 드라이버가 NIC 펌웨어로 보낸 명령이 시간 안에 끝나지 않았습니다. 명령 자원이 회수되지 못하고 남습니다. 펌웨어·드라이버 제어 경로의 고장입니다.
+  영향: NIC 설정·조회가 실패하고, 반복되면 NIC가 동작을 멈춥니다. NVIDIA는 치명적 오류로 분류합니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -E "mlx5_core <PCI 주소>"   (같은 장치의 다른 오류 — health, firmware)
+    - (그 노드) devlink health show   (<PCI 주소>의 fw·fw_fatal 리포터 상태와 오류 수)
+    - (그 노드) ethtool -i <인터페이스>   (드라이버와 펌웨어 버전)
+  조치:
+    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.
+    2. 노드를 재부팅해 NIC 펌웨어를 초기화하고 같은 오류가 다시 나는지 봅니다.
+    3. 다시 나면 NIC 펌웨어를 지원 버전으로 올리고, 그래도 나면 NIC 교체를 진행합니다.
+  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 치명적, RecommendedAction REPLACE_VM(노드를 빼고 교체·수리).
+
+references:
+  - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  - https://github.com/torvalds/linux/blob/v6.8/drivers/net/ethernet/mellanox/mlx5/core/cmd.c
+
+provenance:
+  source: NVIDIA/NVSentinel
+  url: https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go
+  commit: 8dbe1a1568de86574b09387501a1b24801555b94
+  license: Apache-2.0
+  retrieved: "2026-11-08"

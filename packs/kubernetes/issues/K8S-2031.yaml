@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+id: K8S-2031
+title: "KubeAggregatedAPIDown — Kubernetes aggregated API is down."
+status: verified
+decided_by: [signature]
+aliases: [KubeAggregatedAPIDown]
+
+# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: alertmanager
+    pattern: "alertname=\"KubeAggregatedAPIDown\""
+
+details: |
+  경보 이름: KubeAggregatedAPIDown
+  kube-prometheus 경보 규칙 · 그룹 kubernetes-system-apiserver
+  심각도와 지속 조건: warning(for 5m)
+
+workaround: |
+  즉시 조치 [CHECK_SERVICE]: 내려간 aggregated API 서버를 복구합니다.
+  의미: aggregated API의 가용성이 최근 10분 동안 85% 아래입니다.
+  영향: kubectl top·HPA·커스텀 지표 기반 확장부터 클러스터 사용까지 영향이 날 수 있습니다.
+  확인:
+    - kubectl get apiservices   (AVAILABLE이 True가 아닌 것)
+    - kubectl describe apiservice <이름>
+    - 그 APIService가 가리키는 Service와 파드의 상태·로그
+  조치:
+    1. 뒤의 서비스를 복구합니다.
+    2. 네트워크·방화벽·NetworkPolicy가 API 서버에서 그 서비스로 가는 통신을 막지 않는지 봅니다.
+  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+
+references:
+  - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  - https://runbooks.prometheus-operator.dev/runbooks/kubernetes/kubeaggregatedapidown
+
+provenance:
+  source: prometheus-operator/kube-prometheus
+  url: https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml
+  commit: a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f
+  license: Apache-2.0
+  retrieved: "2026-11-08"

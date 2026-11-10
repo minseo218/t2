@@ -1,0 +1,39 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4003
+title: "이미지 pull 재시도 대기 (ImagePullBackOff)"
+status: verified
+decided_by: [signature]
+aliases: [ImagePullBackOff]
+
+# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+signatures:
+  - source: k8s-events
+    pattern: "reason=\"BackOff\" message=\"Back-off pulling image"
+
+details: |
+  Event reason: BackOff · 메시지가 "Back-off pulling image"로 시작
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/images/image_manager.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+
+workaround: |
+  즉시 조치 [FIX_WORKLOAD]: 이미지 pull 실패 원인을 고친 뒤 재시도를 기다립니다.
+  의미: 이미지 pull이 반복 실패해 kubelet이 재시도 간격을 늘리며 기다리고 있습니다(ImagePullBackOff).
+  영향: 컨테이너가 시작되지 않습니다.
+  확인:
+    - kubectl -n <네임스페이스> describe pod <파드>   (직전의 Failed to pull image 메시지)
+  조치:
+    1. ImagePullFailed와 같은 절차로 원인을 고칩니다.
+    2. 고친 뒤 바로 다시 시도하려면 파드를 다시 만듭니다(kubectl -n <네임스페이스> delete pod <파드> — 컨트롤러가 다시 만듭니다).
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Images"(ImagePullBackOff).
+
+references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/images/image_manager.go
+
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/images/image_manager.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: "2026-11-08"

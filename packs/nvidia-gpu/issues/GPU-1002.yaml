@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/kmsg.py. 직접 고치지 말고 kmsg_rules.yaml을 고친 뒤 다시 돌리세요.
+id: GPU-1002
+title: "libnccl.so 안에서 segfault — NCCL 통신 오류"
+status: verified
+decided_by: [signature]
+aliases: [nvidia_nccl_segfault_in_libnccl]
+
+signatures:
+  - source: dmesg
+    pattern: "in libnccl.so"
+
+details: |
+  규칙: leptonai/gpud · nvidia_nccl_segfault_in_libnccl (키 NcclSegfault)
+  원본 정규식: .*segfault at.*in libnccl\.so.*
+  로그를 찍는 코드: torvalds/linux@v6.8 arch/x86/mm/fault.c
+  시그니처 도출: literal
+
+workaround: |
+  즉시 조치 [INVESTIGATE]: libnccl.so에서 죽은 프로세스와 GPU 오류를 확인합니다.
+  의미: 프로세스가 NCCL 라이브러리(GPU 간 통신) 안에서 세그멘테이션 오류로 죽었습니다.
+  영향: 그 프로세스(학습·추론 작업)가 종료됩니다.
+  확인:
+    - (그 노드) journalctl -k -b | grep -E "segfault|Xid"   (같은 시각의 Xid·NVLink 오류)
+    - 죽은 파드의 로그 — NCCL_DEBUG=INFO로 다시 실행하면 NCCL 버전과 통신 경로가 찍힙니다
+    - 애플리케이션의 NCCL·CUDA 버전과 노드의 드라이버 버전 조합
+  조치:
+    1. 함께 난 Xid·NVLink 오류가 있으면 그 레코드의 조치를 먼저 따릅니다.
+    2. GPU 오류가 없으면 애플리케이션 쪽 문제입니다. NCCL 버전을 지원 조합으로 맞추고 작업을 다시 실행합니다.
+    3. 같은 노드에서만 반복되면 kubectl drain 후 노드를 재부팅합니다.
+  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. gpud는 이 로그를 이벤트로만 기록하고 조치를 정하지 않습니다. 참고 — NVIDIA NCCL 문서(Troubleshooting, NCCL_DEBUG).
+
+references:
+  - https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/accelerator/nvidia/nccl/kmsg_matcher.go
+  - https://github.com/torvalds/linux/blob/v6.8/arch/x86/mm/fault.c
+
+provenance:
+  source: leptonai/gpud
+  url: https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/accelerator/nvidia/nccl/kmsg_matcher.go
+  commit: 241a9300d1ce50369cde1e305d5ec3f57f5e498c
+  license: Apache-2.0
+  retrieved: "2026-11-08"
