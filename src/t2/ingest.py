@@ -249,6 +249,12 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list) -> None:
             taken += sxid_records(fetch_sxid(source.get("url", SXID_HEADER)), fetch_sxid_guide())
         elif kind == "dcgm_errors":
             taken += dcgm_records(*fetch_dcgm())
+        elif kind == "cuda_driver_table":
+            from .cuda import PAGE as CUDA_PAGE
+            from .cuda import fetch as fetch_cuda
+            from .cuda import to_records as cuda_records
+
+            taken += cuda_records(fetch_cuda(source.get("url", CUDA_PAGE)))
         elif kind == "xid_catalog":
             taken += xid_records(fetch_xid(source.get("url")), source.get("page", PAGE_XID))
         elif kind == "osv":

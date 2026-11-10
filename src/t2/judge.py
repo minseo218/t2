@@ -174,7 +174,7 @@ def _version_axis(
     하나라도 영향 범위 안이면 만족입니다.
     아니면 확인 못 한 게 하나라도 있는 한 못 봤다고 하고, 전부 읽었을 때만 안 맞았다고 합니다.
     """
-    if not record.affected:
+    if not record.affected and not record.affected_all:
         # 버전을 축으로 쓰겠다면서 범위를 안 적었습니다. 레코드가 덜 쓰인 것이지
         # "아무 버전에나 해당한다"는 뜻이 아니므로 통과시키지 않습니다.
         why = f"{record.id}: 버전을 판정 축으로 쓰는데 affected가 비어 있습니다"
@@ -193,6 +193,35 @@ def _version_axis(
         """
         other = aff.alternative_to
         return bool(other) and env.components.get(other) is not None
+
+    # affected_all 은 **전부** 맞아야 합니다. 구성 요소 둘이 맞물려야 문제가 되는
+    # 것들이 있습니다 — CUDA 12.x 이면서 드라이버가 525 미만일 때처럼. 하나만
+    # 보면 아무 말도 못 하고, OR 로 적으면 멀쩡한 장비가 전부 걸립니다.
+    for aff in record.affected_all:
+        installed = env.components.get(aff.component)
+        state = version_state(installed, aff.versions, aff.scheme)
+        shown = f"{aff.component} {installed} ({aff.versions})"
+
+        if state is VersionMatch.NOT_AFFECTED:
+            notes.append(f"{shown} — 범위 밖이라 이 레코드가 아닙니다")
+            return AxisState.UNSATISFIED, VersionMatch.NOT_AFFECTED, notes, [], []
+        if state is VersionMatch.UNKNOWN:
+            if installed is None and not instead_of(aff):
+                why = f"{aff.component} 버전이 수집되지 않았습니다"
+                needs.append(why)
+            elif _unreadable_spec(aff.versions, aff.scheme):
+                why = f"{record.id}: 버전 범위를 읽지 못했습니다 — {aff.versions!r}"
+                problems.append(why)
+            else:
+                why = f"{aff.component} 버전을 읽지 못했습니다: {installed!r}"
+                needs.append(why)
+            notes.append(why)
+            # 하나라도 못 보면 **나머지가 맞아도** 모르는 것입니다.
+            return AxisState.UNKNOWN, VersionMatch.UNKNOWN, notes, needs, problems
+        notes.append(f"{shown} — 영향 범위 안 (필수)")
+
+    if record.affected_all and not record.affected:
+        return AxisState.SATISFIED, VersionMatch.AFFECTED, notes, [], []
 
     for aff in record.affected:
         installed = env.components.get(aff.component)

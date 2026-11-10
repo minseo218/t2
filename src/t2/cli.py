@@ -326,16 +326,21 @@ def _draft_yaml(record) -> str:
     ):
         if value:
             body[key] = value
-    if record.affected:
-        body["affected"] = [
+    def ranges(found):
+        return [
             {
                 "component": a.component,
                 "versions": a.versions,
                 "scheme": a.scheme,
                 **({"alternative_to": a.alternative_to} if a.alternative_to else {}),
             }
-            for a in record.affected
+            for a in found
         ]
+
+    if record.affected:
+        body["affected"] = ranges(record.affected)
+    if record.affected_all:
+        body["affected_all"] = ranges(record.affected_all)
     for key, sigs in (
         ("signatures", record.signatures),
         ("all", record.all_of),

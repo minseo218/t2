@@ -86,6 +86,7 @@ def load_record(path: Path) -> IssueRecord:
         license=raw.get("license"),
         withdrawn=raw.get("withdrawn"),
         affected=[_affected(a) for a in raw.get("affected", [])],
+        affected_all=[_affected(a) for a in raw.get("affected_all", [])],
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
         all_of=[Signature(**s) for s in raw.get("all", [])],
         none_of=[Signature(**s) for s in raw.get("none", [])],

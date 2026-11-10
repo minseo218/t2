@@ -247,6 +247,16 @@ class IssueRecord:
     """
     withdrawn: str | None = None  # 철회된 레코드. 지우지 않습니다 — 과거 판정을 설명해야 합니다
     affected: list[Affected] = field(default_factory=list)
+    """**하나라도** 범위 안이면 만족 (OR). 같은 결함이 여러 브랜치에 있을 때 씁니다."""
+    affected_all: list[Affected] = field(default_factory=list)
+    """**전부** 범위 안이어야 만족 (AND). YAML 키는 `affected_all`.
+
+    구성 요소 **둘이 맞물려야** 문제가 되는 것들이 있습니다. CUDA 12.x 는 드라이버
+    525 이상을 요구합니다 — CUDA 만 보거나 드라이버만 봐서는 아무 말도 못 합니다.
+    "CUDA 가 12.x 이면서 드라이버가 525 미만" 이라야 문제입니다.
+
+    OR 로 적으면 둘 중 하나만 맞아도 걸려서, 멀쩡한 장비가 전부 걸립니다.
+    """
     signatures: list[Signature] = field(default_factory=list)
     """**하나라도** 보이면 만족 (OR). 같은 장애가 여러 모습으로 찍힐 때 씁니다."""
     all_of: list[Signature] = field(default_factory=list)

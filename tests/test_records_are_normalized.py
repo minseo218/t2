@@ -38,10 +38,12 @@ def test_version_axis_records_declare_a_range(pack: Path) -> None:
     from t2.models import Axis
 
     records, _, _ = load_pack(pack)
+    # affected(OR) 든 affected_all(AND) 든 **둘 중 하나는** 있어야 합니다.
+    # AND 쪽을 빼먹으면 CUDA 호환 레코드처럼 멀쩡한 레코드가 잡힙니다.
     offenders = [
         r.id
         for r in records
-        if Axis.VERSION in r.decided_by and not r.affected
+        if Axis.VERSION in r.decided_by and not r.affected and not r.affected_all
     ]
     assert not offenders, (
         "버전을 판정 축으로 쓰면서 affected가 비어 있습니다. "
@@ -113,3 +115,30 @@ def test_metric_names_are_collected(pack: Path) -> None:
     assert not offenders, (
         "components.yaml이 수집하지 않는 지표를 보는 레코드가 있습니다: " + ", ".join(offenders)
     )
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_an_and_group_needs_more_than_one_component(pack: Path) -> None:
+    """`affected_all` 은 **둘이 맞물려야** 문제일 때 쓰는 것입니다.
+
+    하나만 적으면 OR 와 같은 뜻인데 읽는 사람은 AND 라고 읽습니다. 한 줄짜리
+    AND 는 쓴 사람이 뭔가 빠뜨린 것입니다.
+    """
+    records, _, _ = load_pack(pack)
+    thin = [r.id for r in records if len(r.affected_all) == 1]
+    assert not thin, "affected_all 에 한 건만 있습니다. affected 로 옮기세요: " + ", ".join(thin)
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_an_and_group_does_not_repeat_a_component(pack: Path) -> None:
+    """같은 구성 요소를 AND 로 두 번 걸면 **아무 버전도 통과 못 합니다.**
+
+    `cuda >=12` 와 `cuda <12` 를 같이 걸면 영원히 안 걸립니다. 조용히 죽습니다.
+    """
+    records, _, _ = load_pack(pack)
+    doubled = [
+        r.id
+        for r in records
+        if r.affected_all and len({a.component for a in r.affected_all}) != len(r.affected_all)
+    ]
+    assert not doubled, "affected_all 에 같은 구성 요소가 두 번 있습니다: " + ", ".join(doubled)

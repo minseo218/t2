@@ -1,0 +1,19 @@
+# NVIDIA CUDA release notes에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-CUDA-13X-DRIVER
+title: CUDA 13.x 에 드라이버 580 미만
+status: verified
+severity: high
+decided_by:
+- version
+source: NVIDIA CUDA release notes
+affected_all:
+- component: cuda
+  versions: '>=13.0,<14.0'
+  scheme: pep440
+- component: nvidia-driver
+  versions: <580
+  scheme: pep440
+details: CUDA 툴킷 릴리즈노트가 CUDA 13.x 에 드라이버 580 이상을 요구합니다. 낮으면 CUDA 가 돌지 않습니다. 표의 Min 칸입니다.
+workaround: 드라이버를 580 이상으로 올립니다.
+references:
+- https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html
