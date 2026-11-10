@@ -185,6 +185,15 @@ def _version_axis(
     needs: list[str] = []
     problems: list[str] = []
 
+    def instead_of(aff) -> bool:
+        """이 칸 **대신** 깔리는 것이 이미 수집됐나.
+
+        레코드가 `alternative_to` 로 말해 줄 때만 봅니다. 넓게 잡으면
+        드라이버와 CUDA 처럼 둘 다 있어야 하는 레코드에서 한쪽을 조용히 건너뜁니다.
+        """
+        other = aff.alternative_to
+        return bool(other) and env.components.get(other) is not None
+
     for aff in record.affected:
         installed = env.components.get(aff.component)
         state = version_state(installed, aff.versions, aff.scheme)
@@ -202,6 +211,10 @@ def _version_axis(
                 problems.append(why)
             elif installed is None:
                 why = f"{aff.component} 버전이 수집되지 않았습니다"
+                if instead_of(aff):
+                    # 대신 깔리는 것이 수집됐습니다. 이 장비는 그쪽입니다.
+                    notes.append(f"{aff.component} 은(는) 이 장비에 없습니다 ({aff.alternative_to} 쪽)")
+                    continue
                 needs.append(why)
             elif _unreadable_spec(aff.versions, aff.scheme):
                 why = f"{record.id}: 버전 범위를 읽지 못했습니다 — {aff.versions!r}"

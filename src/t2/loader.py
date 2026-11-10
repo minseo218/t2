@@ -57,7 +57,12 @@ def _affected(raw: dict) -> Affected:
     if versions is None and (ranges := raw.get("ranges")):
         versions = spec_from_events(ranges[0].get("events", []))
 
-    return Affected(package=package, versions=versions, scheme=raw.get("scheme", "pep440"))
+    return Affected(
+        package=package,
+        versions=versions,
+        scheme=raw.get("scheme", "pep440"),
+        alternative_to=raw.get("alternative_to"),
+    )
 
 
 def _reference(raw: object) -> Reference:

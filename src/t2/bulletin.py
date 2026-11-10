@@ -348,6 +348,8 @@ def to_records(csaf: dict, year: int, bulletin: str) -> list[IssueRecord]:
                         package=Package(name=product.component),
                         versions=_spec(branch, upper, inclusive),
                         scheme="pep440",
+                        # RTX 드라이버는 Tesla 드라이버 **대신** 깔립니다.
+                        alternative_to=COMPONENT if product.component == RTX else None,
                     )
                     for product, branch, upper, inclusive in sorted(
                         ranges, key=lambda r: (r[0].component, r[1] or "", r[2])

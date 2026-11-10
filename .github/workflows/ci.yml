@@ -25,7 +25,15 @@ jobs:
         run: |
           t2 scan --env examples/scan.sample.yaml && code=0 || code=$?
           test "$code" -eq 1   # 걸리는 레코드가 있으면 1. 배포 전 게이트가 이걸 봅니다
-          t2 scan --target nvidia-driver=550.90 --target kernel=6.8.0-40-generic && code=0 || code=$?
+          # **실존하지 않는 큰 번호**를 씁니다. 진짜 버전을 박아 두면 공지가
+          # 하나 더 나올 때마다 이 검사가 썩습니다 — 11/10에 550.90 으로
+          # 그렇게 깨졌습니다. 2022년치 공지를 받기 시작하니 550.90 이
+          # 옛 CVE 10건의 범위 안에 들어왔습니다. 검사가 틀린 거였습니다.
+          # 구성 요소를 **전부** 줍니다. 하나라도 빠지면 "수집부터 고치세요"(2)가
+          # 나오지 0 이 안 나옵니다. 그건 "안 걸린다"와 다른 상태입니다.
+          t2 scan --target nvidia-driver=99999.0 --target nvidia-driver-rtx=99999.0 \
+                  --target cuda=99999.0 --target dcgm=99999.0 \
+                  --target kernel=99.0.0-0-generic && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
 
       - name: t2 scan — 묵은 지표를 "모른다"로 다루는지

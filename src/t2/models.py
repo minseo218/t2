@@ -198,6 +198,19 @@ class Affected:
     package: Package
     versions: str | None = None
     scheme: str = "pep440"  # pep440 | exact
+    alternative_to: str | None = None
+    """이 구성 요소 **대신** 깔리는 것. 둘 중 하나만 있는 게 정상입니다.
+
+    보안 공지 하나가 Tesla 드라이버와 RTX 드라이버를 같이 다루는데 번호가 달라서
+    칸이 둘입니다. 장비는 둘 중 하나만 깝니다.
+
+    이게 없으면 Tesla 서버에서 "RTX 드라이버 버전을 수집하세요"가 500건 넘게
+    쏟아집니다. 할 수 있는 게 없는 요구는 소음이고, 소음은 진짜 요구를 묻습니다.
+
+    **넓게 잡지 않습니다.** "다른 칸이 수집됐으면 이 칸은 안 묻는다"로 뭉뚱그리면,
+    드라이버와 CUDA 처럼 **둘 다 있어야 하는** 레코드에서 한쪽을 조용히 건너뜁니다.
+    대체인지는 레코드가 말해야 압니다.
+    """
 
     @property
     def component(self) -> str:

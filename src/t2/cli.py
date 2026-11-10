@@ -327,7 +327,12 @@ def _draft_yaml(record) -> str:
             body[key] = value
     if record.affected:
         body["affected"] = [
-            {"component": a.component, "versions": a.versions, "scheme": a.scheme}
+            {
+                "component": a.component,
+                "versions": a.versions,
+                "scheme": a.scheme,
+                **({"alternative_to": a.alternative_to} if a.alternative_to else {}),
+            }
             for a in record.affected
         ]
     for key, sigs in (
