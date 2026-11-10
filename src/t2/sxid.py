@@ -153,6 +153,11 @@ def to_records(
     """헤더의 enum 한 줄을 레코드 한 건으로.
 
     1000의 배수는 **구간 기준점**이지 실제 오류가 아닙니다(`..._HW_NPORT_INGRESS = 11000`).
+
+    **`NVSWITCH_ERR_HW_*` 열거에서만 그렇습니다.** 헤더에는 `= 1000`, `= 2000`,
+    `= 3000` 인 진짜 오류 코드도 있는데 그건 `NVSWITCH_NVLINK_ERR_*` 쪽이고
+    `_ENUM` 이 안 읽습니다. 규칙을 넓게 적어 두면 나중에 그 열거를 읽기 시작할 때
+    멀쩡한 코드 셋이 조용히 사라집니다.
     건너뜁니다 — 안 그러면 안 나는 오류의 레코드가 생깁니다.
     """
     tables = classified(guide_html)
@@ -184,3 +189,17 @@ def to_records(
             )
         )
     return records
+
+
+# --- 이 상수들이 어디서 왔는지 -------------------------------------------
+
+from .claims import Claim  # noqa: E402
+
+CLAIMS = (
+    Claim(
+        what="sxid 열거 접두어",
+        url=HEADER,
+        probe="NVSWITCH_ERR_HW_NPORT_INGRESS = 11000",
+        why="코드는 이 열거에서 옵니다. 1000의 배수는 구간 기준점입니다",
+    ),
+)

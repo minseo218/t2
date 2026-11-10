@@ -131,3 +131,23 @@ def to_records(table: str, messages: str, reference: str = DOC) -> list[IssueRec
             )
         )
     return records
+
+
+# --- 이 상수들이 어디서 왔는지 -------------------------------------------
+
+from .claims import Claim  # noqa: E402
+
+CLAIMS = (
+    Claim(
+        what="dcgm 표 항목 매크로",
+        url=TABLE,
+        probe="DCGM_ERROR_TABLE_ENTRY(",
+        why="코드·분류·분야를 이 매크로에서 읽습니다",
+    ),
+    Claim(
+        what="dcgm 권장 조치 매크로",
+        url=MESSAGES,
+        probe="_NEXT",
+        why="구조체의 suggestion 칸입니다. 설명에 그대로 싣습니다",
+    ),
+)

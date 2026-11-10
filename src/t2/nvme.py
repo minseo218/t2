@@ -105,3 +105,27 @@ def to_records(constants: str, header: str) -> list[IssueRecord]:
             )
         )
     return records
+
+
+# --- 이 상수들이 어디서 왔는지 -------------------------------------------
+#
+# ANCHOR 는 레코드 105건 **전부**의 시그니처에 붙습니다. 그런데 그 printf 는
+# 우리가 받던 두 파일에 없고 core.c 에 있습니다. 받지도 대조하지도 않고
+# 있었습니다 — 커널이 형식을 바꾸면 105건이 조용히 안 걸립니다.
+
+from .claims import Claim  # noqa: E402
+
+CLAIMS = (
+    Claim(
+        what="nvme.ANCHOR",
+        url=PRINTER,
+        probe="(sct 0x%x / sc 0x%x)",
+        why="상태 문자열 뒤에 이 괄호가 붙습니다. 시그니처가 여기서 끝납니다",
+    ),
+    Claim(
+        what="nvme.MEDIA_ERRORS",
+        url=VALUES,
+        probe="NVME_SCT_MEDIA_ERROR = 0x200",
+        why="0x200 >> 8 = 0x2. 윗바이트가 분류(sct)입니다",
+    ),
+)

@@ -172,7 +172,16 @@ BRANCHES: dict[str, tuple[str, tuple[Branch, ...]]] = {
 우리가 외워서 쓴 분기가 문서와 어긋나는 걸 막는 자물쇠입니다.
 """
 
-SKIP = {"", "Unused", "N/A"}
+SKIP = {"", "Unused"}
+"""Description 칸이 이러면 코드가 안 쓰이는 것입니다.
+
+카탈로그 칸 설명서: *"Unused" could mean Code is deprecated or V100 or earlier*.
+빈 칸도 같이 봅니다.
+
+11/10에 `"N/A"` 를 뺐습니다 — **Description 칸에 그런 값이 없습니다.** 다른 칸에서
+본 것을 여기에도 있으려니 하고 적어 둔 것이었습니다. 아무것도 안 걸러서 해는
+없었지만, 원문에 없는 값을 적어 두면 그게 "기억으로 쓴 것"입니다.
+"""
 
 
 def _rows(book: zipfile.ZipFile, sheet: int) -> list[list[str]]:
@@ -362,3 +371,17 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
             )
         )
     return records
+
+
+# --- 이 상수들이 어디서 왔는지 -------------------------------------------
+
+from .claims import Claim  # noqa: E402
+
+CLAIMS = (
+    Claim(
+        what="xid 시그니처 형식",
+        url="https://docs.nvidia.com/deploy/xid-errors/working-with-xid-errors.html",
+        probe="Xid (0000:03:00): 14,",
+        why="번호 뒤 쉼표까지가 형식입니다. 안 넣으면 `): 8` 이 `): 80` 에 걸립니다",
+    ),
+)

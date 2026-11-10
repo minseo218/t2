@@ -470,6 +470,11 @@ def cmd_verify(args: argparse.Namespace) -> int:
             fetch_nvme=lambda: nvme_records(*fetch_nvme_src()),
         )
 
+        from .verify import ungrounded
+
+        # 어댑터 상수의 근거. 레코드 수와 무관하게 한 번씩만 봅니다.
+        problems += ungrounded(get)
+
         from .xid import buckets, fetch_book
 
         live = buckets(fetch_book())

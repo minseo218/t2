@@ -223,6 +223,21 @@ def check(records: list[IssueRecord], get=None) -> list[Problem]:
     return found
 
 
+def ungrounded(get) -> list[Problem]:
+    """어댑터가 쓰는 **상수마다 근거가 아직 있는지** 봅니다.
+
+    레코드를 늘릴 때마다 손으로 다듬는 건 지속되지 않습니다. 상수마다 출처를
+    한 번 적어 두고 여기서 매번 확인합니다. 레코드가 몇 건이든 비용은 같습니다.
+    """
+    from . import bulletin, claims, dcgm, nvlink5, nvme, sxid, xid
+
+    every = [c for mod in (nvme, xid, sxid, dcgm, nvlink5, bulletin) for c in mod.CLAIMS]
+    return [
+        Problem(claim.what, "근거가 사라짐", f"{why} — {claim.why}")
+        for claim, why in claims.unproven(every, get)
+    ]
+
+
 def reworded(pack_dir, live: dict[str, str] | None = None) -> list[Problem]:
     """**우리가 우리 말로 옮긴 조치**가 낡았는지 봅니다.
 

@@ -364,3 +364,23 @@ def to_records(csaf: dict, year: int, bulletin: str) -> list[IssueRecord]:
             )
         )
     return records
+
+
+# --- 이 상수들이 어디서 왔는지 -------------------------------------------
+#
+# 공지는 해마다 파일이 달라서 한 URL 을 못 박습니다. 대신 읽는 **표기**가
+# 아직 쓰이는지를 `unreadable()` 이 매번 보고합니다 — 못 읽은 것은 이유와
+# 같이 나옵니다. 여기 적는 건 플랫폼 표기 하나입니다.
+
+from .claims import Claim  # noqa: E402
+
+SAMPLE = f"{REPO}/2026/5861/5861.json"
+
+CLAIMS = (
+    Claim(
+        what="bulletin 리눅스 브랜치 표기",
+        url=SAMPLE,
+        probe="Linux(R580)",
+        why="색인(md)에는 플랫폼이 없습니다. 공지 본문에만 이 표기가 있습니다",
+    ),
+)

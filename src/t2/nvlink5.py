@@ -363,3 +363,35 @@ def load(path) -> list[Row]:
         )
         for r in raw.get("rows", [])
     ]
+
+
+# --- 이 상수들이 어디서 왔는지 -------------------------------------------
+#
+# 메시지 형식은 카탈로그 산문이 아니라 **커널 모듈 소스**에서 가져왔습니다.
+# 카탈로그는 레지스터가 일곱 개라고 하는데 실제로 찍히는 건 여섯 개입니다.
+
+from .claims import Claim  # noqa: E402
+
+TRACEPOINT = "https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/kernel-open/nvidia/nv-tracepoint.h"
+EVENTS = "https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/nvidia/interface/events/gpu/nvlink/nvlink_events.c"
+
+CLAIMS = (
+    Claim(
+        what="nvlink5 줄 머리",
+        url=TRACEPOINT,
+        probe='TP_printk("Xid (PCI:%s): %u, %s"',
+        why="번호 뒤 쉼표가 여기서 옵니다",
+    ),
+    Claim(
+        what="nvlink5 본문 형식",
+        url=EVENTS,
+        probe='"%s %s XC%01u i%01u Link %02d (0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x)',
+        why="서브코드·심각도·링크 뒤에 레지스터 여섯 개. 일곱이 아닙니다",
+    ),
+    Claim(
+        what="nvlink5 공백 든 서브코드",
+        url=EVENTS,
+        probe='return "MSE degraded";',
+        why="표는 'MSE Degraded'. 글자 그대로 맞추면 이 줄이 조용히 안 걸립니다",
+    ),
+)
