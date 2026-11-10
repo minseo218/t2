@@ -217,7 +217,10 @@ def _report(result: ScanResult, env: Environment, show_all: bool) -> None:
         else:
             print("  (--all로 펼칩니다)")
 
-    if options := upgrade_options(result.findings, env):
+    # **확인된 것만 셉니다.** 위에서 "해당 N건" 을 확인된 것으로 셌는데 여기서
+    # draft 까지 세면 두 숫자가 안 맞습니다. 그리고 아직 못 믿는 레코드를 근거로
+    # "올리면 N건 해소" 라고 하면, 올려 놓고 숫자가 안 맞는 걸 보게 됩니다.
+    if options := upgrade_options(sure, env):
         print()
         print("한 번에 해소되는 것")
         for u in options:

@@ -495,3 +495,53 @@ def test_no_record_in_the_packs_has_an_empty_watch_list() -> None:
         records, _, _ = load_pack(pack)
         blind = [r.id for r in records if (r.signatures or r.all_of) and not _watch(r)]
         assert not blind, f"{pack.name}: 볼 게 없다고 나오는 레코드 — {blind[:5]}"
+
+
+def test_the_upgrade_count_only_counts_what_we_trust() -> None:
+    """위에서 "해당 N건" 을 확인된 것으로 셌는데 여기서 draft 까지 세면
+    **두 숫자가 안 맞습니다.**
+
+    그리고 아직 못 믿는 레코드를 근거로 "올리면 N건 해소" 라고 하면, 올려 놓고
+    숫자가 안 맞는 걸 보게 됩니다.
+    """
+    import io
+    from contextlib import redirect_stdout
+
+    from t2.cli import _report
+    from t2.models import (
+        Affected,
+        Applies,
+        Environment,
+        Finding,
+        Package,
+        ScanResult,
+        Severity,
+        Status,
+    )
+
+    def one(rid: str, status: Status) -> Finding:
+        return Finding(
+            record_id=rid,
+            title=rid,
+            applies=Applies.YES,
+            status=status,
+            severity=Severity.HIGH,
+            matched=[Affected(package=Package(name="nvidia-driver"), versions="<550.0")],
+            workaround="올립니다",
+        )
+
+    result = ScanResult(
+        findings=[
+            one("A", Status.VERIFIED),
+            one("B", Status.VERIFIED),
+            one("C", Status.DRAFT),
+        ],
+        checked=3,
+    )
+    out = io.StringIO()
+    with redirect_stdout(out):
+        _report(result, Environment(components={"nvidia-driver": "535.1"}), show_all=False)
+    text = out.getvalue()
+
+    assert "해당 2건" in text
+    assert "3건 중" not in text, "draft 까지 세고 있습니다"
