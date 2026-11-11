@@ -10,6 +10,9 @@ license: Apache-2.0
 signatures:
 - source: dcgm
   pattern: Only <NUM> NvLinks are up out of the expected <NUM>
+none:
+- source: dcgm
+  pattern: NvSwitch <NUM> - Only <NUM> NvLinks are up out of the expected <NUM>
 details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware nvlink.'
 workaround: 원인을 더 봐야 합니다. nvidia-bug-report를 받아둡니다.
 references:

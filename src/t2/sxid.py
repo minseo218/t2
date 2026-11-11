@@ -46,40 +46,56 @@ class _Tables(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.tables: dict[str, list[str]] = {}
+        self.rows: dict[str, list[list[str]]] = {}
+        """캡션 → 줄마다 **모든 칸.** 표 25 는 코드마다 설명이 따로 있습니다."""
         self.caption = ""
         self.cells: list[str] = []
+        self.row: list[str] = []
+        self.lines: list[list[str]] = []
         self.depth = 0
         self.in_caption = False
         self.in_cell = False
+        self.in_any = False
         self.first = False
 
     def handle_starttag(self, tag, attrs):  # noqa: ANN001, ARG002
         if tag == "table":
             self.depth += 1
-            self.caption, self.cells = "", []
+            self.caption, self.cells, self.lines = "", [], []
         elif tag == "caption" and self.depth:
             self.in_caption = True
         elif tag == "tr" and self.depth:
             self.first = True
-        elif tag in ("td", "th") and self.depth and self.first:
-            self.in_cell, self.first = True, False
-            self.cells.append("")
+            self.row = []
+        elif tag in ("td", "th") and self.depth:
+            self.in_any = True
+            self.row.append("")
+            if self.first:
+                self.in_cell, self.first = True, False
+                self.cells.append("")
 
     def handle_endtag(self, tag):  # noqa: ANN001
         if tag == "caption":
             self.in_caption = False
         elif tag in ("td", "th"):
-            self.in_cell = False
+            self.in_cell = self.in_any = False
+        elif tag == "tr" and self.depth and self.row:
+            self.lines.append(self.row)
         elif tag == "table" and self.depth:
             self.depth -= 1
             if self.caption:
-                self.tables[" ".join(self.caption.split())] = self.cells
+                flat = " ".join(self.caption.split())
+                self.tables[flat] = self.cells
+                self.rows[flat] = self.lines
 
     def handle_data(self, data):  # noqa: ANN001
         if self.in_caption:
             self.caption += data
-        elif self.in_cell and self.cells:
-            self.cells[-1] += data
+        else:
+            if self.in_cell and self.cells:
+                self.cells[-1] += data
+            if self.in_any and self.row:
+                self.row[-1] += data
 
 
 _CODE = re.compile(r"(?<!\d)(\d{5})(?!\d)")
@@ -95,7 +111,12 @@ def classified(guide_html: str) -> dict[str, set[int]]:
     parser = _Tables()
     parser.feed(guide_html)
 
-    out: dict[str, set[int]] = {"always": set(), "potential": set(), "nonfatal": set()}
+    out: dict[str, set[int]] = {
+        "always": set(),
+        "potential": set(),
+        "nonfatal": set(),
+        "notable": set(),
+    }
     for caption, cells in parser.tables.items():
         if "SXid Errors" not in caption:
             continue
@@ -110,6 +131,11 @@ def classified(guide_html: str) -> dict[str, set[int]]:
                 out["nonfatal"] |= {int(n) for n in _CODE.findall(cell.split("(")[0])}
         elif "Potential Fatal" in caption:
             out["potential"] |= codes
+        elif "Other Notable" in caption:
+            # 가이드 25번 표. "additional SXid errors that might affect the
+            # overall fabric/system" — 분류 셋 어디에도 안 들어가서 **통째로
+            # 버리고 있었습니다.** 10001~10005 가 여기 있습니다.
+            out["notable"] |= codes
 
     if not out["always"] or not out["potential"] or not out["nonfatal"]:
         raise RuntimeError(
@@ -117,6 +143,39 @@ def classified(guide_html: str) -> dict[str, set[int]]:
             "표 모양이 바뀌었을 수 있습니다 — 묵은 목록으로 넘어가지 않고 멈춥니다."
         )
     return out
+
+
+def notable(guide_html: str) -> dict[int, str]:
+    """가이드 25번 표: {코드: NVIDIA 가 쓴 설명 원문}.
+
+    이 표만 **코드마다 설명이 따로** 붙습니다. 분류 셋(Always/Potential/
+    Non-Fatal)은 한 줄이 한 분류 전체를 설명하는데, 여기는 10003 만 "fatal to
+    the fabric/system" 이고 10001·10002 는 아닙니다. 한 묶음으로 뭉개면
+    **틀린 쪽이 생깁니다.**
+
+    우리 말로 옮기지 않고 **원문 그대로** 돌려줍니다.
+    """
+    parser = _Tables()
+    parser.feed(guide_html)
+    for caption, lines in parser.rows.items():
+        if "Other Notable" not in caption:
+            continue
+        out: dict[int, str] = {}
+        for row in lines:
+            cells = [" ".join(c.split()) for c in row]
+            if len(cells) < 3 or not cells[0].isdigit():
+                continue
+            out[int(cells[0])] = " ".join(cells[2:]).strip()
+        return out
+    return {}
+
+
+def known(code: int, tables: dict[str, set[int]]) -> bool:
+    """가이드가 이 번호를 **어디서든 말하나.**
+
+    말하지 않으면 "가이드를 보세요" 라고 쓰면 안 됩니다. 가서 찾으면 없습니다.
+    """
+    return any(code in codes for codes in tables.values())
 
 
 def severity_of(code: int, tables: dict[str, set[int]]) -> Severity:
@@ -197,6 +256,8 @@ def to_records(
     건너뜁니다 — 안 그러면 안 나는 오류의 레코드가 생깁니다.
     """
     tables = classified(guide_html)
+    # 25번 표는 코드마다 설명이 따로입니다. 분류 한 줄로 뭉개지 않습니다.
+    extra = notable(guide_html)
     records: list[IssueRecord] = []
     for name, raw in _ENUM.findall(header):
         code = int(raw)
@@ -213,10 +274,27 @@ def to_records(
                 workaround=action_of(code, tables),
                 decided_by=(Axis.SIGNATURE,),
                 signatures=[Signature(source="dmesg", pattern=f"SXid (<PCI_ADDR>): {code},")],
+                # **가이드가 이 코드를 말할 때만** 가이드를 보라고 합니다.
+                # 399건 중 가이드에 나오는 건 92건입니다. 나머지 307건에도
+                # "자세한 분류는 가이드를 보세요" 라고 적어 두고 있었습니다 —
+                # 가서 찾으면 그 번호가 아예 없습니다. 없는 것을 있다고 한 겁니다.
                 details=(
                     f"NVSwitch SXid {code}. 식별자 {name}. "
                     "멀티 GPU 장비(HGX·DGX)의 스위치에서 나는 오류입니다. "
-                    "자세한 분류는 참조의 Fabric Manager 가이드를 보세요."
+                    + (
+                        "자세한 분류는 참조의 Fabric Manager 가이드를 보세요."
+                        if known(code, tables)
+                        else "이 번호는 Fabric Manager 가이드의 분류 표에 없습니다 — "
+                        "헤더의 열거에만 있습니다. 조치는 같은 시각의 다른 SXid·Xid 를 보세요."
+                    )
+                ),
+                # 25번 표의 설명은 **원문 그대로** 싣습니다. 우리 말로 옮기면
+                # 10003("fatal to the fabric/system")과 10001("not fatal")이
+                # 한 문장으로 뭉개집니다.
+                vendor=(
+                    {"Other Notable NVSwitch SXid Errors": extra[code]}
+                    if code in extra
+                    else {}
                 ),
                 references=[
                     Reference(url=source, type="ADVISORY"),

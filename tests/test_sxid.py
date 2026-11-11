@@ -76,7 +76,27 @@ def test_the_classification_is_read_from_the_guide() -> None:
         "always": {12020, 23001},
         "potential": {11001, 11009},
         "nonfatal": {20001},
+        # 가이드 25번 표("Other Notable"). 분류 셋 어디에도 안 들어가서
+        # 통째로 버리고 있었습니다. **본보기에는 이미 들어 있었습니다** —
+        # 읽는 쪽만 빠뜨리고 있었던 겁니다.
+        "notable": {10001},
     }
+
+
+def test_a_code_the_guide_never_mentions_is_not_sent_there() -> None:
+    """**없는 것을 있다고 하면 안 됩니다.**
+
+    399건 전부에 "자세한 분류는 가이드를 보세요" 라고 적어 두고 있었는데,
+    가이드에 나오는 건 92건입니다. 나머지는 가서 찾으면 그 번호가 없습니다.
+    """
+    by_id = {r.id: r for r in to_records(HEADER, GUIDE)}
+    said = [r for r in by_id.values() if "가이드를 보세요" in (r.details or "")]
+    tables = classified(GUIDE)
+    for r in said:
+        code = int(r.id.removeprefix("GPU-SXID-"))
+        assert any(code in codes for codes in tables.values()), (
+            f"{r.id}: 가이드에 없는 번호인데 가이드를 보라고 합니다"
+        )
 
 
 def test_severity_follows_the_guide() -> None:

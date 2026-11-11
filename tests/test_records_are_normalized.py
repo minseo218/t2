@@ -252,3 +252,63 @@ def test_a_record_that_came_from_somewhere_says_when(pack: Path) -> None:
     assert not undated, (
         f"{pack.name}: 받아왔다면서 받은 날짜가 없습니다 ({len(undated)}건) — {undated[:8]}"
     )
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_a_short_signature_excludes_the_longer_one_it_sits_inside(pack: Path) -> None:
+    """**대조는 부분문자열입니다.** 짧은 글자가 긴 글자 안에 들어가면 둘 다 걸립니다.
+
+    11/11에 실제로 그랬습니다 —
+
+        GPU      "Only <NUM> NvLinks are up out of the expected <NUM>"
+        NVSwitch "NvSwitch <NUM> - Only <NUM> NvLinks are up out of the expected <NUM>"
+
+    NVSwitch 링크가 내려가면 GPU 레코드도 같이 걸렸습니다. 오류는 안 나고,
+    받는 사람은 **엉뚱한 쪽을 보러 갑니다.**
+
+    짧은 쪽이 `none` 으로 긴 쪽을 빼면 됩니다. 어느 쪽이 더 구체적인지는 글자
+    길이가 말해 줍니다 — 우리가 고르는 게 아닙니다.
+    """
+    records, _, _ = load_pack(pack)
+    live = [r for r in records if not r.withdrawn]
+    said = [(r, s) for r in live for s in r.every_signature]
+
+    offenders = []
+    for record, sig in said:
+        excluded = {s.pattern for s in record.none_of}
+        for other, longer in said:
+            if other.id == record.id or longer.source != sig.source:
+                continue
+            if sig.pattern != longer.pattern and sig.pattern in longer.pattern:
+                if longer.pattern not in excluded:
+                    offenders.append(f"{record.id} ⊂ {other.id}")
+    assert not offenders, (
+        "짧은 시그니처가 긴 것 안에 들어가는데 빼지 않았습니다. "
+        "긴 쪽이 뜰 때 짧은 쪽도 같이 걸립니다: " + ", ".join(sorted(set(offenders))[:8])
+    )
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_a_record_does_not_send_people_to_a_document_that_omits_it(pack: Path) -> None:
+    """**없는 것을 있다고 하면 안 됩니다.**
+
+    SXid 399건 전부에 "자세한 분류는 가이드를 보세요" 라고 적어 두고 있었는데
+    가이드에 나오는 건 92건입니다. 나머지 307건은 가서 찾으면 그 번호가 아예
+    없습니다. 찾는 사람 시간만 씁니다.
+
+    여기서는 **그 문장을 쓴 레코드가 그 문서에서 가져온 게 있는지**만 봅니다 —
+    조치든 원문이든. 가리킨 문서가 그 코드를 말했다면 뭐라도 나왔을 테니까요.
+    """
+    records, _, _ = load_pack(pack)
+    empty = [
+        r.id
+        for r in records
+        if not r.withdrawn
+        and "가이드를 보세요" in (r.details or "")
+        and not (r.workaround or "").strip()
+        and not r.vendor
+    ]
+    assert not empty, (
+        f"{pack.name}: 가이드를 보라면서 정작 가이드가 말한 게 없습니다 "
+        f"({len(empty)}건) — {empty[:8]}"
+    )

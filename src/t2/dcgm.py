@@ -24,6 +24,8 @@ Xid 카탈로그와 같은 모양이라 같은 방식입니다 — **표에서 �
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import re
 import urllib.request
 
@@ -130,7 +132,35 @@ def to_records(table: str, messages: str, reference: str = DOC) -> list[IssueRec
                 license="Apache-2.0",
             )
         )
-    return records
+    return narrowed(records)
+
+
+def narrowed(records: list[IssueRecord]) -> list[IssueRecord]:
+    """짧은 시그니처가 긴 것 **안에** 들어가면, 짧은 쪽이 긴 쪽을 제외합니다.
+
+    대조는 부분문자열입니다. DCGM 의 두 메시지가 이렇습니다 —
+
+        GPU      "Only %d NvLinks are up out of the expected %d"
+        NVSwitch "NvSwitch %u - Only %d NvLinks are up out of the expected %d"
+
+    앞의 것이 뒤의 것 안에 통째로 들어갑니다. 그래서 **NVSwitch 링크가 내려가면
+    GPU 레코드도 같이 걸립니다.** 오류는 안 나고, 엉뚱한 쪽을 보러 갑니다.
+
+    고르는 건 우리가 아니라 글자입니다 — 어느 쪽이 더 구체적인지는 길이가
+    말해 줍니다. 추론이 아닙니다.
+    """
+    out: list[IssueRecord] = []
+    for record in records:
+        mine = {s.pattern for s in record.signatures}
+        longer = [
+            Signature(source=SOURCE, pattern=p)
+            for other in records
+            if other.id != record.id
+            for p in (s.pattern for s in other.signatures)
+            if any(m != p and m in p for m in mine)
+        ]
+        out.append(replace(record, none_of=[*record.none_of, *longer]) if longer else record)
+    return out
 
 
 # --- 이 상수들이 어디서 왔는지 -------------------------------------------

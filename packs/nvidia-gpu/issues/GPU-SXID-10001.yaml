@@ -11,6 +11,9 @@ signatures:
   pattern: 'SXid (<PCI_ADDR>): 10001,'
 details: NVSwitch SXid 10001. 식별자 NVSWITCH_ERR_HW_HOST_PRIV_ERROR. 멀티 GPU 장비(HGX·DGX)의 스위치에서 나는 오류입니다.
   자세한 분류는 참조의 Fabric Manager 가이드를 보세요.
+vendor:
+  Other Notable NVSwitch SXid Errors: The errors are not fatal to the fabric/system, but they might be
+    followed by other fatal events.
 references:
 - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
 - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/

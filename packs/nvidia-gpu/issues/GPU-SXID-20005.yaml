@@ -10,7 +10,7 @@ signatures:
 - source: dmesg
   pattern: 'SXid (<PCI_ADDR>): 20005,'
 details: NVSwitch SXid 20005. 식별자 NVSWITCH_ERR_HW_DLPL_TX_FAULT_INTERFACE. 멀티 GPU 장비(HGX·DGX)의 스위치에서 나는
-  오류입니다. 자세한 분류는 참조의 Fabric Manager 가이드를 보세요.
+  오류입니다. 이 번호는 Fabric Manager 가이드의 분류 표에 없습니다 — 헤더의 열거에만 있습니다. 조치는 같은 시각의 다른 SXid·Xid 를 보세요.
 references:
 - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
 - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
