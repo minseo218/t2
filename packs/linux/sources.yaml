@@ -1,8 +1,12 @@
 # 레코드 초안을 어디서 긁어올지. t2 ingest가 읽습니다 (W2).
 # 라이선스는 docs/sources.md의 허용 목록을 따릅니다.
+# **주소는 여기 적습니다.** 어댑터에도 같은 기본값이 있지만, 적어 두면 두 가지가
+# 됩니다 — 어디서 오는지 팩만 보면 알고, 폐쇄망 거울로 바꿀 때 코드를 안 고칩니다.
 sources:
   # NVMe 상태 코드표. 문자열은 constants.c, 값은 nvme.h, 출력 형식은 core.c 에 있습니다.
   - type: nvme_statuses
+    statuses: https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
+    values: https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
 
   # osv.dev 의 커널 CVE 는 upstream 버전 범위라 배포판 커널(5.15.0-91-generic)과
   # 대조가 안 됩니다. 받아도 전부 "확인 못 함"이 됩니다 — 그래서 안 받습니다.
@@ -13,3 +17,5 @@ sources:
   # 있어서 둘 다 봅니다. ASC/ASCQ 700여 개는 안 씁니다 — 레코드만 늘고 조치는
   # 대부분 같습니다. 센스 키가 "무엇을 해야 하는가"를 가르는 칸입니다.
   - type: scsi_sense_keys
+    table: https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
+    printer: https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c

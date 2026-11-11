@@ -275,8 +275,12 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list, pack_dir: P
             # 따로 나오면(CVE-2022-42265) 레코드 id 가 겹쳐 나중 것이 먼저 것을
             # 덮어씁니다 — 브랜치 하나가 조용히 사라집니다.
             years: list[IssueRecord] = []
+            from .bulletin import API, REPO
+
             for year in source.get("years", [2026]):
-                got, missed = fetch_bulletins(int(year))
+                got, missed = fetch_bulletins(
+                    int(year), api=source.get("index", API), repo=source.get("repo", REPO)
+                )
                 years += got
                 # 버전 표기를 못 읽은 것은 **보고합니다.** 조용히 빠지면 못 봅니다.
                 # 한 건이라도 못 읽었으면 **그 해 공지를 다 받았다고 할 수 없습니다.**
@@ -290,16 +294,35 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list, pack_dir: P
                 ]
             taken += merge_bulletins(years)
         elif kind == "nvme_statuses":
-            taken += nvme_records(*fetch_nvme())
+            from .nvme import STATUSES, VALUES
+
+            taken += nvme_records(
+                *fetch_nvme(source.get("statuses", STATUSES), source.get("values", VALUES))
+            )
         elif kind == "sxid_header":
-            taken += sxid_records(fetch_sxid(source.get("url", SXID_HEADER)), fetch_sxid_guide())
+            from .sxid import GUIDE as SXID_GUIDE
+
+            taken += sxid_records(
+                fetch_sxid(source.get("url", SXID_HEADER)),
+                fetch_sxid_guide(source.get("guide", SXID_GUIDE)),
+                guide=source.get("guide", SXID_GUIDE),
+                source=source.get("url", SXID_HEADER),
+            )
         elif kind == "dcgm_errors":
-            taken += dcgm_records(*fetch_dcgm())
+            from .dcgm import MESSAGES, TABLE as DCGM_TABLE
+
+            taken += dcgm_records(
+                *fetch_dcgm(source.get("table", DCGM_TABLE), source.get("messages", MESSAGES))
+            )
         elif kind == "scsi_sense_keys":
             from .scsi import fetch as fetch_scsi
             from .scsi import to_records as scsi_records
 
-            taken += scsi_records(*fetch_scsi())
+            from .scsi import PRINTER, TABLE as SCSI_TABLE
+
+            taken += scsi_records(
+                *fetch_scsi(source.get("table", SCSI_TABLE), source.get("printer", PRINTER))
+            )
         elif kind == "cuda_driver_table":
             from .cuda import PAGE as CUDA_PAGE
             from .cuda import fetch as fetch_cuda

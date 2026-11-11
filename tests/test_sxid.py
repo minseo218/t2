@@ -142,6 +142,12 @@ def test_non_fatal_codes_are_read_from_the_guide() -> None:
     <table><caption>Table 24 Always Fatal NVSwitch SXid Errors</caption>
       <tr><td>SXid</td></tr><tr><td>12020</td></tr>
     </table>
+    <!-- 표 하나라도 비면 classified 가 멈춥니다. 25번 표를 통째로 버리고도
+         아무 오류가 안 나던 게 11/11의 구멍이었습니다. -->
+    <table><caption>Table 25 Other Notable NVSwitch SXid Errors</caption>
+      <tr><td>SXid</td><td>String</td><td>Comments</td></tr>
+      <tr><td>10001</td><td>Host_priv_error</td><td>Not fatal.</td></tr>
+    </table>
     """
     got = classified(html)
     assert got["nonfatal"] == {11004, 11012, 11021, 11022, 11023, 24003}
@@ -169,3 +175,17 @@ def test_an_unreadable_non_fatal_table_is_refused() -> None:
     """
     with pytest.raises(RuntimeError):
         classified(only_fatal)
+
+
+def test_a_table_that_went_missing_stops_the_run() -> None:
+    """**표 하나가 비면 멈춥니다.**
+
+    11/11에 25번 표를 통째로 버리고 있었는데 아무 오류도 안 났습니다 — 다른
+    셋이 차 있으면 넘어갔기 때문입니다. 가이드가 표를 옮기거나 이름을 바꾸면
+    같은 일이 또 조용히 납니다.
+    """
+    import pytest
+
+    without_25 = GUIDE.replace("Other Notable", "Something Else")
+    with pytest.raises(RuntimeError, match="notable"):
+        classified(without_25)

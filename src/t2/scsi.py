@@ -82,9 +82,13 @@ def _get(url: str, timeout: int = 60) -> str:
         return r.read().decode("utf-8", "replace")
 
 
-def fetch() -> tuple[str, str]:
-    """(표, 출력 형식). 둘이 다른 파일이라 둘 다 받습니다."""
-    return _get(TABLE), _get(PRINTER)
+def fetch(table: str = TABLE, printer: str = PRINTER) -> tuple[str, str]:
+    """(표, 출력 형식). 둘이 다른 파일이라 둘 다 받습니다.
+
+    기본값은 커널 master 입니다. **팩이 다른 주소를 줄 수 있습니다** — 폐쇄망
+    거울이나 고정된 판을 볼 때 씁니다.
+    """
+    return _get(table), _get(printer)
 
 
 def keys(constants: str) -> list[tuple[str, str]]:

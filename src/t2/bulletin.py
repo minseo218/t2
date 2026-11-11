@@ -148,20 +148,25 @@ def _get(url: str, timeout: int = 60) -> str:
 API = "https://api.github.com/repos/NVIDIA/product-security/contents"
 
 
-def bulletins(year: int) -> list[str]:
+def bulletins(year: int, api: str = API) -> list[str]:
     """그 해의 공지 번호. 디렉터리 이름이 곧 번호입니다."""
-    listing = json.loads(_get(f"{API}/{year}"))
+    listing = json.loads(_get(f"{api}/{year}"))
     return sorted(e["name"] for e in listing if e.get("type") == "dir" and e["name"].isdigit())
 
 
-def fetch(year: int, bulletin: str) -> dict:
-    return json.loads(_get(f"{REPO}/{year}/{bulletin}/{bulletin}.json"))
+def fetch(year: int, bulletin: str, repo: str = REPO) -> dict:
+    return json.loads(_get(f"{repo}/{year}/{bulletin}/{bulletin}.json"))
 
 
-def fetch_year(year: int, pause: float = 0.4) -> tuple[list[IssueRecord], list[str]]:
+def fetch_year(
+    year: int, pause: float = 0.4, api: str = API, repo: str = REPO
+) -> tuple[list[IssueRecord], list[str]]:
     """그 해 공지를 전부 받아 (레코드, 못 읽은 것). 하나가 깨져도 나머지는 받습니다.
 
     공지가 수십 개라 조금씩 쉬면서 받습니다. 한꺼번에 치면 막힙니다.
+
+    주소는 **팩이 줄 수 있습니다.** 기본값은 NVIDIA 저장소입니다 — 폐쇄망
+    거울을 쓰려면 주소가 코드 밖에 있어야 합니다.
 
     **못 읽은 것을 같이 돌려줍니다.** 버전 표기를 모른다고 조용히 버리면
     공지 한 건이 통째로 사라진 걸 아무도 모릅니다.
@@ -170,9 +175,9 @@ def fetch_year(year: int, pause: float = 0.4) -> tuple[list[IssueRecord], list[s
 
     out: list[IssueRecord] = []
     missed: list[str] = []
-    for number in bulletins(year):
+    for number in bulletins(year, api):
         try:
-            doc = fetch(year, number)
+            doc = fetch(year, number, repo)
             out += to_records(doc, year, number)
             missed += [f"{year}/{number} {why}" for why in unreadable(doc)]
         except Exception:  # noqa: BLE001, S112 — 공지 하나가 나머지를 막으면 안 됩니다

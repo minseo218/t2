@@ -137,9 +137,13 @@ def classified(guide_html: str) -> dict[str, set[int]]:
             # 버리고 있었습니다.** 10001~10005 가 여기 있습니다.
             out["notable"] |= codes
 
-    if not out["always"] or not out["potential"] or not out["nonfatal"]:
+    # **표 하나가 비면 멈춥니다.** 11/11에 25번 표를 통째로 버리고 있었는데,
+    # 아무 오류도 안 났습니다 — 다른 셋이 차 있으면 넘어갔기 때문입니다.
+    # 비어 있는 표를 "원래 없는 것" 으로 넘기면 같은 일이 또 조용히 납니다.
+    empty = [name for name, codes in out.items() if not codes]
+    if empty:
         raise RuntimeError(
-            "Fabric Manager 가이드에서 SXid 분류 표를 못 읽었습니다. "
+            "Fabric Manager 가이드에서 SXid 표를 못 읽었습니다: " + ", ".join(empty) + ". "
             "표 모양이 바뀌었을 수 있습니다 — 묵은 목록으로 넘어가지 않고 멈춥니다."
         )
     return out

@@ -55,8 +55,13 @@ def _get(url: str, timeout: int = 60) -> str:
         return r.read().decode("utf-8", "replace")
 
 
-def fetch() -> tuple[str, str]:
-    return _get(STATUSES), _get(VALUES)
+def fetch(statuses: str = STATUSES, values: str = VALUES) -> tuple[str, str]:
+    """기본값은 커널 master 입니다. **팩이 다른 주소를 줄 수 있습니다.**
+
+    폐쇄망에는 거울(mirror)이 있고, 판이 고정된 커널을 보고 싶을 때도 있습니다.
+    주소가 코드 안에만 있으면 그런 데서는 아예 못 씁니다.
+    """
+    return _get(statuses), _get(values)
 
 
 def to_records(constants: str, header: str) -> list[IssueRecord]:

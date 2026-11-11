@@ -312,3 +312,42 @@ def test_a_record_does_not_send_people_to_a_document_that_omits_it(pack: Path) -
         f"{pack.name}: 가이드를 보라면서 정작 가이드가 말한 게 없습니다 "
         f"({len(empty)}건) — {empty[:8]}"
     )
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_a_pack_says_where_its_records_come_from(pack: Path) -> None:
+    """**어디서 받는지는 팩이 말해야 합니다.**
+
+    어댑터에도 같은 기본값이 있습니다. 그런데 주소가 코드 안에만 있으면 두 가지가
+    막힙니다 — 팩만 봐서는 어디서 오는지 모르고, 폐쇄망 거울로 바꾸려면 코드를
+    고쳐야 합니다.
+
+    `web` 은 레코드를 안 만드는 메모라 뺍니다. 어댑터가 아직 없는 것도 뺍니다.
+    """
+    import yaml
+
+    path = pack / "sources.yaml"
+    if not path.is_file():
+        pytest.skip("소스를 선언하지 않은 팩입니다")
+
+    # 주소를 어떤 칸으로 받는지는 종류마다 다릅니다.
+    takes = {
+        "nvme_statuses": ("statuses", "values"),
+        "scsi_sense_keys": ("table", "printer"),
+        "dcgm_errors": ("table", "messages"),
+        "sxid_header": ("url", "guide"),
+        "xid_catalog": ("page",),
+        "cuda_driver_table": ("url",),
+        "nvidia_bulletins": ("index", "repo"),
+    }
+    declared = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("sources", [])
+    silent = [
+        f"{one.get('type')}[{key}]"
+        for one in declared
+        for key in takes.get(one.get("type"), ())
+        if not one.get(key)
+    ]
+    assert not silent, (
+        f"{pack.name}: 주소를 안 적은 소스가 있습니다 — 코드 안에만 있습니다: "
+        + ", ".join(silent)
+    )
