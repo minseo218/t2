@@ -31,8 +31,12 @@ jobs:
           # 옛 CVE 10건의 범위 안에 들어왔습니다. 검사가 틀린 거였습니다.
           # 구성 요소를 **전부** 줍니다. 하나라도 빠지면 "수집부터 고치세요"(2)가
           # 나오지 0 이 안 나옵니다. 그건 "안 걸린다"와 다른 상태입니다.
+          # fabric-manager 는 드라이버와 **같은 번호**를 줍니다. 다르게 주면
+          # GPU-FM-VERSION-MISMATCH 가 걸려서 1 이 나옵니다 — 그건 이 검사가
+          # 보려는 게 아닙니다.
           t2 scan --target nvidia-driver=99999.0 --target nvidia-driver-rtx=99999.0 \
                   --target cuda=99999.0 --target dcgm=99999.0 \
+                  --target fabric-manager=99999.0 \
                   --target kernel=99.0.0-0-generic && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
 
