@@ -29,7 +29,12 @@ T2는 이 대조를 자동화합니다. 환경을 수집해서 Known Issue 레�
 
 ```bash
 pip install -e ".[dev]"
-t2 judge --env examples/env.sample.yaml
+t2 collect --out env.yaml          # 장애 난 서버에서 자료를 뜹니다
+t2 judge --env env.yaml
+
+t2 judge --env examples/demo/known.yaml      # 아는 문제입니다
+t2 judge --env examples/demo/possible.yaml   # 걸리는데 아직 못 믿습니다
+t2 judge --env examples/demo/unknown.yaml    # 아는 것 중엔 없습니다
 ```
 
 ```
@@ -53,6 +58,64 @@ t2 scan --env ... --state .t2/last.json         # 매일: 달라진 것만
       nvidia-driver 535.129.03 (>=535.0,<550.54) — 영향 범위 안
       증상이 나면 이 레코드입니다 — dmesg: Xid (PCI:<PCI_ADDR>): 48
 ```
+
+Xid 중 일곱 개(144~150)만 **번호가 조치를 말해 주지 않습니다.** 메시지 안의
+서브코드와 레지스터를 풀어야 정해집니다 — 같은 `SAW_MVB` 인데 ErrStatus가
+`0x1`이면 무시, `0x2`면 GPU 리셋입니다.
+
+```bash
+t2 decode --env env.yaml
+```
+
+```
+  Xid 144 SAW_MVB  Link 05
+    IntrInfo 0x00000001  ErrStatus 0x00000002
+    → GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+       조사: NVIDIA 지원에 문의합니다.
+       표: Fatal · HW · Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss(possible)
+```
+
+추론이 아니라 **표를 찾는 것**입니다. 표는 팩 안에 있어서 네트워크 없이 돕니다.
+
+**무엇을 뜰지는 팩이 정합니다**(`components.yaml`). 수집기는 "팩이 적어 둔 명령을
+돌리고 받은 것을 적는다"까지만 압니다.
+
+안 깔린 명령은 **실패가 아닙니다.** 못 뜬 것은 이유와 같이 파일에 적고 나머지를
+계속 뜹니다 — `dcgmi` 하나 없다고 전부 포기하면 장애 때 못 씁니다.
+
+```
+수집 — 구성 요소 4개, 로그 1개, 못 뜬 것 7개
+  dcgm 버전: 명령이 없습니다 — dcgmi
+```
+
+**버전 칸에 산문을 넣지 않습니다.** `nvcc --version` 은 네 줄을 뱉습니다. 어디를
+읽을지 팩이 `version_re` 로 말하고, 안 맞으면 못 읽었다고 적습니다. 모르는 채
+적으면 버전 대조가 영영 어긋난 채 조용히 돕니다.
+
+레코드를 손으로만 쓰지 않습니다. **팩이 자기 소스를 선언하고** 수입기가 그걸 돕니다.
+
+```bash
+t2 ingest --pack packs/nvidia-gpu --out drafts/
+```
+
+```
+packs/nvidia-gpu — 팩이 선언한 소스에서 받았습니다
+받은 것 109건, 안 받은 것 1건
+```
+
+GPU는 NVIDIA Xid 카탈로그, 쿠버네티스는 osv.dev입니다. **어디서 받을지는 팩이 정합니다.**
+
+**아무 소스나 받지 않습니다.** 라이선스가 맞는 것만 받고, 안 받은 건 이유를 보여줍니다
+([데이터 소스](docs/sources.md)).
+
+레코드가 **원본과 맞는지** 대조합니다. 통과한 것만 올라갑니다.
+
+```bash
+t2 verify --packs packs                      # 겹침·출처 검사 (CI가 돌립니다)
+t2 verify --packs packs --online --promote   # 원본 대조 후 통과분만 verified로
+```
+
+**양보다 정확도입니다.** 대조가 안 되면 레코드를 늘리지 않습니다.
 
 ## 구조
 
@@ -101,6 +164,18 @@ condition: "> 0"                      # 수치 조건도 식으로
 ```
 
 전체 규칙은 **[판정 규칙](docs/judging.md)** 에 있습니다.
+
+## 작업 방식
+
+각자 브랜치에서 작업하고 PR로 올립니다. **main에 직접 푸시하지 않습니다.**
+
+```bash
+git config core.hooksPath .githooks    # 한 번만. main 푸시를 막아줍니다
+```
+
+> GitHub 쪽 브랜치 보호는 private 저장소라 Pro 없이 못 겁니다.
+> **12월 공개 때 서버에서 겁니다** — PR 필수 + 승인 1건 + CI 통과.
+> 그때까지는 위 훅이 대신하므로 **각자 켜야** 합니다.
 
 ## 문서
 

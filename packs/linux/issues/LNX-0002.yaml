@@ -1,7 +1,8 @@
 # CPU가 일정 시간 스케줄러를 놓친 것. 원인은 다양하지만 증상은 이 한 줄입니다.
 id: LNX-0002
 title: "soft lockup — CPU가 멈춰 있었습니다"
-status: draft
+status: verified
+severity: medium
 decided_by: [signature]
 
 signatures:
@@ -17,4 +18,4 @@ workaround: |
   그 드라이버 버전을 먼저 의심합니다.
 
 references:
-  - https://www.kernel.org/doc/html/latest/admin-guide/lockup-watchdogs.html
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/watchdog.c

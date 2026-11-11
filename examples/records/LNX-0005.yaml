@@ -3,11 +3,12 @@
 id: LNX-0005
 title: "특정 커널 범위에서만 나는 결함 (예시)"
 status: draft
+severity: medium
 decided_by: [version]
 
 affected:
   - component: kernel
-    versions: ">=5.15.0-70,<5.15.0-92"
+    versions: ">=5.15.0-70-generic,<5.15.0-92-generic"   # 계열(-generic)을 같이 적습니다
     scheme: kernel      # 5.15.0-91-generic 은 pep440으로 못 읽습니다
 
 workaround: |

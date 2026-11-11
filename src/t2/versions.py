@@ -104,8 +104,17 @@ def _kernel(installed: str, spec: str) -> VersionMatch:
         return VersionMatch.UNKNOWN
 
     for op, (wanted, family) in clauses:
-        if family and cur[1] and family != cur[1]:
-            # el8 커널을 el9 범위와 견주지 않습니다. 모르는 건 모른다고 합니다.
+        if family != cur[1]:
+            # 계열이 다르면 번호가 같은 뜻이 아닙니다. 모르는 건 모른다고 합니다.
+            #
+            #   el8 커널 vs el9 범위     — 아예 다른 줄입니다
+            #   5.15.0-91-generic vs >=5.15.0,<5.15.32  — 배포판 커널 vs upstream 범위.
+            #     우분투는 5.15.0 번호를 유지한 채 수정을 백포트합니다. -91에 그 수정이
+            #     들어갔는지는 번호만 봐서는 알 수 없습니다. 숫자로는 "범위 안"이 나오는데
+            #     그게 조용히 틀린 답입니다.
+            #
+            # 배포판 커널을 보려면 레코드가 계열을 같이 적어야 합니다:
+            #   ">=5.15.0-70-generic,<5.15.0-92-generic"
             return VersionMatch.UNKNOWN
         left, right = _padded(cur[0], wanted)
         if not _CMP[op](left, right):

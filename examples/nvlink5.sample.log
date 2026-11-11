@@ -1,0 +1,4 @@
+# Xid 144~150 은 번호가 조치를 말해 주지 않습니다. t2 decode 가 풉니다.
+# 같은 SAW_MVB 인데 ErrStatus 가 0x1 이면 무시, 0x2 면 GPU 리셋입니다.
+[12345.6] NVRM: Xid (PCI:0000:3b:00): 144, SAW_MVB Non-fatal XC0 i0 Link 05 (0x00000001 0x00000001 0x0 0x0 0x0 0x0)
+[12346.1] NVRM: Xid (PCI:0000:3b:00): 144, SAW_MVB Fatal XC0 i0 Link 05 (0x00000001 0x00000002 0x0 0x0 0x0 0x0)

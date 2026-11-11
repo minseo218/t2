@@ -1,0 +1,24 @@
+# 데모 1 — Known: 아는 문제입니다.
+#
+# 커널 로그에 Xid 48(복구 불가 ECC)이 찍혔습니다. 레코드는 NVIDIA Xid 카탈로그에서
+# 기계로 만든 것이고(GPU-XID-048), 63·64가 같이 안 떴으므로 "혼자" 쪽으로 갈립니다.
+#
+# **외부 호출이 0회입니다.** 네트워크가 없어도 그대로 돕니다.
+collected_at: "2026-11-10T06:30:00Z"
+
+resource:
+  host.name: gpu-node-07
+
+hardware:
+  gpu: NVIDIA H100 80GB HBM3
+
+components:
+  nvidia-driver: "535.183.01"
+  cuda: "12.2"
+
+observations:
+  - source: dmesg
+    at: "2026-11-10T06:29:58Z"
+    text: |
+      [86400.112233] NVRM: Xid (PCI:0000:3b:00): 48, An uncorrectable double bit error
+      [86400.112240] NVRM: GPU 0000:3b:00: GPU has encountered an uncorrectable error

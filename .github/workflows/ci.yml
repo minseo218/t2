@@ -25,15 +25,129 @@ jobs:
         run: |
           t2 scan --env examples/scan.sample.yaml && code=0 || code=$?
           test "$code" -eq 1   # 걸리는 레코드가 있으면 1. 배포 전 게이트가 이걸 봅니다
-          t2 scan --target nvidia-driver=550.90 --target kernel=6.8.0-40-generic && code=0 || code=$?
+          # **실존하지 않는 큰 번호**를 씁니다. 진짜 버전을 박아 두면 공지가
+          # 하나 더 나올 때마다 이 검사가 썩습니다 — 11/10에 550.90 으로
+          # 그렇게 깨졌습니다. 2022년치 공지를 받기 시작하니 550.90 이
+          # 옛 CVE 10건의 범위 안에 들어왔습니다. 검사가 틀린 거였습니다.
+          # 구성 요소를 **전부** 줍니다. 하나라도 빠지면 "수집부터 고치세요"(2)가
+          # 나오지 0 이 안 나옵니다. 그건 "안 걸린다"와 다른 상태입니다.
+          # fabric-manager 는 드라이버와 **같은 번호**를 줍니다. 다르게 주면
+          # GPU-FM-VERSION-MISMATCH 가 걸려서 1 이 나옵니다 — 그건 이 검사가
+          # 보려는 게 아닙니다.
+          t2 scan --target nvidia-driver=99999.0 --target nvidia-driver-rtx=99999.0 \
+                  --target cuda=99999.0 --target dcgm=99999.0 \
+                  --target fabric-manager=99999.0 \
+                  --target kernel=99.0.0-0-generic && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
 
       - name: t2 scan — 묵은 지표를 "모른다"로 다루는지
         run: |
           t2 scan --env examples/scan.sample.yaml | grep -q "마지막 수집"
 
+      - name: 데모 3종이 각각 맞는 판정을 내는지
+        run: |
+          # WBS 의 끝났다는 기준입니다. 레코드를 늘리다 깨지면 여기서 잡습니다.
+          t2 judge --env examples/demo/known.yaml    | head -1 | grep -q "^Known"
+          t2 judge --env examples/demo/possible.yaml | head -1 | grep -q "^Possible"
+          t2 judge --env examples/demo/unknown.yaml  | head -1 | grep -q "^Unknown"
+
+      - name: t2 collect — 아무 명령도 없는 곳에서 조용히 죽지 않는지
+        run: |
+          # GitHub 러너에는 nvidia-smi 도 dcgmi 도 없습니다. 그래도 떠지는 건
+          # 뜨고, 못 뜬 건 이유와 같이 말해야 합니다.
+          t2 collect --out "$RUNNER_TEMP/env.yaml" && code=0 || code=$?
+          test "$code" -eq 0            # uname 은 있으니 구성 요소가 하나는 떠야 합니다
+          grep -q "못 뜬 것" "$RUNNER_TEMP/env.yaml"
+          t2 judge --env "$RUNNER_TEMP/env.yaml" > /dev/null
+
+      - name: t2 collect — 모니터링이 내놓은 지표를 읽는지
+        run: |
+          # 카드 두 장 중 걸린 쪽만 집어내야 합니다. "88도" 만으로는 못 씁니다.
+          cat > "$RUNNER_TEMP/m.txt" <<'TXT'
+          # HELP DCGM_FI_DEV_ECC_DBE_VOL_TOTAL Total uncorrected errors.
+          DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="0",modelName="NVIDIA H100 80GB HBM3"} 0
+          DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3",modelName="NVIDIA H100 80GB HBM3"} 2
+          DCGM_FI_DEV_FB_FREE{gpu="0"} 81000
+          TXT
+          t2 collect --pack nvidia-gpu --metrics "dcgm=$RUNNER_TEMP/m.txt" \
+                     --out "$RUNNER_TEMP/m-env.yaml" || true
+          grep -q "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL" "$RUNNER_TEMP/m-env.yaml"
+          grep -q "DCGM_FI_DEV_FB_FREE" "$RUNNER_TEMP/m-env.yaml" && exit 1 || true   # 팩이 안 적은 건 안 담습니다
+          t2 judge --env "$RUNNER_TEMP/m-env.yaml" | grep -q "gpu=3"
+
+      - name: t2 redact — 보내기 전에 신원이 지워지는지
+        run: |
+          # 지운 척만 하는 도구가 제일 위험합니다. 아는 값이 하나라도 남으면 실패입니다.
+          cat > "$RUNNER_TEMP/leaky.yaml" <<'YAML'
+          collected_at: "2026-11-10T06:30:00Z"
+          resource: {host.name: gpu-node-07}
+          observations:
+            - source: dmesg
+              at: "2026-11-10T06:29:58Z"
+              text: |
+                gpu-node-07 kernel: NVRM: Xid (PCI:0000:3b:00): 48, DBE at 10.0.3.14
+                ops@whatap.io dumped /home/minseo/report.log
+          YAML
+          t2 redact --env "$RUNNER_TEMP/leaky.yaml" --out "$RUNNER_TEMP/clean.txt"
+          for leak in gpu-node-07 10.0.3.14 ops@whatap.io minseo; do
+            grep -q "$leak" "$RUNNER_TEMP/clean.txt" && { echo "::error::$leak 가 남았습니다"; exit 1; }
+          done
+          grep -q "0000:3b:00" "$RUNNER_TEMP/clean.txt"   # PCI 는 신원이 아니라 남아야 합니다
+          grep -q "48," "$RUNNER_TEMP/clean.txt"          # 뜻도 남아야 합니다
+
+      - name: t2 verify — 오프라인 검사 (겹침·출처·지어낸 분류 이름)
+        run: t2 verify --packs packs
+
+      - name: t2 decode — 디코드 표가 팩에 있고 도는지
+        run: |
+          t2 decode --log examples/nvlink5.sample.log --driver 575.51.02 | grep -q "리셋"
+
       - name: t2 scan — 달라진 게 없으면 조용한지
         run: |
           t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json" > /dev/null || true
           out=$(t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json")
           test -z "$out"   # 두 번째 실행은 한 글자도 찍으면 안 됩니다
+
+  # 바깥 문서를 받아서 대조합니다. 레코드가 주장하는 글자가 원본에 아직 있는지,
+  # 어댑터 상수와 팩의 마스크·수집 명령에 근거가 아직 있는지.
+  #
+  # **따로 둔 이유**: 바깥 사이트가 죽으면 우리 잘못이 아닌데 PR 이 빨개집니다.
+  # 받지 못한 파일은 문제로 안 세지만(코드가 건너뜁니다), 그래도 느리고 가끔
+  # 막힙니다. 그래서 테스트와 분리하고 main 과 PR 에서만 돕니다.
+  grounds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+
+      - name: t2 verify — 원본 대조 (바깥 문서를 받습니다)
+        run: t2 verify --packs packs --online
+
+  # main에 PR을 거치지 않고 바로 올라온 커밋을 잡습니다.
+  #
+  # private 저장소라 브랜치 보호를 못 겁니다(Pro 필요). pre-push 훅은 각자 켜야 해서
+  # 안 켠 사람은 그냥 올라갑니다. **막지는 못하니 대신 크게 알립니다.**
+  # 12월에 공개하면 이 잡은 빼고 서버 보호로 바꿉니다.
+  direct-push:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: PR을 거쳐 올라왔는지
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          n=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq 'length')
+          if [ "$n" -eq 0 ]; then
+            echo "::error::main에 PR 없이 바로 올라왔습니다. 브랜치에서 PR로 올려주세요."
+            echo "훅을 켜면 실수로 올라가는 건 막힙니다: git config core.hooksPath .githooks"
+            exit 1
+          fi
+          echo "PR을 거쳐 올라왔습니다."

@@ -35,8 +35,26 @@ from .versions import upper_bounds, version_state
 
 
 def _watch(record: IssueRecord) -> list[str]:
-    """증상이 나면 무엇이 보이는지. 조건부 레코드에 "뭘 보고 있어야 하나"를 답합니다."""
-    return [f"{sig.source}: {sig.pattern}" for sig in record.signatures]
+    """증상이 나면 무엇이 보이는지. 조건부 레코드에 "뭘 보고 있어야 하나"를 답합니다.
+
+    **세 묶음을 다 말합니다.** `signatures`(하나라도)만 보던 때는 `all` 과 `none`
+    으로만 쓰인 레코드가 "볼 게 없다"고 나왔습니다 — Xid 48 분기 레코드가 그
+    모양이라, 정작 Xid 48 을 봐야 한다는 말을 못 했습니다.
+
+    반복 횟수와 제외 조건도 적습니다. "이게 보이면 이 레코드"라고만 하고 "단
+    세 번 이상" 이나 "단 저게 같이 보이면 아님" 을 빼면, 보고 있어도 틀립니다.
+    """
+
+    def one(sig) -> str:
+        times = f" ({sig.times}번 이상)" if sig.times > 1 else ""
+        return f"{sig.source}: {sig.pattern}{times}"
+
+    out = [one(sig) for sig in record.all_of]
+    if record.signatures:
+        shown = [one(sig) for sig in record.signatures]
+        out += shown if len(shown) == 1 else [f"{s}  (이 중 하나)" for s in shown]
+    out += [f"{one(sig)}  ← 이게 보이면 **아닙니다**" for sig in record.none_of]
+    return out
 
 
 def _matched(record: IssueRecord, env: Environment) -> list[Affected]:
@@ -61,7 +79,9 @@ def _look(
     판정과 **같은 함수**를 씁니다. 점검이라고 다르게 보지 않습니다.
     """
     if axis is Axis.SIGNATURE:
-        state, _, notes, needs, problems = _signature_axis(record, env, masks)
+        state, _, notes, needs, problems, _seen = _signature_axis(
+            record, env, masks, freshness
+        )
         return state, notes, needs, problems
     if axis is Axis.VERSION:
         state, _, notes, needs, problems = _version_axis(record, env)
@@ -141,6 +161,7 @@ def scan(
                 title=record.title,
                 applies=applies,
                 status=record.status,
+                severity=record.severity,
                 pending=tuple(pending),
                 watch=_watch(record) if Axis.SIGNATURE in pending else [],
                 matched=_matched(record, env),
@@ -151,7 +172,7 @@ def scan(
         )
 
     order = {Applies.YES: 0, Applies.CONDITIONAL: 1, Applies.UNCHECKED: 2}
-    findings.sort(key=lambda f: (order[f.applies], f.record_id))
+    findings.sort(key=lambda f: (order[f.applies], f.severity.rank, f.record_id))
     return ScanResult(findings=findings, checked=checked, problems=problems)
 
 

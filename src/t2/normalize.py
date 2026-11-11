@@ -16,22 +16,31 @@ import re
 from .models import Mask
 
 
+def for_source(masks: list[Mask], source: str | None) -> list[Mask]:
+    """그 소스에 걸리는 마스크만. 소스를 안 적은 마스크는 전부에 걸립니다.
+
+    소스마다 가려야 할 것이 다릅니다. dmesg의 Xid 번호는 의미라 가리면 안 되고,
+    DCGM 메시지의 숫자는 장비마다 달라서 가려야 합니다.
+    """
+    return [m for m in masks if m.source is None or m.source == source]
+
+
 def compile_masks(masks: list[Mask]) -> list[tuple[re.Pattern[str], str]]:
     """팩이 적은 순서대로 컴파일합니다. 순서가 결과를 바꾸므로 정렬하지 않습니다."""
     return [(re.compile(m.pattern), m.placeholder) for m in masks]
 
 
-def normalize(text: str, masks: list[Mask]) -> str:
+def normalize(text: str, masks: list[Mask], source: str | None = None) -> str:
     out = text
-    for pattern, placeholder in compile_masks(masks):
+    for pattern, placeholder in compile_masks(for_source(masks, source)):
         out = pattern.sub(placeholder, out)
     return out
 
 
-def unnormalized(pattern: str, masks: list[Mask]) -> list[str]:
+def unnormalized(pattern: str, masks: list[Mask], source: str | None = None) -> list[str]:
     """시그니처에 아직 가려지지 않은 값이 남아 있으면 무엇인지 돌려줍니다.
 
     CI가 이걸로 레코드를 검사합니다. 시그니처에 실제 PCI 주소가 박혀 있으면
     그 레코드는 그 장비에서만 걸립니다. 50건을 쓴 뒤에 알면 전부 고쳐야 합니다.
     """
-    return [m.name for m in masks if re.search(m.pattern, pattern)]
+    return [m.name for m in for_source(masks, source) if re.search(m.pattern, pattern)]

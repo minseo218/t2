@@ -1,6 +1,47 @@
-# 레코드 초안을 어디서 긁어올지. t2 ingest가 읽습니다 (W2).
+# 이 팩의 레코드 초안을 어디서 받을지. t2 ingest --pack 이 읽습니다.
+#
+# osv.dev에는 하드웨어·드라이버 생태계가 없습니다. GPU 레코드는 NVIDIA가 직접 내는
+# Xid 표가 사실상 유일한 기계 판독 소스입니다.
+# **주소는 여기 적습니다.** 어댑터에도 같은 기본값이 있지만, 적어 두면 두 가지가
+# 됩니다 — 어디서 오는지 팩만 보면 알고, 폐쇄망 거울로 바꿀 때 코드를 안 고칩니다.
 sources:
+  - type: xid_catalog
+    page: https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+
+  # DCGM 진단·헬스 오류표. NVIDIA/DCGM 은 Apache-2.0 입니다.
+  - type: dcgm_errors
+    table: https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmlib/src/dcgm_errors.c
+    messages: https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmlib/dcgm_errors.h
+
+  # NVSwitch SXid 코드표. 열린 헤더에 있고, 분류는 Fabric Manager 가이드에 있습니다.
+  - type: sxid_header
+    url: https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
+    guide: https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
+
+  # NVIDIA 보안 공지(CSAF). **버전형** 레코드가 여기서 나옵니다.
+  # 색인(CVE_index.md)은 안 씁니다 — 플랫폼 칸이 없어 윈도우 번호를 리눅스와 견주게 됩니다.
+  #
+  # 받는 제품은 src/t2/bulletin.py 의 PRODUCTS 에 적혀 있습니다. 저장소에는 제품이
+  # 153종(Jetson, BlueField, Triton, NeMo ...) 있고, 서버 GPU 팩이 쓸 것만 받습니다.
+  - type: nvidia_bulletins
+    years: [2022, 2023, 2024, 2025, 2026]
+    index: https://api.github.com/repos/NVIDIA/product-security/contents
+    repo: https://raw.githubusercontent.com/NVIDIA/product-security/main
+
+  # CUDA 툴킷이 요구하는 최소 드라이버. **구성 요소 둘이 맞물려야** 문제라
+  # affected_all(AND)을 씁니다. CUDA 만 보거나 드라이버만 봐서는 말을 못 합니다.
+  - type: cuda_driver_table
+    url: https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html
+
+  # 드라이버 릴리즈 노트. **"Software Versions" 절만** 읽습니다 —
+  # Fixed/Known Issues 는 산문이라 LLM 대기 목록에 그대로 둡니다.
+  # 색인에 134개가 걸려 있어 볼 판과 개수를 팩이 정합니다.
+  - type: release_notes
+    index: https://docs.nvidia.com/datacenter/tesla/index.html
+    base: https://docs.nvidia.com/datacenter/tesla/
+    branches: [535, 550, 570, 580]
+    most: 6
+
+  # 아직 어댑터가 없습니다. W2에 붙입니다.
   - type: github_issues
     repo: NVIDIA/open-gpu-kernel-modules
-  - type: web
-    url: https://docs.nvidia.com/deploy/xid-errors/
