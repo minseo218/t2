@@ -33,6 +33,15 @@ sources:
   - type: cuda_driver_table
     url: https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html
 
+  # 드라이버 릴리즈 노트. **"Software Versions" 절만** 읽습니다 —
+  # Fixed/Known Issues 는 산문이라 LLM 대기 목록에 그대로 둡니다.
+  # 색인에 134개가 걸려 있어 볼 판과 개수를 팩이 정합니다.
+  - type: release_notes
+    index: https://docs.nvidia.com/datacenter/tesla/index.html
+    base: https://docs.nvidia.com/datacenter/tesla/
+    branches: [535, 550, 570, 580]
+    most: 6
+
   # 아직 어댑터가 없습니다. W2에 붙입니다.
   - type: github_issues
     repo: NVIDIA/open-gpu-kernel-modules

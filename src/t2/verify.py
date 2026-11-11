@@ -329,10 +329,12 @@ def ungrounded(get, packs=None) -> list[Problem]:
     레코드를 늘릴 때마다 손으로 다듬는 건 지속되지 않습니다. 상수마다 출처를
     한 번 적어 두고 여기서 매번 확인합니다. 레코드가 몇 건이든 비용은 같습니다.
     """
-    from . import bulletin, claims, cuda, dcgm, nvlink5, nvme, scsi, sxid, xid
+    from . import bulletin, claims, cuda, dcgm, nvlink5, nvme, release, scsi, sxid, xid
 
     every = [
-        c for mod in (nvme, xid, sxid, dcgm, nvlink5, bulletin, cuda, scsi) for c in mod.CLAIMS
+        c
+        for mod in (nvme, xid, sxid, dcgm, nvlink5, bulletin, cuda, scsi, release)
+        for c in mod.CLAIMS
     ]
     for pack in sorted((packs or []) if packs else []):
         every += claims.from_pack(pack)

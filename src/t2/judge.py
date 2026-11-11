@@ -212,6 +212,29 @@ def _version_axis(
     # 보면 아무 말도 못 하고, OR 로 적으면 멀쩡한 장비가 전부 걸립니다.
     for aff in record.affected_all:
         installed = env.components.get(aff.component)
+
+        # "저쪽과 같아야 한다" 는 범위가 아니라 **둘을 견주는 것**입니다.
+        if aff.differs_from:
+            other = env.components.get(aff.differs_from)
+            if installed is None or other is None:
+                # **하나라도 못 보면 나머지가 맞아도 모르는 것입니다.**
+                # 여기서 이어 가면 아래 "affected_all 은 다 맞았다" 로 떨어져서,
+                # Fabric Manager 가 아예 없는 장비에 "FM 버전이 다릅니다" 가
+                # 뜹니다. NVSwitch 없는 장비에는 FM 이 없습니다.
+                missing = aff.component if installed is None else aff.differs_from
+                why = f"{missing} 버전이 수집되지 않았습니다"
+                needs.append(why)
+                notes.append(why)
+                return AxisState.UNKNOWN, VersionMatch.UNKNOWN, notes, needs, problems
+            if installed == other:
+                notes.append(
+                    f"{aff.component} {installed} == {aff.differs_from} {other} — 같으므로 이 레코드가 아닙니다"
+                )
+                return AxisState.UNSATISFIED, VersionMatch.NOT_AFFECTED, notes, [], []
+            notes.append(f"{aff.component} {installed} ≠ {aff.differs_from} {other} — 달라야 할 것이 아닙니다")
+            best = VersionMatch.AFFECTED
+            continue
+
         state = version_state(installed, aff.versions, aff.scheme)
         shown = f"{aff.component} {installed} ({aff.versions})"
 

@@ -108,6 +108,7 @@ PRODUCES = {
     "xid_catalog": "NVIDIA Xid Catalog",
     "cuda_driver_table": "NVIDIA CUDA release notes",
     "osv": "osv.dev",
+    "release_notes": "NVIDIA driver release notes",
 }
 
 
@@ -340,6 +341,35 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list, pack_dir: P
                 source.get("page", PAGE_XID),
                 definitions=load_buckets(pack_dir / BUCKETS_FILE),
             )
+        elif kind == "release_notes":
+            # 색인에서 노트를 고르고, **"Software Versions" 절만** 읽습니다.
+            # Fixed/Known Issues 는 산문이라 안 건드립니다(docs/sources.md §0-3).
+            from .release import (
+                BASE,
+                INDEX,
+                fetch_index,
+                fetch_notes,
+                releases,
+                software,
+                version_of,
+            )
+            from .release import to_records as release_records
+
+            base = source.get("base", BASE)
+            want = [str(b) for b in source.get("branches", [])]
+            slugs = [
+                slug
+                for slug in releases(fetch_index(source.get("index", INDEX)))
+                # 134개를 매일 다 받지 않습니다. 팩이 볼 판만 적습니다.
+                if (v := version_of(slug)) and (not want or v.split(".")[0] in want)
+            ]
+            pairs = []
+            for slug in slugs[-int(source.get("most", 6)) :]:
+                try:
+                    pairs.append(software(fetch_notes(slug, base)))
+                except Exception as why:  # noqa: BLE001 — 노트 하나가 나머지를 막으면 안 됩니다
+                    skipped.append(Skipped(f"릴리즈 노트 {slug}", f"못 받았습니다: {why}"))
+            taken += release_records(pairs)
         elif kind == "osv":
             got, miss = ingest(source["ecosystem"], source["package"], source.get("as"))
             taken += got

@@ -125,7 +125,14 @@ def test_an_and_group_needs_more_than_one_component(pack: Path) -> None:
     AND 는 쓴 사람이 뭔가 빠뜨린 것입니다.
     """
     records, _, _ = load_pack(pack)
-    thin = [r.id for r in records if len(r.affected_all) == 1]
+    thin = [
+        r.id
+        for r in records
+        if len(r.affected_all) == 1
+        # `differs_from` 은 한 줄이어도 **둘을 견주는 것**입니다. 저쪽
+        # 구성 요소 이름이 그 줄에 적혀 있어서 OR 로 읽힐 여지가 없습니다.
+        and not r.affected_all[0].differs_from
+    ]
     assert not thin, "affected_all 에 한 건만 있습니다. affected 로 옮기세요: " + ", ".join(thin)
 
 

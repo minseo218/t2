@@ -359,9 +359,13 @@ def _draft_yaml(record) -> str:
         return [
             {
                 "component": a.component,
-                "versions": a.versions,
+                # 범위가 없는 칸이 있습니다 — `differs_from` 은 저쪽과 견주는
+                # 것이라 범위를 안 씁니다. `versions: null` 을 적어 두면
+                # 읽는 사람이 빠뜨린 줄 압니다.
+                **({"versions": a.versions} if a.versions else {}),
                 "scheme": a.scheme,
                 **({"alternative_to": a.alternative_to} if a.alternative_to else {}),
+                **({"differs_from": a.differs_from} if a.differs_from else {}),
             }
             for a in found
         ]

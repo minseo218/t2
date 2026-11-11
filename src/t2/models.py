@@ -198,6 +198,20 @@ class Affected:
     package: Package
     versions: str | None = None
     scheme: str = "pep440"  # pep440 | exact
+    differs_from: str | None = None
+    """이 구성 요소가 **저 구성 요소와 같아야** 하는데 다를 때 걸립니다.
+
+    범위로는 못 씁니다. "드라이버가 580.82.07 이면 Fabric Manager 도
+    580.82.07" 은 드라이버 판마다 다른 숫자라, 범위로 쓰면 **드라이버 판
+    수만큼 레코드가 생깁니다.** 134건을 찍어 봤자 장비 한 대는 그중 하나만
+    맞습니다. 그리고 아직 안 나온 판은 영영 못 봅니다.
+
+    NVIDIA 가 이렇게 적습니다 —
+      "For NVIDIA GPU driver releases earlier than 620, the Fabric Manager
+       package version must match the driver package version."
+
+    **둘 다 수집됐을 때만** 봅니다. 하나라도 없으면 "모른다" 입니다.
+    """
     alternative_to: str | None = None
     """이 구성 요소 **대신** 깔리는 것. 둘 중 하나만 있는 게 정상입니다.
 

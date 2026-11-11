@@ -23,6 +23,14 @@ components:
   #
   # 비어 있으면 RTX 레코드가 안 걸립니다. 못 본 것을 안 맞았다고 하지 않는 것과
   # 같은 선택입니다. RTX 장비라면 사람이 채우면 됩니다.
+  # Fabric Manager. 드라이버와 **같은 판**이어야 합니다(FM 가이드).
+  # 명령은 릴리즈 노트가 적어 둡니다: "Fabric Manager: 580.82.07
+  # (Use nv-fabricmanager -v )". NVSwitch 없는 장비에는 없습니다 — 그러면
+  # 비어 있고, 레코드는 "못 봤다" 가 됩니다.
+  - name: fabric-manager
+    version_cmd: ["nv-fabricmanager", "-v"]
+    version_re: '([0-9]+\.[0-9]+\.[0-9]+)'
+
   - name: nvidia-driver-rtx
 
 # 하드웨어 모델. 버전이 아니라 이름이라 칸이 따로입니다(models 판정에 씁니다).

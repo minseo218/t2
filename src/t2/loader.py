@@ -62,6 +62,7 @@ def _affected(raw: dict) -> Affected:
         versions=versions,
         scheme=raw.get("scheme", "pep440"),
         alternative_to=raw.get("alternative_to"),
+        differs_from=raw.get("differs_from"),
     )
 
 
