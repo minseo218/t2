@@ -56,7 +56,12 @@ def test_a_confirmed_source_passes() -> None:
 
 
 def test_a_dead_url_is_a_problem() -> None:
-    found = unconfirmed([rec("A", "nf_conntrack: table full", refs=["https://x.test/"])], lambda _: None)
+    """서버가 **없다고 말하면** 우리가 적어 둔 주소가 틀린 것입니다."""
+    found = unconfirmed(
+        [rec("A", "nf_conntrack: table full", refs=["https://x.test/"])],
+        lambda _: None,
+        asking=lambda _: True,  # 404·410
+    )
 
     assert "URL 죽음" in [p.kind for p in found]
 
@@ -218,11 +223,15 @@ def test_a_failed_fetch_is_not_blamed_on_the_record() -> None:
     """
     from t2.verify import unconfirmed
 
-    one = rec("A", "nf_conntrack: table full", refs=["https://x.test/"])
-    kinds = [p.kind for p in unconfirmed([one], lambda _: None)]
+    from t2.verify import UNREACHED
 
-    assert kinds == ["URL 죽음"]
+    one = rec("A", "nf_conntrack: table full", refs=["https://x.test/"])
+    # 서버가 없다고 말한 게 아닙니다 — 그냥 못 받았습니다.
+    kinds = [p.kind for p in unconfirmed([one], lambda _: None, asking=lambda _: False)]
+
+    assert kinds == [UNREACHED]
     assert "원본에 없음" not in kinds
+    assert "URL 죽음" not in kinds
 
 
 def test_version_records_are_drift_checked_too() -> None:
@@ -291,3 +300,28 @@ def test_an_unreachable_source_does_not_accuse_the_record() -> None:
     found = drifted([record], [], fetch_dcgm=boom)
     assert all(p.kind == UNREACHED for p in found)
     assert all(p.record_id != "Y" for p in found)
+
+
+# --- 못 받은 것과 없어진 것 -------------------------------------------------
+
+
+def test_a_redirect_loop_is_not_a_dead_url() -> None:
+    """저쪽 사정을 "URL 죽음" 으로 세면 **고칠 게 없는데 CI 가 빨개집니다.**
+
+    11/11에 NVIDIA 문서가 `/latest/index.html` 을 `/latest/latest/index.html`
+    로 돌려보내는 고리에 빠졌습니다. 레코드는 멀쩡했습니다.
+    """
+    from t2.models import Axis, IssueRecord, Reference, Signature, Status
+    from t2.verify import UNREACHED, unconfirmed
+
+    record = IssueRecord(
+        id="X-1",
+        title="x",
+        status=Status.DRAFT,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Unable to determine the device handle")],
+        references=[Reference(url="https://example.invalid/looping", type="ADVISORY")],
+    )
+
+    got = unconfirmed([record], get=lambda _: None, asking=lambda _: False)
+    assert [p.kind for p in got] == [UNREACHED]

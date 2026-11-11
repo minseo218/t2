@@ -155,7 +155,30 @@ def _get(url: str, timeout: int = 30, tries: int = 3) -> str | None:
     return None
 
 
-def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
+def gone(url: str, timeout: int = 20) -> bool:
+    """이 주소가 **없어진** 것인가, 아니면 그냥 못 받은 것인가.
+
+    둘은 다른 문제입니다. 404·410 은 우리가 적어 둔 주소가 틀린 것이고,
+    리다이렉트 고리·타임아웃·5xx·429 는 **저쪽 사정**입니다. 저쪽 사정을
+    "URL 죽음" 으로 세면 레코드가 멀쩡한데 CI 가 빨개지고, 사람은 레코드를
+    고치러 갑니다 — 고칠 게 없는데요.
+
+    11/11에 그랬습니다. NVIDIA 문서가 `/latest/index.html` 을
+    `/latest/latest/index.html` 로 돌려보내는 고리에 빠졌습니다.
+
+    못 물어보면 **없어졌다고 하지 않습니다.**
+    """
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310
+            r.read(1)
+    except urllib.error.HTTPError as why:
+        return why.code in (404, 410)
+    except Exception:  # noqa: BLE001 — 못 물어본 것은 없어진 것이 아닙니다
+        return False
+    return False
+
+
+def unconfirmed(records: list[IssueRecord], get=_get, asking=gone) -> list[Problem]:
     """출처 URL을 열어서 **시그니처 글자가 거기 실제로 있는지** 봅니다.
 
     없으면 그 레코드는 "출처가 있다"고 말할 자격이 없습니다. 죽은 URL도 여기서 걸립니다.
@@ -187,7 +210,9 @@ def unconfirmed(records: list[IssueRecord], get=_get) -> list[Problem]:
                 pages[ref.url] = get(ref.url)
             body = pages[ref.url]
             if body is None:
-                out.append(Problem(record.id, "URL 죽음", ref.url))
+                # 못 받은 것과 **없어진** 것을 가릅니다. 없어진 것만 우리 잘못입니다.
+                kind = "URL 죽음" if asking(ref.url) else UNREACHED
+                out.append(Problem(record.id, kind, ref.url))
             else:
                 bodies.append(body)
 
