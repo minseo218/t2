@@ -5,6 +5,42 @@
 
 ---
 
+## 2026-11-11
+
+### 예찬님 설계안 채택 — trigger / required
+
+`docs/design-trigger-required.md` (원본 PDF 같이 있습니다). **구현 전입니다.**
+
+- `signatures` 가 지금 **후보 찾기와 Known 확정을 동시에** 합니다. 그걸
+  `trigger`(후보, 기본 Possible)와 `required`(확정)로 가릅니다.
+- **정보가 없으면 더 물어봅니다.** 후보가 요구하는 source 만 골라 자동 수집하고
+  다시 평가합니다. 팩은 임의 shell 을 실행하지 않고 source 이름만 선언하며,
+  `SourceRegistry` 가 허용된 수집기를 고릅니다.
+- 답은 그대로 **Known / Possible / Unknown**. 복수 후보·권한 부족·수집 실패는
+  전부 Possible 로 끝내고 `needs` 에 이유를 적습니다.
+- 지금 레코드 대부분(공식 Xid·SXid·NVMe·SCSI)은 `known_when: trigger` 로 남습니다.
+  다만 그 허용 기준 중 **검증 상태**(레코드마다 오탐 fixture)가 지금 없습니다 —
+  먼저 할 일입니다.
+
+### 팩 소유
+
+| | |
+|---|---|
+| 민서 | 엔진 · 자동화 파이프라인 · CI · `packs/nvidia-gpu` · `packs/linux` |
+| 예찬 | `packs/kubernetes`. **이 CI로 돌리면서 추론을 뺍니다** |
+
+### 공유 문서
+
+`docs/t2-overview.pdf` (5쪽, 처음 보는 사람용) · `docs/automation-pipeline.pdf`
+(2쪽, 파이프라인·CI). 둘 다 옆의 `.html` 에서 뽑습니다.
+
+### 아직 안 정한 것
+
+- **지표 축의 임계와 창** — 누적 카운터를 증가분으로 볼 것인가, 임계를 우리가
+  정할 것인가. 안건 2가 그대로 남았습니다.
+- **마스크 통일** — 양쪽 `normalize.yaml` 이 배타적이라 합쳐야 합니다.
+  합친 패턴은 확인해 뒀습니다 (`docs/meeting-2026-11-11.md`).
+
 ## 2026-11-10
 
 ### 릴리즈노트는 지금 안 합니다 — 표가 아니라 산문입니다

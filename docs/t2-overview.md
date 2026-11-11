@@ -4,6 +4,7 @@
 |---|---|
 | `t2-overview.pdf` (5쪽) | **처음 보는 사람.** T2가 뭔지 → 팩 구조 → 자동화 → CI → 회의 결정 |
 | `automation-pipeline.pdf` (2쪽) | 파이프라인과 CI만 자세히 |
+| `design-trigger-required.md` + `.pdf` | **채택한 설계** (예찬 작성). 구현 전 |
 
 둘 다 옆의 `.html` 에서 뽑습니다. **숫자가 바뀌면 HTML을 고치고 다시 뽑습니다.**
 
