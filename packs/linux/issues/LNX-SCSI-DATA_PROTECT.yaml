@@ -15,3 +15,4 @@ workaround: 쓰기가 막혀 있습니다. 쓰기 보호 설정을 봅니다.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

@@ -14,3 +14,4 @@ details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: in
 workaround: 지켜봅니다. 지금 당장 할 일은 없습니다.
 references:
 - https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html
+retrieved: '2026-11-11'

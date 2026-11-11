@@ -1,10 +1,13 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-171
-title: Xid 171 (UNCORRECTABLE_DRAM_ERROR)
+title: Xid 171 — Additional to Xid 48 providing more details on particulars of fault to differentiate
+  DRAM/SRAM
 status: verified
 severity: medium
 decided_by:
 - signature
+aliases:
+- UNCORRECTABLE_DRAM_ERROR
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -17,3 +20,4 @@ models:
 details: NVIDIA Xid 171. 니모닉 UNCORRECTABLE_DRAM_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

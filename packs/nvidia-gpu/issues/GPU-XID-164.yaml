@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-164
-title: Xid 164 (PSHC_LOW_LIFETIME)
+title: Xid 164 — Power Smoothing HW Circuitry low lifetime reached
 status: verified
 severity: medium
 decided_by:
 - signature
+aliases:
+- PSHC_LOW_LIFETIME
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -17,3 +19,4 @@ details: 'NVIDIA Xid 164. 니모닉 PSHC_LOW_LIFETIME. 발생 조건: Monitor po
   swings are acceptable, and if not, take action. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-013
-title: Xid 13 (ROBUST_CHANNEL_GR_EXCEPTION / ROBUST_CHANNEL_GR_ERROR_SW_NOTIFY)
+title: Xid 13 — Graphics Engine Exception
 status: verified
 severity: medium
 decided_by:
 - signature
+aliases:
+- ROBUST_CHANNEL_GR_EXCEPTION / ROBUST_CHANNEL_GR_ERROR_SW_NOTIFY
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -25,5 +27,12 @@ details: 'NVIDIA Xid 13. 니모닉 ROBUST_CHANNEL_GR_EXCEPTION / ROBUST_CHANNEL_
   the running application and reports which line of code performed the illegal read. 조사 조치: 같은 SM에서 반복되면
   DCGM 진단을, 통과하면 필드 진단을 돌립니다. 한 번뿐이면 애플리케이션 쪽을 봅니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+vendor:
+  RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
+  WORKFLOW_XID_13: 'Repeat TPC and GPC, diff SMs: RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS
+    Repeat TPC and GPC, single SM: RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS Solo, no burst:
+    CHECK_APP/CUDA Not Repeat TPC and GPC: CHECK_APP/CUDA Non-prod environment: CHECK_APP/CUDA If known
+    good APP and Solo: REPORT_ISSUE'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

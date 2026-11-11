@@ -199,14 +199,37 @@ def _rows(book: zipfile.ZipFile, sheet: int) -> list[list[str]]:
     return out
 
 
+STABLE = "https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx"
+"""문서 쪽이 안 될 때 쓰는 주소.
+
+11/11에 문서 페이지가 **무한 리다이렉트**에 빠졌습니다 —
+`/latest/analyzing-xid-catalog.html` 이 `/latest/latest/...` 로 돌려보냅니다.
+그날 이 주소는 200 이었고, 받아서 돌려 보니 **레코드 110건이 글자까지 똑같았습니다.**
+그래서 같은 표라고 보고 대비책으로 둡니다.
+
+**먼저 쓰지는 않습니다.** 문서 쪽이 갱신될 때마다 주소를 바꾸므로 거기가 본입니다.
+
+`CLAIMS` 로 못 겁니다 — 대조기는 글자를 찾는데 이건 압축된 엑셀입니다. 대신
+수입 자체가 증거입니다: 여기도 죽으면 받기가 실패하고, 배치는 철회를 보류하면서
+PR 에 "못 받았다" 를 적습니다.
+"""
+
+
 def catalog_url(page: str = PAGE, timeout: int = 60) -> str:
-    """내려받기 주소는 갱신될 때마다 바뀝니다. 문서 쪽에서 찾아옵니다."""
-    with urllib.request.urlopen(page, timeout=timeout) as r:  # noqa: S310 — 고정된 https 주소
-        html = r.read().decode("utf-8", "replace")
-    m = re.search(r'href="(_downloads/[^"]+\.xlsx)"', html)
-    if not m:
-        raise RuntimeError(f"Xid 카탈로그 내려받기 주소를 못 찾았습니다: {page}")
-    return urljoin(page, m.group(1))
+    """내려받기 주소는 갱신될 때마다 바뀝니다. 문서 쪽에서 찾아옵니다.
+
+    문서 쪽이 안 되면 `STABLE` 로 갑니다. 표가 하루 안 열린다고 그날 장애에서
+    Xid 110건이 통째로 빠지면 안 됩니다.
+    """
+    try:
+        with urllib.request.urlopen(page, timeout=timeout) as r:  # noqa: S310 — 고정된 https 주소
+            html = r.read().decode("utf-8", "replace")
+        m = re.search(r'href="(_downloads/[^"]+\.xlsx)"', html)
+        if m:
+            return urljoin(page, m.group(1))
+    except Exception:  # noqa: BLE001 — 문서 쪽이 죽어도 표는 받아야 합니다
+        pass
+    return STABLE
 
 
 XIDS_SHEET = 1
@@ -272,13 +295,24 @@ def _said(bucket: str) -> str | None:
     return ACTIONS.get(bucket) or f"NVIDIA 분류: {bucket}"
 
 
-def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord]:
+def to_records(
+    rows: list[list[str]],
+    reference: str = PAGE,
+    definitions: dict[str, str] | None = None,
+) -> list[IssueRecord]:
     """표 한 줄을 레코드 한 건으로. 쓰이지 않는 코드는 건너뜁니다.
 
     칸을 **빠짐없이** 씁니다. 카탈로그의 "Customer User Guide" 시트가 칸마다
     무슨 뜻인지 적어 둔 설명서입니다. 거기 적힌 아홉 칸 중 여덟 칸을 씁니다
     (`Type XID`만 안 씁니다 — 줄이 Xid라는 표시일 뿐 내용이 없습니다).
+
+    `definitions` 는 'Resolution Buckets' 시트입니다({분류 이름: NVIDIA 정의}).
+    주면 레코드에 **원문 그대로** 실립니다. 우리가 옮긴 한 줄(`workaround`)
+    옆에 원문이 있어야, 옮긴 말이 틀렸거나 좁을 때 사람이 보고 압니다.
+    11/10에 분류 이름 6개를 다른 문장 안에서 뽑아 지어낸 적이 있습니다 —
+    원문이 옆에 있었으면 바로 보였을 것입니다.
     """
+    defs = definitions or {}
     records: list[IssueRecord] = []
     for row in rows[1:]:
         cell = (row + [""] * 12)[:12]
@@ -296,7 +330,10 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
 
         # 조사 조치(9번 칸)는 즉시 조치와 다릅니다 — "지금 살리려면"과
         # "다시 안 나게 하려면"입니다. 표의 109줄 중 97줄에 들어 있습니다.
-        investigatory = _said(" ".join(cell[9].split()))
+        looks_into = " ".join(cell[9].split())
+        investigatory = _said(looks_into)
+        # 분류 **이름과 NVIDIA 정의를 그대로** 답니다. 우리 말은 옆에 둡니다.
+        said = {b: defs[b] for b in (bucket, looks_into) if b and b in defs}
         if investigatory == action:
             investigatory = None  # 같은 말을 두 번 적지 않습니다
         # Xid 154 연동(10번 칸)은 **버전 정보**입니다. 이 코드가 Xid 154로도
@@ -316,14 +353,20 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
         details += " 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요."
 
         here = Signature(source="dmesg", pattern=f"Xid (<PCI_ADDR>): {code},")
+        # 제목은 **NVIDIA 가 쓴 설명 칸**을 씁니다. "Double Bit ECC Error" 는
+        # 사람이 읽고 바로 아는데 "ROBUST_CHANNEL_GPU_ECC_DBE" 는 상수 이름입니다.
+        # 니모닉은 버리지 않고 `aliases` 로 갑니다 — 거기서 검색됩니다.
+        said_short = " ".join(description.split())
         base = {
-            "title": f"Xid {code} ({mnemonic})" if mnemonic else f"Xid {code}",
+            "title": f"Xid {code} — {said_short}" if said_short else f"Xid {code}",
+            "aliases": [mnemonic] if mnemonic else [],
             "status": Status.VERIFIED,  # 추론 0 — 모듈 설명 참고
             "decided_by": (Axis.SIGNATURE,),
             "models": applies,
             "details": details,
             "references": [Reference(url=reference, type="ADVISORY")],
             "source": "NVIDIA Xid Catalog",
+            "vendor": said,
         }
 
         split = BRANCHES.get(code)
@@ -340,7 +383,9 @@ def to_records(rows: list[list[str]], reference: str = PAGE) -> list[IssueRecord
                     IssueRecord(
                         **{
                             **base,
-                            "title": f"{base['title']} — {branch.title}",
+                            # 제목에 줄표가 이미 있습니다("Xid 48 — Double Bit ECC
+                            # Error"). 분기까지 줄표로 붙이면 줄표가 둘입니다.
+                            "title": f"{base['title']} ({branch.title})",
                             # 분기는 `alone`을 안 씁니다. 조건이 이미 갈라져 있고,
                             # 혼자일 때의 조사 조치를 `alone`에 넣으면 복구 조치가
                             # 가려집니다 — 리셋하라는 말이 사라집니다.

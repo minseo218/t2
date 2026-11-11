@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-158
-title: Xid 158 (GPU_FATAL_TIMEOUT)
+title: Xid 158 — GPU Fatal Timeout
 status: verified
 severity: high
 decided_by:
 - signature
+aliases:
+- GPU_FATAL_TIMEOUT
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -17,5 +19,10 @@ models:
 details: 'NVIDIA Xid 158. 니모닉 GPU_FATAL_TIMEOUT. 조사 조치: NVIDIA 지원에 문의합니다. Xid 154 연동: yes; support with
   Xid introduction. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+vendor:
+  RESET_GPU: Refer to https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities
+    & limitations RESTART_BM is not deemed necessary.
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

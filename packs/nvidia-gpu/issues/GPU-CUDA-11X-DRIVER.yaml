@@ -17,3 +17,4 @@ details: CUDA 툴킷 릴리즈노트가 CUDA 11.x 에 드라이버 450 이상을
 workaround: 드라이버를 450 이상으로 올립니다.
 references:
 - https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html
+retrieved: '2026-11-11'

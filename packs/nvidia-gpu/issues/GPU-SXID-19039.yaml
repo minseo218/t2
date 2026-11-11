@@ -14,3 +14,4 @@ details: NVSwitch SXid 19039. 식별자 NVSWITCH_ERR_HW_NVLTLC_RXPOISONERR. 멀�
 references:
 - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
 - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
+retrieved: '2026-11-11'

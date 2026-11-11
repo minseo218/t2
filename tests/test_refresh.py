@@ -213,3 +213,62 @@ def test_two_records_with_one_id_stop_the_run(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="조용히 사라집니다"):
         apply(tmp_path, [made("A-1", "boom"), made("A-1", "bang")], [], _draft_yaml)
+
+
+def test_the_retrieved_date_does_not_change_on_its_own(tmp_path: Path) -> None:
+    """날짜만 바뀐 것을 쓰면 **906건이 날마다 달라집니다.**
+
+    그러면 아무 내용 없는 PR 이 매일 열리고, "언제 받은 내용인가" 가 그냥
+    "마지막으로 돌린 날" 이 되어 아무 말도 안 하게 됩니다.
+    """
+    from dataclasses import replace as swap
+
+    one = swap(made("A-1", "boom"), retrieved="2026-11-01")
+    apply(tmp_path, [one], [], _draft_yaml)
+
+    later = apply(tmp_path, [swap(one, retrieved="2026-11-30")], [], _draft_yaml)
+
+    assert not later.any
+    assert later.kept == 1
+    assert load_record(tmp_path / "issues" / "A-1.yaml").retrieved == "2026-11-01"
+
+
+def test_the_retrieved_date_moves_when_the_content_does(tmp_path: Path) -> None:
+    """내용이 달라지면 **그 날짜가 맞습니다.** 그때 받은 것이니까요."""
+    from dataclasses import replace as swap
+
+    apply(tmp_path, [swap(made("A-1", "boom"), retrieved="2026-11-01")], [], _draft_yaml)
+    later = apply(
+        tmp_path, [swap(made("A-1", "boom louder"), retrieved="2026-11-30")], [], _draft_yaml
+    )
+
+    assert later.updated == ["A-1"]
+    assert load_record(tmp_path / "issues" / "A-1.yaml").retrieved == "2026-11-30"
+
+
+def test_the_vendors_own_words_survive_a_round_trip(tmp_path: Path) -> None:
+    """원문을 싣는 이유는 **우리 말이 틀렸는지 사람이 보라는 것**입니다.
+
+    쓰고 다시 읽을 때 사라지면 아무 소용이 없습니다.
+    """
+    from dataclasses import replace as swap
+
+    said = {"RESTART_BM": "Restart bare metal, system should be restarted"}
+    apply(tmp_path, [swap(made("A-1", "boom"), vendor=said)], [], _draft_yaml)
+
+    assert load_record(tmp_path / "issues" / "A-1.yaml").vendor == said
+
+
+def test_a_record_that_had_no_date_gets_one(tmp_path: Path) -> None:
+    """날짜 칸을 새로 만든 날, **이미 있던 레코드도 한 번은 받아야** 합니다.
+
+    안 그러면 884건은 영영 날짜가 없고, 칸을 만든 보람이 없습니다.
+    """
+    from dataclasses import replace as swap
+
+    apply(tmp_path, [made("A-1", "boom")], [], _draft_yaml)  # 날짜 없이
+    assert load_record(tmp_path / "issues" / "A-1.yaml").retrieved is None
+
+    later = apply(tmp_path, [swap(made("A-1", "boom"), retrieved="2026-11-11")], [], _draft_yaml)
+    assert later.updated == ["A-1"]
+    assert load_record(tmp_path / "issues" / "A-1.yaml").retrieved == "2026-11-11"

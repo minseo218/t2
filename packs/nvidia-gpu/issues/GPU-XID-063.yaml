@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-063
-title: Xid 63 (INFOROM_DRAM_RETIREMENT_EVENT)
+title: Xid 63 — GPU memory remapping event
 status: verified
 severity: info
 decided_by:
 - signature
+aliases:
+- INFOROM_DRAM_RETIREMENT_EVENT
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -22,5 +24,8 @@ details: 'NVIDIA Xid 63. 니모닉 INFOROM_DRAM_RETIREMENT_EVENT. 발생 조건:
   For more information on dynamic page retirement Xids, refer to https://docs.nvidia.com/deploy/dynamic-page-retirement/index.html.
   Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+vendor:
+  IGNORE: No Action required
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

@@ -15,3 +15,4 @@ workaround: 고쳐서 끝났습니다. 조치는 필요 없지만 쌓이면 매�
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

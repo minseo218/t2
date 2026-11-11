@@ -14,3 +14,4 @@ details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: ha
 workaround: DCGM과 시스템 설정을 확인합니다. 설정으로 해결되는 경우입니다.
 references:
 - https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html
+retrieved: '2026-11-11'

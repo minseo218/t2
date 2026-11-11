@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-094
-title: Xid 94 (ROBUST_CHANNEL_CONTAINED_ERROR)
+title: Xid 94 — Contained memory error
 status: verified
 severity: medium
 decided_by:
 - signature
+aliases:
+- ROBUST_CHANNEL_CONTAINED_ERROR
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -25,5 +27,11 @@ details: 'NVIDIA Xid 94. 니모닉 ROBUST_CHANNEL_CONTAINED_ERROR. 발생 조건
   조치: 다른 문제에 딸려 나오는 것입니다. 원래 문제를 찾으세요. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를
   보세요.'
 workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+vendor:
+  RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
+  IGNORE (sympathetic): This is a sympathetic error that is expected to be seen with other conditions.
+    Resolution for the other errors should be undertaken first. If this error was seen independently or
+    all other resolutions aren't suffficient then REPORT_ISSUE.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

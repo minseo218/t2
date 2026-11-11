@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import urllib.request
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 from pathlib import Path
 
@@ -253,17 +254,20 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
                 # 조치가 정해집니다. 장애 때 네트워크가 있으리라는 보장이 없으므로
                 # **팩 안에 받아 둡니다.** 레코드가 아니라 참고 자료라 drafts 에 안 갑니다.
                 skipped += _decode_table(source, pack_dir)
-            _one(source, kind, taken, skipped)
+            _one(source, kind, taken, skipped, pack_dir)
         except Exception as why:  # noqa: BLE001 — 소스 하나가 나머지를 막으면 안 됩니다
             skipped.append(
                 Skipped(str(kind), f"받다가 실패했습니다: {why}", PRODUCES.get(str(kind)))
             )
 
     masks = load_masks(pack_dir)
-    return [_masked(r, masks) for r in taken], skipped
+    # 받은 날짜는 **여기 한 군데서만** 겁니다. 어댑터마다 걸면 한 군데를
+    # 빼먹어도 아무도 모릅니다.
+    day = datetime.now(UTC).strftime("%Y-%m-%d")
+    return [replace(_masked(r, masks), retrieved=day) for r in taken], skipped
 
 
-def _one(source: dict, kind: str | None, taken: list, skipped: list) -> None:
+def _one(source: dict, kind: str | None, taken: list, skipped: list, pack_dir: Path) -> None:
     """소스 한 종류를 받습니다. 실패는 부르는 쪽이 모읍니다."""
     if True:
         if kind == "nvidia_bulletins":
@@ -303,7 +307,16 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list) -> None:
 
             taken += cuda_records(fetch_cuda(source.get("url", CUDA_PAGE)))
         elif kind == "xid_catalog":
-            taken += xid_records(fetch_xid(source.get("url")), source.get("page", PAGE_XID))
+            # 조치 분류 **정의 원문**을 같이 넘깁니다. 바로 위 `_decode_table` 이
+            # 방금 받아 둔 것입니다. 우리 말 옆에 원문이 있어야 옮긴 말이
+            # 틀렸을 때 사람이 보고 압니다.
+            from .xid import BUCKETS_FILE, load_buckets
+
+            taken += xid_records(
+                fetch_xid(source.get("url")),
+                source.get("page", PAGE_XID),
+                definitions=load_buckets(pack_dir / BUCKETS_FILE),
+            )
         elif kind == "osv":
             got, miss = ingest(source["ecosystem"], source["package"], source.get("as"))
             taken += got

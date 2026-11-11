@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-146
-title: Xid 146 (NVLINK_TLW_ERROR)
+title: 'Xid 146 — NVLINK: TLW Error'
 status: verified
 severity: high
 decided_by:
 - signature
+aliases:
+- NVLINK_TLW_ERROR
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -15,5 +17,14 @@ models:
 details: 'NVIDIA Xid 146. 니모닉 NVLINK_TLW_ERROR. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA
   카탈로그를 보세요.'
 workaround: 서브코드와 IntrInfo·ErrStatus 레지스터를 풀어야 조치가 정해집니다. `t2 decode --env env.yaml` 이 풀어 줍니다.
+vendor:
+  WORKFLOW_NVLINK5_ERR: 'Please see the "XID 144-150 Decode" (was "Customer Doc 144-150")tab for further
+    guidance in evaluating these Xids. These errors need decoding of XID message as follows to determine
+    the resolution action: Format of the XID error message: Xid (PCI:0000:BB:DF): <Xid Number> <sub component>
+    <fatal vs nonfatal> <Crosscontain> <injected> <link> (<intrInfo> <errorStatus> <errorDebugData[0]>
+    <errorDebugData[1]> <errorDebugData[2]> <errorDebugData[3]> <errorDebugData[4]>) From the above message,
+    <intrInfo>, <errorStatus> must be decoded and evaluated using "XID 144-150 Decode" to derive the final
+    resolution.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

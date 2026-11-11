@@ -1,10 +1,13 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-045
-title: Xid 45 (ROBUST_CHANNEL_PREEMPTIVE_REMOVAL)
+title: Xid 45 — Preemptive cleanup, due to previous errors -- Most likely to see when running multiple
+  cuda applications and hitting a DBE
 status: verified
 severity: high
 decided_by:
 - signature
+aliases:
+- ROBUST_CHANNEL_PREEMPTIVE_REMOVAL
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -21,5 +24,10 @@ details: 'NVIDIA Xid 45. 니모닉 ROBUST_CHANNEL_PREEMPTIVE_REMOVAL. 발생 조
   보세요.'
 workaround: 혼자 났으면 Fabric Manager를 재시작합니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다.
 alone: Fabric Manager를 재시작합니다.
+vendor:
+  WORKFLOW_XID_45: 'Solo: RESTART_FM Not Solo: IGNORE (follow guidance in other Xid)'
+  'Solo: RESTART_FM Not Solo: IGNORE (follow other Xid)': 'Solo: RESTART_FM Not Solo: IGNORE (follow other
+    Xid)'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

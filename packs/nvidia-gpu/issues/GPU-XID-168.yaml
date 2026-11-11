@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-168
-title: Xid 168 (REDUCED_GPU_MEMORY_CAPACITY)
+title: Xid 168 — Errors found in WPR (write protected region)
 status: verified
 severity: medium
 decided_by:
 - signature
+aliases:
+- REDUCED_GPU_MEMORY_CAPACITY
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -19,3 +21,4 @@ details: 'NVIDIA Xid 168. 니모닉 REDUCED_GPU_MEMORY_CAPACITY. 발생 조건: 
   참조의 NVIDIA 카탈로그를 보세요.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

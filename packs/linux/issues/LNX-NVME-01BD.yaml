@@ -13,3 +13,4 @@ details: NVMe 상태 코드 0x1BD (NVME_SC_ZONE_TOO_MANY_ACTIVE). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
+retrieved: '2026-11-11'

@@ -15,3 +15,4 @@ workaround: 그 디스크의 SMART 를 보고 교체를 잡습니다. 매체에 
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

@@ -15,3 +15,4 @@ workaround: 장치가 준비되지 않았습니다. 스핀업 중이거나 빠�
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

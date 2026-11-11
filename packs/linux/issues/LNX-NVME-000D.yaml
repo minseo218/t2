@@ -13,3 +13,4 @@ details: NVMe 상태 코드 0xD (NVME_SC_SGL_INVALID_LAST). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
+retrieved: '2026-11-11'

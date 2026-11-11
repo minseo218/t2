@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-154
-title: Xid 154 (GPU_RECOVERY_ACTION_CHANGED)
+title: Xid 154 — GPU Recovery Action Changed
 status: verified
 severity: medium
 decided_by:
 - signature
+aliases:
+- GPU_RECOVERY_ACTION_CHANGED
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -20,5 +22,10 @@ details: 'NVIDIA Xid 154. 니모닉 GPU_RECOVERY_ACTION_CHANGED. 발생 조건: 
   values of the text are: ""None"", ""Drain P2P"", ""Drain and Reset"", ""GPU Reset Required"", ""Node
   Reboot Required"". " 조사 조치: 알림용입니다. 같이 올라온 다른 Xid를 보세요. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 같이 올라온 Xid 154의 안내를 따릅니다.
+vendor:
+  XID_154: Follow XID 154 reported guidance
+  N/A Informational only regarding another Xid: Other issues need to be addressed. This Xid in informational
+    only and is always expected to be seen with another Xid requiring a recovery action.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

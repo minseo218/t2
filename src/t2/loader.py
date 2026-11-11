@@ -85,6 +85,8 @@ def load_record(path: Path) -> IssueRecord:
         source=raw.get("source"),
         license=raw.get("license"),
         withdrawn=raw.get("withdrawn"),
+        retrieved=raw.get("retrieved"),
+        vendor=raw.get("vendor", {}),
         assembled_from=raw.get("assembled_from", []),
         affected=[_affected(a) for a in raw.get("affected", [])],
         affected_all=[_affected(a) for a in raw.get("affected_all", [])],

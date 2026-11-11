@@ -13,3 +13,4 @@ details: NVMe 상태 코드 0x125 (NVME_SC_ANA_ATTACH_FAILED). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
+retrieved: '2026-11-11'

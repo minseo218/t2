@@ -14,3 +14,4 @@ details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: so
 workaround: 해당 GPU를 작업에서 빼고 점검합니다.
 references:
 - https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html
+retrieved: '2026-11-11'

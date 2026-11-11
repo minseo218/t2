@@ -15,3 +15,4 @@ workaround: 매체 교체나 리셋 같은 상태 변화입니다. 한 번이면
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

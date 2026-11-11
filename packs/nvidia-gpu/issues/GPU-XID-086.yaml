@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-086
-title: Xid 86 (ROBUST_CHANNEL_OFA0_ERROR)
+title: Xid 86 — OFA Exception
 status: verified
 severity: medium
 decided_by:
 - signature
+aliases:
+- ROBUST_CHANNEL_OFA0_ERROR
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -17,5 +19,9 @@ models:
 details: 'NVIDIA Xid 86. 니모닉 ROBUST_CHANNEL_OFA0_ERROR. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를
   보세요.'
 workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+vendor:
+  RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

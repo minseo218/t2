@@ -14,3 +14,4 @@ details: '커널 SCSI 센스 키입니다. 커널이 적은 뜻: Reached unexpec
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

@@ -93,11 +93,14 @@ def apply(
         if not path.is_file():
             path.write_text(text, encoding="utf-8")
             changes.added.append(record.id)
-        elif path.read_text(encoding="utf-8") != text:
+        elif _same(path.read_text(encoding="utf-8"), text):
+            # **안 씁니다.** 날짜만 바뀐 것을 쓰면 906건이 날마다 달라지고,
+            # 아무 내용 없는 PR 이 매일 열립니다. 그리고 "언제 받은 내용인가"
+            # 가 "마지막으로 돌린 날" 이 되어 버려서 아무 말도 안 하게 됩니다.
+            changes.kept += 1
+        else:
             path.write_text(text, encoding="utf-8")
             changes.updated.append(record.id)
-        else:
-            changes.kept += 1
 
     for path in sorted(issues.glob("*.yaml")):
         if path.stem in produced:
@@ -132,6 +135,28 @@ def apply(
         changes.withdrawn.append(old.id)
 
     return changes
+
+
+def _same(before: str, after: str) -> bool:
+    """`retrieved` 줄만 빼고 같은가.
+
+    받은 날짜는 **내용이 달라졌을 때만** 바뀝니다. 그래야 "이 내용은 이 날
+    원본과 같았다" 는 말이 됩니다. 매일 덮으면 그냥 배치 실행 날짜입니다.
+    """
+    def dated(text: str) -> bool:
+        return any(line.startswith("retrieved:") for line in text.splitlines())
+
+    # 날짜 칸이 **새로 생긴** 것은 달라진 것입니다. 안 그러면 이미 있던
+    # 레코드는 날짜를 영영 못 받고, 칸을 만든 보람이 없습니다.
+    if dated(after) and not dated(before):
+        return False
+
+    def body(text: str) -> str:
+        return "\n".join(
+            line for line in text.splitlines() if not line.startswith("retrieved:")
+        )
+
+    return body(before) == body(after)
 
 
 def _unsure(source: str, shaky: set[str]) -> bool:

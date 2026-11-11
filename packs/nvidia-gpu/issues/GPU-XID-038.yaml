@@ -1,10 +1,12 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-038
-title: Xid 38 (ROBUST_CHANNEL_FECS_ERR_WATCHDOG_TIMEOUT)
+title: Xid 38 — Driver firmware error
 status: verified
 severity: info
 decided_by:
 - signature
+aliases:
+- ROBUST_CHANNEL_FECS_ERR_WATCHDOG_TIMEOUT
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg
@@ -17,5 +19,9 @@ models:
 details: 'NVIDIA Xid 38. 니모닉 ROBUST_CHANNEL_FECS_ERR_WATCHDOG_TIMEOUT. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은
   참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+vendor:
+  IGNORE: No Action required
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

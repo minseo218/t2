@@ -363,7 +363,9 @@ def to_records(csaf: dict, year: int, bulletin: str) -> list[IssueRecord]:
                         ranges, key=lambda r: (r[0].component, r[1] or "", r[2])
                     )
                 ],
-                details=(notes[0][:300] if notes else f"{cve}. 자세한 내용은 참조의 공지를 보세요."),
+                # **자르지 않습니다.** 300자에서 끊으면 영향 범위나 조건을 말하는
+                # 뒷문장이 사라지는데, 읽는 사람은 그게 전부인 줄 압니다.
+                details=(notes[0] if notes else f"{cve}. 자세한 내용은 참조의 공지를 보세요."),
                 workaround=f"{', '.join(labels)} 버전을 공지가 말한 것 이상으로 올립니다.",
                 references=[
                     Reference(url=f"{PAGE}/tree/main/{year}/{bulletin}", type="ADVISORY"),

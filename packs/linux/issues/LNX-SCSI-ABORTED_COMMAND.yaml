@@ -15,3 +15,4 @@ workaround: 명령이 중단됐습니다. 반복되면 케이블과 컨트롤러
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

@@ -14,3 +14,4 @@ workaround: 해당 장치의 SMART 값과 재할당 섹터 수를 봅니다. 늘
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
+retrieved: '2026-11-11'

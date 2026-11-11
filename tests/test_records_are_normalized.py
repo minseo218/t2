@@ -216,3 +216,39 @@ def test_an_alarming_record_says_what_to_do(pack: Path) -> None:
         if r.severity in (Severity.CRITICAL, Severity.HIGH) and not (r.workaround or "").strip()
     ]
     assert not mute, f"{pack.name}: 급하다면서 조치가 없습니다 — {mute[:8]}"
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_the_vendor_block_holds_no_words_of_ours(pack: Path) -> None:
+    """`vendor` 는 **벤더가 쓴 글자만** 담는 칸입니다.
+
+    우리 문장을 거기 넣으면 원문인 척하게 됩니다. 그러면 "우리 말이 틀렸는지
+    원문을 보고 판단한다" 가 성립하지 않습니다 — 둘 다 우리 말이니까요.
+
+    한글이 있으면 우리가 쓴 것입니다. 받아오는 원문은 전부 영문입니다
+    (NVIDIA 카탈로그, 커널 소스).
+    """
+    import re
+
+    hangul = re.compile(r"[가-힣]")
+    records, _, _ = load_pack(pack)
+    ours = [
+        f"{r.id} [{key}]"
+        for r in records
+        for key, text in r.vendor.items()
+        if hangul.search(text) or hangul.search(key)
+    ]
+    assert not ours, "vendor 칸에 우리 말이 들어 있습니다: " + ", ".join(ours[:8])
+
+
+@pytest.mark.parametrize("pack", pack_dirs(), ids=lambda p: p.name)
+def test_a_record_that_came_from_somewhere_says_when(pack: Path) -> None:
+    """받아온 레코드에 **받은 날짜**가 없으면 얼마나 묵었는지 아무도 모릅니다.
+
+    손으로 쓴 것(`source` 가 빈 것)은 해당 없습니다 — 받은 적이 없으니까요.
+    """
+    records, _, _ = load_pack(pack)
+    undated = [r.id for r in records if r.source and not r.retrieved and not r.withdrawn]
+    assert not undated, (
+        f"{pack.name}: 받아왔다면서 받은 날짜가 없습니다 ({len(undated)}건) — {undated[:8]}"
+    )

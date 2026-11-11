@@ -391,8 +391,14 @@ def _draft_yaml(record) -> str:
     ):
         if value:
             body[key] = value
+    # 벤더 원문은 **우리 말 바로 다음에** 둡니다. 옮긴 말이 틀렸거나 좁으면
+    # 사람이 바로 옆에서 원문을 보고 압니다.
+    if record.vendor:
+        body["vendor"] = dict(record.vendor)
     if record.references:
         body["references"] = [r.url for r in record.references]
+    if record.retrieved:
+        body["retrieved"] = record.retrieved
 
     where = record.source or "자동 수집"
     if record.status is Status.VERIFIED:
