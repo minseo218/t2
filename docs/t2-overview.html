@@ -1,0 +1,344 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<style>
+  @page { size: A4 landscape; margin: 11mm 10mm 9mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
+         color: #1a1a1a; margin: 0; font-size: 8.9pt; line-height: 1.46; }
+  h1 { font-size: 18.5pt; margin: 0 0 1mm; letter-spacing: -.3px; }
+  h2 { font-size: 12pt; margin: 6mm 0 2.5mm; padding-bottom: .8mm;
+       border-bottom: 1.2px solid #1a1a1a; letter-spacing: -.2px; }
+  h3 { font-size: 10.5pt; margin: 4mm 0 1.6mm; }
+  .sub { color: #666; font-size: 9.4pt; margin-bottom: 5mm; }
+  .row { display: flex; gap: 3mm; align-items: stretch; }
+  .two { display: flex; gap: 5mm; } .two > div { flex: 1; }
+  .box { border: 1px solid #c4c4c4; border-radius: 2mm; padding: 2.6mm 3mm; background: #fff; flex: 1; }
+  .src{background:#f6f8fb;border-color:#a8bcd6} .eng{background:#fff8ee;border-color:#e0bd84}
+  .gate{background:#f4f9f4;border-color:#9ac49a} .out{background:#faf5fb;border-color:#c3a3cd}
+  .t { font-weight: 700; font-size: 10.4pt; margin-bottom: 1.3mm; }
+  .m, code, pre { font-family: ui-monospace, Menlo, monospace; }
+  .m { font-size: 8.8pt; color: #444; }
+  pre { font-size: 8.6pt; background: #f7f7f8; border: 1px solid #e3e3e5; border-radius: 1.5mm;
+        padding: 2.4mm 2.8mm; margin: 1.2mm 0 0; white-space: pre-wrap; line-height: 1.38; }
+  code { font-size: 9.2pt; background: #f0f0f0; padding: 0 .8mm; border-radius: 1mm; }
+  ul { margin: .8mm 0 0; padding-left: 3.6mm; } li { margin: .45mm 0; }
+  .arrow { display:flex; align-items:center; font-size:12pt; color:#999; padding:0 .4mm; }
+  .down { text-align:center; color:#999; font-size:11pt; margin:.8mm 0; }
+  .note { background:#fffbe8; border-left:3px solid #e0bd84; padding:2.2mm 3mm;
+          margin-top:2.5mm; font-size:9.4pt; }
+  .new { background:#eef5ff; border-left:3px solid #6f9bd8; padding:2.2mm 3mm;
+         margin-top:2.5mm; font-size:9.4pt; }
+  table { border-collapse:collapse; width:100%; font-size:9.2pt; margin-top:1.6mm; }
+  th,td { border:1px solid #d8d8d8; padding:1.3mm 2mm; text-align:left; vertical-align:top; }
+  th { background:#f2f2f2; font-weight:700; }
+  .pb { page-break-before: always; }
+  .k{color:#1a7f37;font-weight:700} .p{color:#9a6700;font-weight:700} .u{color:#6e7781;font-weight:700}
+  .foot { margin-top: 4mm; color:#888; font-size:8.4pt; text-align:right; }
+</style></head><body>
+
+<h1>T2 — 처음 보는 사람을 위한 한 바퀴</h1>
+<div class="sub">장애가 났을 때 "이거 알려진 문제냐"를 규칙으로 답하는 도구 &nbsp;|&nbsp;
+레코드 907건 · 2026-11-11 · github.com/minseo218/t2 · <span style="color:#999">이 문서는 <span class="m">docs/t2-overview.html</span> 에서 뽑습니다</span></div>
+
+<div class="two">
+<div>
+<h2>1. 무엇을 하는 도구인가</h2>
+<p style="margin:0">장애 난 서버에서 <b>로그·버전·지표를 떠서</b>, 미리 쌓아 둔 레코드와 대조해
+세 가지 중 하나로 답합니다.</p>
+<table>
+  <tr><td style="width:17%"><span class="k">Known</span></td>
+      <td>알려진 문제입니다. <b>무엇을 해야 하는지</b>까지 같이 나옵니다</td></tr>
+  <tr><td><span class="p">Possible</span></td>
+      <td>비슷한 레코드는 있는데 확정은 못 합니다. <b>무엇이 더 필요한지</b>를 말합니다</td></tr>
+  <tr><td><span class="u">Unknown</span></td>
+      <td>걸리는 레코드가 없습니다. 새로운 문제로 넘깁니다</td></tr>
+</table>
+
+<div class="note" style="margin-top:2.5mm">
+  <b>두 가지를 안 합니다.</b><br>
+  ① <b>LLM을 안 부릅니다.</b> 같은 입력이면 늘 같은 답이 나오고, 왜 그렇게 판정했는지 사람이
+  그대로 따라갈 수 있어야 합니다. CI가 판정 경로에 LLM·네트워크가 끼었는지 매번 검사합니다.<br>
+  ② <b>못 본 것을 "안 맞았다"고 안 합니다.</b> 자료가 없으면 추측하지 않고 무엇이 필요한지
+  말하고 멈춥니다.
+</div>
+
+<h2>2. 써 보기</h2>
+<pre>$ t2 collect -o env.yaml      # 장애 난 서버에서 자료를 뜸
+$ t2 judge --env env.yaml     # 대조해서 판정
+
+Known — 알려진 문제입니다
+  [높음] GPU-XID-048   (판정 축: signature)
+    조치: GPU를 리셋합니다. 작업을 내리고
+          nvidia-smi -r 또는 노드를 드레인합니다.
+    시그니처 일치(필수): Xid (&lt;PCI_ADDR&gt;): 48,
+      → NVRM: Xid (PCI:0000:3b:00): 48, An uncorrectable...</pre>
+<div class="m" style="margin-top:1.2mm">명령 일곱: <code>judge</code> <code>scan</code>
+<code>ingest</code> <code>collect</code> <code>redact</code> <code>decode</code> <code>verify</code></div>
+</div>
+
+<div>
+<h2>3. 레코드 한 건은 이렇게 생겼습니다</h2>
+<pre>id: LNX-SCSI-MEDIUM_ERROR
+title: SCSI Medium Error
+status: verified          # 사람이 올린 것 / draft = 검토 중
+severity: high            # 급한 정도는 "무엇을 해야 하나"로 매김
+decided_by: [signature]   # 무엇으로 판정할지 — 레코드가 정함
+
+signatures:               # 로그에 이 글자가 있으면
+  - source: dmesg
+    pattern: 'Sense Key : Medium Error'
+
+details: 커널이 적은 뜻: Data error detected on the medium
+workaround: 그 디스크의 SMART 를 보고 교체를 잡습니다.
+
+source: Linux SCSI sense keys     # 어디서 왔나
+references: [ ...커널 소스 URL... ] # 근거
+retrieved: '2026-11-11'            # 언제 받았나</pre>
+
+<h3>판정 축 세 가지 — 레코드가 고릅니다</h3>
+<table>
+  <tr><th style="width:20%">축</th><th style="width:34%">무엇을 보나</th><th>언제 답이 되나</th></tr>
+  <tr><td><b>signature</b></td><td>로그에 찍힌 글자</td><td rowspan="2"><b>사건 축.</b> "장애가 났다"의
+      근거가 됩니다 → <span class="k">Known</span> 은 여기서만 나옵니다</td></tr>
+  <tr><td><b>metric</b></td><td>지표 수치</td></tr>
+  <tr><td><b>version</b></td><td>깔린 버전이 범위 안인가</td>
+      <td><b>상시 축.</b> 장애가 나든 말든 참이라 점검(<span class="m">t2 scan</span>) 쪽</td></tr>
+</table>
+<div class="m" style="margin-top:1.2mm">지금: signature 700 · version 202 · metric 4</div>
+</div>
+</div>
+
+<div class="pb"></div>
+<h1>팩 구조 — 분야 지식은 전부 여기 있습니다</h1>
+<div class="sub"><b>엔진에는 NVIDIA 지식이 한 줄도 없습니다.</b> 엔진은 "마스크를 적용한다", "범위를
+비교한다"만 알고, <i>무엇을</i> 가리고 비교할지는 팩이 말합니다. 그래서 쿠버네티스 팩은 전혀 다른 걸
+선언하면서 같은 엔진을 씁니다.</div>
+
+<div class="two">
+<div>
+<pre>packs/
+├── nvidia-gpu/          776건
+├── linux/               131건
+└── kubernetes/          (예찬님 팩)
+
+packs/nvidia-gpu/
+├── issues/              ← 레코드. 한 건이 한 파일
+│   ├── GPU-XID-079.yaml
+│   └── ...
+├── pack.yaml            이름·담당자
+├── components.yaml      무엇을 수집할지
+├── normalize.yaml       무엇을 가릴지
+├── sources.yaml         어디서 받아올지
+├── grounds.yaml         위 셋의 근거
+├── unconfirmable.yaml   대조 못 하는 것 선언
+├── buckets.yaml     ┐  받아 둔 벤더 원문
+└── nvlink5.yaml     ┘  (손대지 않음)</pre>
+</div>
+
+<div>
+<table>
+  <tr><th style="width:30%">파일</th><th>무슨 뜻</th></tr>
+  <tr><td><b>issues/</b></td><td>레코드. <b>여기만 "무엇이 알려진 문제인가"</b>이고
+      나머지는 전부 "그걸 이 환경에서 어떻게 알아볼 것인가"입니다</td></tr>
+  <tr><td><b>components.yaml</b></td><td>드라이버 버전은 어떤 명령으로, dmesg는 어떻게,
+      어떤 지표를 받는지. 소스마다 <b>얼마나 묵으면 "모른다"로 칠지</b>도 (<span class="m">freshness</span>)</td></tr>
+  <tr><td><b>normalize.yaml</b></td><td>장비마다 달라지는 자리를 가립니다 — PCI 주소, GPU UUID,
+      타임스탬프. <b>레코드 시그니처도 처음부터 가려진 모양으로 씁니다</b></td></tr>
+  <tr><td><b>sources.yaml</b></td><td>어떤 어댑터로 어디서 받을지. <b>주소까지 팩에</b> 적혀 있어
+      폐쇄망 거울로 바꿀 때 코드를 안 고칩니다</td></tr>
+  <tr><td><b>grounds.yaml</b></td><td>위 명령·마스크가 <b>어느 문서 어디서 왔는지</b>.
+      <span class="m">t2 verify --online</span> 이 받아서 글자가 아직 있는지 봅니다</td></tr>
+  <tr><td><b>unconfirmable.yaml</b></td><td>"이건 대조할 수 없다"를 미리 적어 둡니다.
+      안 적으면 매번 경고가 쌓여 <b>진짜 경고를 묻습니다</b></td></tr>
+  <tr><td><b>buckets / nvlink5</b></td><td>벤더 표 원문. 장애 때 인터넷이 된다는 보장이 없어
+      팩 안에 둡니다. <b>손으로 고치지 않습니다</b></td></tr>
+</table>
+
+<div class="note">
+  <b>마스크가 왜 중요한가.</b> <span class="m">Xid (PCI:0000:3b:00.0): 48,</span> 를 그대로 레코드에
+  쓰면 <b>그 장비에서만</b> 걸립니다. 그래서 PCI 주소를 <span class="m">&lt;PCI_ADDR&gt;</span> 로
+  가리고, 가려지지 않은 값이 남아 있으면 CI가 잡습니다.
+</div>
+</div>
+</div>
+
+<div class="pb"></div>
+<h1>자동화 파이프라인 — 레코드 907건 중 884건(97%)이 기계가 만든 것</h1>
+<div class="sub">매일 새벽 4시 17분에 원본 표를 다시 받아, 달라진 게 있을 때만 PR을 엽니다.</div>
+
+<div class="row">
+  <div class="box src"><div class="t">① 원본 (벤더·커널)</div>
+    <ul><li>NVIDIA Xid 카탈로그 <span class="m">xlsx</span></li>
+    <li>NVSwitch SXid 헤더 + FM 가이드</li><li>NVIDIA 보안 공지 <span class="m">CSAF</span></li>
+    <li>DCGM 오류표 · 릴리즈 노트</li><li>리눅스 커널 <span class="m">NVMe · SCSI</span></li></ul></div>
+  <div class="arrow">→</div>
+  <div class="box"><div class="t">② 팩이 주소를 말함</div>
+    <div class="m">sources.yaml</div>
+    <ul><li>어떤 어댑터를 쓸지</li><li><b>받을 주소까지 팩에</b></li></ul>
+    <div class="m" style="margin-top:1mm">엔진은 분야를 모름</div></div>
+  <div class="arrow">→</div>
+  <div class="box eng"><div class="t">③ 어댑터 <span class="m">t2 ingest</span></div>
+    <ul><li><b>표만 옮김.</b> 산문은 안 건드림</li><li>벤더 원문을 <span class="m">vendor</span> 에 보존</li>
+    <li>받은 날짜 <span class="m">retrieved</span></li><li>추론 0 → 자동 승격</li></ul></div>
+  <div class="arrow">→</div>
+  <div class="box"><div class="t">④ 팩에 반영 <span class="m">--into</span></div>
+    <ul><li>새로 생김 / 바뀜 / 사라짐</li><li>사라진 건 <b>지우지 않고</b> <span class="m">withdrawn</span></li>
+    <li>손으로 쓴 것은 안 건드림</li><li>받다 실패한 소스는 <b>철회 보류</b></li></ul></div>
+</div>
+
+<div class="note"><b>가장 위험한 경우 — 네트워크가 끊긴 날.</b> "받다 실패"를 "표에서 사라졌다"로 읽으면
+팩이 통째로 철회되고, 다음 날 되돌아와도 그 사이 판정은 틀립니다. 그래서 받기가 실패한 소스는 철회를
+통째로 보류하고 PR에 적습니다.</div>
+
+<div class="down">▼ 달라진 게 있을 때만</div>
+<div class="row">
+  <div class="box gate"><div class="t">⑤ 자기 검사</div>
+    <div class="m">pytest · t2 verify · 데모 3종 판정</div>
+    <div style="margin-top:1mm">받아 온 것이 깨져 있으면 <b>PR을 열지 않습니다.</b></div></div>
+  <div class="arrow">→</div>
+  <div class="box out"><div class="t">⑥ PR 자동 생성</div>
+    <div class="m">refresh/&lt;날짜&gt;-&lt;실행번호&gt;</div>
+    <div style="margin-top:1mm">바뀐 게 없으면 PR도 안 열림. <b>팩에 바로 밀어 넣지 않습니다</b> —
+    레코드가 바뀌면 판정이 바뀌므로 사람이 보고 머지.</div></div>
+</div>
+
+<h2>어디서 몇 건이 오나</h2>
+<table>
+  <tr><th style="width:20%">소스</th><th style="width:6%">건수</th><th style="width:26%">무엇을 읽나</th>
+      <th style="width:26%">안 읽는 것</th><th>판정 축</th></tr>
+  <tr><td>NVSwitch SXid 헤더</td><td>399</td><td>enum 코드 + 가이드 분류 표 4개</td><td>가이드 산문</td><td>시그니처</td></tr>
+  <tr><td>NVIDIA 보안 공지</td><td>199</td><td>CSAF 제품·버전 범위</td><td>색인(플랫폼 칸 없음)</td><td>버전</td></tr>
+  <tr><td>NVIDIA Xid 카탈로그</td><td>110</td><td>9칸 중 8칸 + 조치 분류 원문</td><td><span class="m">Unused</span> 코드</td><td>시그니처</td></tr>
+  <tr><td>리눅스 NVMe</td><td>105</td><td><span class="m">constants.c</span> + <span class="m">nvme.h</span></td><td>—</td><td>시그니처</td></tr>
+  <tr><td>NVIDIA DCGM</td><td>56</td><td>오류 코드·분류·권장 조치</td><td>구분 안 되는 메시지</td><td>시그니처</td></tr>
+  <tr><td>SCSI · CUDA · 릴리즈 노트</td><td>16</td><td>센스 키 · 최소 드라이버 표 · Software Versions</td><td>ASC/ASCQ · Fixed/Known Issues 산문</td><td>시그니처 · 버전</td></tr>
+  <tr><td><b>손으로 쓴 것</b></td><td><b>23</b></td><td>표에 없는 장애. 근거 URL을 레코드마다</td><td>—</td><td>시그니처·지표</td></tr>
+</table>
+
+<div class="pb"></div>
+<h1>CI — 올릴 때마다 기계가 보는 것</h1>
+<div class="sub"><span class="m">.github/workflows/</span> 아래 파일 둘. 전부 GitHub Actions.</div>
+
+<div class="two">
+<div>
+<h2>ci.yml — 잡 3개 <span class="m" style="font-weight:400">(push→main · 모든 PR)</span></h2>
+<table>
+  <tr><th style="width:24%">잡</th><th>무엇을</th></tr>
+  <tr><td><b>test</b></td><td>
+    <b>제일 먼저</b> 판정 경로에 LLM이 끼어들지 않았는지<br>
+    테스트 전체 <span class="m">pytest -v</span> (405건)<br>
+    <span class="m">t2 judge</span> 동작 · <span class="m">t2 scan</span> 종료 코드까지<br>
+    묵은 지표를 "모른다"로 다루는지<br>
+    데모 3종이 각각 맞는 판정을 내는지<br>
+    <span class="m">collect</span> · <span class="m">redact</span> ·
+    <span class="m">verify</span> · <span class="m">decode</span> 동작</td></tr>
+  <tr><td><b>grounds</b></td><td><span class="m">t2 verify --packs packs --online</span><br>
+    바깥 문서를 실제로 받아 <b>레코드가 말하는 글자가 원본에 아직 있는지</b> 대조</td></tr>
+  <tr><td><b>direct-push</b></td><td>main에 PR 없이 바로 올라왔는지.
+    private 저장소라 브랜치 보호를 못 걸어 <b>막는 대신 크게 알림</b></td></tr>
+</table>
+
+<h2>refresh.yml — 매일 1회</h2>
+<table>
+  <tr><td style="width:24%"><b>표를 다시 받아<br>팩에 반영</b></td>
+      <td><span class="m">t2 ingest --pack &lt;팩&gt; --into &lt;팩&gt;</span><br>
+      종료 2 = 도구가 죽음(중단) · 1 = 달라진 게 있음</td></tr>
+  <tr><td><b>말이 되는지</b></td><td>pytest · verify · 데모 판정. 깨져 있으면 멈춤</td></tr>
+  <tr><td><b>달라졌으면 PR</b></td><td><span class="m">git status --porcelain packs</span> 로 판단</td></tr>
+</table>
+<div class="m" style="margin-top:1.5mm"><code>cron "17 19 * * *"</code> (UTC) = 한국 새벽 4:17 ·
+<code>workflow_dispatch</code> 로 수동 실행</div>
+</div>
+
+<div>
+<h2>레코드를 쓰면 CI가 이런 걸 잡습니다</h2>
+<table>
+  <tr><td>가려지지 않은 시그니처</td><td>그 장비에서만 걸리는 레코드가 됩니다</td></tr>
+  <tr><td>수집 안 하는 소스·지표를 봄</td><td>영영 안 걸리는데 "수집이 고장난 줄" 압니다</td></tr>
+  <tr><td>급하다면서 조치가 없음</td><td>최대 경보에 지시는 0 — 제일 나쁩니다</td></tr>
+  <tr><td>짧은 시그니처가 긴 것 안에 들어감</td><td>둘 다 걸려서 엉뚱한 쪽을 보러 갑니다</td></tr>
+  <tr><td>벤더 원문 칸에 우리 말이 섞임</td><td>원문인 척하게 됩니다</td></tr>
+  <tr><td>받아왔다면서 받은 날짜가 없음</td><td>얼마나 묵었는지 아무도 모릅니다</td></tr>
+  <tr><td>어댑터를 늘리고 근거를 안 검</td><td>적어 두고 안 보면 적어 둔 적 없는 것과 같습니다</td></tr>
+</table>
+
+<div class="note"><b><span class="m">t2 verify</span> 의 한계를 알고 쓰세요.</b>
+verify 는 <b>"이 글자가 원본에 있나"만 봅니다.</b> 조건이 말이 되는지는 안 봅니다.
+11/11에 그래서 넷이 늦게 드러났습니다 — 시그니처 오탐, 없는 가이드 안내 307건,
+가이드 표 하나 통째 누락, 누적 카운터 오독. 앞 셋은 이제 CI가 잡습니다.</div>
+
+</div>
+</div>
+
+<div class="pb"></div>
+<h1>회의에서 정한 것 — 2026-11-11</h1>
+<div class="sub">예찬님 설계안(<span class="m">T2 design proposal</span>)을 채택했습니다. 아래는 그 요지와,
+지금 구조에서 무엇이 바뀌는지입니다.</div>
+
+<div class="two">
+<div>
+<h2>① trigger 와 required 를 가릅니다</h2>
+<p style="margin:0"><b>지금 <span class="m">signatures</span> 가 두 일을 동시에 합니다</b> — 관련 후보를
+찾는 일과 Known 을 확정하는 일. 그걸 나눕니다.</p>
+<pre>trigger:          # 후보를 찾음 → 기본은 Possible
+  - {source: alertmanager, pattern: 'KubePodCrashLooping'}
+known_when: required
+cases:            # 원인별로 필요한 증거
+  - id: container_oom
+    required:
+      - {source: pod_status, fact: termination.reason,
+         equals: OOMKilled}
+    excluding: [...]   # 이게 있으면 이 원인 아님
+    action: limit 부족과 메모리 누수를 구분해 수정</pre>
+<div class="note"><b>지금 레코드 대부분은 그대로입니다.</b> 공식 Xid 번호처럼 신호 자체가 사건을
+식별하고 조치까지 정해지는 것은 <span class="m">known_when: trigger</span> 로 남습니다.</div>
+
+<h2>② 정보가 없으면 더 물어봅니다</h2>
+<p style="margin:0">후보가 요구하는 source 만 골라서 자동으로 더 수집하고, 다시 평가합니다.
+팩은 <b>임의 shell 명령을 실행하지 않고</b> 필요한 source 이름만 선언하며,
+<span class="m">SourceRegistry</span> 가 허용된 수집기를 고릅니다.</p>
+<div class="note" style="background:#f7f7f8;border-left-color:#bbb">
+<b>실행 제한</b> — 같은 source·대상 1회(반복 방지) · 의존성 단계 최대 3회(무한 루프 방지) ·
+호출별·전체 timeout · <b>읽기 전용 수집</b>(재시작·drain·설정 변경은 자동 실행 안 함)
+</div>
+
+<h2>④ 누가 무엇을 하나</h2>
+<table>
+  <tr><th style="width:20%">민서</th><td>엔진·자동화 파이프라인·CI 유지.
+      <span class="m">packs/nvidia-gpu</span> · <span class="m">packs/linux</span></td></tr>
+  <tr><th>예찬</th><td><span class="m">packs/kubernetes</span>.
+      <b>만들어 둔 팩을 이 CI로 돌리면서 추론을 뺍니다</b> — 앞쪽 검사 목록이 그대로 걸립니다</td></tr>
+</table>
+
+
+
+</div>
+
+<div>
+<h2>③ 답은 여전히 세 가지입니다</h2>
+<table>
+  <tr><th style="width:24%">상황</th><th style="width:18%">결과</th><th>무엇을 내놓나</th></tr>
+  <tr><td>required 를 전부 만족한 원인이 <b>정확히 1개</b></td>
+      <td><span class="k">Known</span></td><td>근거 + 그 원인의 조치</td></tr>
+  <tr><td>증상만 확인됨 / 증거 부족</td>
+      <td><span class="p">Possible</span></td><td>부족한 source 를 표시</td></tr>
+  <tr><td>권한·API·도구가 없어 못 받음</td>
+      <td><span class="p">Possible</span></td><td>실패한 source 와 이유</td></tr>
+  <tr><td>원인 <b>2개 이상</b>이 동시에 성립</td>
+      <td><span class="p">Possible</span></td><td>복수 후보를 다 표시. 임의로 하나 안 고름</td></tr>
+  <tr><td>trigger 후보가 없음</td>
+      <td><span class="u">Unknown</span></td><td>새로운 문제로 이관</td></tr>
+</table>
+<div class="note"><b>수집에 실패했다고 "관련 없음"이 아닙니다.</b> trigger 가 이미 맞았다면
+권한 부족이나 로그 만료는 Possible 로 유지하고 <span class="m">needs</span> 에 실패 이유를 넣습니다.</div>
+
+<div class="note" style="background:#f4f9f4;border-left-color:#9ac49a">
+  <b>수집기 수는 레코드 수와 비례하지 않습니다.</b> 레코드 907건마다 수집기를 만드는 게 아니라,
+  <b>재사용 source 수집기 15~25개</b>를 여러 레코드가 나눠 씁니다.
+</div>
+<div class="m" style="margin-top:2.5mm">개발 순서(판정 계약 → 순수 판정 테스트 →
+SourceRegistry → 대표 사례 3개 → 클러스터 검증 → 점진 확대)는 예찬님 제안서
+<span class="m">T2 design proposal</span> 9쪽에 있습니다.</div>
+</div>
+</div>
+
+</body></html>
