@@ -22,9 +22,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .models import Affected, Axis, IssueRecord, Package, Reference, Severity, Status
 
@@ -133,7 +134,14 @@ SEVERITY = {
 
 
 def _get(url: str, timeout: int = 60) -> str:
-    with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310 — 고정된 https 주소
+    # 공지 **목록**은 GitHub API 라 비인증이면 시간당 60회입니다. 매일 도는
+    # 배치는 그 한도를 다른 것과 나눠 쓰다 조용히 실패합니다. 토큰이 있으면
+    # 5000회가 되므로, 있으면 씁니다. 없으면 지금처럼 돕니다.
+    request = urllib.request.Request(url)  # noqa: S310 — 고정된 https 주소
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token and url.startswith(API):
+        request.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(request, timeout=timeout) as r:  # noqa: S310
         return r.read().decode("utf-8", "replace")
 
 
@@ -366,6 +374,82 @@ def to_records(csaf: dict, year: int, bulletin: str) -> list[IssueRecord]:
             )
         )
     return records
+
+
+LABELS = {p.component: p.label for p in PRODUCTS}
+"""구성 요소 → 제목에 쓸 말. 합칠 때 제목을 **다시 만듭니다.**"""
+
+
+def merge(records: list[IssueRecord]) -> list[IssueRecord]:
+    """같은 CVE 가 여러 공지에 나오면 **한 레코드로 합칩니다.**
+
+    11/11에 CVE-2022-42265 에서 드러났습니다. 2022/5415 는 R515(515.86.01에서
+    고침), 2024/5520 은 R470(470.239.06에서 고침) 으로 같은 결함을 따로 냈습니다.
+    레코드 id 는 CVE 하나라 **나중 것이 먼저 것을 덮어썼습니다.** 팩에는 R470
+    범위만 남아서, 515.65.01 장비는 아무 말도 못 들었습니다.
+
+    범위는 OR 라 둘을 **그냥 이어 붙이면** 맞습니다 — 한 공지 안에서 브랜치가
+    여럿일 때 이미 그 모양입니다. 등급은 높은 쪽을 따릅니다.
+    """
+    order: list[str] = []
+    groups: dict[str, list[IssueRecord]] = {}
+    for record in records:
+        if record.id not in groups:
+            order.append(record.id)
+            groups[record.id] = []
+        groups[record.id].append(record)
+
+    out: list[IssueRecord] = []
+    for rid in order:
+        group = groups[rid]
+        if len(group) == 1:
+            out.append(group[0])
+            continue
+
+        seen: set[tuple] = set()
+        affected: list[Affected] = []
+        for one in group:
+            for a in one.affected:
+                key = (a.package.name, a.versions, a.scheme, a.alternative_to)
+                if key not in seen:
+                    seen.add(key)
+                    affected.append(a)
+        affected.sort(key=lambda a: (a.package.name, a.versions))
+
+        urls: list[Reference] = []
+        known: set[str] = set()
+        for one in group:
+            for ref in one.references:
+                if ref.url not in known:
+                    known.add(ref.url)
+                    urls.append(ref)
+
+        # 제목은 **다시 만듭니다.** 공지마다 제품이 달라서 한쪽 제목만 쓰면
+        # 다른 쪽 제품이 제목에서 사라집니다.
+        cve = group[0].aliases[0] if group[0].aliases else rid
+        labels = sorted({LABELS[a.package.name] for a in affected if a.package.name in LABELS})
+        numbers = sorted({n for one in group if (n := _bulletin_of(one))})
+        worst = min((one.severity for one in group), key=lambda s: s.rank)
+
+        out.append(
+            replace(
+                group[0],
+                title=f"{cve} — {', '.join(labels)} 결함 (공지 {', '.join(numbers)})",
+                severity=worst,
+                affected=affected,
+                references=urls,
+                workaround=f"{', '.join(labels)} 버전을 공지가 말한 것 이상으로 올립니다.",
+            )
+        )
+    return out
+
+
+def _bulletin_of(record: IssueRecord) -> str | None:
+    """레코드가 어느 공지에서 왔는지. 참조 URL 끝이 공지 번호입니다."""
+    for ref in record.references:
+        if (got := re.search(r"/tree/main/\d{4}/(\d+)$", ref.url)) is not None:
+            return got.group(1)
+    return None
 
 
 # --- 이 상수들이 어디서 왔는지 -------------------------------------------

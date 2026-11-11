@@ -374,3 +374,99 @@ def test_rtx_is_a_separate_component_from_tesla() -> None:
 def test_geforce_alone_is_still_not_taken() -> None:
     """RTX 를 받는다고 GeForce 단독까지 받지는 않습니다. 서버가 아닙니다."""
     assert "GeForce" not in {p.name for p in PRODUCTS}
+
+
+# --- 같은 CVE 가 공지 둘에 나올 때 ------------------------------------------
+
+
+def _cve(bulletin: str, year: int, component: str, versions: str, label_sev=None):
+    from t2.models import Affected, Axis, IssueRecord, Package, Reference, Severity, Status
+
+    return IssueRecord(
+        id="GPU-CVE-2022-42265",
+        title=f"CVE-2022-42265 — {component} 결함 (공지 {bulletin})",
+        status=Status.VERIFIED,
+        severity=label_sev or Severity.MEDIUM,
+        decided_by=(Axis.VERSION,),
+        aliases=["CVE-2022-42265"],
+        affected=[
+            Affected(package=Package(name=component), versions=versions, scheme="pep440")
+        ],
+        references=[
+            Reference(
+                url=f"https://github.com/NVIDIA/product-security/tree/main/{year}/{bulletin}",
+                type="ADVISORY",
+            )
+        ],
+        source="NVIDIA security bulletin",
+    )
+
+
+def test_the_same_cve_in_two_bulletins_keeps_both_branches() -> None:
+    """**11/11에 실제로 있었던 일입니다.**
+
+    CVE-2022-42265 는 2022/5415 가 R515 를, 2024/5520 이 R470 을 말합니다.
+    id 가 CVE 하나라 나중 것이 먼저 것을 덮어썼고, 팩에는 R470 범위만
+    남았습니다 — 515.65.01 장비는 아무 말도 못 들었습니다.
+    """
+    from t2.bulletin import merge
+
+    got = merge(
+        [
+            _cve("5415", 2022, "nvidia-driver", ">=515,<515.86.01"),
+            _cve("5520", 2024, "nvidia-driver", ">=470,<470.239.06"),
+        ]
+    )
+
+    assert len(got) == 1
+    assert [a.versions for a in got[0].affected] == [">=470,<470.239.06", ">=515,<515.86.01"]
+    assert "5415" in got[0].title and "5520" in got[0].title
+
+
+def test_merging_keeps_the_worse_severity() -> None:
+    """한쪽이 높다고 했으면 **높은 쪽입니다.** 합치면서 낮추면 안 됩니다."""
+    from t2.bulletin import merge
+    from t2.models import Severity
+
+    got = merge(
+        [
+            _cve("5415", 2022, "nvidia-driver", ">=515,<515.86.01", Severity.MEDIUM),
+            _cve("5520", 2024, "nvidia-driver", ">=470,<470.239.06", Severity.HIGH),
+        ]
+    )
+    assert got[0].severity is Severity.HIGH
+
+
+def test_merging_does_not_repeat_the_same_range() -> None:
+    """두 공지가 같은 범위를 말할 수 있습니다. 두 줄로 쓰면 읽는 사람이 헷갈립니다."""
+    from t2.bulletin import merge
+
+    got = merge(
+        [
+            _cve("5415", 2022, "nvidia-driver", ">=515,<515.86.01"),
+            _cve("5520", 2024, "nvidia-driver", ">=515,<515.86.01"),
+        ]
+    )
+    assert len(got[0].affected) == 1
+
+
+def test_a_cve_in_one_bulletin_is_left_exactly_as_it_was() -> None:
+    """합치는 쪽이 멀쩡한 레코드의 제목을 바꾸면 매일 "바뀜" 이 뜹니다."""
+    from t2.bulletin import merge
+
+    one = _cve("5415", 2022, "nvidia-driver", ">=515,<515.86.01")
+    assert merge([one]) == [one]
+
+
+def test_merging_names_every_product_in_the_title() -> None:
+    """공지마다 제품이 다릅니다. 한쪽 제목만 쓰면 다른 쪽 제품이 사라집니다."""
+    from t2.bulletin import merge
+
+    got = merge(
+        [
+            _cve("5415", 2022, "nvidia-driver", ">=515,<515.86.01"),
+            _cve("5520", 2024, "nvidia-driver-rtx", ">=470,<470.239.06"),
+        ]
+    )
+    assert "Tesla 드라이버" in got[0].title
+    assert "RTX·Quadro 드라이버" in got[0].title

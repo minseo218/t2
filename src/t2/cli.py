@@ -434,6 +434,19 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         for why, n in sorted(reasons.items(), key=lambda kv: -kv[1]):
             print(f"  {n:5}건  {why}")
 
+    if getattr(args, "into", None):
+        from .refresh import apply, report
+
+        changes = apply(Path(args.into), taken, skipped, _draft_yaml)
+        print(f"\n{args.into} 에 반영했습니다")
+        print(report(changes))
+        if changes.held:
+            # 받다 실패한 소스는 철회를 보류합니다. 네트워크가 끊긴 날 팩 전체가
+            # 철회되면, 다음 날 되돌아와도 그 사이 판정은 틀립니다.
+            print("\n보류한 것이 있어 이번 실행은 완전하지 않습니다.")
+        # 달라진 게 있으면 1. 배치가 이걸 보고 PR 을 엽니다.
+        return EXIT_FINDING if changes.any else 0
+
     if not args.out:
         if taken:
             print("\n받은 것 (앞 10건)")
@@ -819,6 +832,11 @@ def main(argv: list[str] | None = None) -> int:
         help="구성 요소 이름을 팩이 쓰는 이름으로 바꿉니다 (osv의 Kernel → 우리 kernel)",
     )
     p.add_argument("--out", help="초안을 쓸 디렉터리. 없으면 요약만 봅니다")
+    p.add_argument(
+        "--into",
+        help="팩에 **바로 반영**합니다. 새로 생긴 것·바뀐 것·사라진 것을 세고, "
+        "달라진 게 있으면 1로 끝냅니다 (배치가 PR 을 열 신호)",
+    )
     p.set_defaults(func=cmd_ingest)
 
     p = sub.add_parser("collect", help="장애 난 서버에서 자료를 떠 env.yaml 을 만듭니다")

@@ -29,6 +29,7 @@ from .dcgm import to_records as dcgm_records
 from .loader import load_masks
 from .normalize import normalize
 from .bulletin import fetch_year as fetch_bulletins
+from .bulletin import merge as merge_bulletins
 from .nvme import fetch as fetch_nvme
 from .nvme import to_records as nvme_records
 from .osv import from_osv
@@ -81,6 +82,32 @@ class Skipped:
 
     id: str
     why: str
+    produces: str | None = None
+    """이 실패로 **못 믿게 된** 레코드의 `source` 이름.
+
+    매일 도는 배치가 "표에서 빠졌다"와 "이번에 못 받았다"를 가르는 칸입니다.
+    네트워크가 끊긴 날 이게 없으면 팩이 통째로 철회됩니다.
+
+    받기 자체가 실패한 것에만 적습니다. 라이선스 거부처럼 **우리가 일부러**
+    안 받은 것은 다음에도 안 받을 것이므로 철회가 맞습니다.
+    """
+
+
+#: 어댑터 종류 → 그 어댑터가 레코드에 적는 `source` 이름.
+#:
+#: 이름이 어긋나면 배치가 **엉뚱한 레코드를 철회**합니다. 그래서 글자를
+#: 비슷하게 맞춰 보지 않고 여기 적어 둡니다. 어댑터를 늘리면 여기도 늘립니다
+#: (CI가 `_one` 과 대조합니다).
+PRODUCES = {
+    "nvme_statuses": "Linux NVMe status table",
+    "scsi_sense_keys": "Linux SCSI sense keys",
+    "nvidia_bulletins": "NVIDIA security bulletin",
+    "dcgm_errors": "NVIDIA DCGM",
+    "sxid_header": "NVIDIA NVSwitch header",
+    "xid_catalog": "NVIDIA Xid Catalog",
+    "cuda_driver_table": "NVIDIA CUDA release notes",
+    "osv": "osv.dev",
+}
 
 
 def license_of(osv_id: str) -> tuple[str | None, str]:
@@ -228,7 +255,9 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
                 skipped += _decode_table(source, pack_dir)
             _one(source, kind, taken, skipped)
         except Exception as why:  # noqa: BLE001 — 소스 하나가 나머지를 막으면 안 됩니다
-            skipped.append(Skipped(str(kind), f"받다가 실패했습니다: {why}"))
+            skipped.append(
+                Skipped(str(kind), f"받다가 실패했습니다: {why}", PRODUCES.get(str(kind)))
+            )
 
     masks = load_masks(pack_dir)
     return [_masked(r, masks) for r in taken], skipped
@@ -238,11 +267,24 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list) -> None:
     """소스 한 종류를 받습니다. 실패는 부르는 쪽이 모읍니다."""
     if True:
         if kind == "nvidia_bulletins":
+            # **해를 다 받고 나서** 합칩니다. 같은 CVE 가 2022 공지와 2024 공지에
+            # 따로 나오면(CVE-2022-42265) 레코드 id 가 겹쳐 나중 것이 먼저 것을
+            # 덮어씁니다 — 브랜치 하나가 조용히 사라집니다.
+            years: list[IssueRecord] = []
             for year in source.get("years", [2026]):
                 got, missed = fetch_bulletins(int(year))
-                taken += got
+                years += got
                 # 버전 표기를 못 읽은 것은 **보고합니다.** 조용히 빠지면 못 봅니다.
-                skipped += [Skipped(f"공지 {year}", f"버전 표기를 못 읽었습니다: {why}") for why in missed]
+                # 한 건이라도 못 읽었으면 **그 해 공지를 다 받았다고 할 수 없습니다.**
+                # 못 읽은 것이 이미 팩에 있던 레코드일 수 있습니다.
+                # 표기를 못 읽은 것은 **늘 그 표기라서** 못 읽습니다
+                # ("12.6U1", "12.9 Update 1"). 받다 실패한 것과 달리 내일도
+                # 똑같습니다. 이걸 "못 받았다" 로 치면 공지 레코드는 **영영**
+                # 철회되지 않습니다 — 그래서 `produces` 를 안 답니다.
+                skipped += [
+                    Skipped(f"공지 {year}", f"버전 표기를 못 읽었습니다: {why}") for why in missed
+                ]
+            taken += merge_bulletins(years)
         elif kind == "nvme_statuses":
             taken += nvme_records(*fetch_nvme())
         elif kind == "sxid_header":
