@@ -3,6 +3,7 @@ id: LNX-2001
 title: "CPU soft lockup — CPU가 수십 초 동안 반환되지 않음"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [cpu_soft_lockup]
 
 signatures:

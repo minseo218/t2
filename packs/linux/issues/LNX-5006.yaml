@@ -3,6 +3,7 @@ id: LNX-5006
 title: "CPU hard lockup — 인터럽트까지 멈춤 (NMI watchdog)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [HardLockup]
 
 signatures:

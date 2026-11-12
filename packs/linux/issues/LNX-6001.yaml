@@ -3,6 +3,7 @@ id: LNX-6001
 title: "InfiniBand 포트 물리 링크 Disabled"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ib_port_state]
 
 signatures:

@@ -3,6 +3,7 @@ id: GPU-1003
 title: "NVLink post-RX-detection 링크 마스크 갱신 실패 (Hopper)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [nvlink_post_rx_detect_failure]
 
 signatures:

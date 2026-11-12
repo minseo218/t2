@@ -3,6 +3,7 @@ id: LNX-5007
 title: "RCU stall — CPU나 태스크가 RCU 진행을 막음"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [RcuStall]
 
 signatures:

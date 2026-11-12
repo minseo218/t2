@@ -3,6 +3,7 @@ id: K8S-4007
 title: "파드 샌드박스 생성 실패 (네트워크·런타임)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [FailedCreatePodSandBox]
 
 # Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.

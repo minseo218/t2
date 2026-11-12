@@ -3,6 +3,7 @@ id: GPU-1004
 title: "NVRM: GPU가 버스에서 떨어져 응답 없음"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [gpu_fallen_off_bus]
 
 signatures:

@@ -3,6 +3,7 @@ id: LNX-5012
 title: "블록 장치 I/O 오류 (블록 계층)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [BlockIoError]
 
 signatures:

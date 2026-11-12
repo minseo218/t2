@@ -3,6 +3,7 @@ id: K8S-2037
 title: "KubeNodeReadinessFlapping — Node readiness status is flapping."
 status: verified
 decided_by: [signature]
+known_when: required
 aliases: [KubeNodeReadinessFlapping]
 
 # 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.

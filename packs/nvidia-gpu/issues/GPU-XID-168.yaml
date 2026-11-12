@@ -3,6 +3,7 @@ id: GPU-XID-168
 title: "Xid 168 — Errors found in WPR (write protected region)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [REDUCED_GPU_MEMORY_CAPACITY]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

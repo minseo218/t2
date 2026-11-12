@@ -3,6 +3,7 @@ id: K8S-1001
 title: "CVE-2022-3172 — Aggregated API server can cause clients to be redirected (SSRF)"
 status: verified
 decided_by: [version]
+known_when: version
 aliases: [CVE-2022-3172]
 
 # CNA(kubernetes)가 CVE 레코드에 적은 영향 버전을 그대로 옮겼습니다. 하나라도 맞으면 해당입니다.

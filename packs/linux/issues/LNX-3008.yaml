@@ -3,6 +3,7 @@ id: LNX-3008
 title: "mlx5 ACCESS_REG 실패 — 제한된 PF 접근 (모니터링 잡음)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [access_reg_failed]
 
 signatures:

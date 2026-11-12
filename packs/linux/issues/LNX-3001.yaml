@@ -3,6 +3,7 @@ id: LNX-3001
 title: "mlx5 명령 타임아웃 — 펌웨어/드라이버 제어 경로 고장"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [cmd_exec_timeout]
 
 signatures:

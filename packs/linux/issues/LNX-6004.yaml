@@ -3,6 +3,7 @@ id: LNX-6004
 title: "InfiniBand 포트 링크 오류 복구 중 (LinkErrorRecovery)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ib_port_state]
 
 signatures:

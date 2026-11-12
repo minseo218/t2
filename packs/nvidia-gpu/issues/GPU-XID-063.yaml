@@ -3,6 +3,7 @@ id: GPU-XID-063
 title: "Xid 63 — GPU memory remapping event"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [INFOROM_DRAM_RETIREMENT_EVENT]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

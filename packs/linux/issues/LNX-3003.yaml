@@ -3,6 +3,7 @@ id: LNX-3003
 title: "mlx5 복구 불가 하드웨어 오류"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [unrecoverable_err]
 
 signatures:

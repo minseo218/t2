@@ -3,6 +3,7 @@ id: LNX-5002
 title: "PCIe AER 정정 불가 오류 — 비치명 (Uncorrectable Non-Fatal)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [PcieAerNonFatal]
 
 signatures:

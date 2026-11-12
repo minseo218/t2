@@ -3,6 +3,7 @@ id: LNX-2004
 title: "NVMe I/O 타임아웃 — 컨트롤러 리셋"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [nvme_controller_timeout]
 
 signatures:

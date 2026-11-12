@@ -3,6 +3,7 @@ id: GPU-XID-022
 title: "Xid 22 — Unused (예전 GPU: Invalid or corrupted Video Processor push buffer)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ROBUST_CHANNEL_VP_ERROR_SW_METHOD]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

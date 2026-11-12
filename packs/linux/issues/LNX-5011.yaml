@@ -3,6 +3,7 @@ id: LNX-5011
 title: "TCP 고아 소켓 한도 초과 (too many orphaned sockets)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [TcpTooManyOrphans]
 
 signatures:

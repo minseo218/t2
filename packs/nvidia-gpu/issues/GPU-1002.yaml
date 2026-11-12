@@ -3,6 +3,7 @@ id: GPU-1002
 title: "libnccl.so 안에서 segfault — NCCL 통신 오류"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [nvidia_nccl_segfault_in_libnccl]
 
 signatures:

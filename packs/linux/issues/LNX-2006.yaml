@@ -3,6 +3,7 @@ id: LNX-2006
 title: "블록 장치 범위를 벗어난 I/O 시도"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [beyond_end_of_device]
 
 signatures:

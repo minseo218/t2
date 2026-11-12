@@ -3,6 +3,7 @@ id: LNX-3005
 title: "mlx5 수신 타임아웃 (드라이버 자동 복구)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [mlx5_rx_timeout_detected]
 
 signatures:

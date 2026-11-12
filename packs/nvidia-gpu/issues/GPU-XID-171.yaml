@@ -3,6 +3,7 @@ id: GPU-XID-171
 title: "Xid 171 — Additional to Xid 48 providing more details on particulars of fault to differentiate DRAM/SRAM"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [UNCORRECTABLE_DRAM_ERROR]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

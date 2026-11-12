@@ -3,6 +3,7 @@ id: LNX-3002
 title: "mlx5 펌웨어 하트비트 끊김 — 장치 상태 손상"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [health_poll_failed]
 
 signatures:

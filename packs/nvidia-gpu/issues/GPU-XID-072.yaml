@@ -3,6 +3,7 @@ id: GPU-XID-072
 title: "Xid 72 — CE5: Unknown Error"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ROBUST_CHANNEL_CE5_ERROR]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

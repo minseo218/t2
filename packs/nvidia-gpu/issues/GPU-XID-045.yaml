@@ -3,6 +3,7 @@ id: GPU-XID-045
 title: "Xid 45 — Preemptive cleanup, due to previous errors -- Most likely to see when running multiple cuda applications and hitting a DBE"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ROBUST_CHANNEL_PREEMPTIVE_REMOVAL]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

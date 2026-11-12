@@ -3,6 +3,7 @@ id: LNX-2007
 title: "시스템 파일 핸들 한도(file-max) 도달"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [vfs_file_max_limit_reached]
 
 signatures:

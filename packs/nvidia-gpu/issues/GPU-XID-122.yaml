@@ -3,6 +3,7 @@ id: GPU-XID-122
 title: "Xid 122 — Unused (예전 GPU: SPI PMU RPC Read Failure)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [SPI_PMU_RPC_READ_FAIL]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

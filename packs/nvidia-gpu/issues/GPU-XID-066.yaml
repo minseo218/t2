@@ -3,6 +3,7 @@ id: GPU-XID-066
 title: "Xid 66 — Illegal access by driver"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ROBUST_CHANNEL_FECS_ERR_REG_ACCESS_VIOLATION]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

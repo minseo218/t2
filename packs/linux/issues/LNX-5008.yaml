@@ -3,6 +3,7 @@ id: LNX-5008
 title: "conntrack 테이블 가득 참 — 새 연결 패킷을 버림"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ConntrackTableFull]
 
 signatures:

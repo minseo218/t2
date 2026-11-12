@@ -3,6 +3,7 @@ id: LNX-6002
 title: "InfiniBand 포트 DOWN (복구 중이 아님)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ib_port_state]
 
 signatures:

@@ -3,6 +3,7 @@ id: GPU-1001
 title: "nvidia-peermem invalid context — GPU 간 통신(GPUDirect RDMA) 오류"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [nvidia_peermem_invalid_context]
 
 signatures:

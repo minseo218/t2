@@ -3,6 +3,7 @@ id: LNX-5005
 title: "메모리 정정 불가 오류 (EDAC UE)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [EdacUncorrectedMemory]
 
 signatures:

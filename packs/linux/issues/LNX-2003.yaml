@@ -3,6 +3,7 @@ id: LNX-2003
 title: "NVMe 경로 없음 — I/O 실패 (multipath)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [nvme_path_failure]
 
 signatures:

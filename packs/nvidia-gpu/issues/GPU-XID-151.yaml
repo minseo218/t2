@@ -3,6 +3,7 @@ id: GPU-XID-151
 title: "Xid 151 — Key rotation Error"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ROBUST_CHANNEL_KEY_ROTATION_ERROR]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

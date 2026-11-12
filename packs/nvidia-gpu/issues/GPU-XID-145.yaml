@@ -3,6 +3,7 @@ id: GPU-XID-145
 title: "Xid 145 — NVLINK: RLW Error"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [NVLINK_RLW_ERROR]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

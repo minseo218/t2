@@ -3,6 +3,7 @@ id: LNX-1009
 title: "메모리 읽기 정정 오류 (CE)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [MemoryReadError]
 
 # NPD 정규식에서 뽑은 고정 구간입니다. 원본 정규식이 잡는 로그에는 반드시 들어 있습니다.

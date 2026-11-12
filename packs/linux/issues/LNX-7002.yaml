@@ -3,6 +3,7 @@ id: LNX-7002
 title: "디스크 정정 불가 섹터 발생 (SMART Offline uncorrectable)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [DiskBadBlock]
 
 signatures:

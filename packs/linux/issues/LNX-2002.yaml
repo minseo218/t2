@@ -3,6 +3,7 @@ id: LNX-2002
 title: "md RAID0·linear 배열 실패 — 디스크 장애로 배열 전체를 쓸 수 없음"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [raid_array_failure]
 
 signatures:

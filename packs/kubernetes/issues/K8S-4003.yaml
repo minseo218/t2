@@ -3,6 +3,7 @@ id: K8S-4003
 title: "이미지 pull 재시도 대기 (ImagePullBackOff)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ImagePullBackOff]
 
 # Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.

@@ -3,6 +3,7 @@ id: LNX-5009
 title: "ARP/ND 이웃 테이블 넘침 (neighbor table overflow)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [NeighTableOverflow]
 
 signatures:

@@ -3,6 +3,7 @@ id: LNX-1011
 title: "UEFI CPER 하드웨어 오류 — 복구 가능"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [CperHardwareErrorRecoverable]
 
 # NPD 정규식에서 뽑은 고정 구간입니다. 원본 정규식이 잡는 로그에는 반드시 들어 있습니다.

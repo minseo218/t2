@@ -3,6 +3,7 @@ id: LNX-3006
 title: "mlx5 PCIe 슬롯 전력 부족"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [pci_power_insufficient]
 
 signatures:

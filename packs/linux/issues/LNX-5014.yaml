@@ -3,6 +3,7 @@ id: LNX-5014
 title: "XFS 메타데이터 I/O 오류"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [XfsMetadataIoError]
 
 signatures:

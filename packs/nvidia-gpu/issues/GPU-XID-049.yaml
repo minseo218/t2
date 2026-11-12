@@ -3,6 +3,7 @@ id: GPU-XID-049
 title: "Xid 49 — Unused"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [SILENT_RUNNING_CONSTANT_LEVEL_SET_BY_REGISTRY]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

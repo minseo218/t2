@@ -3,6 +3,7 @@ id: LNX-6003
 title: "InfiniBand 포트 링크 연결 시도 중 (Polling)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [ib_port_state]
 
 signatures:

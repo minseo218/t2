@@ -3,6 +3,7 @@ id: K8S-1006
 title: "CVE-2025-13281 — Portworx Half-Blind SSRF in kube-controller-manager"
 status: verified
 decided_by: [version]
+known_when: version
 aliases: [CVE-2025-13281]
 
 # CNA(kubernetes)가 CVE 레코드에 적은 영향 버전을 그대로 옮겼습니다. 하나라도 맞으면 해당입니다.

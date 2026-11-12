@@ -3,6 +3,7 @@ id: GPU-XID-054
 title: "Xid 54 — Auxiliary power is not connected to the GPU board"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [SILENT_RUNNING_PWR_REDUCED_CLOCKING]
 
 # 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.

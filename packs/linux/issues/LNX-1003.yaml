@@ -3,6 +3,7 @@ id: LNX-1003
 title: "네트워크 장치 해제가 끝나지 않음 (unregister_netdevice)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [UnregisterNetDevice]
 
 # NPD 정규식에서 뽑은 고정 구간입니다. 원본 정규식이 잡는 로그에는 반드시 들어 있습니다.

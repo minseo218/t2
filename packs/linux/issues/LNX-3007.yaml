@@ -3,6 +3,7 @@ id: LNX-3007
 title: "mlx5 포트 모듈(트랜시버) 고온"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [port_module_high_temp]
 
 signatures:

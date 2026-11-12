@@ -3,6 +3,7 @@ id: K8S-4016
 title: "kubelet 파드 동기화 오류 (FailedSync)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [FailedSync]
 
 # Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.

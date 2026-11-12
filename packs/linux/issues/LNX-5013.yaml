@@ -3,6 +3,7 @@ id: LNX-5013
 title: "디스크 매체 오류 (critical medium error — 불량 섹터)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [BlockMediumError]
 
 signatures:

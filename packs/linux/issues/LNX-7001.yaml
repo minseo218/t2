@@ -3,6 +3,7 @@ id: LNX-7001
 title: "디스크 읽기 불가 섹터 발생 (SMART Currently unreadable / pending)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [DiskBadBlock]
 
 signatures:

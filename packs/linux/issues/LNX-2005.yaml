@@ -3,6 +3,7 @@ id: LNX-2005
 title: "NVMe 리셋 실패 — 장치 비활성화"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [nvme_device_disabled]
 
 signatures:

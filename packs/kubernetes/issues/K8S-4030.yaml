@@ -3,6 +3,7 @@ id: K8S-4030
 title: "노드 재부팅 감지 (Rebooted)"
 status: verified
 decided_by: [signature]
+known_when: signature
 aliases: [Rebooted]
 
 # Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
