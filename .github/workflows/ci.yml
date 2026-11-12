@@ -16,6 +16,8 @@ jobs:
       - run: pip install -e ".[dev]"
       - name: 판정 경로에 LLM이 끼어들지 않았는지 검사
         run: pytest tests/test_judge_has_no_llm.py -v
+      - name: 판정 계약 — 문서와 코드가 어긋나지 않았는지
+        run: pytest tests/test_judging_doc.py tests/test_judge_cases.py -v
       - name: 테스트
         run: pytest -v
       - name: t2 judge 동작 확인

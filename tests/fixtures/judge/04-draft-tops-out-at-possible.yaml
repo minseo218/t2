@@ -1,0 +1,25 @@
+about: draft 레코드는 아무리 잘 맞아도 Possible 이 천장입니다. 어댑터를 붙여도 Known 이 저절로 늘지 않습니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-DRAFT-001
+    title: 아직 사람이 안 본 레코드
+    status: draft
+    decided_by: [signature]
+    signatures:
+      - source: dmesg
+        pattern: "Xid (<PCI_ADDR>): 79"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      text: "NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus"
+
+expect:
+  verdict: possible
+  evidence: [GPU-DRAFT-001]
+  needs: []

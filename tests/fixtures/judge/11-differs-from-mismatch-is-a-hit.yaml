@@ -1,0 +1,22 @@
+about: 둘 다 수집됐고 값이 다르면 걸립니다. 다만 버전 축이라 답이 아니라 참고로 나옵니다.
+
+records:
+  - id: GPU-FM-VERSION-MISMATCH
+    title: Fabric Manager 와 드라이버 버전이 다릅니다
+    status: verified
+    decided_by: [version]
+    affected_all:
+      - component: fabric-manager
+        differs_from: nvidia-driver
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  components:
+    nvidia-driver: "550.54.15"
+    fabric-manager: "535.129.03"
+
+expect:
+  verdict: unknown
+  evidence: []
+  context: [GPU-FM-VERSION-MISMATCH]
+  needs: []

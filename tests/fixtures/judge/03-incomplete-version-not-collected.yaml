@@ -1,0 +1,30 @@
+about: 못 본 것만 아니었으면 Known 이었을 때는 추측하지 않고 무엇이 필요한지 말합니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-XID-048
+    title: Xid 48 — Double Bit ECC Error
+    status: verified
+    decided_by: [signature, version]
+    affected:
+      - component: nvidia-driver
+        versions: ">=535.0,<550.54"
+    signatures:
+      - source: dmesg
+        pattern: "Xid (<PCI_ADDR>): 48"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      at: "2026-11-12T08:59:00+09:00"
+      text: "NVRM: Xid (PCI:0000:65:00.0): 48, An uncorrectable double bit error"
+
+expect:
+  verdict: incomplete
+  evidence: [GPU-XID-048]
+  needs:
+    - nvidia-driver 버전이 수집되지 않았습니다

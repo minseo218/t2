@@ -1,0 +1,27 @@
+about: all 은 전부 보여야 만족입니다. 하나는 봤고 하나는 없으면 Known 이 아니라 Possible 입니다 — 걸린 줄이 있으니 관련은 있습니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-XID-048-WITH-63
+    title: Xid 48 이 63 과 같이 났을 때
+    status: verified
+    decided_by: [signature]
+    all:
+      - source: dmesg
+        pattern: "Xid (<PCI_ADDR>): 48"
+      - source: dmesg
+        pattern: "Xid (<PCI_ADDR>): 63"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      text: "NVRM: Xid (PCI:0000:65:00.0): 48, An uncorrectable double bit error"
+
+expect:
+  verdict: possible
+  evidence: [GPU-XID-048-WITH-63]
+  needs: []

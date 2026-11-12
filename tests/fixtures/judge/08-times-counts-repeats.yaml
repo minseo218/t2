@@ -1,0 +1,24 @@
+about: times 를 적으면 그만큼 나와야 맞은 것입니다. 모자라면 이 레코드가 아닙니다.
+
+records:
+  - id: VLLM-OOM-REPEAT
+    title: 같은 OOM 이 세 번 이상 날 때만
+    status: verified
+    decided_by: [signature]
+    signatures:
+      - source: pod_log
+        pattern: "CUDA out of memory"
+        times: 3
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  observations:
+    - source: pod_log
+      text: |
+        torch.OutOfMemoryError: CUDA out of memory
+        torch.OutOfMemoryError: CUDA out of memory
+
+expect:
+  verdict: unknown
+  evidence: []
+  needs: []
