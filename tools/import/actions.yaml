@@ -1,0 +1,24 @@
+# 조치 코드 — 생성 원본의 구조화된 조치 분류입니다. 레코드 workaround에는 코드 대신
+# 사용자가 바로 실행할 핵심 확인·조치·복구 확인만 출력합니다.
+#
+# 엔진(t2 scan)은 workaround 첫 줄이 같은 것끼리 묶어 "할 일" 단위로 보여줍니다.
+# 코드는 사람이 무엇을 해야 하는지의 분류이고, 같은 코드라도 할 일 문장이 다르면 따로 묶입니다.
+#
+# Xid 레코드(GPU-XID-*)는 NVIDIA Xid 카탈로그의 코드(RESTART_BM, RESET_GPU 등)를 그대로 씁니다.
+# 그 코드는 tools/import/xid.py의 BUCKETS에 있습니다. 아래는 그 밖의 레코드가 쓰는 코드입니다.
+codes:
+  NONE: 조치가 필요 없습니다. 무해한 로그이거나 정보성입니다.
+  INVESTIGATE: 원인부터 확인합니다. 확인 결과에 따라 조치가 달라집니다.
+  CHECK_SERVICE: 서비스(데몬·컨트롤 플레인 구성 요소)의 상태와 로그를 확인하고 복구합니다.
+  CHECK_NETWORK: 네트워크 링크·케이블·설정을 점검합니다.
+  FIX_WORKLOAD: 워크로드(파드·Deployment·Job 등)의 정의나 설정을 고칩니다.
+  ADJUST_CAPACITY: 자원 요청·쿼터·노드 용량을 조정합니다.
+  FREE_SPACE: 디스크 용량이나 inode를 확보합니다.
+  RENEW_CERT: 인증서를 갱신합니다.
+  FIX_TIME: 시간 동기화를 복구합니다.
+  DRAIN_NODE: 노드를 격리(cordon·drain)해 워크로드를 옮긴 뒤 점검합니다.
+  REBOOT_NODE: 노드를 격리한 뒤 재부팅합니다.
+  REPAIR_FS: 파일시스템을 점검하고 복구합니다.
+  REPLACE_HW: 하드웨어(디스크·메모리·NIC 등)를 점검하고 교체합니다.
+  UPGRADE: 수정된 버전으로 올리거나, 공지된 완화책을 적용합니다.
+  CONTACT_SUPPORT: 서버·부품 벤더에 지원을 요청합니다.

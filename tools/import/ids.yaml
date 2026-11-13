@@ -1,0 +1,233 @@
+# 레코드 ID 대장 — tools/import/common.py가 읽고 씁니다.
+#
+# ID는 `팩접두사-숫자 4자리`입니다. 천의 자리가 출처 묶음이고, 묶음 안에서 1부터 차례로 붙습니다.
+# 한 번 준 번호는 바꾸거나 다시 쓰지 않습니다(scan --state 파일과 보고서가 ID로 기억합니다).
+# 원본에서 사라진 항목도 지우지 말고 남겨 두세요. 그 번호를 다른 항목이 다시 받으면 안 됩니다.
+#
+# 예외: Xid 레코드는 Xid 번호가 곧 ID입니다(GPU-XID-079). 이 대장에 없습니다.
+# 사람이 직접 쓴 레코드(GPU-0002 등)는 0천번대를 씁니다. 변환기는 1천번대부터 씁니다.
+blocks:
+  LNX-1: linux · 커널 로그 · kubernetes/node-problem-detector (npd.py)
+  LNX-2: linux · 커널 로그 · leptonai/gpud 규칙 + Linux 커널 소스 (kmsg.py)
+  LNX-3: linux · Mellanox NIC(mlx5) 로그 · NVIDIA/NVSentinel 규칙 + Linux 커널 소스 (kmsg.py)
+  LNX-4: linux · 노드 경보 · kube-prometheus node-exporter 규칙 (alerts.py)
+  LNX-5: linux · PCIe·메모리·커널·블록 장치 로그 · Linux 커널 소스 (kmsg.py)
+  LNX-6: linux · InfiniBand 포트 상태 · NVIDIA/NVSentinel 규칙 (kmsg.py)
+  LNX-7: linux · 디스크 SMART 경고 · node-problem-detector 규칙 (kmsg.py)
+  K8S-1: kubernetes · 보안 취약점 · Kubernetes 공식 CVE 피드 (k8s_cve.py)
+  K8S-2: kubernetes · 클러스터 경보 · kube-prometheus kubernetes-mixin 규칙 (alerts.py)
+  K8S-3: kubernetes · etcd 경보 · etcd mixin 규칙 (alerts.py)
+  K8S-4: kubernetes · Kubernetes Event · Kubernetes 소스 (k8s_events.py)
+  GPU-1: nvidia-gpu · 커널·드라이버 로그 · gpud/NVSentinel 규칙 + NVIDIA 드라이버 소스 (kmsg.py)
+ids:
+  GPU-1:
+    PeermemInvalidContext: GPU-1001
+    NcclSegfault: GPU-1002
+    NvlinkPostRxDetect: GPU-1003
+    FallenOffBus: GPU-1004
+  K8S-1:
+    CVE-2022-3172: K8S-1001
+    CVE-2023-2431: K8S-1002
+    CVE-2024-10220: K8S-1003
+    CVE-2025-0426: K8S-1004
+    CVE-2025-5187: K8S-1005
+    CVE-2025-13281: K8S-1006
+    CVE-2026-2270: K8S-1007
+  K8S-2:
+    KubePodCrashLooping: K8S-2001
+    KubePodNotReady: K8S-2002
+    KubeDeploymentGenerationMismatch: K8S-2003
+    KubeDeploymentReplicasMismatch: K8S-2004
+    KubeDeploymentRolloutStuck: K8S-2005
+    KubeStatefulSetReplicasMismatch: K8S-2006
+    KubeStatefulSetGenerationMismatch: K8S-2007
+    KubeStatefulSetUpdateNotRolledOut: K8S-2008
+    KubeDaemonSetRolloutStuck: K8S-2009
+    KubeContainerWaiting: K8S-2010
+    KubeDaemonSetNotScheduled: K8S-2011
+    KubeDaemonSetMisScheduled: K8S-2012
+    KubeJobNotCompleted: K8S-2013
+    KubeJobFailed: K8S-2014
+    KubeHpaReplicasMismatch: K8S-2015
+    KubeHpaMaxedOut: K8S-2016
+    KubePdbNotEnoughHealthyPods: K8S-2017
+    KubeCPUOvercommit: K8S-2018
+    KubeMemoryOvercommit: K8S-2019
+    KubeCPUQuotaOvercommit: K8S-2020
+    KubeMemoryQuotaOvercommit: K8S-2021
+    KubeQuotaExceeded: K8S-2022
+    KubePersistentVolumeFillingUp: K8S-2023
+    KubePersistentVolumeInodesFillingUp: K8S-2024
+    KubePersistentVolumeErrors: K8S-2025
+    KubeVersionMismatch: K8S-2026
+    KubeClientErrors: K8S-2027
+    KubeAPIErrorBudgetBurn: K8S-2028
+    KubeClientCertificateExpiration: K8S-2029
+    KubeAggregatedAPIErrors: K8S-2030
+    KubeAggregatedAPIDown: K8S-2031
+    KubeAPIDown: K8S-2032
+    KubeAPIInstanceUnreachable: K8S-2033
+    KubeAPITerminatedRequests: K8S-2034
+    KubeNodeNotReady: K8S-2035
+    KubeNodeUnreachable: K8S-2036
+    KubeNodeReadinessFlapping: K8S-2037
+    KubeletPlegDurationHigh: K8S-2038
+    KubeletPodStartUpLatencyHigh: K8S-2039
+    KubeletClientCertificateExpiration: K8S-2040
+    KubeletServerCertificateExpiration: K8S-2041
+    KubeletClientCertificateRenewalErrors: K8S-2042
+    KubeletServerCertificateRenewalErrors: K8S-2043
+    KubeletInstanceUnreachable: K8S-2044
+    KubeletDown: K8S-2045
+    KubeSchedulerDown: K8S-2046
+    KubeSchedulerInstanceUnreachable: K8S-2047
+    KubeControllerManagerDown: K8S-2048
+    KubeControllerManagerInstanceUnreachable: K8S-2049
+    TargetDown: K8S-2050
+    KubeQuotaAlmostFull: K8S-2051
+    KubeQuotaFullyUsed: K8S-2052
+    CPUThrottlingHigh: K8S-2053
+    KubeNodePressure: K8S-2054
+    KubeletTooManyPods: K8S-2055
+    KubeNodeEviction: K8S-2056
+  K8S-3:
+    etcdMembersDown: K8S-3001
+    etcdInsufficientMembers: K8S-3002
+    etcdNoLeader: K8S-3003
+    etcdHighNumberOfLeaderChanges: K8S-3004
+    etcdHighNumberOfFailedGRPCRequests: K8S-3005
+    etcdGRPCRequestsSlow: K8S-3006
+    etcdMemberCommunicationSlow: K8S-3007
+    etcdHighNumberOfFailedProposals: K8S-3008
+    etcdHighFsyncDurations: K8S-3009
+    etcdHighCommitDurations: K8S-3010
+    etcdDatabaseQuotaLowSpace: K8S-3011
+    etcdExcessiveDatabaseGrowth: K8S-3012
+    etcdDatabaseHighFragmentationRatio: K8S-3013
+  K8S-4:
+    FailedScheduling: K8S-4001
+    ImagePullFailed: K8S-4002
+    ImagePullBackOff: K8S-4003
+    CrashLoopBackOff: K8S-4004
+    ErrImageNeverPull: K8S-4005
+    InspectFailed: K8S-4006
+    FailedCreatePodSandBox: K8S-4007
+    FailedPodSandBoxStatus: K8S-4008
+    FailedKillPod: K8S-4009
+    FailedCreatePodContainer: K8S-4010
+    Unhealthy: K8S-4011
+    FailedPostStartHook: K8S-4012
+    FailedPreStopHook: K8S-4013
+    ExceededGracePeriod: K8S-4014
+    FailedValidation: K8S-4015
+    FailedSync: K8S-4016
+    FailedPrepareDynamicResources: K8S-4017
+    Evicted: K8S-4018
+    FailedMount: K8S-4019
+    FailedAttachVolume: K8S-4020
+    FailedMapVolume: K8S-4021
+    VolumeResizeFailed: K8S-4022
+    FileSystemResizeFailed: K8S-4023
+    FailedMountOnFilesystemMismatch: K8S-4024
+    ProvisioningFailed: K8S-4025
+    FailedBinding: K8S-4026
+    VolumeFailedDelete: K8S-4027
+    ProvisioningCleanupFailed: K8S-4028
+    NodeNotReady: K8S-4029
+    Rebooted: K8S-4030
+    NetworkNotReady: K8S-4031
+    ContainerGCFailed: K8S-4032
+    ImageGCFailed: K8S-4033
+    FreeDiskSpaceFailed: K8S-4034
+    InvalidDiskCapacity: K8S-4035
+    FailedNodeAllocatableEnforcement: K8S-4036
+    KubeletSetupFailed: K8S-4037
+    SystemOOM: K8S-4038
+    EvictionThresholdMet: K8S-4039
+    NodeHasDiskPressure: K8S-4040
+    NodeHasInsufficientMemory: K8S-4041
+    NodeHasInsufficientPID: K8S-4042
+    CgroupV1: K8S-4043
+    TaintManagerEviction: K8S-4044
+    FailedCreate: K8S-4045
+    BackoffLimitExceeded: K8S-4046
+    DeadlineExceeded: K8S-4047
+    IngressNginxReloadFailed: K8S-4048
+    IngressNginxAnnotationDenied: K8S-4049
+  LNX-1:
+    OOMKilling: LNX-1001
+    TaskHung: LNX-1002
+    UnregisterNetDevice: LNX-1003
+    KernelOops: LNX-1004
+    Ext4Error: LNX-1005
+    Ext4Warning: LNX-1006
+    IOError: LNX-1007
+    XfsHasShutdown: LNX-1008
+    MemoryReadError: LNX-1009
+    CperHardwareErrorCorrected: LNX-1010
+    CperHardwareErrorRecoverable: LNX-1011
+    CperHardwareErrorFatal: LNX-1012
+    FilesystemIsReadOnly: LNX-1013
+  LNX-2:
+    SoftLockup: LNX-2001
+    RaidArrayFailure: LNX-2002
+    NvmeNoPath: LNX-2003
+    NvmeTimeoutReset: LNX-2004
+    NvmeDisabled: LNX-2005
+    BeyondEndOfDevice: LNX-2006
+    FileMaxReached: LNX-2007
+  LNX-3:
+    Mlx5CmdTimeout: LNX-3001
+    Mlx5HealthCompromised: LNX-3002
+    Mlx5UnrecoverableError: LNX-3003
+    Mlx5TxTimeout: LNX-3004
+    Mlx5RxTimeout: LNX-3005
+    Mlx5PcieSlotPower: LNX-3006
+    Mlx5ModuleHighTemp: LNX-3007
+    Mlx5AccessRegFailed: LNX-3008
+  LNX-4:
+    NodeFilesystemSpaceFillingUp: LNX-4001
+    NodeFilesystemAlmostOutOfSpace: LNX-4002
+    NodeFilesystemFilesFillingUp: LNX-4003
+    NodeFilesystemAlmostOutOfFiles: LNX-4004
+    NodeNetworkReceiveErrs: LNX-4005
+    NodeNetworkTransmitErrs: LNX-4006
+    NodeHighNumberConntrackEntriesUsed: LNX-4007
+    NodeTextFileCollectorScrapeError: LNX-4008
+    NodeClockSkewDetected: LNX-4009
+    NodeClockNotSynchronising: LNX-4010
+    NodeRAIDDegraded: LNX-4011
+    NodeRAIDDiskFailure: LNX-4012
+    NodeFileDescriptorLimit: LNX-4013
+    NodeSystemSaturation: LNX-4014
+    NodeMemoryMajorPagesFaults: LNX-4015
+    NodeMemoryHighUtilization: LNX-4016
+    NodeDiskIOSaturation: LNX-4017
+    NodeSystemdServiceFailed: LNX-4018
+    NodeSystemdServiceCrashlooping: LNX-4019
+    NodeBondingDegraded: LNX-4020
+    NodeNetworkInterfaceFlapping: LNX-4021
+    NodeCPUHighUsage: LNX-4022
+  LNX-5:
+    PcieAerCorrectable: LNX-5001
+    PcieAerNonFatal: LNX-5002
+    PcieAerFatal: LNX-5003
+    MceEventsLogged: LNX-5004
+    EdacUncorrectedMemory: LNX-5005
+    HardLockup: LNX-5006
+    RcuStall: LNX-5007
+    ConntrackTableFull: LNX-5008
+    NeighTableOverflow: LNX-5009
+    TcpMemPressure: LNX-5010
+    TcpTooManyOrphans: LNX-5011
+    BlockIoError: LNX-5012
+    BlockMediumError: LNX-5013
+    XfsMetadataIoError: LNX-5014
+  LNX-6:
+    IbPortDisabled: LNX-6001
+    IbPortDown: LNX-6002
+    IbPortPolling: LNX-6003
+    IbPortLinkErrorRecovery: LNX-6004
+  LNX-7:
+    SmartPendingSectors: LNX-7001
+    SmartOfflineUncorrectable: LNX-7002

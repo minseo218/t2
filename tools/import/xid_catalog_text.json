@@ -1,0 +1,1310 @@
+{
+ "_source": "https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html",
+ "_note": "NVIDIA Xid 카탈로그 웹 페이지의 'Trigger Conditions' 열(Xids 표)과 'Resolution Buckets' 표를 글자 그대로 옮긴 것. xid.py가 레코드의 조치에 원문으로 붙입니다.",
+ "_retrieved": "2026-11-08",
+ "trigger_conditions": {
+  "13": "This event is logged for general user application faults. Typically this is an out-of-bounds error where the user has walked past the end of an array, but could also be an illegal instruction, illegal register, or other case.\n\nIn rare cases, it’s possible for a hardware failure or system software bugs to materialize as XID 13.\n\nWhen this event is logged, NVIDIA recommends the following: 1. Run the application in cuda-gdb or the Compute Sanitizer memcheck tool , or 2. Run the application with CUDA_DEVICE_WAITS_ON_EXCEPTION=1 and then attach later with cuda-gdb, or 3. File a bug if the previous two come back inconclusive to eliminate potential NVIDIA driver or hardware bug.\n\nNOTE: The Compute Sanitizer memcheck tool instruments the running application and reports which line of code performed the illegal read.",
+  "14": "Fake or injected error from userspace",
+  "31": "This event is logged when a fault is reported by the MMU, such as when an illegal address access is made by an applicable unit on the chip. Typically these are application-level bugs, but can also be driver bugs or hardware bugs.\n\nWhen this event is logged, NVIDIA recommends the following: 1. Run the application in cuda-gdb or the Compute Sanitizer memcheck tool, or 2. Run the application with CUDA_DEVICE_WAITS_ON_EXCEPTION=1 and then attach later with cuda-gdb, or 3. File a bug if the previous two come back inconclusive to eliminate potential NVIDIA driver or hardware bug.\n\nNOTE: The Compute Sanitizer memcheck tool instruments the running application and reports which line of code performed the illegal read.",
+  "32": "This event is logged when a fault is reported by the DMA controller which manages the communication stream between the NVIDIA driver and the GPU over the PCI-E bus. These failures primarily involve quality issues on PCI, and are generally not caused by user application actions.",
+  "43": "This event is logged when a user application hits a software induced fault and must terminate. The GPU remains in a healthy state.\n\nIn most cases, this is not indicative of a driver bug but rather a user application error.",
+  "45": "This event is logged when the user application aborts and the kernel driver tears down the GPU application running on the GPU. Control-C, GPU resets, sigkill are all examples where the application is aborted and this event is created.\n\nIn many cases, this is not indicative of a bug but rather a user or system action.",
+  "48": "This event is logged when the GPU detects that an uncorrectable error occurs on the GPU. This is also reported back to the user application. A GPU reset or node reboot is needed to clear this error.\n\nThe tool nvidia-smi can provide a summary of ECC errors.\n\nIf the ECC error is reported for SRAM (excludes “framebuffer”), check for SRAM DBE thresholds and follow RMA flow if exceeded - (nvidia-smi <sram_threshold_exceeded> or NSM Msg Type 0x3, Cmd Code 0x7D, bit 0). If flag is set, run field diag.",
+  "63": "These events are logged when the GPU handles ECC memory errors on the GPU.\n\nOn GPUs that support row remapping, starting with NVIDIA® Ampere archtecture GPUs, these events provide details on row remapper activity. For more information row remapper Xids, refer to https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping.\n\nOn earlier GPUs that support dynamic page retirement, these events provide details on dynamic page retirement activity. For more information on dynamic page retirement Xids, refer to https://docs.nvidia.com/deploy/dynamic-page-retirement/index.html.",
+  "64": "These events are logged when the GPU handles ECC memory errors on the GPU.\n\nOn GPUs that support row remapping, starting with NVIDIA® Ampere archtecture GPUs, these events provide details on row remapper activity. For more information row remapper Xids, refer to https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping.\n\nOn earlier GPUs that support dynamic page retirement, these events provide details on dynamic page retirement activity. For more information on dynamic page retirement Xids, refer to https://docs.nvidia.com/deploy/dynamic-page-retirement/index.html.",
+  "74": "This event is logged when the GPU detects that a problem with a connection from the GPU to another GPU or NVSwitch over NVLink. A GPU reset or node reboot is needed to clear this error.\n\nThis event may indicate a hardware failure with the link itself, or may indicate a problem with the device at the remote end of the link. For example, if a GPU fails, another GPU connected to it over NVLink may report an Xid 74 simply because the link went down as a result.\n\nThe nvidia-smi nvlink command can provide additional details on NVLink errors, and connection information on the links.\n\nIf this error is seen repeatedly and GPU reset or node reboot fails to clear the condition, contact your hardware vendor for support.",
+  "79": "This event is logged when the GPU driver attempts to access the GPU over its PCI Express connection and finds that the GPU is not accessible.\n\nThis event is often caused by hardware failures on the PCI Express link causing the GPU to be inaccessible due to the link being brought down. Reviewing system event logs and kernel PCI event logs may provide additional indications of the source of the link failures.\n\nThis event may also be cause by failing GPU hardware or other driver issues.",
+  "93": "This event is logged when the GPU driver fails to update the InfoROM due to violation of the provisioned InfoROM wear limit that was set for the GPU using NVFlash using nvflash –=elsessionstart.\n\nIn most cases this is not indicative of a driver or flash failure, but rather the intentional use of the InfoROM wear protection feature as set by NVFlash.\n\nRecovery steps: The GPU can be recovered from Xid 93 by clearing InfoROM erase limit using ./nvflash –-elsessionclear. If clearing the limit using nvflash doesn’t help, report the issue to NVIDIA.",
+  "94": "These events (94/95) are logged when GPU drivers handle errors in GPUs that support error containment, starting with NVIDIA A100 GPUs.\n\nFor Xid 94, these errors are contained to one application, and the application that encountered this error must be restarted. All other applications running at the time of the Xid are unaffected. It is recommended to reset the GPU when convenient. Applications can continue to be run until the reset can be performed.\n\nOne possible cause of containment errors is the handling of ECC memory errors. Review the NVIDIA GPU Memory Error Management manual: https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping for coverage of ECC-triggered containment errors.\n\nXid 45 will be seen in relation to this error.",
+  "95": "These events (94/95) are logged when GPU drivers handle errors in GPUs that support error containment, starting with NVIDIA® A100 GPUs.\n\nFor Xid 95, these errors affect multiple applications, and the affected GPU must be reset before applications can restart. Refer https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities & limitations\n\nOne possible cause of containment errors is the handling of ECC memory errors. Review the NVIDIA GPU Memory Error Management manual: https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping for coverage of ECC-triggered containment errors.\n\nXid 45 will be seen in relation to this error.",
+  "110": "This event should be uncommon unless there is a hardware failure. To recover, revert any recent system hardware modifications and cold reset the system. If this fails to correct the issue, contact your hardware vendor for assistance.",
+  "119": "These events (119/120) may be logged when an error occurs in code running on the GSP core of the GPU and/or a timeout occurs while waiting for the GSP core of the GPU to respond to an RPC message. A GPU reset or node power cycle may be needed if the error persists. If this problem reoccurs after a power cycle, follow the NVIDIA GPU Debug Guidelines document for additional debugging steps.",
+  "120": "These events (119/120) may be logged when an error occurs in code running on the GSP core of the GPU and/or a timeout occurs while waiting for the GSP core of the GPU to respond to an RPC message. A GPU reset or node power cycle may be needed if the error persists. If this problem reoccurs after a power cycle, follow the NVIDIA GPU Debug Guidelines document for additional debugging steps.",
+  "121": "This event may occur when the GPU driver has observed corrected errors on the C2C NVLink connection to a Grace CPU. These errors are corrected by the system and have no operational impact. Resetting the GPU at an available service window will allow the GPU to retrain the link. NOTE: repeat errors may be reported; VBIOS 97.00.90.00.00 may provide some relief from that condition",
+  "137": "This event is logged when a fault is reported by the remote MMU, such as when an illegal NVLink peer-to-peer access is made by an applicable unit on the chip. Typically these are application-level bugs, but can also be driver bugs or hardware bugs.\n\nWhen this event is logged, NVIDIA recommends the following: #. Run the application in cuda-gdb or the Compute Sanitizer memcheck tool , or #. Run the application with CUDA_DEVICE_WAITS_ON_EXCEPTION=1 and then attach later with cuda-gdb, or #. File a bug if the previous two come back inconclusive to eliminate potential NVIDIA driver or hardware bug.",
+  "140": "This event may occur when the GPU driver has observed uncorrectable errors in GPU memory, in such a way as to interrupt the GPU driver’s ability to mark the pages for dynamic page offlining or row remapping. Reset the GPU, and if the problem persists, contact your hardware vendor for support.",
+  "154": "“Xid 154 will be seen in conjunction with other Xids and summarizes the recovery action required for other Xids. The string will be similar to “”Xid 154 GPU recovery action changed from 0x0 (None) to 0x2 (Node Reboot Required)”” where the expected values of the text are: “”None””, “”Drain P2P””, “”Drain and Reset””, “”GPU Reset Required””, “”Node Reboot Required””. “",
+  "155": "Link down events which are flagged as “intentional” (including transitions to SLEEP) will trigger this Xid",
+  "157": "No possible repairs are possible due to lack of resources. You may still run workloads or Apps, but may experience the same Xid again.",
+  "159": "May be seen on any C2C link-connected GPU.",
+  "163": "No GPU reset required. If power smoothing functionality is desired, the customer needs to resolve the thermal events. If disabled due to timeout, reload the driver or reset the GPU.",
+  "164": "Monitor power swings and expect to replace GPUs if power smoothing is desired. Power smoothing functionality will be disabled soon. Investigate if power swings are acceptable, and if not, take action.",
+  "165": "Replace GPUs if power swings are not acceptable, and power smoothing is desired. Power smoothing will be disabled by the driver and power swings will occur. Analyze datacenter infrastructure to ensure ability to absorb power swings.",
+  "166": "Applicable to CC (confidential computing) mode only.",
+  "168": "Should only be seen when ECC is disabled. Either ECC should be enabled (to enable row-remapping) or boot re-attempted with shifted WPR.",
+  "170": "Applicable to CC (confidential computing) mode only."
+ },
+ "resolution_buckets": {
+  "CONTACT_SUPPORT": "Please contact your support organization for further investigation.",
+  "RESTART_APP": "The application should be restarted\nRESET_GPU or RESTART_BM is not deemed necessary.",
+  "IGNORE": "No Action required",
+  "WORKFLOW_XID_45": "Solo: RESTART_FM \nNot Solo: IGNORE (follow guidance in other Xid)",
+  "RESET_GPU": "Refer to https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities & limitations\nRESTART_BM is not deemed necessary.",
+  "WORKFLOW_XID_48": "Data Center Recovery Action\nSolo: RESET_GPU\nw/ 63 or 64: DRAIN_AND_RESET\nInvestagatory Action\nSolo: RUN_FIELDDIAG\nNot Solo: \nString in error would tell us what unit was impacted. \nFB: follow Xid63/64 guidance\nAll other SRAM: check SRAM Error Threshold flag (nvidia-smi <sram_threshold_exceeded> or NSM Msg Type 0x3, Cmd Code 0x7D, bit 0. If set RUN_FIELDDIAG",
+  "CHECK_MECHANICALS": "Check to ensure that device seating and all applicable connections to it are secure.",
+  "WORKFLOW_NVLINK_ERR": "Extract the hex strings from the Xid error message. Note that there should be seven fields in the Xid. Unused fields would expect to be 0x0 rather than a full DWORD of 0’s. The first, third, fourth and fifth registers are valid for Hopper-based products. \nEvaluate the populate(d) registers. If bits other than those specifically outlined below are seen, please report a bug. \nFirst register:\nBit 0, 23, 30: Can be safely ignored.\nBits 1, 20: These are generally sympathetic or secondary errors. If seen with other bits set or other Xid/SXid, please follow the resolution for those. If seen solo, please report a bug. \nBits 4 or 5: Likely HW issue with ECC/Parity –> If seen more than 2 times on the same link, report a bug.\nBits 8, 9, 12, 16, 17, 24, 28: Could possibly be a HW issue: Check link mechanical connections and re-seat if a field resolution is required. Run diags if issue persists. If the issue persist, and diagnostics has passed please report a bug. \nBits 21 or 22: Marginal channel SI issue. If other errors accompany this Xid, follow the resolution for those first. Otherwise, check link mechanical connections. Run Field Diags and report a bug. \nBits 27, 29: If seen repeatedly, please report a bug. \nThird register:\nBits 0, 1, 2, 6: Likely HW issue with ECC/Parity –> If seen more than 2 times on the same link, report a bug.\nBit 13: Not expected to be seen in production. If seen, please report a bug. \nBits 16, 19: If seen repeatedly, please run Field Diags and report a bug\nBits 17, 18: If seen repeatedly, please report a bug.\nFourth register:\nBits 16, 17: These are generally sympathetic or secondary errors. If seen with other bits set or other Xid/SXid, please follow the resolution for those. If seen solo, please report a bug. \nBit 18: These are generally sympathetic or secondary errors, though a reset of the fabric is required. If seen with other bits set or other Xid/SXid, please follow the resolution for those. If seen solo, please report a bug.\nFifth register:\nBits 18, 19, 21, 22, 24, 25, 27, 28: Likely HW issue with ECC/Parity –> If seen more than 2 times on the same link, report a bug.\nBits 20, 23, 26, 29: These errors represent a threshold of ECC errors being exceeded. There was no uncorrectable error at this time. Continue operation. If desired, Field Diags can be run to check for link integrity.",
+  "UPDATE_SWFW": "Update Firmware and Software to latest versions\nXID 78: basic issues will keep vGPU functionality from being able to operate; must resolve to progress\n1. Guest driver version is incompatible with the host driver\n* In this case error string should be “Guest driver is incompatible with host driver”\n2. This vGPU type is not compatible with the guest OS type/GPU type. For example, user is trying to use a compute profile on an old Maxwell GPU on windows guest.\n* In this case error string should be “vGPU type is not supported”",
+  "RESTART_BM": "Restart bare metal, system should be restarted",
+  "WORKFLOW_NVLINK5_ERR": "Please see the “XID 144-150 Decode” (was “Customer Doc 144-150”)tab for further guidance in evaluating these Xids. These errors need decoding of XID message as follows to determine the resolution action:\nFormat of the XID error message: Xid (PCI:0000:BB:DF): <Xid Number> <sub component> <fatal vs nonfatal> <Crosscontain> <injected> <link> (<intrInfo> <errorStatus> <errorDebugData[0]> <errorDebugData[1]> <errorDebugData[2]> <errorDebugData[3]> <errorDebugData[4]>)\nFrom the above message, <intrInfo>, <errorStatus> must be decoded and evaluated using “XID 144-150 Decode” to derive the final resolution.",
+  "RESTART_VM": "VM owning the affected GPU must be restarted\nRESET_GPU or RESTART_BM is not deemed necessary.",
+  "XID_154": "Follow XID 154 reported guidance",
+  "CHECK_UVM": "If UVM/vGPU is being utilized, RESET_GPU; otherwise IGNORE",
+  "CHECK_APP/CUDA": "Issue likely caused by an application passing bad data or utilizing incorrect methods in communications with GPU. Some errors will contain PID that can be used \nto identify source of the problem. \nIf determined to be a driver issue then REPORT_ISSUE",
+  "WORKFLOW_XID_13": "Repeat TPC and GPC, diff SMs: RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS\nRepeat TPC and GPC, single SM: RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS\nSolo, no burst: CHECK_APP/CUDA\nNot Repeat TPC and GPC: CHECK_APP/CUDA\nNon-prod environment: CHECK_APP/CUDA\nIf known good APP and Solo: REPORT_ISSUE",
+  "WORKFLOW_XID_31": "Multiple runs needed to establish pattern\nRepeat MMU faults to same GPU (via PCI-ID): RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS\nRepeat MMU faults to diff GPU (via PCI-ID): CHECK_APP/CUDA\nSolo, no burst: CHECK_APP/CUDA\nIf known good APP: REPORT_ISSUE",
+  "Solo: RESTART_FM\nNot Solo: IGNORE (follow other Xid)": "Solo: RESTART_FM\nNot Solo: IGNORE (follow other Xid)",
+  "INVESTIGATE_SW": "There is a problem with either user or NVIDIA software that needs to be investigated further. In many cases the user software may be making calls to illegal \nareas, poorly structured commands or other issues. \nThis may also be a problem with NVIDIA software in which case an issue should be reported. \nIn many cases there may be a PID that could be tracked back to the offending, originating entity.",
+  "IGNORE (sympathetic)": "This is a sympathetic error that is expected to be seen with other conditions. Resolution for the other errors should be undertaken first. If this error was seen independently or all other resolutions aren’t suffficient then REPORT_ISSUE.",
+  "XID_137_FLOW": "This event is logged when a fault is reported by the remote MMU, such as when an illegal NVLink peer-to-peer access is made by an applicable unit on the chip. \nTypically these are application-level bugs.\nWhen this event is logged, NVIDIA recommends the following:\n• Run the application in cuda-gdb or cuda-memcheck\n• Note: The cuda-memcheck tool instruments the running application and reports which line of code performed the illegal read.\nor\n• Run the application with CUDA_DEVICE_WAITS_ON_EXCEPTION=1 and then attach later with cuda-gdb\nFile a bug if the previous two come back inconclusive to eliminate other possible causes.",
+  "INVESTIGATE_LINK_SI": "Refer to GB200 Resiliency Service Flow for appropriate Access or Trunk link telemetry and investigation methods.",
+  "N/A Informational only regarding another Xid": "Other issues need to be addressed. This Xid in informational only and is always expected to be seen with another Xid requiring a recovery action.",
+  "INVESTIGATE_SW_USER": "Investigate SW or user initiated if unexpected",
+  "SYMPATHETIC_REPORT_SOLO": "This is a sympathetic error that is expected to be seen with other conditions. Resolution for the other errors should be undertaken first. If this error was seen \nindependently or all other resolutions aren’t suffficient then REPORT_ISSUE.",
+  "XID_154_EVAL": "If an XID 154 is seen along with this error, take that action. \nIf no XID 154 present, RESTART_APP",
+  "CHECK_NVLINK_FAILURE_FLOW": "Check telemetry to see if the any link went down in the partition within that last 30 seconds. If so, this Xid can be ignored as it was likely a by-product of the \nother conditions which should be investigated.\nIf no link down indication is present, REPORT_ISSUE.",
+  "REPORT_ISSUE (if seen >1 per day)": "REPORT_ISSUE (if seen >1 per day)",
+  "INVESTIGATE_SW_USER_LINK_SI": "Investigate software or user intervention if not expected; additionally, follow INVESTGATE_LINK_SI if needed",
+  "INVESTIGATE_PEER_DEVICE": "A peer device experience the issue as decoded in the Xid144-150 table (Xid 149 in particular). Based upon the note column:\nReceived_TS1: will be seen when peer link down reason is unknown\nPeer_side_down_to_sleep_state: investigate peer software and users if unexpected\nPeer_side_down_to_disable_state: investigate peer software and users if unexpected\nPeer_side_down_to_disable_and_port_lock: investigate peer software and users if unexpected\nPeer_side_down_due_to_thermal_event: check switch cooling\nPeer_side_down_due_to_force_event: investigate peer software and users if unexpected\nPeer_side_down_due_to_reset_event: investigate peer software and users if unexpected",
+  "INVESTIGATE_HOST": "Check other logs as this is likely a secondary indicator of some action or fault (may be OOB).",
+  "INVESTIGATE_LINK_SI_AND_CABLES": "A more general fault that could be cable, temperature, transceiver or seating condition. Refer to GB200 Resiliency Service Flow for appropriate Access or Trunk \nlink telemetry and investigation methods."
+ },
+ "pre_ampere_source": "https://docs.nvidia.com/deploy/xid-errors/archive/index.html",
+ "pre_ampere_note": "Volta 이전 GPU용 예전 Xid 목록(XID Errors r555 문서의 Xid Error Listing 표). 실패 설명과 원인 후보(X 표시 열)를 그대로 옮겼습니다. 표에서 '126- 136'처럼 범위로 묶인 행은 번호별로 풀었습니다.",
+ "pre_ampere_listing": {
+  "1": [
+   {
+    "failure": "Invalid or corrupted push buffer stream",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "2": [
+   {
+    "failure": "Invalid or corrupted push buffer stream",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "3": [
+   {
+    "failure": "Invalid or corrupted push buffer stream",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "4": [
+   {
+    "failure": "Invalid or corrupted push buffer stream",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   },
+   {
+    "failure": "GPU semaphore timeout",
+    "causes": [
+     "Driver Error",
+     "User App Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "5": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "6": [
+   {
+    "failure": "Invalid or corrupted push buffer stream",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "7": [
+   {
+    "failure": "Invalid or corrupted push buffer address",
+    "causes": [
+     "Driver Error",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "8": [
+   {
+    "failure": "GPU stopped processing",
+    "causes": [
+     "Driver Error",
+     "User App Error",
+     "Bus Error",
+     "Thermal Issue"
+    ]
+   }
+  ],
+  "9": [
+   {
+    "failure": "Driver error programming GPU",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "10": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "11": [
+   {
+    "failure": "Invalid or corrupted push buffer stream",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "12": [
+   {
+    "failure": "Driver error handling GPU exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "13": [
+   {
+    "failure": "Graphics Engine Exception",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "User App Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "Thermal Issue",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "14": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "15": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "16": [
+   {
+    "failure": "Display engine hung",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "17": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "18": [
+   {
+    "failure": "Bus mastering disabled in PCI Config Space",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "19": [
+   {
+    "failure": "Display Engine error",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "20": [
+   {
+    "failure": "Invalid or corrupted Mpeg push buffer",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "21": [
+   {
+    "failure": "Invalid or corrupted Motion Estimation push buffer",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "22": [
+   {
+    "failure": "Invalid or corrupted Video Processor push buffer",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "23": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "24": [
+   {
+    "failure": "GPU semaphore timeout",
+    "causes": [
+     "Driver Error",
+     "User App Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "Thermal Issue",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "25": [
+   {
+    "failure": "Invalid or illegal push buffer stream",
+    "causes": [
+     "Driver Error",
+     "User App Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "26": [
+   {
+    "failure": "Framebuffer timeout",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "27": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "28": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "29": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "30": [
+   {
+    "failure": "GPU semaphore access error",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "31": [
+   {
+    "failure": "GPU memory page fault",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "User App Error"
+    ]
+   }
+  ],
+  "32": [
+   {
+    "failure": "Invalid or corrupted push buffer stream",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "Thermal Issue",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "33": [
+   {
+    "failure": "Internal micro-controller error",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "34": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "35": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "36": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "37": [
+   {
+    "failure": "Driver firmware error",
+    "causes": [
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error"
+    ]
+   }
+  ],
+  "38": [
+   {
+    "failure": "Driver firmware error",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "39": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "40": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "41": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "42": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "43": [
+   {
+    "failure": "GPU stopped processing",
+    "causes": [
+     "Driver Error",
+     "User App Error"
+    ]
+   }
+  ],
+  "44": [
+   {
+    "failure": "Graphics Engine fault during context switch",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "45": [
+   {
+    "failure": "Preemptive cleanup, due to previous errors – Most likely to see when running multiple cuda applications and hitting a DBE",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "46": [
+   {
+    "failure": "GPU stopped processing",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "47": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "48": [
+   {
+    "failure": "Double Bit ECC Error",
+    "causes": [
+     "HW Error"
+    ]
+   }
+  ],
+  "49": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "50": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "51": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "52": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "53": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "54": [
+   {
+    "failure": "Auxiliary power is not connected to the GPU board",
+    "causes": []
+   }
+  ],
+  "55": [
+   {
+    "failure": "Unused",
+    "causes": []
+   }
+  ],
+  "56": [
+   {
+    "failure": "Display Engine error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "57": [
+   {
+    "failure": "Error programming video memory interface",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "58": [
+   {
+    "failure": "Unstable video memory interface detected",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   },
+   {
+    "failure": "EDC error - clarified in printout",
+    "causes": [
+     "HW Error"
+    ]
+   }
+  ],
+  "59": [
+   {
+    "failure": "Internal micro-controller error (older drivers)",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "60": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "61": [
+   {
+    "failure": "Internal micro-controller breakpoint/warning (newer drivers)",
+    "causes": []
+   }
+  ],
+  "62": [
+   {
+    "failure": "Internal micro-controller halt (newer drivers)",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "Thermal Issue"
+    ]
+   }
+  ],
+  "63": [
+   {
+    "failure": "ECC page retirement or row remapping recording event",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "64": [
+   {
+    "failure": "ECC page retirement or row remapper recording failure",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "65": [
+   {
+    "failure": "Video processor exception",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "66": [
+   {
+    "failure": "Illegal access by driver",
+    "causes": [
+     "Driver Error",
+     "User App Error"
+    ]
+   }
+  ],
+  "67": [
+   {
+    "failure": "Illegal access by driver",
+    "causes": [
+     "Driver Error",
+     "User App Error"
+    ]
+   }
+  ],
+  "68": [
+   {
+    "failure": "NVDEC0 Exception",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "69": [
+   {
+    "failure": "Graphics Engine class error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "70": [
+   {
+    "failure": "CE3: Unknown Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "71": [
+   {
+    "failure": "CE4: Unknown Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "72": [
+   {
+    "failure": "CE5: Unknown Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "73": [
+   {
+    "failure": "NVENC2 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "74": [
+   {
+    "failure": "NVLINK Error",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "Bus Error"
+    ]
+   }
+  ],
+  "75": [
+   {
+    "failure": "CE6: Unknown Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "76": [
+   {
+    "failure": "CE7: Unknown Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "77": [
+   {
+    "failure": "CE8: Unknown Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "78": [
+   {
+    "failure": "vGPU Start Error",
+    "causes": [
+     "Driver Error"
+    ]
+   }
+  ],
+  "79": [
+   {
+    "failure": "GPU has fallen off the bus",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "Thermal Issue"
+    ]
+   }
+  ],
+  "80": [
+   {
+    "failure": "Corrupted data sent to GPU",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "81": [
+   {
+    "failure": "VGA Subsystem Error",
+    "causes": [
+     "HW Error"
+    ]
+   }
+  ],
+  "82": [
+   {
+    "failure": "NVJPG0 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "83": [
+   {
+    "failure": "NVDEC1 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "84": [
+   {
+    "failure": "NVDEC2 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "85": [
+   {
+    "failure": "CE9: Unknown Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "86": [
+   {
+    "failure": "OFA Exception",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "87": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "88": [
+   {
+    "failure": "NVDEC3 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "89": [
+   {
+    "failure": "NVDEC4 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "90": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "91": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "92": [
+   {
+    "failure": "High single-bit ECC error rate",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "93": [
+   {
+    "failure": "Non-fatal violation of provisioned InfoROM wear limit",
+    "causes": [
+     "Driver Error",
+     "User App Error"
+    ]
+   }
+  ],
+  "94": [
+   {
+    "failure": "Contained ECC error",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "95": [
+   {
+    "failure": "Uncontained ECC error",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "96": [
+   {
+    "failure": "NVDEC5 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "97": [
+   {
+    "failure": "NVDEC6 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "98": [
+   {
+    "failure": "NVDEC7 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "99": [
+   {
+    "failure": "NVJPG1 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "100": [
+   {
+    "failure": "NVJPG2 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "101": [
+   {
+    "failure": "NVJPG3 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "102": [
+   {
+    "failure": "NVJPG4 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "103": [
+   {
+    "failure": "NVJPG5 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "104": [
+   {
+    "failure": "NVJPG6 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "105": [
+   {
+    "failure": "NVJPG7 Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "106": [
+   {
+    "failure": "SMBPBI Test Message",
+    "causes": [
+     "User App Error"
+    ]
+   }
+  ],
+  "107": [
+   {
+    "failure": "SMBPBI Test Message Silent",
+    "causes": [
+     "User App Error"
+    ]
+   }
+  ],
+  "108": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "109": [
+   {
+    "failure": "Context Switch Timeout Error",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "User App Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "Thermal Issue",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "110": [
+   {
+    "failure": "Security Fault Error",
+    "causes": [
+     "HW Error"
+    ]
+   }
+  ],
+  "111": [
+   {
+    "failure": "Display Bundle Error Event",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "Bus Error"
+    ]
+   }
+  ],
+  "112": [
+   {
+    "failure": "Display Supervisor Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "113": [
+   {
+    "failure": "DP Link Training Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "114": [
+   {
+    "failure": "Display Pipeline Underflow Error",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "115": [
+   {
+    "failure": "Display Core Channel Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "116": [
+   {
+    "failure": "Display Window Channel Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "117": [
+   {
+    "failure": "Display Cursor Channel Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "118": [
+   {
+    "failure": "Display Pixel Pipeline Error",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "119": [
+   {
+    "failure": "GSP RPC Timeout",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "Thermal Issue",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "120": [
+   {
+    "failure": "GSP Error",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "System Memory Corruption",
+     "Bus Error",
+     "Thermal Issue",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "121": [
+   {
+    "failure": "C2C Link Error",
+    "causes": [
+     "HW Error",
+     "Bus Error"
+    ]
+   }
+  ],
+  "122": [
+   {
+    "failure": "SPI PMU RPC Read Failure",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "123": [
+   {
+    "failure": "SPI PMU RPC Write Failure",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "124": [
+   {
+    "failure": "SPI PMU RPC Erase Failure",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "125": [
+   {
+    "failure": "Inforom FS Failure",
+    "causes": [
+     "HW Error",
+     "Driver Error"
+    ]
+   }
+  ],
+  "126": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "127": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "128": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "129": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "130": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "131": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "132": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "133": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "134": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "135": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "136": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "137": [
+   {
+    "failure": "NVLink FLA privilege error",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "User App Error"
+    ]
+   }
+  ],
+  "138": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "139": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "140": [
+   {
+    "failure": "Unrecovered ECC Error",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "FB Corruption"
+    ]
+   }
+  ],
+  "141": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "142": [
+   {
+    "failure": "Reserved",
+    "causes": []
+   }
+  ],
+  "143": [
+   {
+    "failure": "GPU Initialization Failure",
+    "causes": [
+     "HW Error",
+     "Driver Error",
+     "FB Corruption"
+    ]
+   }
+  ]
+ }
+}

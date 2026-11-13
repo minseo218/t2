@@ -1,0 +1,207 @@
+# node-problem-detector 커널 규칙별 조치 — tools/import/npd.py가 레코드의 workaround로 씁니다.
+#
+# NPD 규칙에는 조치가 없습니다. 그래서 커널 문서(Documentation/admin-guide)와 도구 매뉴얼
+# (e2fsck, xfs_repair, smartctl, rasdaemon 등)을 근거로 T2가 썼고 basis를 docs로 둡니다.
+# 명령의 <...>는 로그에 찍힌 값(장치, 프로세스, PID)으로 채웁니다.
+
+OOMKilling:
+  action: FIX_WORKLOAD
+  now: 'OOM으로 죽은 프로세스의 메모리 한도를 조정합니다.'
+  meaning: '메모리가 모자라 커널 OOM killer가 프로세스를 강제로 종료했습니다.'
+  impact: '종료된 프로세스(컨테이너)가 재시작되거나 서비스가 중단됩니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -iE -B5 "invoked oom-killer|Killed process"   (종료된 프로세스와 그 앞의 메모리 상황)'
+    - '로그의 constraint 값 — CONSTRAINT_MEMCG면 컨테이너(cgroup) 메모리 한도, CONSTRAINT_NONE이면 노드 전체 메모리 부족입니다'
+    - 'kubectl get pods -A -o wide | grep <노드>, kubectl describe pod <파드>   (Last State: OOMKilled인 파드)'
+    - '(그 노드) free -h'
+  steps:
+    - '컨테이너 한도 초과면 그 파드의 resources.limits.memory를 실제 사용량에 맞게 올리거나 메모리 누수를 고칩니다.'
+    - '노드 전체 부족이면 메모리를 많이 쓰는 파드를 옮기고, kubelet의 system-reserved·eviction 설정이 노드 크기에 맞는지 봅니다.'
+    - '반복되면 애플리케이션의 메모리 사용 추세를 모니터링해 원인을 찾습니다.'
+  basis: docs
+  basis_note: '참고 — Kubernetes 문서 "Assign Memory Resources to Containers", "Node-pressure Eviction".'
+
+TaskHung:
+  action: INVESTIGATE
+  now: 'I/O 대기로 멈춘 프로세스와 그 원인 장치를 찾습니다.'
+  meaning: '프로세스가 D 상태(끊을 수 없는 대기)로 hung_task_timeout_secs(기본 120초) 넘게 멈췄습니다. 대개 디스크·네트워크 스토리지·드라이버 응답을 기다리는 중입니다.'
+  impact: '그 프로세스와, 같은 자원을 기다리는 다른 프로세스가 멈춥니다. kubelet·컨테이너 런타임이 걸리면 노드가 NotReady가 됩니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -A30 "blocked for more than"   (멈춘 태스크의 콜 트레이스 — 어떤 함수에서 기다리는지)'
+    - '(그 노드) ps -eo pid,stat,wchan:32,cmd | awk ''$2 ~ /D/'''
+    - '같은 시각의 디스크(I/O error, nvme timeout)·NFS(server not responding)·GPU 드라이버 로그'
+  steps:
+    - '콜 트레이스가 가리키는 장치·파일시스템(NFS, 디스크, GPU 드라이버)의 문제를 고칩니다.'
+    - '네트워크 스토리지면 스토리지 서버와 네트워크 경로를 복구합니다.'
+    - 'D 상태 프로세스는 kill로 끝나지 않습니다. 원인 장치가 복구되지 않으면 kubectl drain 후 노드를 재부팅합니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/sysctl/kernel.rst(hung_task_timeout_secs).'
+
+UnregisterNetDevice:
+  action: REBOOT_NODE
+  now: '네트워크 장치 해제가 멈춘 노드를 재부팅합니다.'
+  meaning: '네트워크 장치(주로 컨테이너의 veth나 lo)를 지우려는데 그 장치를 참조하는 곳이 남아 해제가 끝나지 않습니다. 커널 쪽 참조 누수입니다.'
+  impact: '네트워크 네임스페이스 정리가 막혀 새 파드가 ContainerCreating에 멈추거나 파드 종료가 끝나지 않을 수 있습니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -c "unregister_netdevice: waiting for"   (계속 반복되는지)'
+    - 'kubectl get pods -A -o wide | grep <노드> | grep -E "ContainerCreating|Terminating"'
+  steps:
+    - '메시지가 한두 번 나고 멈추면 지켜봅니다.'
+    - '계속 반복되고 파드 생성·종료가 막히면 kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다.'
+    - '자주 나면 커널을 배포판의 최신 패치 버전으로 올리는 것을 검토합니다(커널 버그로 알려진 증상입니다).'
+  basis: docs
+
+KernelOops:
+  action: REBOOT_NODE
+  now: '커널 oops 기록을 보존하고 노드를 재부팅합니다.'
+  meaning: '커널이 NULL 포인터 역참조나 0으로 나누기로 oops를 냈습니다. 커널이나 커널 모듈(드라이버)의 버그입니다.'
+  impact: 'oops 뒤의 커널은 오염(tainted)돼 불안정합니다. 같은 자원을 쓰는 작업이 멈추거나 노드가 멈출 수 있습니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -A60 -E "BUG: unable to handle|divide error"   (RIP 줄의 함수, "Modules linked in" 목록, Tainted 표시)'
+    - '(그 노드) uname -r, 그리고 트레이스에 나온 모듈의 버전(modinfo <모듈> | grep ^version)'
+  steps:
+    - '전체 트레이스를 파일로 보존합니다(재부팅하면 dmesg는 지워집니다. journald가 영구 저장이면 journalctl -k -b -1로 다시 볼 수 있습니다).'
+    - 'kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다.'
+    - '트레이스가 특정 드라이버(예 GPU·NIC 드라이버)를 가리키면 그 드라이버를 수정 버전으로 올리거나 벤더에 트레이스를 보냅니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/bug-hunting.rst, tainted-kernels.rst.'
+
+Ext4Error:
+  action: REPAIR_FS
+  now: 'ext4 오류가 난 파일시스템을 fsck로 점검합니다.'
+  meaning: 'ext4가 파일시스템 메타데이터의 손상이나 읽기 실패를 발견했습니다. 마운트 옵션(errors=)에 따라 계속, 읽기 전용 전환, 커널 패닉 중 하나로 동작합니다.'
+  impact: '파일 접근이 실패하거나 데이터가 손상될 수 있습니다. 읽기 전용으로 바뀌면 쓰기가 모두 실패합니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep "EXT4-fs error"   (device 이름과 함수, inode 번호)'
+    - '(그 노드) findmnt <장치>   (마운트 위치와 errors= 옵션)'
+    - '같은 장치의 I/O 오류가 있는지(journalctl -k -b | grep -i "I/O error") — 있으면 디스크 문제부터 봅니다'
+    - '(그 노드) smartctl -a /dev/<디스크>   (NVMe면 nvme smart-log /dev/<nvme 장치>)'
+  steps:
+    - '디스크 오류가 함께 있으면 디스크를 먼저 점검·교체합니다.'
+    - '그 파일시스템을 쓰는 워크로드를 멈추거나 kubectl drain 후 마운트를 해제합니다.'
+    - 'e2fsck -f /dev/<장치>로 점검·복구합니다(마운트된 상태에서 돌리면 안 됩니다. 루트 파일시스템이면 복구 모드로 부팅합니다).'
+    - '복구 뒤 다시 마운트하고 로그에 오류가 다시 나는지 봅니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/ext4.rst(errors= 옵션), e2fsck 매뉴얼.'
+
+Ext4Warning:
+  action: INVESTIGATE
+  now: 'ext4 경고 내용을 확인합니다.'
+  meaning: 'ext4가 경고를 냈습니다. 오류는 아니지만 디렉터리 인덱스가 가득 참, 할당 문제 같은 이상 상황입니다.'
+  impact: '경고 내용에 따라 다릅니다. 예를 들어 "Directory index full"이면 그 디렉터리에 파일을 더 만들 수 없습니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep "EXT4-fs warning"   (device와 함수 이름, 메시지)'
+    - '같은 장치의 EXT4-fs error나 I/O 오류가 함께 있는지 봅니다'
+  steps:
+    - '메시지가 가리키는 상황을 해결합니다(예 한 디렉터리의 파일 수가 너무 많으면 하위 디렉터리로 나눕니다).'
+    - '오류나 I/O 오류가 함께 나면 Ext4Error 절차로 점검합니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/ext4.rst.'
+
+IOError:
+  action: REPLACE_HW
+  now: 'I/O 오류가 난 디스크와 연결을 점검합니다.'
+  meaning: '블록 장치에서 읽기·쓰기가 실패했습니다(Buffer I/O error on dev <장치>). 대개 디스크·컨트롤러·케이블 문제입니다.'
+  impact: '그 장치의 데이터를 읽거나 쓸 수 없습니다. 파일시스템이 읽기 전용으로 바뀌거나 프로세스가 멈출 수 있습니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -iE "I/O error|blk_update_request"   (장치 이름과 섹터)'
+    - '(그 노드) smartctl -a /dev/<디스크>   (Reallocated·Pending sector, 오류 로그. NVMe면 nvme smart-log /dev/<nvme 장치>)'
+    - 'RAID 컨트롤러 아래의 디스크면 컨트롤러 관리 도구와 BMC(iLO 등) 로그로 물리 디스크 상태를 봅니다'
+  steps:
+    - 'SMART 이상이나 반복 오류면 kubectl drain 후 디스크를 교체합니다.'
+    - '케이블·백플레인·컨트롤러 문제가 의심되면 서버 벤더 진단을 받습니다.'
+    - '교체 뒤 파일시스템을 점검하고(Ext4Error, XfsHasShutdown 절차) 필요하면 백업에서 복원합니다.'
+  basis: docs
+
+XfsHasShutdown:
+  action: REPAIR_FS
+  now: '강제 종료된 XFS를 xfs_repair로 복구합니다.'
+  meaning: 'XFS가 메타데이터 손상이나 I/O 오류를 감지해 파일시스템을 강제로 멈췄습니다. 이후 그 파일시스템에 대한 모든 접근이 실패합니다.'
+  impact: '그 파일시스템을 쓰는 모든 프로세스가 오류를 받습니다. NPD는 노드 컨디션 XfsShutdown을 true로 둡니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -B10 "Shutting down filesystem"   (직전의 I/O 오류나 Corruption 메시지)'
+    - '(그 노드) smartctl -a /dev/<디스크>'
+  steps:
+    - '디스크 I/O 오류가 원인이면 디스크를 먼저 점검·교체합니다.'
+    - '그 파일시스템을 쓰는 워크로드를 멈추거나 kubectl drain 후 umount <마운트 위치>로 해제합니다.'
+    - '다시 마운트해 로그를 재생(replay)한 뒤 해제하고, xfs_repair /dev/<장치>로 복구합니다.'
+    - '마운트가 안 돼 로그를 재생할 수 없을 때만 xfs_repair -L을 씁니다. 로그를 버리므로 최근 변경이 사라질 수 있습니다.'
+  basis: docs
+  basis_note: '참고 — xfs_repair 매뉴얼.'
+
+MemoryReadError:
+  action: REPLACE_HW
+  now: '정정 오류가 쌓이는 메모리(DIMM)를 확인합니다.'
+  meaning: 'EDAC가 메모리 읽기에서 정정 가능한 오류(CE)를 보고했습니다. ECC가 고쳐서 데이터는 정상입니다.'
+  impact: '당장은 영향이 없습니다. 같은 DIMM에서 정정 오류가 늘면 정정할 수 없는 오류(UE)로 이어질 수 있어 교체 신호로 씁니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep "CE memory read error"   (메시지의 채널·슬롯·DIMM 위치)'
+    - '(그 노드) grep . /sys/devices/system/edac/mc/mc*/dimm*/dimm_ce_count   (DIMM별 누적 CE 수)'
+    - 'rasdaemon을 쓰면 ras-mc-ctl --error-count'
+    - 'BMC(iLO 등)의 하드웨어 로그(IML·SEL)'
+  steps:
+    - '특정 DIMM에서 CE가 계속 늘면 점검 일정을 잡아 kubectl drain 후 그 DIMM을 교체합니다.'
+    - '한 번 나고 늘지 않으면 기록해 두고 추세를 봅니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/ras.rst(EDAC sysfs).'
+
+CperHardwareErrorCorrected:
+  action: INVESTIGATE
+  now: '정정된 하드웨어 오류가 반복되는 부품을 확인합니다.'
+  meaning: '펌웨어(UEFI APEI)가 하드웨어 오류를 보고했고 하드웨어가 스스로 정정했습니다. 로그의 section type이 메모리·PCIe·프로세서 중 어느 부품인지 알려줍니다.'
+  impact: '당장은 영향이 없습니다. 같은 부품에서 반복되면 고장의 전조입니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -A15 "\[Hardware Error\]"   (section type, 메모리 위치나 PCIe 장치 주소)'
+    - 'rasdaemon을 쓰면 ras-mc-ctl --summary'
+    - 'BMC(iLO 등)의 하드웨어 로그(IML·SEL)'
+  steps:
+    - '같은 부품(같은 DIMM, 같은 PCIe 장치)에서 반복되면 점검 일정을 잡고 벤더 진단을 받습니다.'
+    - '드물게 한 번이면 기록해 두고 추세를 봅니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/ras.rst, firmware-guide/acpi/apei.'
+
+CperHardwareErrorRecoverable:
+  action: DRAIN_NODE
+  now: '복구된 하드웨어 오류의 부품을 확인하고 점검합니다.'
+  meaning: '펌웨어(UEFI APEI)가 복구 가능한 하드웨어 오류를 보고했습니다. 하드웨어는 정정하지 못했고 OS가 영향을 받은 페이지·장치를 처리했을 수 있습니다.'
+  impact: '영향을 받은 프로세스가 종료됐거나 장치가 리셋됐을 수 있습니다. 같은 부품에서 다시 나면 장애로 이어집니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -A15 "\[Hardware Error\]"   (section type, 메모리 위치나 PCIe 장치 주소)'
+    - '같은 시각의 Memory failure·PCIe AER·Xid 로그'
+    - 'BMC(iLO 등)의 하드웨어 로그(IML·SEL)'
+  steps:
+    - 'kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.'
+    - '오류가 난 부품을 BMC 로그와 맞춰 확인하고 벤더 진단·교체를 진행합니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/ras.rst.'
+
+CperHardwareErrorFatal:
+  action: CONTACT_SUPPORT
+  now: '치명적 하드웨어 오류로 노드를 빼고 벤더에 요청합니다.'
+  meaning: '펌웨어(UEFI APEI)가 치명적 하드웨어 오류를 보고했습니다. 대개 시스템이 멈추거나 재부팅되고, 재부팅 뒤 이전 기록으로 남습니다.'
+  impact: '노드를 신뢰할 수 없습니다. NPD는 노드 컨디션 CperHardwareErrorFatal을 true로 둡니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -A20 "\[Hardware Error\]"   (section type과 부품 위치)'
+    - 'BMC(iLO 등)의 하드웨어 로그(IML·SEL)'
+  steps:
+    - 'kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 서비스에서 뺍니다.'
+    - '오류 기록(커널 로그, BMC 로그)을 모아 서버 벤더에 진단과 부품 교체를 요청합니다.'
+    - '수리 뒤 하드웨어 진단을 통과하면 kubectl uncordon <노드>로 되돌립니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/ras.rst.'
+
+FilesystemIsReadOnly:
+  action: REPAIR_FS
+  now: '읽기 전용이 된 파일시스템의 원인을 찾아 복구합니다.'
+  meaning: 'ext4가 오류를 감지해 파일시스템을 읽기 전용으로 다시 마운트했습니다(errors=remount-ro).'
+  impact: '그 파일시스템에 쓰기가 모두 실패합니다. 루트나 /var면 kubelet·컨테이너 런타임이 동작하지 못합니다. NPD는 노드 컨디션 ReadonlyFilesystem을 true로 둡니다.'
+  check:
+    - '(그 노드) journalctl -k -b | grep -B10 "Remounting filesystem read-only"   (직전의 EXT4-fs error나 I/O 오류)'
+    - '(그 노드) findmnt -O ro   (읽기 전용으로 바뀐 마운트)'
+    - '(그 노드) smartctl -a /dev/<디스크>'
+  steps:
+    - 'kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.'
+    - '디스크 오류가 원인이면 디스크를 점검·교체합니다.'
+    - '마운트를 해제(루트면 복구 모드로 부팅)하고 e2fsck -f /dev/<장치>로 복구한 뒤 다시 마운트합니다.'
+  basis: docs
+  basis_note: '참고 — Linux 커널 문서 Documentation/admin-guide/ext4.rst, e2fsck 매뉴얼.'

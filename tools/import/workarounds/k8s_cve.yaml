@@ -1,0 +1,100 @@
+# Kubernetes CVE별 조치 — tools/import/k8s_cve.py가 레코드의 workaround로 씁니다.
+#
+# 공식 CVE 피드의 각 항목이 가리키는 kubernetes/kubernetes 보안 이슈(공지) 원문의
+# "Am I vulnerable?", "How do I mitigate", "Detection" 절을 옮겼습니다(basis: advisory).
+# 수정 버전 목록은 변환기가 CVE 레코드에서 따로 붙입니다.
+
+CVE-2022-3172:
+  action: UPGRADE
+  now: 'kube-apiserver를 수정 버전으로 올립니다.'
+  meaning: 'aggregated API 서버가 클라이언트 요청을 임의의 URL로 리다이렉트할 수 있습니다. 클라이언트가 의도하지 않은 동작을 하거나 API 서버 자격 증명이 제3자에게 넘어갈 수 있습니다. CVSS 5.1(Medium).'
+  impact: 'aggregated API 서버를 쓰는 클러스터만 해당합니다.'
+  check:
+    - 'aggregated API 서버가 있는지 — kubectl get apiservices.apiregistration.k8s.io -o=jsonpath=''{range .items[?(@.spec.service)]}{.metadata.name}{"\n"}{end}'''
+    - '악용 흔적 — API 감사 로그에서 aggregated API 응답의 responseStatus.code가 3xx(리다이렉트)인 요청'
+  steps:
+    - 'kube-apiserver를 수정 버전으로 올립니다. 업그레이드 외의 직접적인 완화책은 없습니다.'
+    - '업그레이드 전까지 APIService를 만들거나 고칠 수 있는 권한을 신뢰하는 관리자로만 제한합니다.'
+    - '수정 버전은 aggregated API 서버의 3xx 응답을 기본으로 막습니다. 리다이렉트가 꼭 필요하면 --aggregator-reject-forwarding-redirect=false로 예전 동작을 켤 수 있습니다.'
+  basis: advisory
+
+CVE-2023-2431:
+  action: UPGRADE
+  now: 'kubelet을 수정 버전으로 올립니다.'
+  meaning: 'seccomp 프로필 타입을 Localhost로 하고 localhostProfile을 빈 문자열로 준 파드는 seccomp 없이(unconfined) 실행됩니다. CVSS 3.4(Low).'
+  impact: '그런 파드 정의가 있는 클러스터만 해당합니다.'
+  check:
+    - 'seccompProfile.type이 Localhost이고 localhostProfile이 비어 있는 파드가 있는지 — kubectl get pods -A -o json으로 securityContext.seccompProfile을 확인합니다'
+  steps:
+    - 'kubelet을 수정 버전으로 올립니다.'
+    - '업그레이드 전까지 localhostProfile을 비워 둔 파드 정의를 고칩니다.'
+  basis: advisory
+  basis_note: '업그레이드 전 임시 조치(파드 정의 수정)는 T2가 덧붙였습니다.'
+
+CVE-2024-10220:
+  action: UPGRADE
+  now: 'kubelet을 올리고 gitRepo 볼륨을 없앱니다.'
+  meaning: '파드를 만들 수 있는 사용자가 gitRepo 볼륨으로 저장소를 하위 디렉터리에 받게 하면, 저장소의 hooks 폴더로 컨테이너 밖에서 임의 명령을 실행할 수 있습니다. CVSS 8.1(High).'
+  impact: 'in-tree gitRepo 볼륨을 쓰는 파드가 있는 클러스터만 해당합니다.'
+  check:
+    - '악용 흔적 — kubectl get pods --all-namespaces -o json | jq ''.items[] | select(.spec.volumes[].gitRepo.directory | endswith("/.git")) | {name: .metadata.name, namespace: .metadata.namespace}'''
+  steps:
+    - 'kubelet을 수정 버전으로 올립니다.'
+    - 'gitRepo 볼륨은 지원 중단(deprecated)됐습니다. init 컨테이너에서 git clone을 하고 그 디렉터리를 본 컨테이너에 마운트하는 방식으로 바꿉니다.'
+    - '악용 흔적이 있으면 security@kubernetes.io에 알립니다.'
+  basis: advisory
+
+CVE-2025-0426:
+  action: UPGRADE
+  now: 'kubelet을 올리거나 checkpoint API를 막습니다.'
+  meaning: '인증 없는 kubelet 읽기 전용 HTTP 포트로 컨테이너 checkpoint 요청을 대량으로 보내면 노드 디스크가 차서 노드 서비스 거부가 납니다.'
+  impact: 'kubelet 읽기 전용 포트(보통 10255)가 켜져 있고, 컨테이너 런타임이 checkpoint를 지원하는 경우만 해당합니다(CRI-O v1.25.0+에서 enable_criu_support=true, 또는 containerd v2.0+에 criu 설치).'
+  check:
+    - 'kubelet 설정의 readOnlyPort가 0이 아닌지(켜져 있는지)'
+    - '컨테이너 런타임이 checkpoint를 지원하는지 — containerd 버전과 criu 설치 여부'
+    - '악용 흔적 — kubelet 읽기 전용 포트의 /checkpoint 요청이 많거나, /var/lib/kubelet/checkpoints 아래 checkpoint 파일이 많음'
+  steps:
+    - 'kubelet을 수정 버전으로 올립니다(수정 버전은 checkpoint API에 인증을 요구합니다).'
+    - '업그레이드 전까지는 kubelet 설정에서 ContainerCheckpoint 기능 게이트를 false로 끄고, 읽기 전용 포트를 끄고(readOnlyPort: 0), kubelet API 접근을 제한합니다.'
+    - 'v1.25~v1.29에서는 ContainerCheckpoint가 기본으로 꺼진 알파 기능이었습니다.'
+  basis: advisory
+
+CVE-2025-5187:
+  action: UPGRADE
+  now: 'kube-apiserver를 올리거나 승인 플러그인을 켭니다.'
+  meaning: 'NodeRestriction 승인 컨트롤러가 OwnerReference 패치를 막지 않아, 탈취된 노드가 자기 Node 객체를 지운 뒤 taint·라벨을 바꿔 다시 만들 수 있습니다. 그 노드에 어떤 파드가 올지 공격자가 정할 수 있게 됩니다. CVSS 6.7(Medium).'
+  impact: 'NodeRestriction은 켜져 있고 OwnerReferencesPermissionEnforcement는 꺼진 클러스터가 해당합니다.'
+  check:
+    - 'kube-apiserver의 --enable-admission-plugins에 NodeRestriction과 OwnerReferencesPermissionEnforcement가 있는지(kubeadm이면 /etc/kubernetes/manifests/kube-apiserver.yaml)'
+    - '악용 흔적 — API 감사 로그에서 노드 사용자(system:node:<노드>)가 자기 Node의 OwnerReferences를 바꾸는 patch 요청. 정상 kubelet은 이런 요청을 보내지 않습니다'
+  steps:
+    - 'kube-apiserver를 수정 버전으로 올립니다.'
+    - '업그레이드할 수 없으면 OwnerReferencesPermissionEnforcement 승인 컨트롤러를 켭니다. 모든 사용자·객체에 적용되므로 영향을 먼저 확인합니다.'
+  basis: advisory
+
+CVE-2025-13281:
+  action: UPGRADE
+  now: 'controller-manager를 올리거나 기능 게이트를 되돌립니다.'
+  meaning: 'in-tree Portworx StorageClass를 쓰면 kube-controller-manager가 컨트롤 플레인 호스트 네트워크 안으로 GET 요청을 보내고 그 응답이 이벤트에 드러나는 SSRF가 있습니다. CVSS 5.8(Medium).'
+  impact: 'CSIMigrationPortworx 기능 게이트를 직접 끈 경우(v1.31부터 기본으로 켜짐), 그리고 신뢰할 수 없는 사용자가 Portworx 볼륨 파드를 만들 수 있는 경우만 해당합니다. v1.30 이하는 기본으로 꺼져 있어 해당 가능성이 큽니다.'
+  check:
+    - 'kube-controller-manager의 --feature-gates에 CSIMigrationPortworx=false가 있는지'
+    - '악용 흔적 — kube-controller-manager가 만든 ProvisioningFailed 이벤트에 호스트 네트워크의 민감한 응답이 담겼는지'
+  steps:
+    - 'kube-controller-manager를 수정 버전으로 올립니다.'
+    - '또는 CSIMigrationPortworx 기능 게이트를 기본값(켜짐)으로 되돌립니다.'
+  basis: advisory
+
+CVE-2026-2270:
+  action: UPGRADE
+  now: 'kube-controller-manager를 수정 버전으로 올립니다.'
+  meaning: 'StatefulSet과 ControllerRevision에 네임스페이스 쓰기 권한이 있는 사용자가 StatefulSet 컨트롤러를 이용해 다른 네임스페이스에 파드를 만들 수 있습니다(confused deputy). CVSS 5.9(Medium).'
+  impact: '그 권한을 가진 사용자가 다른 네임스페이스의 StatefulSet UID를 알아야 파드가 유지됩니다. 모르면 가비지 컬렉터가 바로 지웁니다.'
+  check:
+    - 'kube-controller-manager 버전'
+    - 'StatefulSet·ControllerRevision 쓰기 권한을 가진 사용자·서비스 어카운트 — kubectl auth can-i --list 등으로 확인'
+  steps:
+    - 'kube-controller-manager를 수정 버전으로 올립니다(수정 버전은 ControllerRevision에서 StatefulSet의 spec만 복원합니다).'
+    - '업그레이드 전까지 StatefulSet·ControllerRevision 쓰기 권한을 신뢰하는 사용자로 제한합니다.'
+  basis: advisory
+  basis_note: '업그레이드 전 임시 조치(권한 제한)는 T2가 덧붙였습니다. 공지는 업그레이드만 안내합니다.'
