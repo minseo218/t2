@@ -17,21 +17,9 @@ details: |
   Xid 154 연계: yes; support with Xid introduction
 
 workaround: |
-  즉시 조치 [CHECK_UVM]: UVM/vGPU를 쓰면 GPU를 리셋하고, 아니면 조치하지 않습니다.
-  조사 조치 [SYMPATHETIC_REPORT_SOLO]: 다른 오류에 동반되는 부수 오류입니다. 다른 오류부터 처리하고, 단독으로 나오면 이슈를 보고합니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
-  조치:
-    1. UVM/vGPU를 쓰면 GPU를 리셋하고, 아니면 조치하지 않습니다. 세부 절차는 아래 NVIDIA 원문의 [CHECK_UVM]에 있습니다.
-    2. 재발하거나 예상하지 못한 경우: 다른 오류에 동반되는 부수 오류입니다. 다른 오류부터 처리하고, 단독으로 나오면 이슈를 보고합니다. 세부 절차는 아래 NVIDIA 원문의 [SYMPATHETIC_REPORT_SOLO]에 있습니다.
-  NVIDIA 설명(원문):
-    May be seen on any C2C link-connected GPU.
-  NVIDIA 조치 분류(원문):
-    [CHECK_UVM] If UVM/vGPU is being utilized, RESET_GPU; otherwise IGNORE
-    [SYMPATHETIC_REPORT_SOLO] This is a sympathetic error that is expected to be seen with other conditions. Resolution for the other errors should be undertaken first. If this error was seen
-      independently or all other resolutions aren’t suffficient then REPORT_ISSUE.
-  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+  UVM/vGPU를 쓰면 GPU를 리셋하고, 아니면 조치하지 않습니다.
+  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+  UVM/vGPU를 쓰면 GPU를 리셋하고, 아니면 조치하지 않습니다. 재발하거나 예상하지 못한 경우: 다른 오류에 동반되는 부수 오류입니다. 다른 오류부터 처리하고, 단독으로 나오면 이슈를 보고합니다.
 
 references:
   - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html

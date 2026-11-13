@@ -17,27 +17,10 @@ details: |
   예전 GPU 문서(Volta 이전): GSP RPC Timeout · 원인 후보: HW Error, Driver Error, System Memory Corruption, Bus Error, Thermal Issue, FB Corruption
 
 workaround: |
-  즉시 조치 [RESET_GPU]: GPU를 리셋합니다. 서버 재부팅은 필요하지 않습니다. 리셋 가능 조건은 NVIDIA GPU Debug Guidelines를 봅니다.
-  조사 조치 [INVESTIGATE_SW]: 사용자 또는 NVIDIA 소프트웨어 문제를 조사합니다. 로그의 PID로 원인 프로세스를 추적할 수 있습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
-  조치:
-    1. kubectl cordon <노드>로 새 작업을 막고, 그 GPU를 쓰는 파드를 옮기거나 끝냅니다(노드 전체면 kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data).
-    2. nvidia-smi --query-compute-apps=pid,process_name,gpu_bus_id --format=csv로 그 GPU를 쓰는 프로세스가 없는지 확인합니다. DCGM·모니터링 에이전트가 GPU를 잡고 있으면 잠시 멈춥니다.
-    3. nvidia-smi -r -i <PCI 주소>로 GPU를 리셋합니다. 리셋 가능 조건과 제약은 NVIDIA GPU Debug Guidelines를 따릅니다.
-    4. 리셋이 실패하면 서버를 재부팅합니다. 끝나면 nvidia-smi로 상태를 확인하고 kubectl uncordon <노드>.
-    5. 재발하거나 예상하지 못한 경우: 사용자 또는 NVIDIA 소프트웨어 문제를 조사합니다. 로그의 PID로 원인 프로세스를 추적할 수 있습니다. 세부 절차는 아래 NVIDIA 원문의 [INVESTIGATE_SW]에 있습니다.
-  NVIDIA 설명(원문):
-    These events (119/120) may be logged when an error occurs in code running on the GSP core of the GPU and/or a timeout occurs while waiting for the GSP core of the GPU to respond to an RPC message. A GPU reset or node power cycle may be needed if the error persists. If this problem reoccurs after a power cycle, follow the NVIDIA GPU Debug Guidelines document for additional debugging steps.
-  NVIDIA 조치 분류(원문):
-    [RESET_GPU] Refer to https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities & limitations
-      RESTART_BM is not deemed necessary.
-    [INVESTIGATE_SW] There is a problem with either user or NVIDIA software that needs to be investigated further. In many cases the user software may be making calls to illegal
-      areas, poorly structured commands or other issues.
-      This may also be a problem with NVIDIA software in which case an issue should be reported.
-      In many cases there may be a PID that could be tracked back to the offending, originating entity.
-  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+  GPU를 리셋합니다. 서버 재부팅은 필요하지 않습니다. 리셋 가능 조건은 NVIDIA GPU Debug Guidelines를 봅니다.
+  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+  kubectl cordon <노드>로 새 작업을 막고, 그 GPU를 쓰는 파드를 옮기거나 끝냅니다(노드 전체면 kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data). nvidia-smi -r -i <PCI 주소>로 GPU를 리셋합니다. 리셋 가능 조건과 제약은 NVIDIA GPU Debug Guidelines를 따릅니다.
+  리셋이 실패하면 서버를 재부팅합니다. 끝나면 nvidia-smi로 상태를 확인하고 kubectl uncordon <노드>.
 
 references:
   - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html

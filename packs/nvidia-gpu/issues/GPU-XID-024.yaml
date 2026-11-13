@@ -18,16 +18,9 @@ details: |
   예전 GPU 문서(Volta 이전): GPU semaphore timeout · 원인 후보: Driver Error, User App Error, System Memory Corruption, Bus Error, Thermal Issue, FB Corruption
 
 workaround: |
-  즉시 조치 [CONTACT_SUPPORT]: 지원 조직(NVIDIA 또는 서버 벤더)에 추가 조사를 요청합니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
-  조치:
-    1. 그 노드에서 nvidia-bug-report.sh를 실행해 로그 묶음(nvidia-bug-report.log.gz)을 만듭니다.
-    2. 로그 묶음과 Xid 메시지 원문을 NVIDIA 또는 서버 벤더에 보내 조사를 요청합니다.
-  NVIDIA 조치 분류(원문):
-    [CONTACT_SUPPORT] Please contact your support organization for further investigation.
-  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+  지원 조직(NVIDIA 또는 서버 벤더)에 추가 조사를 요청합니다.
+  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+  그 노드에서 nvidia-bug-report.sh를 실행해 로그 묶음(nvidia-bug-report.log.gz)을 만듭니다. 로그 묶음과 Xid 메시지 원문을 NVIDIA 또는 서버 벤더에 보내 조사를 요청합니다.
 
 references:
   - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html

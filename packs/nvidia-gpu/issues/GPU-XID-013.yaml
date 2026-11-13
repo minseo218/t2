@@ -17,30 +17,9 @@ details: |
   예전 GPU 문서(Volta 이전): Graphics Engine Exception · 원인 후보: HW Error, Driver Error, User App Error, System Memory Corruption, Bus Error, Thermal Issue, FB Corruption
 
 workaround: |
-  즉시 조치 [RESTART_APP]: 애플리케이션을 재시작합니다. GPU 리셋이나 서버 재부팅은 필요하지 않습니다.
-  조사 조치 [WORKFLOW_XID_13]: 같은 TPC/GPC에서 반복되면 하드웨어 진단(DCGM EUD, 필드 진단)을, 단발이면 애플리케이션을 점검합니다. 세부 절차는 아래 NVIDIA 원문에 있습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
-  조치:
-    1. Xid 메시지의 pid로 원인 프로세스를 찾습니다(nvidia-smi --query-compute-apps=pid,process_name,gpu_bus_id --format=csv).
-    2. 그 애플리케이션(파드)을 다시 시작합니다 — kubectl -n <네임스페이스> delete pod <파드>. GPU 리셋이나 서버 재부팅은 필요 없습니다.
-    3. 재발하거나 예상하지 못한 경우: 같은 TPC/GPC에서 반복되면 하드웨어 진단(DCGM EUD, 필드 진단)을, 단발이면 애플리케이션을 점검합니다. 세부 절차는 아래 NVIDIA 원문에 있습니다.
-  NVIDIA 설명(원문):
-    This event is logged for general user application faults. Typically this is an out-of-bounds error where the user has walked past the end of an array, but could also be an illegal instruction, illegal register, or other case.
-    In rare cases, it’s possible for a hardware failure or system software bugs to materialize as XID 13.
-    When this event is logged, NVIDIA recommends the following: 1. Run the application in cuda-gdb or the Compute Sanitizer memcheck tool , or 2. Run the application with CUDA_DEVICE_WAITS_ON_EXCEPTION=1 and then attach later with cuda-gdb, or 3. File a bug if the previous two come back inconclusive to eliminate potential NVIDIA driver or hardware bug.
-    NOTE: The Compute Sanitizer memcheck tool instruments the running application and reports which line of code performed the illegal read.
-  NVIDIA 조치 분류(원문):
-    [RESTART_APP] The application should be restarted
-      RESET_GPU or RESTART_BM is not deemed necessary.
-    [WORKFLOW_XID_13] Repeat TPC and GPC, diff SMs: RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS
-      Repeat TPC and GPC, single SM: RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS
-      Solo, no burst: CHECK_APP/CUDA
-      Not Repeat TPC and GPC: CHECK_APP/CUDA
-      Non-prod environment: CHECK_APP/CUDA
-      If known good APP and Solo: REPORT_ISSUE
-  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+  애플리케이션을 재시작합니다. GPU 리셋이나 서버 재부팅은 필요하지 않습니다.
+  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+  Xid 메시지의 pid로 원인 프로세스를 찾습니다(nvidia-smi --query-compute-apps=pid,process_name,gpu_bus_id --format=csv). 그 애플리케이션(파드)을 다시 시작합니다 — kubectl -n <네임스페이스> delete pod <파드>. GPU 리셋이나 서버 재부팅은 필요 없습니다. 재발하거나 예상하지 못한 경우: 같은 TPC/GPC에서 반복되면 하드웨어 진단(DCGM EUD, 필드 진단)을, 단발이면 애플리케이션을 점검합니다.
 
 references:
   - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html

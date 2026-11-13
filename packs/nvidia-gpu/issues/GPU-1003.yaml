@@ -17,19 +17,9 @@ details: |
   시그니처 도출: branch
 
 workaround: |
-  즉시 조치 [REBOOT_NODE]: NVLink 탐지가 실패한 노드를 재부팅합니다.
-  의미: Hopper(H100·H200) GPU 드라이버가 NVLink 초기화 단계(post-RxDet)에서 상대 링크 정보를 얻지 못했습니다. NVLink 링크 일부가 올라오지 않았을 수 있습니다.
-  영향: GPU 간 NVLink 통신이 안 되거나 대역폭이 줄어듭니다. Fabric Manager가 패브릭을 구성하지 못하면 CUDA 작업이 시작되지 않습니다.
-  확인:
-    - (그 노드) nvidia-smi nvlink --status   (GPU별 링크 상태·속도)
-    - (그 노드) nvidia-smi -q | grep -A3 -i fabric   (Fabric State·Status)
-    - (그 노드) systemctl status nvidia-fabricmanager, journalctl -u nvidia-fabricmanager -b
-    - (그 노드) journalctl -k -b | grep -E "NVRM|Xid"
-  조치:
-    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다.
-    2. 재부팅 뒤 nvidia-smi nvlink --status로 모든 링크가 올라왔는지 확인합니다.
-    3. 다시 나면 드라이버·Fabric Manager 버전이 같은지 확인하고 서버 벤더(NVIDIA)에 진단을 요청합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. gpud는 이 로그를 이벤트로만 기록하고 조치를 정하지 않습니다. 참고 — NVIDIA Fabric Manager User Guide.
+  NVLink 탐지가 실패한 노드를 재부팅합니다.
+  (그 노드) nvidia-smi nvlink --status   (GPU별 링크 상태·속도)
+  kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다. 재부팅 뒤 nvidia-smi nvlink --status로 모든 링크가 올라왔는지 확인합니다. 다시 나면 드라이버·Fabric Manager 버전이 같은지 확인하고 서버 벤더(NVIDIA)에 진단을 요청합니다.
 
 references:
   - https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/accelerator/nvidia/nvlink/kmsg.go

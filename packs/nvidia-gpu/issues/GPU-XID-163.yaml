@@ -16,17 +16,9 @@ details: |
   적용 GPU: B100, GB200
 
 workaround: |
-  즉시 조치 [NOT_DEFINED]: NVIDIA 카탈로그에 아직 정해진 조치가 없습니다. NVIDIA 설명(있으면)을 보고 판단하고, 필요하면 지원 조직에 문의합니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
-  조치:
-    1. NVIDIA 카탈로그에 이 Xid의 조치 분류가 아직 없습니다. T2도 조치를 정하지 않았습니다.
-    2. 아래 NVIDIA 설명(있으면)을 보고 판단하고, 반복되거나 영향이 있으면 nvidia-bug-report.sh로 로그를 모아 NVIDIA 또는 서버 벤더에 문의합니다.
-  NVIDIA 설명(원문):
-    No GPU reset required. If power smoothing functionality is desired, the customer needs to resolve the thermal events. If disabled due to timeout, reload the driver or reset the GPU.
-  NVIDIA 조치 분류(원문): 카탈로그에 없음
-  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+  NVIDIA 카탈로그에 아직 정해진 조치가 없습니다. NVIDIA 설명(있으면)을 보고 판단하고, 필요하면 지원 조직에 문의합니다.
+  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+  NVIDIA 카탈로그에 이 Xid의 조치 분류가 아직 없습니다. T2도 조치를 정하지 않았습니다. 아래 NVIDIA 설명(있으면)을 보고 판단하고, 반복되거나 영향이 있으면 nvidia-bug-report.sh로 로그를 모아 NVIDIA 또는 서버 벤더에 문의합니다.
 
 references:
   - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html

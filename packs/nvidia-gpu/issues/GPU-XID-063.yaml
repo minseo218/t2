@@ -18,20 +18,9 @@ details: |
   Xid 154 연계: CUDA 12.7; GPU driver R565
 
 workaround: |
-  즉시 조치 [IGNORE]: 조치가 필요하지 않습니다.
-  조사 조치 [IGNORE]: 조치가 필요하지 않습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
-  조치:
-    1. 조치하지 않습니다. 같은 시각에 다른 Xid가 있으면 그 Xid의 조치를 따릅니다.
-  NVIDIA 설명(원문):
-    These events are logged when the GPU handles ECC memory errors on the GPU.
-    On GPUs that support row remapping, starting with NVIDIA® Ampere archtecture GPUs, these events provide details on row remapper activity. For more information row remapper Xids, refer to https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping.
-    On earlier GPUs that support dynamic page retirement, these events provide details on dynamic page retirement activity. For more information on dynamic page retirement Xids, refer to https://docs.nvidia.com/deploy/dynamic-page-retirement/index.html.
-  NVIDIA 조치 분류(원문):
-    [IGNORE] No Action required
-  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+  조치가 필요하지 않습니다.
+  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+  조치하지 않습니다. 같은 시각에 다른 Xid가 있으면 그 Xid의 조치를 따릅니다.
 
 references:
   - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html

@@ -17,23 +17,9 @@ details: |
   예전 GPU 문서(Volta 이전): Preemptive cleanup, due to previous errors – Most likely to see when running multiple cuda applications and hitting a DBE · 원인 후보: Driver Error
 
 workaround: |
-  즉시 조치 [WORKFLOW_XID_45]: 단독이면 Fabric Manager를 재시작하고, 다른 Xid와 함께 나오면 그 Xid의 조치를 따릅니다.
-  조사 조치 [Solo: RESTART_FM Not Solo: IGNORE (follow other Xid)]: 단독이면 Fabric Manager를 재시작하고, 다른 Xid와 함께 나오면 그 Xid의 조치를 따릅니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-    - (그 노드) nvidia-smi -q -i <PCI 주소> -d ECC,ROW_REMAPPER   (ECC 오류와 메모리 리매핑 상태)
-  조치:
-    1. 같은 시각에 다른 Xid가 있으면 그 Xid의 조치를 따르고 이 Xid는 무시합니다.
-    2. Xid 45만 났으면 Fabric Manager를 다시 시작합니다 — systemctl restart nvidia-fabricmanager (NVSwitch가 있는 HGX 서버).
-  NVIDIA 설명(원문):
-    This event is logged when the user application aborts and the kernel driver tears down the GPU application running on the GPU. Control-C, GPU resets, sigkill are all examples where the application is aborted and this event is created.
-    In many cases, this is not indicative of a bug but rather a user or system action.
-  NVIDIA 조치 분류(원문):
-    [WORKFLOW_XID_45] Solo: RESTART_FM
-      Not Solo: IGNORE (follow guidance in other Xid)
-    [Solo: RESTART_FM Not Solo: IGNORE (follow other Xid)] Solo: RESTART_FM
-      Not Solo: IGNORE (follow other Xid)
-  근거: NVIDIA Xid 카탈로그의 조치 분류와 원문. 확인·조치 절차는 nvidia-smi 매뉴얼과 Kubernetes 문서를 근거로 T2가 덧붙였습니다.
+  단독이면 Fabric Manager를 재시작하고, 다른 Xid와 함께 나오면 그 Xid의 조치를 따릅니다.
+  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
+  같은 시각에 다른 Xid가 있으면 그 Xid의 조치를 따르고 이 Xid는 무시합니다. Xid 45만 났으면 Fabric Manager를 다시 시작합니다 — systemctl restart nvidia-fabricmanager (NVSwitch가 있는 HGX 서버).
 
 references:
   - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
