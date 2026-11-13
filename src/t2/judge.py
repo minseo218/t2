@@ -22,6 +22,7 @@ from .models import (
     IssueRecord,
     Judgement,
     Mask,
+    KnownWhen,
     Signature,
     Status,
     Verdict,
@@ -305,6 +306,21 @@ def _all_met(e: Evidence) -> bool:
     return all(s is AxisState.SATISFIED for s in e.states.values())
 
 
+def _known_met(record: IssueRecord, evidence: Evidence) -> bool:
+    """Pack이 명시한 Known 승격 기준을 적용합니다.
+
+    이전 레코드(None)는 기존처럼 선언한 축을 모두 만족해야 합니다. `required`는 추가 증거
+    스키마가 완성된 뒤 활성화하므로 지금은 signature만으로 Known으로 올리지 않습니다.
+    """
+    if record.known_when is None:
+        return _all_met(evidence)
+    if record.known_when is KnownWhen.SIGNATURE:
+        return evidence.states.get(Axis.SIGNATURE) is AxisState.SATISFIED
+    if record.known_when is KnownWhen.VERSION:
+        return evidence.states.get(Axis.VERSION) is AxisState.SATISFIED
+    return False
+
+
 def _blocked_only_by_missing_info(e: Evidence) -> bool:
     """못 본 것만 없으면 Known이었을 레코드인가.
 
@@ -325,7 +341,7 @@ def judge(
 ) -> Judgement:
     """전체 레코드를 대조해 판정합니다.
 
-    - Known: 선언한 축을 **전부** 봤고 전부 맞았고, 검증된 레코드다.
+    - Known: 검증된 레코드가 `known_when`에 선언한 확정 기준을 만족한다.
     - **Incomplete**: Known이 없고, 못 본 것만 없었으면 Known이었을 레코드가 있다.
       추측하지 않고 무엇이 필요한지 알립니다.
     - Possible: 걸리기는 하는데 안 맞은 축이 있거나, 아직 검증되지 않은 레코드다.
@@ -337,7 +353,7 @@ def judge(
     by_id = {r.id: r for r in records}
     verified = [e for e in evidence if by_id[e.record_id].status is Status.VERIFIED]
 
-    known = [e for e in verified if _all_met(e)]
+    known = [e for e in verified if _known_met(by_id[e.record_id], e)]
     problems: list[str] = []
     for _, broken in looked:  # 후보에서 빠진 레코드의 문제도 알립니다
         for why in broken:

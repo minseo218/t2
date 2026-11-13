@@ -12,6 +12,7 @@ from .models import (
     Axis,
     Environment,
     IssueRecord,
+    KnownWhen,
     Mask,
     MetricCheck,
     MetricSample,
@@ -68,11 +69,18 @@ def _reference(raw: object) -> Reference:
 
 def load_record(path: Path) -> IssueRecord:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    axes = _axes(raw.get("decided_by"))
+    known_when = KnownWhen(raw["known_when"]) if raw.get("known_when") else None
+    if known_when is KnownWhen.SIGNATURE and Axis.SIGNATURE not in axes:
+        raise ValueError(f"{raw['id']}: known_when=signature인데 signature 판정 축이 없습니다")
+    if known_when is KnownWhen.VERSION and Axis.VERSION not in axes:
+        raise ValueError(f"{raw['id']}: known_when=version인데 version 판정 축이 없습니다")
     return IssueRecord(
         id=raw["id"],
         title=raw["title"],
         status=Status(raw.get("status", "draft")),
-        decided_by=_axes(raw.get("decided_by")),
+        decided_by=axes,
+        known_when=known_when,
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),
         withdrawn=raw.get("withdrawn"),

@@ -21,6 +21,7 @@ from .models import (
     Affected,
     Axis,
     IssueRecord,
+    KnownWhen,
     Package,
     Reference,
     Signature,
@@ -106,6 +107,7 @@ def from_osv(raw: dict[str, Any]) -> IssueRecord:
         title=raw.get("summary", raw["id"]),
         status=Status(ours.get("status", "draft")),
         decided_by=tuple(Axis(a) for a in axes) if axes else (Axis.SIGNATURE, Axis.VERSION),
+        known_when=KnownWhen(ours["known_when"]) if ours.get("known_when") else None,
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),
         withdrawn=raw.get("withdrawn"),
@@ -167,6 +169,8 @@ def to_osv(record: IssueRecord) -> dict[str, Any]:
         doc["details"] = record.details
     if record.workaround:
         doc["database_specific"][VENDOR]["workaround"] = record.workaround
+    if record.known_when:
+        doc["database_specific"][VENDOR]["known_when"] = record.known_when.value
     if record.references:
         doc["references"] = [{"type": r.type, "url": r.url} for r in record.references]
     return doc

@@ -83,6 +83,36 @@ decided_by: [metric]               # 로그에도 버전에도 안 나오고 숫
 **생략하면 둘 다 봅니다. 빠뜨린 것을 관대함으로 해석하지 않습니다.**
 축으로 쓰지 않는 것은 계산하지도, 근거에 싣지도, 경고하지도 않습니다.
 
+### Known 승격 기준 (`known_when`)
+
+`decided_by`가 **무엇을 대조할지** 정한다면, `known_when`은 **어느 근거까지
+확인해야 Known으로 올릴지** 정합니다. 후보 탐색에는 새 이름을 만들지 않고 기존
+`signatures`를 그대로 사용합니다.
+
+```yaml
+decided_by: [signature]
+known_when: signature   # 고유 오류 코드처럼 시그니처 자체로 확정 가능
+```
+
+```yaml
+decided_by: [signature]
+known_when: required    # 경보는 후보만 식별; 추가 구조화 근거가 있어야 확정 가능
+```
+
+```yaml
+decided_by: [version]
+known_when: version     # 취약점처럼 영향 버전 범위가 확정 기준
+```
+
+| 값 | 의미 | 현재 결과 |
+|---|---|---|
+| `signature` | 고유 오류 코드·직접 사건처럼 시그니처가 충분함 | 일치하면 Known |
+| `version` | 취약점처럼 영향 버전 범위가 충분함 | 범위 안이면 Known |
+| `required` | 시그니처는 증상/후보일 뿐이며 추가 근거가 필요함 | 추가 규칙 전에는 Possible 상한 |
+
+기존 `known_when` 없는 외부/이전 레코드는 호환성을 위해 기존처럼 선언된 판정 축을
+모두 만족해야 Known이 됩니다. 새 Pack 레코드는 반드시 기준을 명시합니다.
+
 ### signature 축
 
 레코드의 시그니처 중 **하나라도** 가려진 로그에 들어 있으면 만족(**OR**).

@@ -78,6 +78,17 @@ class Status(str, Enum):
     VERIFIED = "verified"
 
 
+class KnownWhen(str, Enum):
+    """어떤 증거가 레코드를 Known으로 올릴 수 있는가.
+
+    `required`는 후보 시그니처 외의 추가 증거가 필요한 레코드에 사용합니다.
+    """
+
+    SIGNATURE = "signature"
+    VERSION = "version"
+    REQUIRED = "required"
+
+
 @dataclass(frozen=True)
 class Mask:
     """로그에서 장비마다 달라지는 자리를 가립니다.
@@ -152,6 +163,8 @@ class IssueRecord:
     title: str  # OSV의 summary
     status: Status
     decided_by: tuple[Axis, ...] = DEFAULT_AXES
+    known_when: KnownWhen | None = None
+    """None은 이전 Pack/직접 생성 레코드와의 호환을 위해 기존 전체 축 만족 규칙을 씁니다."""
     aliases: list[str] = field(default_factory=list)  # CVE-2024-1234, GHSA-...
     modified: str | None = None  # OSV의 modified. 팩 갱신과 철회를 다루려면 필요합니다
     withdrawn: str | None = None  # 철회된 레코드. 지우지 않습니다 — 과거 판정을 설명해야 합니다
