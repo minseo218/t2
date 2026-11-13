@@ -17,18 +17,10 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 장치 크기와 파티션·파일시스템 크기가 맞는지 확인합니다.
-  의미: 장치의 끝을 넘는 위치로 I/O를 시도했습니다. 파티션 테이블이나 파일시스템이 실제 장치보다 크게 잡혀 있거나 메타데이터가 손상된 경우입니다.
-  영향: 그 I/O는 실패합니다. 파일시스템 손상이나 데이터 손실로 이어질 수 있습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -A2 "beyond end of device"   (장치 이름, 요청 위치 want=, 장치 크기 limit=)
-    - (그 노드) lsblk -b   (장치와 파티션 크기)
-    - (그 노드) blockdev --getsize64 /dev/<장치>
-  조치:
-    1. 최근에 볼륨을 줄였거나 파티션을 바꿨다면 파티션·파일시스템 크기를 장치에 맞게 고칩니다.
-    2. 파일시스템 손상이 의심되면 마운트를 해제하고 e2fsck·xfs_repair로 점검합니다.
-    3. gpud 기준으로 반복되면 kubectl drain 후 재부팅하고, 재부팅 뒤에도 2번 이상 반복되면 하드웨어 점검으로 넘어갑니다.
-  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. gpud 디스크 조치 REBOOT_SYSTEM → HARDWARE_INSPECTION.
+  장치 크기와 파티션·파일시스템 크기가 맞는지 확인합니다.
+  (그 노드) journalctl -k -b | grep -A2 "beyond end of device"   (장치 이름, 요청 위치 want=, 장치 크기 limit=)
+  최근에 볼륨을 줄였거나 파티션을 바꿨다면 파티션·파일시스템 크기를 장치에 맞게 고칩니다. 파일시스템 손상이 의심되면 마운트를 해제하고 e2fsck·xfs_repair로 점검합니다.
+  gpud 기준으로 반복되면 kubectl drain 후 재부팅하고, 재부팅 뒤에도 2번 이상 반복되면 하드웨어 점검으로 넘어갑니다.
 
 references:
   - https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/disk/kmsg_matcher.go

@@ -17,17 +17,9 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: 고아 TCP 소켓을 만드는 애플리케이션을 찾습니다.
-  의미: 어느 프로세스에도 붙지 않은 TCP 소켓(고아 소켓) 수가 tcp_max_orphans를 넘어 커널이 연결을 강제로 끊었습니다.
-  영향: 정상 종료되던 연결이 리셋됩니다.
-  확인:
-    - (그 노드) cat /proc/net/sockstat   (orphan 수)
-    - (그 노드) sysctl net.ipv4.tcp_max_orphans
-    - (그 노드) ss -tan state fin-wait-1 | wc -l
-  조치:
-    1. 연결을 대량으로 열고 닫는 애플리케이션을 찾아 고칩니다.
-    2. 정당한 부하면 net.ipv4.tcp_max_orphans를 올립니다(고아 소켓 하나가 최대 약 64KB 메모리를 씁니다 — 커널 문서).
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/networking/ip-sysctl.rst(tcp_max_orphans).
+  고아 TCP 소켓을 만드는 애플리케이션을 찾습니다.
+  (그 노드) cat /proc/net/sockstat   (orphan 수)
+  연결을 대량으로 열고 닫는 애플리케이션을 찾아 고칩니다. 정당한 부하면 net.ipv4.tcp_max_orphans를 올립니다(고아 소켓 하나가 최대 약 64KB 메모리를 씁니다 — 커널 문서).
 
 references:
   - https://github.com/torvalds/linux/blob/v6.8/net/ipv4/tcp.c

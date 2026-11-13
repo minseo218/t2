@@ -17,16 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 0s)
 
 workaround: |
-  즉시 조치 [CHECK_SERVICE]: textfile 수집 스크립트를 확인합니다.
-  의미: node-exporter의 textfile collector가 파일을 읽지 못했습니다.
-  영향: 추가 스크립트로 내보내던 지표가 빠집니다.
-  확인:
-    - node-exporter 로그 — kubectl -n <모니터링 네임스페이스> logs <그 노드의 node-exporter 파드>
-    - textfile 디렉터리의 .prom 파일 형식과 이름
-    - 파일을 만드는 스크립트의 실행 기록(systemd timer, cron)
-  조치:
-    1. 형식이 틀린 파일이나 업그레이드 중 이름이 바뀐 파일을 고칩니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  textfile 수집 스크립트를 확인합니다.
+  node-exporter 로그 — kubectl -n <모니터링 네임스페이스> logs <그 노드의 node-exporter 파드>
+  형식이 틀린 파일이나 업그레이드 중 이름이 바뀐 파일을 고칩니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml

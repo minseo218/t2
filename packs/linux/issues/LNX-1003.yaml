@@ -17,17 +17,9 @@ details: |
   원본 정규식: unregister_netdevice: waiting for \w+ to become free. Usage count = \d+
 
 workaround: |
-  즉시 조치 [REBOOT_NODE]: 네트워크 장치 해제가 멈춘 노드를 재부팅합니다.
-  의미: 네트워크 장치(주로 컨테이너의 veth나 lo)를 지우려는데 그 장치를 참조하는 곳이 남아 해제가 끝나지 않습니다. 커널 쪽 참조 누수입니다.
-  영향: 네트워크 네임스페이스 정리가 막혀 새 파드가 ContainerCreating에 멈추거나 파드 종료가 끝나지 않을 수 있습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -c "unregister_netdevice: waiting for"   (계속 반복되는지)
-    - kubectl get pods -A -o wide | grep <노드> | grep -E "ContainerCreating|Terminating"
-  조치:
-    1. 메시지가 한두 번 나고 멈추면 지켜봅니다.
-    2. 계속 반복되고 파드 생성·종료가 막히면 kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다.
-    3. 자주 나면 커널을 배포판의 최신 패치 버전으로 올리는 것을 검토합니다(커널 버그로 알려진 증상입니다).
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  네트워크 장치 해제가 멈춘 노드를 재부팅합니다.
+  (그 노드) journalctl -k -b | grep -c "unregister_netdevice: waiting for"   (계속 반복되는지)
+  메시지가 한두 번 나고 멈추면 지켜봅니다. 계속 반복되고 파드 생성·종료가 막히면 kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다. 자주 나면 커널을 배포판의 최신 패치 버전으로 올리는 것을 검토합니다(커널 버그로 알려진 증상입니다).
 
 references:
   - https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json

@@ -19,16 +19,9 @@ details: |
   시그니처 도출: format
 
 workaround: |
-  즉시 조치 [REPLACE_HW]: 매체 오류(불량 섹터)가 난 디스크를 교체합니다.
-  의미: 디스크가 해당 섹터를 읽을 수 없다고 보고했습니다(critical medium error). 매체 자체의 손상입니다.
-  영향: 그 섹터의 데이터를 잃었습니다. 불량 섹터가 늘어나는 경우가 많습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep "critical medium error"
-    - (그 노드) smartctl -a /dev/<디스크>   (Reallocated_Sector_Ct, Current_Pending_Sector)
-  조치:
-    1. kubectl drain 후 디스크를 교체합니다. RAID면 장애 디스크로 처리하고 재구성합니다.
-    2. 그 위의 파일시스템을 점검하고, 손상된 데이터는 백업에서 복원합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 오류 문구는 커널 block/blk-mq.c와 blk-core.c(blk_errors 표)에서 확인했습니다.
+  매체 오류(불량 섹터)가 난 디스크를 교체합니다.
+  (그 노드) journalctl -k -b | grep "critical medium error"
+  kubectl drain 후 디스크를 교체합니다. RAID면 장애 디스크로 처리하고 재구성합니다. 그 위의 파일시스템을 점검하고, 손상된 데이터는 백업에서 복원합니다.
 
 references:
   - https://github.com/torvalds/linux/blob/v6.8/block/blk-mq.c

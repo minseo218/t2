@@ -20,17 +20,9 @@ details: |
   원본 정규식: divide error: 0000 \[#\d+\] SMP
 
 workaround: |
-  즉시 조치 [REBOOT_NODE]: 커널 oops 기록을 보존하고 노드를 재부팅합니다.
-  의미: 커널이 NULL 포인터 역참조나 0으로 나누기로 oops를 냈습니다. 커널이나 커널 모듈(드라이버)의 버그입니다.
-  영향: oops 뒤의 커널은 오염(tainted)돼 불안정합니다. 같은 자원을 쓰는 작업이 멈추거나 노드가 멈출 수 있습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -A60 -E "BUG: unable to handle|divide error"   (RIP 줄의 함수, "Modules linked in" 목록, Tainted 표시)
-    - (그 노드) uname -r, 그리고 트레이스에 나온 모듈의 버전(modinfo <모듈> | grep ^version)
-  조치:
-    1. 전체 트레이스를 파일로 보존합니다(재부팅하면 dmesg는 지워집니다. journald가 영구 저장이면 journalctl -k -b -1로 다시 볼 수 있습니다).
-    2. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다.
-    3. 트레이스가 특정 드라이버(예 GPU·NIC 드라이버)를 가리키면 그 드라이버를 수정 버전으로 올리거나 벤더에 트레이스를 보냅니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/admin-guide/bug-hunting.rst, tainted-kernels.rst.
+  커널 oops 기록을 보존하고 노드를 재부팅합니다.
+  (그 노드) journalctl -k -b | grep -A60 -E "BUG: unable to handle|divide error"   (RIP 줄의 함수, "Modules linked in" 목록, Tainted 표시)
+  전체 트레이스를 파일로 보존합니다(재부팅하면 dmesg는 지워집니다. journald가 영구 저장이면 journalctl -k -b -1로 다시 볼 수 있습니다). kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다. 트레이스가 특정 드라이버(예 GPU·NIC 드라이버)를 가리키면 그 드라이버를 수정 버전으로 올리거나 벤더에 트레이스를 보냅니다.
 
 references:
   - https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json

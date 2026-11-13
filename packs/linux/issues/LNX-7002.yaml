@@ -18,16 +18,9 @@ details: |
   시그니처 도출: format
 
 workaround: |
-  즉시 조치 [REPLACE_HW]: 정정 불가 섹터가 생긴 디스크를 교체합니다.
-  의미: smartd가 디스크의 오프라인 검사에서 정정할 수 없는 섹터 수를 보고했습니다.
-  영향: 그 섹터의 데이터는 잃었습니다. 디스크 고장이 가까운 것입니다. NPD는 100개 이상일 때 노드 컨디션을 겁니다.
-  확인:
-    - (그 노드) journalctl -t smartd --since "-1d"
-    - (그 노드) smartctl -a /dev/<디스크>   (Offline_Uncorrectable)
-  조치:
-    1. kubectl drain 후 디스크를 교체합니다. RAID면 장애 디스크로 처리하고 재구성합니다.
-    2. 그 위의 파일시스템을 점검하고 손상된 데이터는 백업에서 복원합니다.
-  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. 규칙은 kubernetes/node-problem-detector의 DiskBadBlock, 문구는 smartmontools smartd.cpp에서 확인했습니다.
+  정정 불가 섹터가 생긴 디스크를 교체합니다.
+  (그 노드) journalctl -t smartd --since "-1d"
+  kubectl drain 후 디스크를 교체합니다. RAID면 장애 디스크로 처리하고 재구성합니다. 그 위의 파일시스템을 점검하고 손상된 데이터는 백업에서 복원합니다.
 
 references:
   - https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/disk-log-message-filelog.json

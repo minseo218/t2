@@ -17,15 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 10m)
 
 workaround: |
-  즉시 조치 [FIX_TIME]: 노드의 시간 동기화를 복구합니다.
-  의미: 노드 시계가 자동으로 동기화되지 않고 있습니다.
-  영향: 시간이 어긋나 TLS 처리와 시간에 민감한 애플리케이션에 문제가 생깁니다.
-  확인:
-    - (그 노드) timedatectl status   (System clock synchronized 값)
-    - (그 노드) chronyc sources -v
-  조치:
-    1. NodeClockSkewDetected와 같은 절차로 시간 동기화 서비스와 NTP 서버 연결을 복구합니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  노드의 시간 동기화를 복구합니다.
+  (그 노드) timedatectl status   (System clock synchronized 값)
+  NodeClockSkewDetected와 같은 절차로 시간 동기화 서비스와 NTP 서버 연결을 복구합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml

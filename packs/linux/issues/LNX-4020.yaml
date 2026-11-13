@@ -17,17 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 5m)
 
 workaround: |
-  즉시 조치 [CHECK_NETWORK]: 본딩에서 빠진 NIC 링크를 점검합니다.
-  의미: 본딩 인터페이스(master 라벨)의 슬레이브 중 일부가 활성 상태가 아닙니다.
-  영향: 네트워크 이중화가 깨졌습니다. 남은 링크에 장애가 나면 노드 통신이 끊깁니다.
-  확인:
-    - (그 노드) cat /proc/net/bonding/<본딩 인터페이스>   (각 Slave의 MII Status, Link Failure Count)
-    - (그 노드) ethtool <빠진 인터페이스>
-    - (그 노드) dmesg -T | grep -i <빠진 인터페이스>
-  조치:
-    1. 빠진 링크의 케이블·트랜시버·스위치 포트를 점검하고 교체합니다.
-    2. 스위치 쪽 LACP 설정(802.3ad 모드)이 맞는지 확인합니다.
-  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 공식 runbook이 없어 경보 설명과 Linux 커널 문서 bonding.rst로 작성했습니다.
+  본딩에서 빠진 NIC 링크를 점검합니다.
+  (그 노드) cat /proc/net/bonding/<본딩 인터페이스>   (각 Slave의 MII Status, Link Failure Count)
+  빠진 링크의 케이블·트랜시버·스위치 포트를 점검하고 교체합니다. 스위치 쪽 LACP 설정(802.3ad 모드)이 맞는지 확인합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml

@@ -19,18 +19,9 @@ details: |
   시그니처 도출: format
 
 workaround: |
-  즉시 조치 [DRAIN_NODE]: Disabled 된 InfiniBand 포트를 확인하고 노드를 뺍니다.
-  의미: InfiniBand 포트의 물리 링크 상태가 Disabled입니다. 포트가 꺼져 있어 패브릭에 닿지 못합니다.
-  영향: 그 포트를 쓰는 GPU 간 통신(RDMA·NCCL)이 실패합니다. NVIDIA는 치명적 오류로 분류합니다.
-  확인:
-    - (그 노드) for p in /sys/class/infiniband/*/ports/*; do echo "$p $(cat $p/state) $(cat $p/phys_state)"; done
-    - 원래 쓰지 않는 포트(설계상 Disabled)인지 확인합니다 — 그렇다면 수집 대상에서 빼야 합니다
-    - (그 노드) dmesg -T | grep -iE "mlx5|ib"   (링크 다운 기록)
-  조치:
-    1. 쓰는 포트면 kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.
-    2. 포트가 관리적으로 꺼졌는지(스위치·서브넷 매니저) 확인하고, 아니면 케이블·트랜시버·스위치 포트를 점검합니다.
-    3. 해결되지 않으면 NIC 교체를 진행합니다.
-  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 치명적, RecommendedAction REPLACE_VM. 값 문자열은 커널 drivers/infiniband/core/sysfs.c에서 확인했습니다.
+  Disabled 된 InfiniBand 포트를 확인하고 노드를 뺍니다.
+  (그 노드) for p in /sys/class/infiniband/*/ports/*; do echo "$p $(cat $p/state) $(cat $p/phys_state)"; done
+  쓰는 포트면 kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다. 포트가 관리적으로 꺼졌는지(스위치·서브넷 매니저) 확인하고, 아니면 케이블·트랜시버·스위치 포트를 점검합니다. 해결되지 않으면 NIC 교체를 진행합니다.
 
 references:
   - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/nic-health-monitor/pkg/checks/types.go

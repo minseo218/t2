@@ -18,17 +18,9 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [CHECK_NETWORK]: 반복되는 mlx5 수신 타임아웃의 링크를 점검합니다.
-  의미: mlx5 드라이버가 수신 채널의 응답 대기 시간 초과를 감지했고 그 채널을 복구합니다.
-  영향: 복구하는 동안 그 채널의 수신이 잠깐 멈춥니다. 드라이버가 스스로 복구하므로 한 번이면 영향이 작습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -c "RX timeout on channel"   (반복 횟수)
-    - (그 노드) ethtool -S <인터페이스> | grep -iE "err|timeout|drop"
-    - (그 노드) devlink health show   (<PCI 주소>·인터페이스의 rx 리포터 오류 수와 복구 수)
-  조치:
-    1. 한 번이면 지켜봅니다.
-    2. 반복되면 케이블·트랜시버·스위치 포트를 점검하고, NIC 펌웨어·드라이버를 지원 버전으로 올립니다.
-  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 비치명적, RecommendedAction NONE. 반복 시 점검은 T2가 덧붙였습니다.
+  반복되는 mlx5 수신 타임아웃의 링크를 점검합니다.
+  (그 노드) journalctl -k -b | grep -c "RX timeout on channel"   (반복 횟수)
+  한 번이면 지켜봅니다. 반복되면 케이블·트랜시버·스위치 포트를 점검하고, NIC 펌웨어·드라이버를 지원 버전으로 올립니다.
 
 references:
   - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/syslog-health-monitor/pkg/nicdriver/config.go

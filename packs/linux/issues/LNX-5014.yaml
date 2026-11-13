@@ -17,17 +17,9 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [REPLACE_HW]: XFS 메타데이터 I/O 오류의 디스크를 점검합니다.
-  의미: XFS가 메타데이터를 읽거나 쓰다 I/O 오류를 받았습니다. 아래 디스크·경로의 문제입니다.
-  영향: 오류 처리 설정에 따라 재시도하다 파일시스템을 강제 종료합니다(XfsHasShutdown).
-  확인:
-    - (그 노드) journalctl -k -b | grep -B5 "metadata I/O error"   (장치와 error 번호 — 5는 EIO)
-    - (그 노드) smartctl -a /dev/<디스크>
-    - (그 노드) ls /sys/fs/xfs/<장치>/error/metadata/   (재시도·실패 처리 설정)
-  조치:
-    1. 디스크·경로 오류를 먼저 고칩니다(디스크 교체, 멀티패스·스토리지 복구).
-    2. 파일시스템이 종료됐으면 XfsHasShutdown(LNX-1008) 절차로 xfs_repair를 진행합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/admin-guide/xfs.rst(Error handling).
+  XFS 메타데이터 I/O 오류의 디스크를 점검합니다.
+  (그 노드) journalctl -k -b | grep -B5 "metadata I/O error"   (장치와 error 번호 — 5는 EIO)
+  디스크·경로 오류를 먼저 고칩니다(디스크 교체, 멀티패스·스토리지 복구). 파일시스템이 종료됐으면 XfsHasShutdown(LNX-1008) 절차로 xfs_repair를 진행합니다.
 
 references:
   - https://github.com/torvalds/linux/blob/v6.8/fs/xfs/xfs_buf.c

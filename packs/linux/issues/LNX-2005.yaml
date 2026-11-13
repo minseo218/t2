@@ -17,19 +17,9 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [REPLACE_HW]: 리셋에 실패해 빠진 NVMe를 점검·교체합니다.
-  의미: NVMe 컨트롤러 리셋이 실패해 커널이 장치를 비활성화했습니다. OS에서 그 디스크가 사라집니다.
-  영향: 그 디스크의 데이터를 읽거나 쓸 수 없습니다. 그 디스크를 쓰던 파일시스템·RAID가 실패합니다.
-  확인:
-    - (그 노드) nvme list   (장치가 사라졌는지)
-    - (그 노드) journalctl -k -b | grep -i nvme   (직전의 timeout·reset 기록과 오류 코드)
-    - (그 노드) lspci | grep -i "non-volatile"   (PCIe에서 보이는지)
-    - BMC(iLO 등) 로그의 드라이브·슬롯 오류
-  조치:
-    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.
-    2. gpud 기준으로 처음이면 재부팅해 장치가 다시 인식되는지 봅니다. 재부팅 뒤에도 2번 이상 반복되면 디스크를 교체합니다.
-    3. 교체 뒤 RAID·파일시스템을 복구하고 필요하면 백업에서 복원합니다.
-  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. gpud 디스크 조치 REBOOT_SYSTEM → HARDWARE_INSPECTION.
+  리셋에 실패해 빠진 NVMe를 점검·교체합니다.
+  (그 노드) nvme list   (장치가 사라졌는지)
+  kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다. gpud 기준으로 처음이면 재부팅해 장치가 다시 인식되는지 봅니다. 재부팅 뒤에도 2번 이상 반복되면 디스크를 교체합니다. 교체 뒤 RAID·파일시스템을 복구하고 필요하면 백업에서 복원합니다.
 
 references:
   - https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/disk/kmsg_matcher.go

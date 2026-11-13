@@ -19,16 +19,9 @@ details: |
   시그니처 도출: format
 
 workaround: |
-  즉시 조치 [CHECK_NETWORK]: 링크를 못 잡는 InfiniBand 포트의 케이블을 점검합니다.
-  의미: InfiniBand 포트가 상대편과 링크를 맺으려고 시도하는 중입니다(Polling). 케이블이 빠졌거나 상대 포트가 꺼진 경우 계속 이 상태입니다.
-  영향: 링크가 올라오기 전까지 그 포트는 쓸 수 없습니다. NVIDIA는 드라이버가 복구 중이라 비치명적으로 분류합니다.
-  확인:
-    - (그 노드) for p in /sys/class/infiniband/*/ports/*; do echo "$p $(cat $p/state) $(cat $p/phys_state)"; done
-    - 케이블 연결과 스위치 쪽 포트 상태
-  조치:
-    1. 잠시 뒤에도 Polling이면 케이블·트랜시버 체결과 스위치 포트를 점검합니다.
-    2. 오래 계속되면 IbPortDown과 같은 절차로 진행합니다.
-  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — 비치명적, RecommendedAction NONE.
+  링크를 못 잡는 InfiniBand 포트의 케이블을 점검합니다.
+  (그 노드) for p in /sys/class/infiniband/*/ports/*; do echo "$p $(cat $p/state) $(cat $p/phys_state)"; done
+  잠시 뒤에도 Polling이면 케이블·트랜시버 체결과 스위치 포트를 점검합니다. 오래 계속되면 IbPortDown과 같은 절차로 진행합니다.
 
 references:
   - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/nic-health-monitor/pkg/checks/types.go

@@ -17,16 +17,9 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: conntrack 한도를 올리고 연결이 많은 파드를 찾습니다.
-  의미: conntrack 테이블이 nf_conntrack_max에 닿아 새 연결의 패킷을 버리고 있습니다.
-  영향: 새 연결이 실패합니다. 서비스 간 통신, DNS 조회가 간헐적으로 끊깁니다.
-  확인:
-    - (그 노드) cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max
-    - 연결을 많이 만드는 파드를 찾습니다(conntrack -L가 있으면 출발지별로 셉니다)
-  조치:
-    1. kube-proxy가 nf_conntrack_max를 설정하므로 kube-proxy 설정의 conntrack.maxPerCore·conntrack.min을 올립니다(kube-proxy를 쓰지 않으면 sysctl net.netfilter.nf_conntrack_max를 /etc/sysctl.d/에 적습니다).
-    2. 연결을 과도하게 만드는 워크로드를 고치거나 다른 노드로 분산합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/networking/nf_conntrack-sysctl.rst, kube-proxy 설정 문서. 같은 문제를 경보로 미리 보는 레코드: NodeHighNumberConntrackEntriesUsed.
+  conntrack 한도를 올리고 연결이 많은 파드를 찾습니다.
+  (그 노드) cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max
+  kube-proxy가 nf_conntrack_max를 설정하므로 kube-proxy 설정의 conntrack.maxPerCore·conntrack.min을 올립니다(kube-proxy를 쓰지 않으면 sysctl net.netfilter.nf_conntrack_max를 /etc/sysctl.d/에 적습니다). 연결을 과도하게 만드는 워크로드를 고치거나 다른 노드로 분산합니다.
 
 references:
   - https://github.com/torvalds/linux/blob/v6.8/net/netfilter/nf_conntrack_core.c

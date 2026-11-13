@@ -18,17 +18,9 @@ details: |
   시그니처 도출: format
 
 workaround: |
-  즉시 조치 [REPLACE_HW]: 정정 불가 메모리 오류가 난 DIMM을 교체합니다.
-  의미: EDAC가 ECC로 고칠 수 없는 메모리 오류(UE)를 보고했습니다. 해당 메모리의 데이터가 손상됐습니다.
-  영향: 그 메모리를 쓰던 프로세스가 죽거나, 커널 영역이면 시스템이 멈춥니다(edac_mc_panic_on_ue 설정 시 패닉).
-  확인:
-    - (그 노드) journalctl -k -b | grep -E "UE memory|Memory failure"   (DIMM 위치)
-    - (그 노드) grep . /sys/devices/system/edac/mc/mc*/dimm*/dimm_ue_count
-    - BMC(iLO 등)의 메모리 오류 기록
-  조치:
-    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 서비스에서 뺍니다.
-    2. 해당 DIMM을 교체하고 메모리 진단을 통과한 뒤 kubectl uncordon <노드>.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/admin-guide/ras.rst(Uncorrected Error).
+  정정 불가 메모리 오류가 난 DIMM을 교체합니다.
+  (그 노드) journalctl -k -b | grep -E "UE memory|Memory failure"   (DIMM 위치)
+  kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 서비스에서 뺍니다. 해당 DIMM을 교체하고 메모리 진단을 통과한 뒤 kubectl uncordon <노드>.
 
 references:
   - https://github.com/torvalds/linux/blob/v6.8/drivers/edac/edac_mc.c

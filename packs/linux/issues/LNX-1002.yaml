@@ -17,18 +17,9 @@ details: |
   원본 정규식: task [\S ]+:\w+ blocked for more than \w+ seconds\.
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: I/O 대기로 멈춘 프로세스와 그 원인 장치를 찾습니다.
-  의미: 프로세스가 D 상태(끊을 수 없는 대기)로 hung_task_timeout_secs(기본 120초) 넘게 멈췄습니다. 대개 디스크·네트워크 스토리지·드라이버 응답을 기다리는 중입니다.
-  영향: 그 프로세스와, 같은 자원을 기다리는 다른 프로세스가 멈춥니다. kubelet·컨테이너 런타임이 걸리면 노드가 NotReady가 됩니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -A30 "blocked for more than"   (멈춘 태스크의 콜 트레이스 — 어떤 함수에서 기다리는지)
-    - (그 노드) ps -eo pid,stat,wchan:32,cmd | awk '$2 ~ /D/'
-    - 같은 시각의 디스크(I/O error, nvme timeout)·NFS(server not responding)·GPU 드라이버 로그
-  조치:
-    1. 콜 트레이스가 가리키는 장치·파일시스템(NFS, 디스크, GPU 드라이버)의 문제를 고칩니다.
-    2. 네트워크 스토리지면 스토리지 서버와 네트워크 경로를 복구합니다.
-    3. D 상태 프로세스는 kill로 끝나지 않습니다. 원인 장치가 복구되지 않으면 kubectl drain 후 노드를 재부팅합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/admin-guide/sysctl/kernel.rst(hung_task_timeout_secs).
+  I/O 대기로 멈춘 프로세스와 그 원인 장치를 찾습니다.
+  (그 노드) journalctl -k -b | grep -A30 "blocked for more than"   (멈춘 태스크의 콜 트레이스 — 어떤 함수에서 기다리는지)
+  콜 트레이스가 가리키는 장치·파일시스템(NFS, 디스크, GPU 드라이버)의 문제를 고칩니다. 네트워크 스토리지면 스토리지 서버와 네트워크 경로를 복구합니다. D 상태 프로세스는 kill로 끝나지 않습니다. 원인 장치가 복구되지 않으면 kubectl drain 후 노드를 재부팅합니다.
 
 references:
   - https://github.com/kubernetes/node-problem-detector/blob/3593d9fa577ea2ea4f2296237bc85013fecfaffc/config/kernel-monitor.json

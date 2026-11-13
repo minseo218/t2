@@ -17,19 +17,9 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: NVMe 타임아웃이 반복되는지와 장치 상태를 확인합니다.
-  의미: NVMe 명령이 제한 시간(I/O 명령은 nvme_core.io_timeout, 관리 명령은 admin_timeout) 안에 끝나지 않아 커널이 컨트롤러를 리셋했습니다. QID 0이면 관리 명령입니다.
-  영향: 리셋하는 동안 그 장치의 I/O가 멈춥니다. 리셋이 실패하면 장치가 제거됩니다(NvmeDisabled).
-  확인:
-    - (그 노드) journalctl -k -b | grep -c "timeout, reset controller"   (반복 횟수)
-    - (그 노드) nvme smart-log /dev/<nvme 장치>   (critical_warning, temperature, media_errors)
-    - (그 노드) nvme error-log /dev/<nvme 장치>
-    - (그 노드) nvme id-ctrl /dev/<nvme 장치> | grep -E "^(mn|fr) "   (모델과 펌웨어 버전)
-  조치:
-    1. 한 번 나고 정상으로 돌아오면 지켜봅니다.
-    2. gpud 기준으로 반복되면 kubectl drain 후 재부팅하고, 재부팅 뒤에도 2번 이상 반복되면 하드웨어 점검(펌웨어 업데이트, 교체)으로 넘어갑니다.
-    3. 온도가 높으면 서버 냉각을 확인합니다.
-  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. gpud 디스크 조치 REBOOT_SYSTEM → HARDWARE_INSPECTION. 참고 — nvme-cli 매뉴얼.
+  NVMe 타임아웃이 반복되는지와 장치 상태를 확인합니다.
+  (그 노드) journalctl -k -b | grep -c "timeout, reset controller"   (반복 횟수)
+  한 번 나고 정상으로 돌아오면 지켜봅니다. gpud 기준으로 반복되면 kubectl drain 후 재부팅하고, 재부팅 뒤에도 2번 이상 반복되면 하드웨어 점검(펌웨어 업데이트, 교체)으로 넘어갑니다. 온도가 높으면 서버 냉각을 확인합니다.
 
 references:
   - https://github.com/leptonai/gpud/blob/241a9300d1ce50369cde1e305d5ec3f57f5e498c/components/disk/kmsg_matcher.go

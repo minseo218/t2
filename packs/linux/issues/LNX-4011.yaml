@@ -17,18 +17,9 @@ details: |
   심각도와 지속 조건: critical(for 15m)
 
 workaround: |
-  즉시 조치 [REPLACE_HW]: 소프트웨어 RAID의 장애 디스크를 교체합니다.
-  의미: 노드의 md 소프트웨어 RAID 배열이 하나 이상의 디스크 장애로 degraded 상태입니다(하드웨어 RAID 컨트롤러는 이 경보로 보이지 않습니다).
-  영향: 디스크가 하나 더 고장 나면 배열 전체가 멈춰 노드가 내려갈 수 있습니다.
-  확인:
-    - (그 노드) cat /proc/mdstat
-    - (그 노드) mdadm --detail /dev/<md 장치>   (faulty·removed 디스크)
-    - (그 노드) smartctl -a /dev/<디스크>
-  조치:
-    1. 가능하면 kubectl cordon·drain으로 워크로드를 옮깁니다.
-    2. 장애 디스크를 빼고(mdadm /dev/<md> --fail /dev/<디스크> --remove /dev/<디스크>) 새 디스크를 넣습니다(mdadm /dev/<md> --add /dev/<새 디스크>).
-    3. cat /proc/mdstat으로 재구성(recovery)이 끝나는 것을 확인합니다.
-  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다. 참고 — Red Hat "Managing RAID", mdadm 매뉴얼.
+  소프트웨어 RAID의 장애 디스크를 교체합니다.
+  (그 노드) cat /proc/mdstat
+  가능하면 kubectl cordon·drain으로 워크로드를 옮깁니다. 장애 디스크를 빼고(mdadm /dev/<md> --fail /dev/<디스크> --remove /dev/<디스크>) 새 디스크를 넣습니다(mdadm /dev/<md> --add /dev/<새 디스크>). cat /proc/mdstat으로 재구성(recovery)이 끝나는 것을 확인합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml

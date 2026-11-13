@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 1h)
 
 workaround: |
-  즉시 조치 [CHECK_NETWORK]: 수신 오류가 나는 NIC와 케이블을 점검합니다.
-  의미: 네트워크 인터페이스(device 라벨)의 수신 오류가 최근 2분 동안 들어온 패킷의 1%를 넘었습니다.
-  영향: 다른 서비스와 통신이 불안정해지고, 네트워크 스토리지 성능 저하나 데이터 손실이 생길 수 있습니다.
-  확인:
-    - (그 노드) ip -s link show <인터페이스>
-    - (그 노드) ethtool -S <인터페이스> | grep -iE "err|drop|crc"
-    - (그 노드) ethtool <인터페이스>   (속도·듀플렉스·링크)
-    - 같은 시각의 커널 로그(dmesg -T | grep -i <인터페이스>)
-  조치:
-    1. CRC 오류가 늘면 케이블·트랜시버를 교체하거나 스위치 포트를 바꿉니다.
-    2. 노드에 네트워크 처리를 위한 CPU·메모리 여유를 남깁니다.
-    3. 부하가 몰리면 서비스를 다른 노드로 분산합니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  수신 오류가 나는 NIC와 케이블을 점검합니다.
+  (그 노드) ip -s link show <인터페이스>
+  CRC 오류가 늘면 케이블·트랜시버를 교체하거나 스위치 포트를 바꿉니다. 노드에 네트워크 처리를 위한 CPU·메모리 여유를 남깁니다. 부하가 몰리면 서비스를 다른 노드로 분산합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml

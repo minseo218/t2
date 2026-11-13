@@ -18,16 +18,9 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [REBOOT_NODE]: hard lockup이 난 노드를 재부팅하고 원인을 봅니다.
-  의미: CPU 하나가 인터럽트까지 막힌 채 watchdog_thresh(기본 10초) 넘게 멈췄습니다. NMI watchdog이 감지합니다.
-  영향: 그 CPU가 완전히 멈춰 노드가 응답하지 않을 수 있습니다. kernel.hardlockup_panic이 켜져 있으면 커널 패닉으로 재부팅됩니다.
-  확인:
-    - (그 노드, 재부팅 뒤라면 직전 부팅) journalctl -k -b -1 | grep -A40 "hard LOCKUP"   (RIP 줄과 콜 트레이스)
-    - 같은 시각의 드라이버(GPU·NIC·스토리지) 오류, BMC 로그
-  조치:
-    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다(응답이 없으면 BMC로 재시작).
-    2. 트레이스가 특정 드라이버를 가리키면 그 드라이버·커널을 수정 버전으로 올리고, 반복되면 하드웨어 진단을 받습니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/admin-guide/lockup-watchdogs.rst.
+  hard lockup이 난 노드를 재부팅하고 원인을 봅니다.
+  (그 노드, 재부팅 뒤라면 직전 부팅) journalctl -k -b -1 | grep -A40 "hard LOCKUP"   (RIP 줄과 콜 트레이스)
+  kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data 후 재부팅합니다(응답이 없으면 BMC로 재시작). 트레이스가 특정 드라이버를 가리키면 그 드라이버·커널을 수정 버전으로 올리고, 반복되면 하드웨어 진단을 받습니다.
 
 references:
   - https://github.com/torvalds/linux/blob/v6.8/kernel/watchdog.c

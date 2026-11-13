@@ -17,15 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 30m), critical(for 30m)
 
 workaround: |
-  즉시 조치 [FREE_SPACE]: 노드 파일시스템 공간을 확보합니다.
-  의미: 노드 파일시스템의 남은 공간이 5%(warning) 또는 3%(critical) 미만입니다.
-  영향: 파일시스템이 차면 노드의 애플리케이션이 성능 저하부터 완전 중단까지 영향을 받습니다.
-  확인:
-    - (그 노드) df -h <마운트 포인트>
-    - (그 노드) du -xh --max-depth=1 <마운트 포인트> | sort -h | tail
-  조치:
-    1. NodeFilesystemSpaceFillingUp과 같은 절차로 공간을 확보합니다(이미지 정리, 저널 정리, 임시 저장소 제한).
-  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다.
+  노드 파일시스템 공간을 확보합니다.
+  (그 노드) df -h <마운트 포인트>
+  NodeFilesystemSpaceFillingUp과 같은 절차로 공간을 확보합니다(이미지 정리, 저널 정리, 임시 저장소 제한).
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml

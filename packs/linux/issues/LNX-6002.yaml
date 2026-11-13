@@ -27,18 +27,9 @@ details: |
   시그니처 도출: format
 
 workaround: |
-  즉시 조치 [DRAIN_NODE]: DOWN 상태인 InfiniBand 포트를 점검합니다.
-  의미: InfiniBand 포트 상태가 DOWN이고, 물리 링크가 복구를 시도하는 중(Polling·LinkErrorRecovery)도 아닙니다.
-  영향: 그 포트를 쓰는 GPU 간 통신이 실패합니다. NVIDIA는 치명적 오류로 분류합니다.
-  확인:
-    - (그 노드) for p in /sys/class/infiniband/*/ports/*; do echo "$p $(cat $p/state) $(cat $p/phys_state)"; done
-    - 원래 쓰지 않는 포트인지 확인합니다
-    - (그 노드) ibstat <장치>   (infiniband-diags가 있으면)
-  조치:
-    1. kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다.
-    2. 케이블·트랜시버·스위치 포트를 점검하고, 서브넷 매니저가 동작하는지 확인합니다.
-    3. 해결되지 않으면 NIC 교체를 진행합니다.
-  근거: NVIDIA 분류(NVSentinel·gpud·Xid 카탈로그)의 조치 코드에 공식 문서의 절차를 더했습니다. NVSentinel 분류 — DOWN은 치명적(REPLACE_VM)이지만 phys_state가 Polling·LinkErrorRecovery면 비치명적이라, 그 조합은 이 레코드에서 뺐습니다.
+  DOWN 상태인 InfiniBand 포트를 점검합니다.
+  (그 노드) for p in /sys/class/infiniband/*/ports/*; do echo "$p $(cat $p/state) $(cat $p/phys_state)"; done
+  kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다. 케이블·트랜시버·스위치 포트를 점검하고, 서브넷 매니저가 동작하는지 확인합니다. 해결되지 않으면 NIC 교체를 진행합니다.
 
 references:
   - https://github.com/NVIDIA/NVSentinel/blob/8dbe1a1568de86574b09387501a1b24801555b94/health-monitors/nic-health-monitor/pkg/checks/types.go

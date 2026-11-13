@@ -17,18 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m), critical(for 15m)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 파일 핸들을 많이 여는 프로세스를 찾습니다.
-  의미: 노드 커널의 파일 디스크립터 사용량이 한도의 70%(warning) 또는 90%(critical)를 넘었습니다.
-  영향: 노드의 애플리케이션이 파일·소켓을 열지 못해 심각한 장애가 납니다.
-  확인:
-    - (그 노드) cat /proc/sys/fs/file-nr   (할당 수, 0, 한도)
-    - (그 노드) sysctl fs.file-max
-    - (그 노드) for p in /proc/[0-9]*; do echo "$(ls $p/fd 2>/dev/null | wc -l) $p"; done | sort -n | tail
-  조치:
-    1. 파일 핸들을 새는 애플리케이션을 고치거나 다시 시작합니다.
-    2. 일부 애플리케이션을 다른 노드로 옮깁니다.
-    3. 정당한 사용량이면 fs.file-max를 올리고 /etc/sysctl.d/에 적어 유지합니다.
-  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다. 공식 runbook의 oc debug(OpenShift) 대신 노드에서 직접 보는 명령으로 바꿨습니다.
+  파일 핸들을 많이 여는 프로세스를 찾습니다.
+  (그 노드) cat /proc/sys/fs/file-nr   (할당 수, 0, 한도)
+  파일 핸들을 새는 애플리케이션을 고치거나 다시 시작합니다. 일부 애플리케이션을 다른 노드로 옮깁니다. 정당한 사용량이면 fs.file-max를 올리고 /etc/sysctl.d/에 적어 유지합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/nodeExporter-prometheusRule.yaml

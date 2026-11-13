@@ -17,15 +17,9 @@ details: |
   시그니처 도출: literal
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: 이웃 테이블 한도(gc_thresh)를 올립니다.
-  의미: ARP(IPv4)·ND(IPv6) 이웃 테이블 항목이 gc_thresh3(기본 1024)를 넘었습니다. 노드·파드가 많은 같은 네트워크에서 흔히 납니다.
-  영향: 새 이웃 항목을 만들지 못해 일부 대상과 통신이 끊깁니다.
-  확인:
-    - (그 노드) ip neigh show | wc -l
-    - (그 노드) sysctl net.ipv4.neigh.default.gc_thresh1 net.ipv4.neigh.default.gc_thresh2 net.ipv4.neigh.default.gc_thresh3
-  조치:
-    1. net.ipv4.neigh.default.gc_thresh1·2·3(IPv6면 net.ipv6.neigh.default.*)을 실제 이웃 수보다 넉넉히 올리고 /etc/sysctl.d/에 적어 유지합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Linux 커널 문서 Documentation/networking/ip-sysctl.rst(neigh/default/gc_thresh1~3).
+  이웃 테이블 한도(gc_thresh)를 올립니다.
+  (그 노드) ip neigh show | wc -l
+  net.ipv4.neigh.default.gc_thresh1·2·3(IPv6면 net.ipv6.neigh.default.*)을 실제 이웃 수보다 넉넉히 올리고 /etc/sysctl.d/에 적어 유지합니다.
 
 references:
   - https://github.com/torvalds/linux/blob/v6.8/net/core/neighbour.c
