@@ -19,18 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [FIX_WORKLOAD]: 이미지 pull 실패 원인(이름·레지스트리·인증)을 고칩니다.
-  의미: kubelet이 컨테이너 이미지를 받아오지 못했습니다. 메시지에 레지스트리 오류가 그대로 나옵니다.
-  영향: 컨테이너가 시작되지 않습니다. 재시도가 쌓이면 ImagePullBackOff가 됩니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>   (Failed to pull image "<이미지>": <오류>)
-    - 이미지 이름·태그, 폐쇄망이면 사내 레지스트리에 그 이미지가 있는지
-    - (그 노드) crictl pull <이미지>   (노드에서 직접 받아지는지)
-  조치:
-    1. not found면 이미지 이름·태그를 고치거나 사내 레지스트리에 이미지를 올립니다.
-    2. unauthorized면 imagePullSecrets와 레지스트리 계정을 고칩니다.
-    3. x509·timeout이면 노드의 레지스트리 인증서·미러 설정(containerd)과 네트워크를 고칩니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Images", "Pull an Image from a Private Registry".
+  이미지 pull 실패 원인(이름·레지스트리·인증)을 고칩니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Failed to pull image "<이미지>": <오류>)
+  not found면 이미지 이름·태그를 고치거나 사내 레지스트리에 이미지를 올립니다. unauthorized면 imagePullSecrets와 레지스트리 계정을 고칩니다. x509·timeout이면 노드의 레지스트리 인증서·미러 설정(containerd)과 네트워크를 고칩니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/images/image_manager.go

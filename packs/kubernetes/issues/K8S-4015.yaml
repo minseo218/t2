@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [FIX_WORKLOAD]: kubelet이 거부한 파드 정의를 고칩니다.
-  의미: kubelet이 파드 정의를 검증하다 거부했습니다(static 파드 매니페스트 오류 등).
-  영향: 파드가 실행되지 않습니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>   (Event 메시지)
-    - static 파드면 (그 노드) /etc/kubernetes/manifests/의 파일과 journalctl -u kubelet
-  조치:
-    1. 메시지가 가리키는 필드를 고칩니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  kubelet이 거부한 파드 정의를 고칩니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Event 메시지)
+  메시지가 가리키는 필드를 고칩니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

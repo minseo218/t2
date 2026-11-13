@@ -18,15 +18,9 @@ details: |
   info 경보 — 상시로 떠 있을 수 있습니다. scan을 배포 게이트로 쓰면 자주 걸립니다.
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: 네임스페이스 쿼터가 거의 찼으니 사용량을 정리합니다.
-  의미: 네임스페이스 ResourceQuota 사용량이 한도의 90%를 넘었습니다(100% 미만).
-  영향: 곧 새 배포가 실패할 수 있습니다.
-  확인:
-    - kubectl -n <네임스페이스> describe resourcequota   (Used와 Hard)
-  조치:
-    1. 쿼터 사용 자원을 점검하고 필요 없는 것을 정리합니다.
-    2. 정당한 증가면 쿼터를 늘리고 용량 계획에 반영합니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  네임스페이스 쿼터가 거의 찼으니 사용량을 정리합니다.
+  kubectl -n <네임스페이스> describe resourcequota   (Used와 Hard)
+  쿼터 사용 자원을 점검하고 필요 없는 것을 정리합니다. 정당한 증가면 쿼터를 늘리고 용량 계획에 반영합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

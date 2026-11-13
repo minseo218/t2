@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: critical(for 2m), critical(for 15m), warning(for 1h), warning(for 3h)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: API 서버의 오류·지연 요청을 확인합니다.
-  의미: API 서버의 오류 또는 느린 응답 비율이 가용성 목표(오류 예산)를 빠르게 소진하고 있습니다.
-  영향: 클러스터 가용성이 보장되지 않습니다. 컨트롤러 동기화가 늦어집니다.
-  확인:
-    - 라벨 long·short로 급한 정도를 봅니다 — 1h/5m은 약 2일, 6h/30m은 약 5일, 1d/2h는 약 10일, 3d/6h는 약 30일 안에 예산이 바닥납니다
-    - kubectl get --raw='/readyz?verbose'
-    - kubectl -n kube-system logs -l component=kube-apiserver --tail=500
-    - 오류(5xx)가 많은지, 느린 요청(LIST·GET)이 많은지 apiserver_request_total·apiserver_request_duration_seconds 지표로 봅니다
-  조치:
-    1. 1h/5m 또는 6h/30m(critical)이면 바로 원인을 찾습니다. 1d/2h·3d/6h(warning)은 근무 시간에 봅니다.
-    2. etcd 지연이 원인인지 kubectl get --raw='/readyz/etcd'와 etcd 로그로 확인합니다.
-    3. 과도한 LIST를 보내는 클라이언트를 찾아 줄입니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  API 서버의 오류·지연 요청을 확인합니다.
+  라벨 long·short로 급한 정도를 봅니다 — 1h/5m은 약 2일, 6h/30m은 약 5일, 1d/2h는 약 10일, 3d/6h는 약 30일 안에 예산이 바닥납니다
+  1h/5m 또는 6h/30m(critical)이면 바로 원인을 찾습니다. 1d/2h·3d/6h(warning)은 근무 시간에 봅니다. etcd 지연이 원인인지 kubectl get --raw='/readyz/etcd'와 etcd 로그로 확인합니다. 과도한 LIST를 보내는 클라이언트를 찾아 줄입니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

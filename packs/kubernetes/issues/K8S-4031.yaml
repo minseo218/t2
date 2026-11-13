@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [CHECK_SERVICE]: 노드의 CNI 플러그인 상태를 확인합니다.
-  의미: 노드의 컨테이너 네트워크(CNI)가 준비되지 않아 파드를 만들 수 없습니다.
-  영향: 그 노드에 새 파드(호스트 네트워크 제외)가 뜨지 않습니다.
-  확인:
-    - kubectl -n kube-system get pods -o wide | grep <노드>   (CNI 파드)
-    - (그 노드) ls /etc/cni/net.d/, journalctl -u kubelet | grep -i cni
-  조치:
-    1. CNI 파드를 복구합니다. 폐쇄망이면 CNI 이미지가 레지스트리에 있는지 확인합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  노드의 CNI 플러그인 상태를 확인합니다.
+  kubectl -n kube-system get pods -o wide | grep <노드>   (CNI 파드)
+  CNI 파드를 복구합니다. 폐쇄망이면 CNI 이미지가 레지스트리에 있는지 확인합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

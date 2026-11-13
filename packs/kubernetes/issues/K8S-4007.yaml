@@ -19,17 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 샌드박스 생성 실패 원인(CNI·런타임)을 확인합니다.
-  의미: kubelet이 파드 샌드박스(네트워크 네임스페이스와 pause 컨테이너)를 만들지 못했습니다. 대개 CNI(IP 할당·네트워크 설정) 또는 컨테이너 런타임 문제입니다.
-  영향: 파드가 ContainerCreating에 머뭅니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>   (Event 메시지 — failed to setup network, pause 이미지 등)
-    - kubectl -n kube-system get pods -o wide | grep <노드>   (그 노드의 CNI 파드 상태)
-    - (그 노드) journalctl -u containerd -u kubelet --since "1 hour ago"
-  조치:
-    1. CNI 오류면 그 노드의 CNI 파드를 복구하고, IP 풀이 고갈됐는지 확인합니다.
-    2. pause(sandbox) 이미지를 못 받는 오류면 폐쇄망 레지스트리에 pause 이미지가 있는지, containerd sandbox_image 설정이 맞는지 확인합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  샌드박스 생성 실패 원인(CNI·런타임)을 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Event 메시지 — failed to setup network, pause 이미지 등)
+  CNI 오류면 그 노드의 CNI 파드를 복구하고, IP 풀이 고갈됐는지 확인합니다. pause(sandbox) 이미지를 못 받는 오류면 폐쇄망 레지스트리에 pause 이미지가 있는지, containerd sandbox_image 설정이 맞는지 확인합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 컨테이너 정리 실패 원인(런타임)을 확인합니다.
-  의미: kubelet이 끝난 컨테이너를 정리(GC)하지 못했습니다.
-  영향: 끝난 컨테이너가 쌓여 디스크를 차지합니다.
-  확인:
-    - (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i "garbage\|gc"
-    - (그 노드) systemctl status containerd
-  조치:
-    1. 런타임 오류를 고치고, 필요하면 containerd를 다시 시작합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Garbage Collection"(Containers and images).
+  컨테이너 정리 실패 원인(런타임)을 확인합니다.
+  (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i "garbage\|gc"
+  런타임 오류를 고치고, 필요하면 containerd를 다시 시작합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

@@ -19,14 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [CHECK_SERVICE]: kubelet 초기화 실패 원인을 로그로 확인합니다.
-  의미: kubelet이 시작하면서 필요한 초기화(컨테이너 매니저, 디렉터리 등)에 실패했습니다.
-  영향: 노드가 정상 동작하지 않습니다.
-  확인:
-    - (그 노드) journalctl -u kubelet -b | head -200
-  조치:
-    1. 로그의 원인(설정, 권한, 마운트)을 고치고 kubelet을 다시 시작합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  kubelet 초기화 실패 원인을 로그로 확인합니다.
+  (그 노드) journalctl -u kubelet -b | head -200
+  로그의 원인(설정, 권한, 마운트)을 고치고 kubelet을 다시 시작합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

@@ -19,16 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [FIX_WORKLOAD]: 컨테이너가 죽는 원인을 직전 로그로 찾아 고칩니다.
-  의미: 컨테이너가 시작 직후 계속 종료돼 kubelet이 재시작 간격을 늘리며 기다리고 있습니다(CrashLoopBackOff).
-  영향: 서비스가 저하되거나 중단됩니다.
-  확인:
-    - kubectl -n <네임스페이스> logs <파드> -c <컨테이너> --previous
-    - kubectl -n <네임스페이스> describe pod <파드>   (Last State의 Reason·Exit Code — OOMKilled, Error)
-  조치:
-    1. 로그의 오류(설정, 의존 서비스, 권한)를 고칩니다.
-    2. OOMKilled면 메모리 limit을 올리거나 누수를 고칩니다. liveness probe가 원인이면 probe 설정을 고칩니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Debug Running Pods". 같은 문제를 경보로 보는 레코드: KubePodCrashLooping.
+  컨테이너가 죽는 원인을 직전 로그로 찾아 고칩니다.
+  kubectl -n <네임스페이스> logs <파드> -c <컨테이너> --previous
+  로그의 오류(설정, 의존 서비스, 권한)를 고칩니다. OOMKilled면 메모리 limit을 올리거나 누수를 고칩니다. liveness probe가 원인이면 probe 설정을 고칩니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kuberuntime/kuberuntime_manager.go

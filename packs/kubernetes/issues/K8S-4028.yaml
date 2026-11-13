@@ -19,14 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 프로비저닝 실패 뒤 남은 볼륨을 스토리지에서 정리합니다.
-  의미: 프로비저닝이 실패한 뒤 만들다 만 볼륨을 지우지 못했습니다.
-  영향: 스토리지에 쓰지 않는 볼륨이 남아 용량을 차지합니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pvc <PVC>   (Event 메시지의 볼륨 이름)
-  조치:
-    1. 스토리지 장비에서 남은 볼륨을 찾아 수동으로 지웁니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  프로비저닝 실패 뒤 남은 볼륨을 스토리지에서 정리합니다.
+  kubectl -n <네임스페이스> describe pvc <PVC>   (Event 메시지의 볼륨 이름)
+  스토리지 장비에서 남은 볼륨을 찾아 수동으로 지웁니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/events/event.go

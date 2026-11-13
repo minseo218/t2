@@ -18,14 +18,9 @@ details: |
   조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
 
 workaround: |
-  즉시 조치 [FREE_SPACE]: 단편화된 etcd DB를 defrag로 정리합니다.
-  의미: etcd DB에서 실제로 쓰는 크기가 할당된 크기의 50% 미만입니다(사용량 100MB 초과일 때).
-  영향: 디스크 공간을 낭비하고 쿼터에 빨리 닿습니다.
-  확인:
-    - <etcdctl> endpoint status -w table
-  조치:
-    1. 각 멤버에서 하나씩 <etcdctl> defrag를 실행합니다(규칙에 링크된 etcd 문서 Maintenance — Defragmentation).
-  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 공식 runbook이 없어 규칙에 링크된 etcd 문서로 작성했습니다.
+  단편화된 etcd DB를 defrag로 정리합니다.
+  <etcdctl> endpoint status -w table
+  각 멤버에서 하나씩 <etcdctl> defrag를 실행합니다(규칙에 링크된 etcd 문서 Maintenance — Defragmentation).
 
 references:
   - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet

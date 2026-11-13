@@ -17,17 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: HPA가 원하는 파드 수를 못 맞추는 원인을 확인합니다.
-  의미: HPA가 원하는 복제본 수와 현재 복제본 수가 15분 넘게 다르고 그동안 변화가 없습니다.
-  영향: 부하에 맞게 늘어나지 못해 처리 지연이 생깁니다.
-  확인:
-    - kubectl -n <네임스페이스> describe hpa <HPA>   (Conditions와 Events)
-    - 늘어나지 못한 파드의 Events — 노드 자원 부족, 리소스 쿼터 초과(exceeded quota), 우선순위에 밀린 축출
-    - kubectl -n <네임스페이스> describe resourcequota
-  조치:
-    1. 노드 자원이 부족하면 노드를 추가합니다.
-    2. 쿼터 때문이면 쿼터를 조정합니다(KubeQuotaExceeded 참고).
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  HPA가 원하는 파드 수를 못 맞추는 원인을 확인합니다.
+  kubectl -n <네임스페이스> describe hpa <HPA>   (Conditions와 Events)
+  노드 자원이 부족하면 노드를 추가합니다. 쿼터 때문이면 쿼터를 조정합니다(KubeQuotaExceeded 참고).
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

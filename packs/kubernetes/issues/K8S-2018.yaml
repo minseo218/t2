@@ -17,18 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 10m)
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: 노드 1대 장애 시 CPU 요청을 감당할 용량을 확보합니다.
-  의미: 파드 CPU 요청 합계가 클러스터 할당 가능 용량에서 가장 큰 노드 1대를 뺀 값을 넘었습니다.
-  영향: 노드 1대에 장애가 나면 일부 파드가 Pending이 됩니다.
-  확인:
-    - kubectl describe nodes | grep -A5 "Allocated resources"
-    - 요청이 실제 사용량보다 과한 워크로드가 있는지 봅니다(kubectl top pods -A — metrics-server가 있을 때)
-    - cordon된 노드가 있는지 kubectl get nodes
-  조치:
-    1. 과한 CPU 요청을 실제 사용량에 맞게 줄입니다.
-    2. 노드를 추가합니다.
-    3. 중요한 서비스에 PriorityClass를 줘서 장애 시 먼저 자리를 받게 합니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  노드 1대 장애 시 CPU 요청을 감당할 용량을 확보합니다.
+  kubectl describe nodes | grep -A5 "Allocated resources"
+  과한 CPU 요청을 실제 사용량에 맞게 줄입니다. 노드를 추가합니다. 중요한 서비스에 PriorityClass를 줘서 장애 시 먼저 자리를 받게 합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

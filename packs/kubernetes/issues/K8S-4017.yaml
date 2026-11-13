@@ -19,16 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: DRA 자원(GPU 등) 준비 실패 원인을 드라이버에서 확인합니다.
-  의미: kubelet이 동적 자원 할당(DRA) 드라이버로 파드에 할당된 자원(예 GPU)을 준비하지 못했습니다.
-  영향: 파드가 시작되지 않습니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>   (Event 메시지)
-    - kubectl get resourceclaims -n <네임스페이스>
-    - DRA 드라이버 파드의 로그(예 NVIDIA DRA 드라이버)
-  조치:
-    1. DRA 드라이버 오류를 고치고, 장치(GPU) 상태를 확인합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Dynamic Resource Allocation".
+  DRA 자원(GPU 등) 준비 실패 원인을 드라이버에서 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Event 메시지)
+  DRA 드라이버 오류를 고치고, 장치(GPU) 상태를 확인합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

@@ -17,17 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: HPA 최대 복제본과 자원 요청이 맞는지 봅니다.
-  의미: HPA가 15분 넘게 최대 복제본(maxReplicas)으로 돌고 있습니다. 더 늘릴 수 없습니다.
-  영향: 부하가 더 오면 처리하지 못합니다. 서비스에 따라 최대로 도는 것이 정상일 수도 있습니다.
-  확인:
-    - kubectl -n <네임스페이스> describe hpa <HPA>   (현재 지표 값, maxReplicas)
-    - 파드의 resources.requests가 실제 사용량에 비해 너무 작지 않은지 봅니다(CPU 기준 HPA는 요청 대비 사용률로 계산합니다)
-  조치:
-    1. 실제 부하라면 maxReplicas와 노드 용량을 늘립니다.
-    2. requests가 너무 작으면 실제 사용량에 맞게 올립니다.
-    3. 메모리 기준이면 메모리 누수가 없는지 봅니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  HPA 최대 복제본과 자원 요청이 맞는지 봅니다.
+  kubectl -n <네임스페이스> describe hpa <HPA>   (현재 지표 값, maxReplicas)
+  실제 부하라면 maxReplicas와 노드 용량을 늘립니다. requests가 너무 작으면 실제 사용량에 맞게 올립니다. 메모리 기준이면 메모리 누수가 없는지 봅니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

@@ -19,16 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: 노드 OOM으로 죽은 프로세스와 메모리 여유를 확인합니다.
-  의미: kubelet이 커널 OOM killer의 프로세스 종료를 감지했습니다. 메시지에 종료된 프로세스가 나옵니다.
-  영향: 종료된 프로세스(컨테이너·시스템 데몬)의 기능이 멈췄습니다.
-  확인:
-    - (그 노드) journalctl -k -b | grep -iE "invoked oom-killer|Killed process"
-    - kubectl describe node <노드>   (Allocated resources, MemoryPressure)
-  조치:
-    1. 컨테이너 한도 초과면 그 파드의 memory limit을 고칩니다.
-    2. 노드 전체 부족이면 워크로드를 분산하고 kubelet의 system-reserved·eviction 설정을 확인합니다(LNX-1001 OOMKilling과 같은 절차).
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  노드 OOM으로 죽은 프로세스와 메모리 여유를 확인합니다.
+  (그 노드) journalctl -k -b | grep -iE "invoked oom-killer|Killed process"
+  컨테이너 한도 초과면 그 파드의 memory limit을 고칩니다. 노드 전체 부족이면 워크로드를 분산하고 kubelet의 system-reserved·eviction 설정을 확인합니다(LNX-1001 OOMKilling과 같은 절차).
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/oom/oom_watcher_linux.go

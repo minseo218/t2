@@ -22,15 +22,9 @@ details: |
   구성 요소 kubernetes = 클러스터(API 서버) 버전. CNA가 product를 Kubernetes로 적었습니다.
 
 workaround: |
-  즉시 조치 [UPGRADE]: kubelet을 수정 버전으로 올립니다.
-  의미: seccomp 프로필 타입을 Localhost로 하고 localhostProfile을 빈 문자열로 준 파드는 seccomp 없이(unconfined) 실행됩니다. CVSS 3.4(Low).
-  영향: 그런 파드 정의가 있는 클러스터만 해당합니다.
-  확인:
-    - seccompProfile.type이 Localhost이고 localhostProfile이 비어 있는 파드가 있는지 — kubectl get pods -A -o json으로 securityContext.seccompProfile을 확인합니다
-  조치:
-    1. kubelet을 수정 버전으로 올립니다.
-    2. 업그레이드 전까지 localhostProfile을 비워 둔 파드 정의를 고칩니다.
-  근거: Kubernetes 보안 공지(공식 CVE 피드의 이슈) 원문을 번역·정리했습니다. 업그레이드 전 임시 조치(파드 정의 수정)는 T2가 덧붙였습니다.
+  kubelet을 수정 버전으로 올립니다.
+  seccompProfile.type이 Localhost이고 localhostProfile이 비어 있는 파드가 있는지 — kubectl get pods -A -o json으로 securityContext.seccompProfile을 확인합니다
+  kubelet을 수정 버전으로 올립니다. 업그레이드 전까지 localhostProfile을 비워 둔 파드 정의를 고칩니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/issues/118690

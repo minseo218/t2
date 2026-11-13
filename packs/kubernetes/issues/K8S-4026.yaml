@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: PVC에 맞는 PV나 스토리지클래스가 있는지 확인합니다.
-  의미: PVC에 맞는 PV가 없고 동적 프로비저닝도 설정돼 있지 않습니다(no persistent volumes available).
-  영향: PVC가 Pending에 머뭅니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pvc <PVC>   (storageClassName, 요청 크기, accessModes)
-    - kubectl get pv, kubectl get storageclass
-  조치:
-    1. 맞는 PV를 만들거나, PVC에 올바른 storageClassName을 지정하거나, 기본 스토리지클래스를 설정합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  PVC에 맞는 PV나 스토리지클래스가 있는지 확인합니다.
+  kubectl -n <네임스페이스> describe pvc <PVC>   (storageClassName, 요청 크기, accessModes)
+  맞는 PV를 만들거나, PVC에 올바른 storageClassName을 지정하거나, 기본 스토리지클래스를 설정합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/events/event.go

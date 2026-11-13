@@ -18,17 +18,9 @@ details: |
   조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: etcd 리더가 자주 바뀌는 원인(자원·네트워크)을 찾습니다.
-  의미: 최근 15분 동안 etcd 리더가 4번 이상 바뀌었습니다.
-  영향: 리더가 바뀔 때마다 쓰기가 잠깐 멈춰 API 지연이 생깁니다. 자원 부족이나 네트워크 문제의 신호입니다(경보 설명).
-  확인:
-    - etcd fsync·commit 지연 경보가 같이 떠 있는지
-    - (컨트롤 플레인 노드) top, iostat -x 1 5   (CPU·디스크 포화)
-    - 컨트롤 플레인 노드 간 네트워크 지연·패킷 손실
-  조치:
-    1. 컨트롤 플레인 노드의 CPU·디스크 경합을 줄입니다(같은 노드의 다른 워크로드 정리).
-    2. 네트워크 문제를 고칩니다.
-  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 공식 runbook이 없어 경보 설명과 etcd 운영 문서로 작성했습니다.
+  etcd 리더가 자주 바뀌는 원인(자원·네트워크)을 찾습니다.
+  etcd fsync·commit 지연 경보가 같이 떠 있는지
+  컨트롤 플레인 노드의 CPU·디스크 경합을 줄입니다(같은 노드의 다른 워크로드 정리). 네트워크 문제를 고칩니다.
 
 references:
   - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet

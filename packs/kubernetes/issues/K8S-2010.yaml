@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 1h)
 
 workaround: |
-  즉시 조치 [FIX_WORKLOAD]: 컨테이너가 시작되지 못하는 원인을 고칩니다.
-  의미: 컨테이너가 1시간 넘게 Waiting 상태입니다(ImagePullBackOff, CreateContainerConfigError, ContainerCreating 등. CrashLoopBackOff는 KubePodCrashLooping이 따로 봅니다).
-  영향: 서비스 저하 또는 중단.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>   (Waiting의 Reason과 Events)
-    - kubectl -n <네임스페이스> logs <파드> -c <컨테이너>
-    - ImagePullBackOff면 이미지 이름·태그와 사내(폐쇄망) 레지스트리에 그 이미지가 있는지, imagePullSecrets가 맞는지 봅니다
-    - CreateContainerConfigError면 참조한 ConfigMap·Secret·키가 있는지 봅니다
-    - ContainerCreating이 길면 볼륨 마운트(FailedMount)와 GPU 등 특수 자원 할당을 봅니다
-  조치:
-    1. Reason에 맞춰 이미지·레지스트리·ConfigMap·Secret·볼륨을 고칩니다.
-    2. 노드 taint와 특수 자원(GPU) 상태도 확인합니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  컨테이너가 시작되지 못하는 원인을 고칩니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Waiting의 Reason과 Events)
+  Reason에 맞춰 이미지·레지스트리·ConfigMap·Secret·볼륨을 고칩니다. 노드 taint와 특수 자원(GPU) 상태도 확인합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

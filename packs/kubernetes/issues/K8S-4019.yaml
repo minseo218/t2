@@ -19,17 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 볼륨 마운트 실패 원인(PVC·CSI·Secret)을 확인합니다.
-  의미: kubelet이 파드의 볼륨을 마운트하지 못했습니다. 메시지에 볼륨 이름과 오류가 나옵니다.
-  영향: 파드가 ContainerCreating에 머뭅니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>   (MountVolume.SetUp failed for volume …)
-    - ConfigMap·Secret 볼륨이면 그 객체가 있는지, PVC면 kubectl -n <네임스페이스> get pvc
-    - CSI 볼륨이면 그 노드의 CSI 노드 파드 로그
-  조치:
-    1. 없는 ConfigMap·Secret을 만들거나 이름을 고칩니다.
-    2. CSI·스토리지 오류면 드라이버와 스토리지 장비를 복구합니다. 다른 노드에 붙어 있다는 오류(Multi-Attach)면 이전 파드·노드에서 볼륨이 풀리는지 확인합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Volumes", "Persistent Volumes".
+  볼륨 마운트 실패 원인(PVC·CSI·Secret)을 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (MountVolume.SetUp failed for volume …)
+  없는 ConfigMap·Secret을 만들거나 이름을 고칩니다. CSI·스토리지 오류면 드라이버와 스토리지 장비를 복구합니다. 다른 노드에 붙어 있다는 오류(Multi-Attach)면 이전 파드·노드에서 볼륨이 풀리는지 확인합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

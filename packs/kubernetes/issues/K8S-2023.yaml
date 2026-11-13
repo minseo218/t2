@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: critical(for 1m), warning(for 1h)
 
 workaround: |
-  즉시 조치 [FREE_SPACE]: PV 공간을 비우거나 볼륨을 늘립니다.
-  의미: PVC의 남은 공간이 3% 미만(critical)이거나, 15% 미만이면서 4일 안에 찰 것으로 예측됩니다(warning).
-  영향: 볼륨이 차면 애플리케이션이 쓰기에 실패하거나 읽기 전용으로 전환됩니다.
-  확인:
-    - kubectl -n <네임스페이스> get pvc <PVC>
-    - kubectl get storageclass <스토리지클래스>   (ALLOWVOLUMEEXPANSION이 true인지)
-    - kubectl -n <네임스페이스> exec <파드> -- df -h <마운트 경로>
-  조치:
-    1. 지워도 되는 오래된 데이터·스냅샷을 서비스 담당자와 확인해 지우고 보존 기간을 설정합니다.
-    2. 볼륨 확장이 되면 kubectl -n <네임스페이스> edit pvc <PVC>에서 spec.resources.requests.storage를 늘립니다.
-    3. PVC 상태가 파드 재시작을 기다리면(FileSystemResizePending) 그 파드를 다시 시작합니다.
-    4. 확장이 안 되면 더 큰 볼륨을 만들어 데이터를 옮깁니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  PV 공간을 비우거나 볼륨을 늘립니다.
+  kubectl -n <네임스페이스> get pvc <PVC>
+  지워도 되는 오래된 데이터·스냅샷을 서비스 담당자와 확인해 지우고 보존 기간을 설정합니다. 볼륨 확장이 되면 kubectl -n <네임스페이스> edit pvc <PVC>에서 spec.resources.requests.storage를 늘립니다. PVC 상태가 파드 재시작을 기다리면(FileSystemResizePending) 그 파드를 다시 시작합니다. 확장이 안 되면 더 큰 볼륨을 만들어 데이터를 옮깁니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

@@ -17,18 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 5m)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: kubelet PLEG 지연의 원인(런타임·부하)을 확인합니다.
-  의미: kubelet의 Pod Lifecycle Event Generator가 컨테이너 상태를 다시 읽는(relist) 시간의 99% 값이 10초 이상입니다.
-  영향: 컨테이너 상태 반영이 늦어지고, 심하면 PLEG is not healthy로 노드가 NotReady가 됩니다.
-  확인:
-    - (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i pleg
-    - (그 노드) systemctl status containerd, crictl ps -a | wc -l   (컨테이너 수)
-    - (그 노드) uptime, iostat -x 1 5   (CPU·디스크 포화)
-  조치:
-    1. 컨테이너 런타임이 느리거나 멈췄으면 런타임 로그를 보고 재시작을 검토합니다.
-    2. 노드 부하·디스크 I/O 포화를 줄입니다.
-    3. 끝난 컨테이너가 너무 많으면 정리합니다.
-  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 공식 runbook에 아직 내용이 없습니다. 지표 정의는 kubelet의 kubelet_pleg_relist_duration_seconds입니다.
+  kubelet PLEG 지연의 원인(런타임·부하)을 확인합니다.
+  (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i pleg
+  컨테이너 런타임이 느리거나 멈췄으면 런타임 로그를 보고 재시작을 검토합니다. 노드 부하·디스크 I/O 포화를 줄입니다. 끝난 컨테이너가 너무 많으면 정리합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

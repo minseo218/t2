@@ -19,14 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: 프로세스를 과도하게 만드는 파드를 찾습니다.
-  의미: 노드에서 쓸 수 있는 PID 여유가 축출 임계값 아래로 내려갔습니다(PIDPressure).
-  영향: 새 프로세스·스레드를 만들지 못하고 파드가 축출됩니다.
-  확인:
-    - (그 노드) ps -eLf | wc -l, cat /proc/sys/kernel/pid_max
-  조치:
-    1. 프로세스·스레드를 과도하게 만드는 파드를 고치고, 파드 PID 제한(podPidsLimit)을 둡니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Process ID Limits And Reservations".
+  프로세스를 과도하게 만드는 파드를 찾습니다.
+  (그 노드) ps -eLf | wc -l, cat /proc/sys/kernel/pid_max
+  프로세스·스레드를 과도하게 만드는 파드를 고치고, 파드 PID 제한(podPidsLimit)을 둡니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/nodestatus/setters.go

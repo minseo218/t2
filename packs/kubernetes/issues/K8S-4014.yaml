@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [FIX_WORKLOAD]: 종료가 늦는 컨테이너의 종료 처리와 유예 시간을 맞춥니다.
-  의미: 컨테이너가 종료 유예 시간(terminationGracePeriodSeconds) 안에 끝나지 않아 강제 종료됐습니다.
-  영향: 정리 작업이 중간에 끊겼을 수 있습니다.
-  확인:
-    - kubectl -n <네임스페이스> get pod <파드> -o jsonpath='{.spec.terminationGracePeriodSeconds}'
-  조치:
-    1. 애플리케이션이 SIGTERM을 받으면 빨리 끝나게 고칩니다.
-    2. 정리에 시간이 필요하면 terminationGracePeriodSeconds를 늘립니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Pod Lifecycle"(Termination of Pods).
+  종료가 늦는 컨테이너의 종료 처리와 유예 시간을 맞춥니다.
+  kubectl -n <네임스페이스> get pod <파드> -o jsonpath='{.spec.terminationGracePeriodSeconds}'
+  애플리케이션이 SIGTERM을 받으면 빨리 끝나게 고칩니다. 정리에 시간이 필요하면 terminationGracePeriodSeconds를 늘립니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

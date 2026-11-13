@@ -17,17 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [RENEW_CERT]: kubelet 클라이언트 인증서 갱신 실패를 고칩니다.
-  의미: kubelet의 클라이언트 인증서 갱신 오류가 15분 넘게 계속 나고 있습니다.
-  영향: 갱신하지 못한 채 만료되면 노드를 쓸 수 없습니다.
-  확인:
-    - (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i certificate
-    - kubectl get csr   (그 노드의 CSR이 Pending·Denied인지)
-  조치:
-    1. CSR이 승인되지 않으면 kube-controller-manager의 CSR 승인·서명 설정과 상태를 봅니다.
-    2. 노드에서 API 서버로의 연결과 시간 동기화를 확인합니다.
-    3. 해결이 안 되면 KubeletClientCertificateExpiration 절차로 직접 갱신합니다.
-  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다.
+  kubelet 클라이언트 인증서 갱신 실패를 고칩니다.
+  (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i certificate
+  CSR이 승인되지 않으면 kube-controller-manager의 CSR 승인·서명 설정과 상태를 봅니다. 노드에서 API 서버로의 연결과 시간 동기화를 확인합니다. 해결이 안 되면 KubeletClientCertificateExpiration 절차로 직접 갱신합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

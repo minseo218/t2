@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: taint로 파드가 지워진 노드의 상태를 확인합니다.
-  의미: 노드에 NoExecute taint(예 not-ready, unreachable)가 붙어 그것을 견디지 못하는 파드를 지웠습니다.
-  영향: 파드가 다른 노드로 옮겨집니다.
-  확인:
-    - kubectl describe node <노드>   (Taints)
-  조치:
-    1. 노드가 NotReady·Unreachable이면 그 원인을 고칩니다(KubeNodeNotReady 절차).
-    2. 의도한 taint면 조치하지 않습니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Taints and Tolerations"(taint based evictions).
+  taint로 파드가 지워진 노드의 상태를 확인합니다.
+  kubectl describe node <노드>   (Taints)
+  노드가 NotReady·Unreachable이면 그 원인을 고칩니다(KubeNodeNotReady 절차). 의도한 taint면 조치하지 않습니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/tainteviction/taint_eviction.go

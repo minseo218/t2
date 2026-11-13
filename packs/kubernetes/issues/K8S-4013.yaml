@@ -19,14 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [FIX_WORKLOAD]: 실패한 preStop 훅을 고칩니다.
-  의미: 컨테이너 종료 전 preStop 훅 명령이 실패했습니다.
-  영향: 정상 종료 절차(연결 정리 등)가 빠진 채 컨테이너가 종료됩니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>
-  조치:
-    1. 훅 명령·대상을 고칩니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Container Lifecycle Hooks".
+  실패한 preStop 훅을 고칩니다.
+  kubectl -n <네임스페이스> describe pod <파드>
+  훅 명령·대상을 고칩니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

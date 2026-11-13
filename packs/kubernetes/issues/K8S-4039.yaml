@@ -19,14 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: 축출 임계값에 닿은 자원을 확보합니다.
-  의미: 노드 자원(메모리·디스크·PID)이 kubelet 축출 임계값에 닿아 축출을 시도합니다.
-  영향: 파드 축출이 시작됩니다.
-  확인:
-    - kubectl describe node <노드>   (Conditions, Event 메시지의 자원)
-  조치:
-    1. Evicted·NodeHas*Pressure와 같은 절차로 자원을 확보합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Node-pressure Eviction".
+  축출 임계값에 닿은 자원을 확보합니다.
+  kubectl describe node <노드>   (Conditions, Event 메시지의 자원)
+  Evicted·NodeHas*Pressure와 같은 절차로 자원을 확보합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/eviction/eviction_manager.go

@@ -17,18 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 10m)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: DaemonSet 파드가 안 뜬 노드와 원인을 찾습니다.
-  의미: DaemonSet 파드 중 일부가 스케줄되지 않았습니다.
-  영향: 해당 노드에서 데몬(모니터링, CNI, GPU device plugin 등)이 동작하지 않습니다.
-  확인:
-    - kubectl -n <네임스페이스> describe daemonset <이름>   (Desired와 Current 수, Events)
-    - kubectl describe node <노드>   (Taints, Allocatable, Allocated resources)
-    - DaemonSet의 tolerations·nodeSelector·affinity가 노드와 맞는지 봅니다
-  조치:
-    1. 자원이 모자라면 중요한 데몬에 priorityClassName system-node-critical을 줍니다.
-    2. taint 때문이면 DaemonSet에 맞는 toleration을 추가합니다.
-    3. Kubernetes 문서 "DaemonSet rolling update is stuck"와 "Debugging Pods"를 따릅니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  DaemonSet 파드가 안 뜬 노드와 원인을 찾습니다.
+  kubectl -n <네임스페이스> describe daemonset <이름>   (Desired와 Current 수, Events)
+  자원이 모자라면 중요한 데몬에 priorityClassName system-node-critical을 줍니다. taint 때문이면 DaemonSet에 맞는 toleration을 추가합니다. Kubernetes 문서 "DaemonSet rolling update is stuck"와 "Debugging Pods"를 따릅니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

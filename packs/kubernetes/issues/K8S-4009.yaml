@@ -19,17 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 종료되지 않는 파드의 컨테이너·런타임을 확인합니다.
-  의미: kubelet이 파드(컨테이너·샌드박스)를 종료하지 못했습니다.
-  영향: 파드가 Terminating에 머물고 자원이 회수되지 않습니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>
-    - (그 노드) crictl ps -a | grep <파드>, journalctl -u containerd --since "1 hour ago"
-    - (그 노드) ps -eo pid,stat,cmd | grep "^ *[0-9]* D"   (D 상태로 멈춘 프로세스 — 스토리지·GPU 드라이버 대기)
-  조치:
-    1. 런타임 오류를 고칩니다. D 상태 프로세스가 원인이면 그 장치(스토리지·GPU) 문제를 먼저 해결합니다.
-    2. 풀리지 않으면 kubectl drain 후 노드를 재부팅합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  종료되지 않는 파드의 컨테이너·런타임을 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드>
+  런타임 오류를 고칩니다. D 상태 프로세스가 원인이면 그 장치(스토리지·GPU) 문제를 먼저 해결합니다. 풀리지 않으면 kubectl drain 후 노드를 재부팅합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

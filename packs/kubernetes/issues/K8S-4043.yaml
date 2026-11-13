@@ -19,14 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [UPGRADE]: 노드를 cgroup v2로 옮기는 계획을 세웁니다.
-  의미: 노드가 cgroup v1을 쓰고 있다는 kubelet 경고입니다. Kubernetes의 cgroup v1 지원은 유지 관리 모드이고 제거될 예정입니다.
-  영향: 당장 동작에는 문제가 없지만, 이후 Kubernetes 버전에서 kubelet이 시작되지 않을 수 있습니다.
-  확인:
-    - (그 노드) stat -fc %T /sys/fs/cgroup   (cgroup2fs면 v2, tmpfs면 v1)
-  조치:
-    1. cgroup v2를 기본으로 쓰는 OS·커널로 옮기거나 부팅 옵션으로 v2를 켭니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "About cgroup v2".
+  노드를 cgroup v2로 옮기는 계획을 세웁니다.
+  (그 노드) stat -fc %T /sys/fs/cgroup   (cgroup2fs면 v2, tmpfs면 v1)
+  cgroup v2를 기본으로 쓰는 OS·커널로 옮기거나 부팅 옵션으로 v2를 켭니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

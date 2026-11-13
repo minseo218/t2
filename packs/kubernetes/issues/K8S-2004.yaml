@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: Deployment 파드가 모자란 원인을 확인합니다.
-  의미: Deployment의 사용 가능한 복제본 수가 선언한 수와 15분 넘게 다릅니다.
-  영향: 처리 용량 감소, 서비스 저하 또는 중단.
-  확인:
-    - kubectl -n <네임스페이스> describe deployment <이름>
-    - kubectl -n <네임스페이스> get pods -l <Deployment의 selector> -o wide
-    - 모자란 파드의 kubectl describe pod Events — FailedScheduling(자원·GPU·affinity), 우선순위에 밀린 축출(Preempted)
-    - HPA가 붙어 있으면 kubectl -n <네임스페이스> get hpa
-  조치:
-    1. 자원 부족이면 노드를 추가하거나 다른 워크로드의 요청을 정리합니다.
-    2. affinity·nodeSelector·taint 때문이면 조건을 고칩니다.
-    3. 파드가 죽어서 모자라면 KubePodCrashLooping 절차를 따릅니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  Deployment 파드가 모자란 원인을 확인합니다.
+  kubectl -n <네임스페이스> describe deployment <이름>
+  자원 부족이면 노드를 추가하거나 다른 워크로드의 요청을 정리합니다. affinity·nodeSelector·taint 때문이면 조건을 고칩니다. 파드가 죽어서 모자라면 KubePodCrashLooping 절차를 따릅니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

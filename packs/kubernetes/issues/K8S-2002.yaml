@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [FIX_WORKLOAD]: 파드가 Ready가 안 되는 원인을 찾아 고칩니다.
-  의미: 파드가 15분 넘게 Ready가 아닙니다. Running인데 NotReady면 readiness probe 실패, Pending이면 스케줄·생성 실패입니다.
-  영향: 서비스 엔드포인트에서 빠져 트래픽을 받지 못합니다.
-  확인:
-    - kubectl -n <네임스페이스> get pod <파드> -o wide
-    - kubectl -n <네임스페이스> describe pod <파드>   (Conditions와 Events — FailedScheduling, Readiness probe failed 등)
-    - kubectl -n <네임스페이스> logs <파드> -c <컨테이너>
-    - Pending이면 요청 자원(GPU 등)을 줄 수 있는 노드가 있는지, taint·nodeSelector·affinity가 맞는지 봅니다
-  조치:
-    1. readiness probe 실패면 probe 설정(포트·경로·timeout)이나 애플리케이션의 의존 서비스를 고칩니다.
-    2. FailedScheduling이면 자원 요청을 줄이거나, 노드를 늘리거나, taint·selector를 맞춥니다.
-    3. init 컨테이너가 끝나지 않으면 kubectl -n <네임스페이스> logs <파드> -c <init 컨테이너>로 원인을 봅니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  파드가 Ready가 안 되는 원인을 찾아 고칩니다.
+  kubectl -n <네임스페이스> get pod <파드> -o wide
+  readiness probe 실패면 probe 설정(포트·경로·timeout)이나 애플리케이션의 의존 서비스를 고칩니다. FailedScheduling이면 자원 요청을 줄이거나, 노드를 늘리거나, taint·selector를 맞춥니다. init 컨테이너가 끝나지 않으면 kubectl -n <네임스페이스> logs <파드> -c <init 컨테이너>로 원인을 봅니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

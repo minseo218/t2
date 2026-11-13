@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: PV 프로비저닝 실패 원인을 프로비저너에서 확인합니다.
-  의미: PVC에 맞는 볼륨을 동적으로 만들지 못했습니다. 메시지에 프로비저너 오류가 나옵니다.
-  영향: PVC가 Pending에 머물고, 그 PVC를 쓰는 파드가 시작되지 않습니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pvc <PVC>
-    - CSI 컨트롤러(provisioner) 파드 로그, 스토리지 장비 상태·용량
-  조치:
-    1. 스토리지클래스 파라미터·스토리지 용량·권한 문제를 고칩니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Dynamic Volume Provisioning". 같은 문제를 경보로 보는 레코드: KubePersistentVolumeErrors.
+  PV 프로비저닝 실패 원인을 프로비저너에서 확인합니다.
+  kubectl -n <네임스페이스> describe pvc <PVC>
+  스토리지클래스 파라미터·스토리지 용량·권한 문제를 고칩니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/events/event.go

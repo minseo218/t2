@@ -17,18 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [UPGRADE]: 버전이 다른 구성 요소를 맞춥니다.
-  의미: 클러스터 구성 요소(API 서버, kubelet 등)의 Kubernetes 버전이 서로 다릅니다. 업그레이드 도중에 흔히 납니다.
-  영향: 버전 차이가 지원 범위를 넘으면 API 호환 문제로 넓은 범위의 장애가 날 수 있습니다.
-  확인:
-    - kubectl get nodes   (VERSION 열)
-    - kubectl version
-    - 진행 중인 업그레이드가 있는지 확인합니다
-  조치:
-    1. 업그레이드 중이면 끝까지 진행합니다.
-    2. 남은 노드는 drain 후 업그레이드합니다(kubeadm 문서 "Upgrading kubeadm clusters"의 노드 절차).
-    3. kubelet은 API 서버보다 새 버전일 수 없고, 버전 차이 허용 범위는 Kubernetes "Version Skew Policy"를 따릅니다.
-  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다. 참고 — Kubernetes 문서 "Version Skew Policy", "Safely Drain a Node".
+  버전이 다른 구성 요소를 맞춥니다.
+  kubectl get nodes   (VERSION 열)
+  업그레이드 중이면 끝까지 진행합니다. 남은 노드는 drain 후 업그레이드합니다(kubeadm 문서 "Upgrading kubeadm clusters"의 노드 절차). kubelet은 API 서버보다 새 버전일 수 없고, 버전 차이 허용 범위는 Kubernetes "Version Skew Policy"를 따릅니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

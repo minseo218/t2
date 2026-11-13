@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: StatefulSet 파드가 모자란 원인을 확인합니다.
-  의미: StatefulSet의 Ready 복제본 수가 선언한 수와 15분 넘게 다릅니다.
-  영향: 서비스 저하 또는 중단. StatefulSet은 순서대로 뜨므로 한 파드가 막히면 뒤 번호가 모두 막힙니다.
-  확인:
-    - kubectl -n <네임스페이스> describe statefulset <이름>
-    - kubectl -n <네임스페이스> get pods -l <selector> -o wide
-    - 막힌 파드의 Events — PVC가 Pending인지, 볼륨이 다른 노드에 붙어 있는지(Multi-Attach error) 봅니다
-    - kubectl -n <네임스페이스> get pvc
-  조치:
-    1. PVC·볼륨 문제면 스토리지 프로비저너와 PV 상태를 고칩니다(KubePersistentVolumeErrors 참고).
-    2. 자원·affinity 문제면 노드를 추가하거나 조건을 고칩니다.
-    3. 볼륨이 특정 노드에 묶이는 스토리지면 파드가 그 노드로 갈 수 있게 affinity를 맞춥니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  StatefulSet 파드가 모자란 원인을 확인합니다.
+  kubectl -n <네임스페이스> describe statefulset <이름>
+  PVC·볼륨 문제면 스토리지 프로비저너와 PV 상태를 고칩니다(KubePersistentVolumeErrors 참고). 자원·affinity 문제면 노드를 추가하거나 조건을 고칩니다. 볼륨이 특정 노드에 묶이는 스토리지면 파드가 그 노드로 갈 수 있게 affinity를 맞춥니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

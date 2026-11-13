@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [FIX_WORKLOAD]: 노드에 이미지를 미리 넣거나 pull 정책을 바꿉니다.
-  의미: imagePullPolicy가 Never인데 노드에 그 이미지가 없습니다.
-  영향: 컨테이너가 시작되지 않습니다.
-  확인:
-    - (그 노드) crictl images | grep <이미지>
-  조치:
-    1. 폐쇄망에서 미리 적재하는 방식이면 그 노드에 이미지를 적재합니다(ctr -n k8s.io images import <파일>).
-    2. 아니면 imagePullPolicy를 IfNotPresent로 바꿉니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다. 참고 — Kubernetes 문서 "Images"(Image pull policy).
+  노드에 이미지를 미리 넣거나 pull 정책을 바꿉니다.
+  (그 노드) crictl images | grep <이미지>
+  폐쇄망에서 미리 적재하는 방식이면 그 노드에 이미지를 적재합니다(ctr -n k8s.io images import <파일>). 아니면 imagePullPolicy를 IfNotPresent로 바꿉니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

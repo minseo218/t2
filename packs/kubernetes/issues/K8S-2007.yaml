@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: StatefulSet 롤아웃 상태와 이력을 확인합니다.
-  의미: StatefulSet의 spec 변경(generation)이 컨트롤러에 반영되지 않았습니다. 롤아웃 실패나 롤백 중일 수 있습니다.
-  영향: 서비스 저하 또는 중단.
-  확인:
-    - kubectl -n <네임스페이스> rollout status statefulset <이름>
-    - kubectl -n <네임스페이스> rollout history statefulset <이름>
-    - kubectl -n <네임스페이스> describe statefulset <이름>
-    - 새 파드가 CrashLoop인지, PV 연결 문제가 있는지 봅니다
-  조치:
-    1. 종료 시 데이터 이전 같은 스크립트가 도는지 확인합니다. 그러면 오래 걸리는 것이 정상일 수 있습니다.
-    2. 새 파드가 죽으면 KubePodCrashLooping 절차로 고칩니다.
-    3. 새 버전 자체가 문제면 kubectl -n <네임스페이스> rollout undo statefulset <이름>으로 되돌립니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  StatefulSet 롤아웃 상태와 이력을 확인합니다.
+  kubectl -n <네임스페이스> rollout status statefulset <이름>
+  종료 시 데이터 이전 같은 스크립트가 도는지 확인합니다. 그러면 오래 걸리는 것이 정상일 수 있습니다. 새 파드가 죽으면 KubePodCrashLooping 절차로 고칩니다. 새 버전 자체가 문제면 kubectl -n <네임스페이스> rollout undo statefulset <이름>으로 되돌립니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

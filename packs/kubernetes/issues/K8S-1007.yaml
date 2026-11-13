@@ -22,16 +22,9 @@ details: |
   구성 요소 kubernetes = 클러스터(API 서버) 버전. CNA가 product를 Kubernetes로 적었습니다.
 
 workaround: |
-  즉시 조치 [UPGRADE]: kube-controller-manager를 수정 버전으로 올립니다.
-  의미: StatefulSet과 ControllerRevision에 네임스페이스 쓰기 권한이 있는 사용자가 StatefulSet 컨트롤러를 이용해 다른 네임스페이스에 파드를 만들 수 있습니다(confused deputy). CVSS 5.9(Medium).
-  영향: 그 권한을 가진 사용자가 다른 네임스페이스의 StatefulSet UID를 알아야 파드가 유지됩니다. 모르면 가비지 컬렉터가 바로 지웁니다.
-  확인:
-    - kube-controller-manager 버전
-    - StatefulSet·ControllerRevision 쓰기 권한을 가진 사용자·서비스 어카운트 — kubectl auth can-i --list 등으로 확인
-  조치:
-    1. kube-controller-manager를 수정 버전으로 올립니다(수정 버전은 ControllerRevision에서 StatefulSet의 spec만 복원합니다).
-    2. 업그레이드 전까지 StatefulSet·ControllerRevision 쓰기 권한을 신뢰하는 사용자로 제한합니다.
-  근거: Kubernetes 보안 공지(공식 CVE 피드의 이슈) 원문을 번역·정리했습니다. 업그레이드 전 임시 조치(권한 제한)는 T2가 덧붙였습니다. 공지는 업그레이드만 안내합니다.
+  kube-controller-manager를 수정 버전으로 올립니다.
+  kube-controller-manager 버전
+  kube-controller-manager를 수정 버전으로 올립니다(수정 버전은 ControllerRevision에서 StatefulSet의 spec만 복원합니다). 업그레이드 전까지 StatefulSet·ControllerRevision 쓰기 권한을 신뢰하는 사용자로 제한합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/issues/142097

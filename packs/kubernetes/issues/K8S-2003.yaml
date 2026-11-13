@@ -17,20 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: Deployment 롤아웃 상태와 이력을 확인합니다.
-  의미: Deployment의 spec 변경(generation)이 컨트롤러에 반영되지 않았습니다. 롤아웃 실패나 롤백 중일 수 있습니다.
-  영향: 새 버전이 배포되지 않거나 서비스가 저하됩니다.
-  확인:
-    - kubectl -n <네임스페이스> rollout status deployment <이름>
-    - kubectl -n <네임스페이스> rollout history deployment <이름>
-    - kubectl -n <네임스페이스> describe deployment <이름>   (Conditions, 일시정지 여부, 복제본 수)
-    - 새 ReplicaSet의 파드가 CrashLoop·Pending인지 봅니다
-  조치:
-    1. 새 파드가 죽으면 KubePodCrashLooping 절차로 원인을 고칩니다.
-    2. 자원이 모자라 새 파드가 못 뜨면 노드를 늘리거나, 늘릴 수 없으면 strategy를 Recreate로 바꿉니다.
-    3. 일시정지(paused) 상태면 kubectl -n <네임스페이스> rollout resume deployment <이름>.
-    4. 새 버전에 문제가 있으면 kubectl -n <네임스페이스> rollout undo deployment <이름>으로 되돌립니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  Deployment 롤아웃 상태와 이력을 확인합니다.
+  kubectl -n <네임스페이스> rollout status deployment <이름>
+  새 파드가 죽으면 KubePodCrashLooping 절차로 원인을 고칩니다. 자원이 모자라 새 파드가 못 뜨면 노드를 늘리거나, 늘릴 수 없으면 strategy를 Recreate로 바꿉니다. 일시정지(paused) 상태면 kubectl -n <네임스페이스> rollout resume deployment <이름>. 새 버전에 문제가 있으면 kubectl -n <네임스페이스> rollout undo deployment <이름>으로 되돌립니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

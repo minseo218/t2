@@ -19,17 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 볼륨 attach 실패 원인(CSI·스토리지)을 확인합니다.
-  의미: 볼륨을 노드에 붙이지(attach) 못했습니다.
-  영향: 파드가 ContainerCreating에 머뭅니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pod <파드>
-    - kubectl get volumeattachments | grep <PV>
-    - CSI 컨트롤러 파드(attacher) 로그
-  조치:
-    1. 다른 노드에 붙은 채로 남았으면(Multi-Attach) 이전 노드의 파드가 정리되는지 확인합니다.
-    2. CSI·스토리지 오류를 고칩니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  볼륨 attach 실패 원인(CSI·스토리지)을 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드>
+  다른 노드에 붙은 채로 남았으면(Multi-Attach) 이전 노드의 파드가 정리되는지 확인합니다. CSI·스토리지 오류를 고칩니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

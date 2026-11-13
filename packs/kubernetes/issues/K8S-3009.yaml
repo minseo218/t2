@@ -18,16 +18,9 @@ details: |
   조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: etcd 디스크 fsync 지연의 원인을 찾습니다.
-  의미: etcd WAL fsync 시간의 99% 값이 0.5초(warning) 또는 1초(critical)를 넘었습니다.
-  영향: 모든 쓰기가 디스크 fsync를 기다리므로 리더 선출 실패, 느린 읽기·쓰기가 생깁니다.
-  확인:
-    - (컨트롤 플레인 노드) iostat -x 1 5   (etcd 디스크의 await·%util)
-    - <etcdctl> endpoint status -w table   (DB 크기)
-  조치:
-    1. 단편화가 크면 각 멤버에서 하나씩 <etcdctl> defrag를 실행합니다.
-    2. etcd 데이터 디렉터리를 로컬 SSD(NVMe)로 옮기고, 같은 디스크를 쓰는 다른 작업을 분리합니다(etcd 하드웨어 권장 사항).
-  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다.
+  etcd 디스크 fsync 지연의 원인을 찾습니다.
+  (컨트롤 플레인 노드) iostat -x 1 5   (etcd 디스크의 await·%util)
+  단편화가 크면 각 멤버에서 하나씩 <etcdctl> defrag를 실행합니다. etcd 데이터 디렉터리를 로컬 SSD(NVMe)로 옮기고, 같은 디스크를 쓰는 다른 작업을 분리합니다(etcd 하드웨어 권장 사항).
 
 references:
   - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet

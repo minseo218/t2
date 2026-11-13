@@ -18,15 +18,9 @@ details: |
   조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: etcd 제안(proposal) 실패의 원인을 찾습니다.
-  의미: etcd의 Raft 제안 실패가 15분 동안 초당 5건을 넘었습니다. 대개 리더 선출 중이거나 정족수를 잃었을 때입니다.
-  영향: 쓰기 요청이 실패합니다.
-  확인:
-    - 리더 변경·멤버 다운 경보가 같이 떠 있는지
-    - kubectl -n kube-system logs etcd-<노드> --tail=200
-  조치:
-    1. 리더 변경·멤버 다운의 원인(네트워크·자원)을 고칩니다.
-  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 공식 runbook이 없어 경보 설명과 etcd 운영 문서로 작성했습니다.
+  etcd 제안(proposal) 실패의 원인을 찾습니다.
+  리더 변경·멤버 다운 경보가 같이 떠 있는지
+  리더 변경·멤버 다운의 원인(네트워크·자원)을 고칩니다.
 
 references:
   - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet

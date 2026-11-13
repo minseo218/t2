@@ -18,17 +18,9 @@ details: |
   조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
 
 workaround: |
-  즉시 조치 [FREE_SPACE]: etcd DB를 defrag로 정리하거나 쿼터를 늘립니다.
-  의미: etcd DB 크기가 쿼터(quota-backend-bytes)의 95%를 넘었습니다.
-  영향: 쿼터를 넘으면 etcd가 쓰기를 거부해 파드 생성 등 모든 변경이 멈춥니다.
-  확인:
-    - <etcdctl> endpoint status -w table   (DB SIZE)
-    - etcd_mvcc_db_total_size_in_bytes - etcd_mvcc_db_total_size_in_use_in_bytes 지표로 defrag로 줄일 수 있는 크기
-  조치:
-    1. 각 멤버에서 하나씩 <etcdctl> defrag를 실행해 공간을 회수합니다.
-    2. 쿼터를 넘어 NOSPACE 알람이 걸렸으면 정리 뒤 <etcdctl> alarm disarm으로 해제합니다(etcd 문서 Maintenance).
-    3. 계속 커지면 --quota-backend-bytes를 늘리거나(kubeadm이면 etcd static 파드 매니페스트) 용량 계획을 세웁니다.
-  근거: prometheus-operator 공식 runbook에 Kubernetes·Linux 공식 문서의 절차를 더했습니다. runbook은 예전 이름 etcdBackendQuotaLowSpace로 있습니다(같은 지표, 같은 95% 기준).
+  etcd DB를 defrag로 정리하거나 쿼터를 늘립니다.
+  <etcdctl> endpoint status -w table   (DB SIZE)
+  각 멤버에서 하나씩 <etcdctl> defrag를 실행해 공간을 회수합니다. 쿼터를 넘어 NOSPACE 알람이 걸렸으면 정리 뒤 <etcdctl> alarm disarm으로 해제합니다(etcd 문서 Maintenance). 계속 커지면 --quota-backend-bytes를 늘리거나(kubeadm이면 etcd static 파드 매니페스트) 용량 계획을 세웁니다.
 
 references:
   - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet

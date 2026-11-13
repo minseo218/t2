@@ -17,18 +17,9 @@ details: |
   심각도와 지속 조건: critical(for 5m)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: PV 프로비저닝 오류를 스토리지 쪽에서 확인합니다.
-  의미: PersistentVolume이 Failed 또는 Pending 상태입니다.
-  영향: 볼륨을 쓸 수 없거나 데이터가 손상됐을 수 있습니다. 서비스 저하, 데이터 손실 가능.
-  확인:
-    - kubectl get pv | grep -E "Failed|Pending"
-    - kubectl describe pv <PV>   (Events)
-    - CSI 드라이버·프로비저너 파드의 로그와 스토리지 장비 상태
-  조치:
-    1. 단순 지연이면 프로비저닝이 끝나기를 기다립니다.
-    2. 스토리지 장비·CSI 드라이버 오류를 고칩니다.
-    3. 데이터 손상이면 백업에서 복원합니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  PV 프로비저닝 오류를 스토리지 쪽에서 확인합니다.
+  kubectl get pv | grep -E "Failed|Pending"
+  단순 지연이면 프로비저닝이 끝나기를 기다립니다. 스토리지 장비·CSI 드라이버 오류를 고칩니다. 데이터 손상이면 백업에서 복원합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

@@ -17,15 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 5m)
 
 workaround: |
-  즉시 조치 [ADJUST_CAPACITY]: 네임스페이스 메모리 쿼터 합계를 용량에 맞춥니다.
-  의미: 네임스페이스 ResourceQuota의 메모리 한도 합계가 클러스터 할당 가능 메모리의 1.5배를 넘었습니다.
-  영향: 여러 네임스페이스가 쿼터만큼 쓰면 용량이 모자라 서비스가 저하됩니다.
-  확인:
-    - kubectl get resourcequota -A
-    - kubectl -n <네임스페이스> describe resourcequota
-  조치:
-    1. 네임스페이스별 쿼터를 실제 사용량에 맞게 줄이거나 노드를 추가합니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  네임스페이스 메모리 쿼터 합계를 용량에 맞춥니다.
+  kubectl get resourcequota -A
+  네임스페이스별 쿼터를 실제 사용량에 맞게 줄이거나 노드를 추가합니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

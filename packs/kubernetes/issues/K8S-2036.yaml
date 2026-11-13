@@ -17,19 +17,9 @@ details: |
   심각도와 지속 조건: warning(for 15m)
 
 workaround: |
-  즉시 조치 [DRAIN_NODE]: 연결이 끊긴 노드를 점검합니다.
-  의미: 노드에 unreachable taint가 붙었습니다. 컨트롤 플레인이 노드와 통신하지 못합니다.
-  영향: 그 노드의 워크로드가 다른 노드로 축출될 수 있습니다.
-  확인:
-    - kubectl get node <노드> -o yaml
-    - 노드에 SSH·콘솔(iLO 등)로 접속되는지 확인합니다
-    - (그 노드) systemctl status kubelet, journalctl -u kubelet --since "1 hour ago"
-    - 흔한 원인 — 업그레이드 작업, 하드웨어 장애로 인한 네트워크 단절, 방화벽 규칙, 시스템 멈춤
-  조치:
-    1. 점검 작업 중이면 미리 kubectl cordon·drain을 했어야 합니다. 작업 뒤 kubectl uncordon <노드>.
-    2. 네트워크 단절이면 링크·스위치·방화벽을 복구합니다.
-    3. 시스템이 멈췄으면 콘솔로 확인하고 재부팅한 뒤 커널 로그로 원인을 봅니다.
-  근거: prometheus-operator 공식 runbook을 번역·정리했습니다.
+  연결이 끊긴 노드를 점검합니다.
+  kubectl get node <노드> -o yaml
+  점검 작업 중이면 미리 kubectl cordon·drain을 했어야 합니다. 작업 뒤 kubectl uncordon <노드>. 네트워크 단절이면 링크·스위치·방화벽을 복구합니다. 시스템이 멈췄으면 콘솔로 확인하고 재부팅한 뒤 커널 로그로 원인을 봅니다.
 
 references:
   - https://github.com/prometheus-operator/kube-prometheus/blob/a690e3efe17f1dd5a5a9580c5b5c5d2ec1cdcc6f/manifests/kubernetesControlPlane-prometheusRule.yaml

@@ -19,15 +19,9 @@ details: |
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: 파일시스템 확장 실패 원인을 노드에서 확인합니다.
-  의미: 볼륨은 커졌지만 그 위의 파일시스템을 늘리지 못했습니다.
-  영향: 늘린 용량을 쓸 수 없습니다.
-  확인:
-    - kubectl -n <네임스페이스> describe pvc <PVC>, describe pod <파드>
-    - (그 노드) journalctl -u kubelet --since "1 hour ago" | grep -i resize
-  조치:
-    1. 파일시스템 오류가 있으면 점검합니다. 파드를 다시 시작하면 확장을 다시 시도합니다.
-  근거: 원본 규칙에 조치가 없어, 커널·도구 공식 문서를 근거로 T2가 작성했습니다.
+  파일시스템 확장 실패 원인을 노드에서 확인합니다.
+  kubectl -n <네임스페이스> describe pvc <PVC>, describe pod <파드>
+  파일시스템 오류가 있으면 점검합니다. 파드를 다시 시작하면 확장을 다시 시도합니다.
 
 references:
   - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go

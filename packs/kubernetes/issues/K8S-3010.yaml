@@ -18,15 +18,9 @@ details: |
   조치의 <etcdctl> = kubectl -n kube-system exec etcd-<컨트롤 플레인 노드> -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/etc/kubernetes/pki/etcd/ca.crt --cert=/etc/kubernetes/pki/etcd/server.crt --key=/etc/kubernetes/pki/etcd/server.key   (kubeadm 기본 경로)
 
 workaround: |
-  즉시 조치 [INVESTIGATE]: etcd 백엔드 커밋 지연의 원인(디스크)을 찾습니다.
-  의미: etcd 백엔드 커밋 시간의 99% 값이 0.25초를 넘었습니다.
-  영향: 쓰기가 느려집니다.
-  확인:
-    - (컨트롤 플레인 노드) iostat -x 1 5
-    - etcdHighFsyncDurations 경보가 같이 떠 있는지
-  조치:
-    1. etcdHighFsyncDurations와 같은 절차로 디스크를 점검합니다.
-  근거: 이 경보의 공식 runbook이 없어, 같은 원인을 다루는 경보의 runbook과 공식 문서로 작성했습니다. 공식 runbook이 없어 같은 원인의 runbook(etcdHighFsyncDurations)과 etcd 문서로 작성했습니다.
+  etcd 백엔드 커밋 지연의 원인(디스크)을 찾습니다.
+  (컨트롤 플레인 노드) iostat -x 1 5
+  etcdHighFsyncDurations와 같은 절차로 디스크를 점검합니다.
 
 references:
   - https://github.com/etcd-io/etcd/blob/68c065e562994b89e333e77b039ad066f933c586/contrib/mixin/alerts/alerts.libsonnet
