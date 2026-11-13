@@ -38,6 +38,15 @@ Known — 알려진 문제입니다
 
   GPU-0001   (판정 축: signature)
     시그니처 일치: Xid (PCI:<PCI_ADDR>): 79
+    ── 조치
+      서버를 재부팅합니다.
+```
+
+ID나 별칭으로 Pack 레코드의 판정 조건과 전체 조치만 따로 볼 수도 있습니다.
+
+```bash
+t2 show GPU-XID-079
+t2 show KubeletDown
 ```
 
 장애가 나기 **전에** 보는 모드도 있습니다. 로그가 없으니 버전만 봅니다.

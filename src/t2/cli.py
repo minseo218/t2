@@ -45,6 +45,7 @@ def cmd_judge(args: argparse.Namespace) -> int:
     records, masks, freshness = load_packs(Path(args.packs))
     env = load_environment(Path(args.env))
     result = judge(records, env, masks, freshness)
+    by_id = {record.id: record for record in records}
 
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
@@ -54,6 +55,11 @@ def cmd_judge(args: argparse.Namespace) -> int:
         print(f"\n  {e.record_id}   (판정 축: {axes})")
         for note in e.notes:
             print(f"    {note}")
+        workaround = (by_id[e.record_id].workaround or "").strip()
+        if workaround:
+            print("    ── 조치")
+            for line in workaround.splitlines():
+                print(f"      {line}")
 
     if result.problems:
         print("\n레코드나 도구를 고쳐야 합니다. 더 수집해도 풀리지 않습니다.")
@@ -67,6 +73,64 @@ def cmd_judge(args: argparse.Namespace) -> int:
         print(f"\n{args.env}에 채워 넣고 다시 실행하세요.")
         return EXIT_INCOMPLETE
 
+    return 0
+
+
+def _record_matches(record, query: str) -> bool:
+    """ID와 별칭은 대소문자를 무시하고 정확히 일치시킵니다."""
+    wanted = query.casefold()
+    return record.id.casefold() == wanted or any(alias.casefold() == wanted for alias in record.aliases)
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    """ID 또는 별칭으로 레코드 한 건과 전체 조치를 보여줍니다."""
+    records, _, _ = load_packs(Path(args.packs))
+    found = [record for record in records if _record_matches(record, args.record)]
+
+    if not found:
+        print(f"그런 레코드가 없습니다: {args.record}")
+        return 1
+    if len(found) > 1:
+        print(f"별칭이 여러 레코드와 겹칩니다: {args.record}")
+        for record in found:
+            print(f"  {record.id}  {record.title}")
+        return 1
+
+    record = found[0]
+    print(f"{record.id} — {record.title}")
+    print(f"상태: {record.status.value}")
+    print(f"판정 축: {', '.join(axis.value for axis in record.decided_by)}")
+    if record.known_when:
+        print(f"Known 기준: {record.known_when.value}")
+    if record.aliases:
+        print(f"별칭: {', '.join(record.aliases)}")
+
+    if record.workaround:
+        print("\n── 조치")
+        for line in record.workaround.strip().splitlines():
+            print(f"  {line}")
+
+    if record.details:
+        print("\n── 상세")
+        for line in record.details.strip().splitlines():
+            print(f"  {line}")
+
+    if record.affected:
+        print("\n── 영향 범위")
+        for affected in record.affected:
+            versions = affected.versions or "범위 미지정"
+            print(f"  {affected.component}: {versions} ({affected.scheme})")
+
+    signatures = record.every_signature
+    if signatures:
+        print("\n── 시그니처")
+        for signature in signatures:
+            print(f"  [{signature.source}] {signature.pattern}")
+
+    if record.references:
+        print("\n── 참고")
+        for reference in record.references:
+            print(f"  {reference.url}")
     return 0
 
 
@@ -247,6 +311,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--env", required=True, help="t2 collect가 만든 env.yaml")
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
     p.set_defaults(func=cmd_judge)
+
+    p = sub.add_parser("show", help="ID나 별칭으로 레코드와 전체 조치를 봅니다")
+    p.add_argument("record", help="레코드 ID 또는 별칭")
+    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.set_defaults(func=cmd_show)
 
     p = sub.add_parser("scan", help="장애가 나기 전에 지금 걸리는 레코드를 봅니다")
     p.add_argument("--env", help="t2 collect가 만든 env.yaml")
