@@ -18,6 +18,8 @@ jobs:
         run: pytest tests/test_judge_has_no_llm.py -v
       - name: 테스트
         run: pytest -v
+      - name: 판정 평가 smoke set
+        run: t2 eval --cases evaluations/cases
       - name: t2 judge 동작 확인
         run: t2 judge --env examples/env.sample.yaml
 

@@ -1,0 +1,60 @@
+schema_version: 1
+cases:
+  - id: external-nvsentinel-1532
+    origin:
+      kind: external
+      reference: "https://github.com/NVIDIA/NVSentinel/issues/1532"
+    description: "NVSentinel 기동 전 발생해 health event로 전달되지 않은 Xid 79/154"
+    environment:
+      observations:
+        - source: dmesg
+          text: |
+            NVRM: Xid (PCI:0000:38:00): 79, GPU has fallen off the bus.
+            NVRM: Xid (PCI:0000:38:00): 154, GPU recovery action changed.
+    expected:
+      verdict: known
+      records: [GPU-XID-079, GPU-XID-154]
+
+  - id: external-device-plugin-2038
+    origin:
+      kind: external
+      reference: "https://github.com/NVIDIA/k8s-device-plugin/issues/2038"
+    description: "device plugin 운영 노드에서 보고된 Xid 79"
+    environment:
+      components: {nvidia-driver: "580.159.03"}
+      observations:
+        - source: dmesg
+          text: "NVRM: Xid (PCI:0000:99:00): 79, GPU has fallen off the bus."
+    expected:
+      verdict: known
+      records: [GPU-XID-079]
+
+  - id: external-open-kernel-1470
+    origin:
+      kind: external
+      reference: "https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1470"
+    description: "절전 복귀 실패 뒤 보고된 Xid 79/154"
+    environment:
+      components: {nvidia-driver: "615.78.08"}
+      observations:
+        - source: dmesg
+          text: |
+            NVRM: Xid (PCI:0000:01:00): 79, GPU has fallen off the bus.
+            NVRM: Xid (PCI:0000:01:00): 154, GPU recovery action changed.
+    expected:
+      verdict: known
+      records: [GPU-XID-079, GPU-XID-154]
+
+  - id: external-vllm-60350-uncovered
+    origin:
+      kind: external
+      reference: "https://github.com/vllm-project/vllm/issues/60350"
+    description: "아직 비어 있는 vLLM 팩이 근거 없이 Known을 만들지 않는지 보는 외부 반례"
+    environment:
+      components: {vllm: "0.28.0"}
+      observations:
+        - source: pod_log
+          text: "torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 150.00 MiB."
+    expected:
+      verdict: unknown
+      records: []

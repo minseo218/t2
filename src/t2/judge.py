@@ -161,13 +161,15 @@ def _version_axis(
                 problems.append(why)
             elif installed is None:
                 why = f"{aff.component} 버전이 수집되지 않았습니다"
-                needs.append(why)
+                if why not in needs:
+                    needs.append(why)
             elif _unreadable_spec(aff.versions):
                 why = f"{record.id}: 버전 범위를 읽지 못했습니다 — {aff.versions!r}"
                 problems.append(why)
             else:
                 why = f"{aff.component} 버전을 읽지 못했습니다: {installed!r}"
-                needs.append(why)
+                if why not in needs:
+                    needs.append(why)
             notes.append(why)
             best = VersionMatch.UNKNOWN
         else:
@@ -348,9 +350,11 @@ def judge(
     - Unknown: 걸리는 레코드가 없다.
     """
     masks = masks or []
-    looked = [match(r, env, masks, freshness) for r in records]
+    # 철회된 레코드는 과거 결과 재현을 위해 보관하지만 새 판정에는 사용하지 않습니다.
+    active = [r for r in records if not r.withdrawn]
+    looked = [match(r, env, masks, freshness) for r in active]
     evidence = [e for e, _ in looked if e is not None]
-    by_id = {r.id: r for r in records}
+    by_id = {r.id: r for r in active}
     verified = [e for e in evidence if by_id[e.record_id].status is Status.VERIFIED]
 
     known = [e for e in verified if _known_met(by_id[e.record_id], e)]

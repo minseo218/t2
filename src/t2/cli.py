@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from . import __version__
+from .evaluation import evaluate, load_cases
 from .judge import judge
 from .loader import load_environment, load_packs
 from .models import (
@@ -302,6 +303,43 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return _exit_code({f.applies for f in result.findings})
 
 
+def _ratio(value: float | None) -> str:
+    return "N/A" if value is None else f"{value:.1%}"
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    """출처가 명시된 장애 사례로 Known 오탐과 미해결을 측정합니다."""
+    records, masks, freshness = load_packs(Path(args.packs))
+    cases = load_cases(Path(args.cases))
+    report = evaluate(cases, records, masks, freshness)
+
+    if args.format == "json":
+        print(json.dumps(report.as_dict(), ensure_ascii=False, indent=2))
+    else:
+        print(f"평가 — {report.total}건 중 {report.passed}건 통과 ({report.verdict_accuracy:.1%})")
+        print(
+            f"Known 정밀도 {_ratio(report.known_precision)} · "
+            f"재현율 {_ratio(report.known_recall)} · 오탐 {report.known_false_positives}건"
+        )
+        print(
+            f"버전 누락 시험 {report.version_ablation_cases}건 · "
+            f"버전 없이 Known {report.unsafe_known_without_version}건"
+        )
+        origins = ", ".join(f"{name} {count}건" for name, count in sorted(report.origins.items()))
+        print(f"데이터 출처: {origins or '없음'}")
+        failed = [result for result in report.results if not result.passed or result.unsafe_known_without_version]
+        if failed:
+            print("\n실패 사례")
+            for result in failed:
+                print(
+                    f"  {result.case_id}: {result.expected_verdict} {list(result.expected_records)}"
+                    f" → {result.actual_verdict} {list(result.actual_records)}"
+                )
+                if result.unsafe_known_without_version:
+                    print("    버전을 제거해도 Known이 됐습니다")
+    return 0 if report.ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -333,6 +371,12 @@ def main(argv: list[str] | None = None) -> int:
         help="지난 결과와 비교해 **달라진 것만** 출력합니다. 안 바뀌었으면 아무것도 안 찍습니다",
     )
     p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("eval", help="골든 데이터셋으로 판정 정확도와 Known 오탐을 측정합니다")
+    p.add_argument("--cases", default="evaluations/cases", help="평가 YAML 파일 또는 디렉터리")
+    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument("--format", choices=("text", "json"), default="text")
+    p.set_defaults(func=cmd_eval)
 
     args = parser.parse_args(argv)
     return args.func(args)

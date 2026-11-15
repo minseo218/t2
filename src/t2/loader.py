@@ -143,8 +143,8 @@ def load_packs(packs_dir: Path) -> tuple[list[IssueRecord], list[Mask], dict[str
     return records, masks, freshness
 
 
-def load_environment(path: Path) -> Environment:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+def environment_from_dict(raw: dict) -> Environment:
+    """파일뿐 아니라 webhook·평가 데이터도 같은 환경 스키마를 사용하게 합니다."""
     return Environment(
         components=raw.get("components", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
@@ -152,3 +152,10 @@ def load_environment(path: Path) -> Environment:
         resource=raw.get("resource", {}),
         collected_at=raw.get("collected_at"),
     )
+
+
+def load_environment(path: Path) -> Environment:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"환경 파일은 객체여야 합니다: {path}")
+    return environment_from_dict(raw)

@@ -1,0 +1,42 @@
+schema_version: 1
+cases:
+  - id: synthetic-xid79-known
+    origin: {kind: synthetic}
+    description: "고유 Xid 코드가 공식 레코드와 일치한다"
+    environment:
+      observations:
+        - source: dmesg
+          text: "NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus"
+    expected:
+      verdict: known
+      records: [GPU-XID-079]
+
+  - id: synthetic-alert-possible
+    origin: {kind: synthetic}
+    description: "경보 이름만으로는 원인이 확정되지 않는다"
+    environment:
+      observations:
+        - source: alertmanager
+          text: 'alertname="KubeletPodStartUpLatencyHigh" severity="warning"'
+    expected:
+      verdict: possible
+      records: [K8S-2039]
+
+  - id: synthetic-unknown
+    origin: {kind: synthetic}
+    description: "어떤 시그니처에도 해당하지 않는 입력"
+    environment:
+      observations:
+        - {source: dmesg, text: "unrelated diagnostic line"}
+    expected:
+      verdict: unknown
+      records: []
+
+  - id: synthetic-version-known
+    origin: {kind: synthetic}
+    description: "영향 범위 안의 kube-apiserver 버전이며, 버전 제거 ablation 대상이다"
+    environment:
+      components: {kube-apiserver: "1.24.4"}
+    expected:
+      verdict: known
+      records: [K8S-1001]

@@ -129,6 +129,31 @@ def test_missing_version_is_a_real_need() -> None:
     assert found.needs == ["kubernetes 버전이 수집되지 않았습니다"]
 
 
+def test_explicit_version_target_does_not_request_another_component() -> None:
+    """nvidia-driver만 시험할 때 관계없는 kubernetes 버전을 요구하지 않습니다."""
+    result = scan(
+        [imported_record()],
+        node(**{"nvidia-driver": "550.90"}),
+        axes=frozenset({Axis.VERSION}),
+    )
+    assert result.findings == []
+
+
+def test_repeated_ranges_request_a_missing_component_once() -> None:
+    record = IssueRecord(
+        id="CVE-MULTI",
+        title="여러 릴리스 범위",
+        status=Status.VERIFIED,
+        decided_by=(Axis.VERSION,),
+        affected=[
+            Affected(package=Package(name="kubernetes"), versions=">=1.28,<1.28.5"),
+            Affected(package=Package(name="kubernetes"), versions=">=1.29,<1.29.3"),
+        ],
+    )
+    (found,) = scan([record], node()).findings
+    assert found.needs == ["kubernetes 버전이 수집되지 않았습니다"]
+
+
 def test_withdrawn_record_is_skipped() -> None:
     """철회된 레코드는 지우지 않지만 새 점검에 쓰지 않습니다."""
     record = IssueRecord(
