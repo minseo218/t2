@@ -27,6 +27,12 @@ from .models import (
     Status,
     Verdict,
 )
+from .privacy import (
+    EgressDenied,
+    load_privacy_policy,
+    prepare_export,
+    redact_environment,
+)
 from .scan import diff, scan, snapshot, upgrade_options
 
 _LABEL = {
@@ -382,6 +388,44 @@ def cmd_collect(args: argparse.Namespace) -> int:
     return EXIT_INCOMPLETE if hard_failure or not collected else 0
 
 
+def cmd_redact(args: argparse.Namespace) -> int:
+    """로컬 원본은 유지하고 외부 검토용 마스킹 사본을 만듭니다."""
+    source = Path(args.env)
+    env = load_environment(source)
+    policy = load_privacy_policy(Path(args.policy) if args.policy else None)
+    report = redact_environment(env, policy)
+    write_environment(report.environment, Path(args.output))
+    summary = ", ".join(f"{key} {value}" for key, value in sorted(report.counts.items()))
+    print(f"마스킹 사본을 {args.output}에 저장했습니다. {summary or '민감정보 없음'}")
+    return 0
+
+
+def cmd_prepare_export(args: argparse.Namespace) -> int:
+    """정책과 매회 승인을 검사한 뒤 전송하지 않은 반출 검토 패키지를 만듭니다."""
+    source = Path(args.env)
+    raw = source.read_bytes()
+    env = load_environment(source)
+    policy = load_privacy_policy(Path(args.policy) if args.policy else None)
+    try:
+        bundle = prepare_export(
+            env,
+            input_bytes=raw,
+            destination=args.destination,
+            policy=policy,
+            approved=args.approve,
+            output=Path(args.output),
+            audit=Path(args.audit),
+        )
+    except EgressDenied as exc:
+        print(f"반출 거부: {exc}", file=sys.stderr)
+        return 3
+    print(
+        f"반출 검토 패키지를 {args.output}에 저장했습니다. 실제 전송은 하지 않았습니다. "
+        f"마스킹 {sum(bundle['redactions'].values())}건"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -434,6 +478,23 @@ def main(argv: list[str] | None = None) -> int:
         help="Prometheus/DCGM 등 push 방식 지표 스냅샷. 여러 번 지정할 수 있습니다",
     )
     p.set_defaults(func=cmd_collect)
+
+    p = sub.add_parser("redact", help="env.yaml의 민감정보를 제거한 로컬 사본을 만듭니다")
+    p.add_argument("--env", required=True, help="원본 환경 YAML")
+    p.add_argument("--output", required=True, help="마스킹된 환경 YAML")
+    p.add_argument("--policy", help="추가 호스트·고객 식별자가 담긴 개인정보 정책 YAML")
+    p.set_defaults(func=cmd_redact)
+
+    p = sub.add_parser(
+        "prepare-export", help="외부 반출 정책을 검사하고 마스킹된 검토 패키지를 만듭니다"
+    )
+    p.add_argument("--env", required=True, help="원본 환경 YAML")
+    p.add_argument("--destination", required=True, help="예정 목적지 URL 또는 local-review")
+    p.add_argument("--output", required=True, help="반출 검토 패키지 YAML")
+    p.add_argument("--policy", help="외부 허용 정책 YAML. 없으면 local_only")
+    p.add_argument("--approve", action="store_true", help="이번 외부 반출을 명시적으로 승인")
+    p.add_argument("--audit", default=".t2/egress-audit.jsonl", help="append-only 감사 로그")
+    p.set_defaults(func=cmd_prepare_export)
 
     args = parser.parse_args(argv)
     return args.func(args)

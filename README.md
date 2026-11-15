@@ -65,6 +65,14 @@ t2 judge --env env.yaml
 t2 collect --pack nvidia-gpu --metrics examples/metrics.dcgm.sample.yaml --output env.yaml
 ```
 
+원본 환경 파일은 로컬에 유지합니다. 공유가 필요하면 호스트명, IP, token, 고객 식별자를
+제거한 사본을 별도로 만듭니다. 기본 정책은 모든 외부 목적지를 거부합니다.
+
+```bash
+t2 redact --env env.yaml --output env.redacted.yaml
+t2 prepare-export --env env.yaml --destination local-review --output export.yaml
+```
+
 장애가 나기 **전에** 보는 모드도 있습니다. 로그가 없으니 버전만 봅니다.
 
 ```bash
@@ -135,6 +143,7 @@ condition: "> 0"                      # 수치 조건도 식으로
 | [결정 기록](docs/decisions.md) | 무엇을 왜 그렇게 정했는지 |
 | [받은 피드백](docs/feedback.md) | 밖에서 받은 지적과 처리 |
 | [수집기](docs/collector.md) | timeout·출력 제한·부분 실패와 실제 GPU 검증 절차 |
+| [민감정보 보호](docs/privacy.md) | 로컬 전용 기본값, 마스킹, 반출 승인과 감사 기록 |
 | [데이터 소스](docs/sources.md) | 어디서 가져와도 되는지, 레코드 라이선스 |
 | [디벨롭할 것](docs/roadmap.md) | 설계에서 빈 곳과 상용화를 볼 때 정할 것 |
 | [WBS](docs/wbs.md) | 일정과 진행 상황 |

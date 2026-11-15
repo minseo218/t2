@@ -1,0 +1,9 @@
+# 기본값입니다. 이 상태에서는 외부 목적지를 모두 거부합니다.
+local_only: true
+allowed_destinations: []
+
+# 로그 안에서 추가로 가릴 조직별 식별자를 적습니다.
+host_identifiers:
+  - gpu-node.example.internal
+customer_identifiers:
+  - customer-tenant-001
