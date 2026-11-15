@@ -4,9 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from . import __version__
+from .collector import (
+    collect_environment,
+    load_collection_plan,
+    load_metric_files,
+    write_environment,
+)
 from .evaluation import evaluate, load_cases
 from .judge import judge
 from .loader import load_environment, load_packs
@@ -340,6 +347,41 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_collect(args: argparse.Namespace) -> int:
+    """Pack 선언을 코드 allowlist 수집기로 실행해 부분 실패까지 env.yaml에 남깁니다."""
+    if args.deadline <= 0:
+        raise SystemExit("--deadline은 0보다 커야 합니다")
+    if args.max_bytes <= 0:
+        raise SystemExit("--max-bytes는 0보다 커야 합니다")
+    selected = set(args.pack) if args.pack else None
+    plan = load_collection_plan(Path(args.packs), selected)
+    metric_samples = load_metric_files([Path(path) for path in args.metrics])
+    env = collect_environment(
+        plan,
+        deadline=args.deadline,
+        max_observation_bytes=args.max_bytes,
+        metrics=metric_samples,
+    )
+
+    output = None if args.output == "-" else Path(args.output)
+    text = write_environment(env, output)
+    if output is None:
+        print(text, end="")
+    else:
+        counts: dict[str, int] = {}
+        for item in env.collection:
+            counts[item.status] = counts.get(item.status, 0) + 1
+        summary = ", ".join(f"{key} {value}" for key, value in sorted(counts.items()))
+        print(f"수집 결과를 {output}에 저장했습니다. {summary}")
+        for item in env.collection:
+            if item.status in {"failed", "timed_out", "unavailable"}:
+                print(f"  {item.kind}/{item.name}: {item.status} — {item.error}", file=sys.stderr)
+
+    hard_failure = any(item.status in {"failed", "timed_out"} for item in env.collection)
+    collected = any(item.status == "collected" for item in env.collection)
+    return EXIT_INCOMPLETE if hard_failure or not collected else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -377,6 +419,21 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
     p.add_argument("--format", choices=("text", "json"), default="text")
     p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser("collect", help="Pack이 요구하는 버전·로그·지표를 안전하게 수집합니다")
+    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument("--pack", action="append", help="수집할 Pack 이름. 여러 번 지정할 수 있습니다")
+    p.add_argument("--output", default="env.yaml", help="출력 YAML 경로. - 이면 표준 출력")
+    p.add_argument("--deadline", type=float, default=60.0, help="전체 수집 제한 시간(초)")
+    p.add_argument(
+        "--max-bytes", type=int, default=1024 * 1024,
+        help="관측 소스별 보관할 최대 바이트. 초과분은 앞부분부터 버립니다",
+    )
+    p.add_argument(
+        "--metrics", action="append", default=[], metavar="YAML",
+        help="Prometheus/DCGM 등 push 방식 지표 스냅샷. 여러 번 지정할 수 있습니다",
+    )
+    p.set_defaults(func=cmd_collect)
 
     args = parser.parse_args(argv)
     return args.func(args)

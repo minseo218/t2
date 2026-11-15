@@ -222,6 +222,21 @@ class MetricCheck:
 
 
 @dataclass(frozen=True)
+class CollectionAttempt:
+    """수집 소스 하나의 실행 결과. 실패해도 다른 소스와 함께 스냅샷에 남습니다."""
+
+    kind: str  # component | observation | metric
+    name: str
+    status: str  # collected | unavailable | timed_out | failed | skipped
+    at: str
+    duration_ms: int = 0
+    exit_code: int | None = None
+    truncated: bool = False
+    stdout_bytes: int = 0
+    error: str | None = None
+
+
+@dataclass(frozen=True)
 class Environment:
     """`t2 collect`가 만든 env.yaml의 메모리 표현.
 
@@ -233,6 +248,8 @@ class Environment:
     components: dict[str, str] = field(default_factory=dict)  # 이름 -> 버전
     observations: list[Observation] = field(default_factory=list)
     metrics: list[MetricSample] = field(default_factory=list)
+    collection: list[CollectionAttempt] = field(default_factory=list)
+    """소스별 성공·실패·timeout·잘림 상태. 판정과 별개로 수집 신뢰성을 설명합니다."""
     resource: dict[str, str] = field(default_factory=dict)
     collected_at: str | None = None  # 언제 수집했나. 장애 시각과 맞는지 보려면 필요합니다
 

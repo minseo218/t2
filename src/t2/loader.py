@@ -10,6 +10,7 @@ from .models import (
     DEFAULT_AXES,
     Affected,
     Axis,
+    CollectionAttempt,
     Environment,
     IssueRecord,
     KnownWhen,
@@ -149,6 +150,7 @@ def environment_from_dict(raw: dict) -> Environment:
         components=raw.get("components", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
         metrics=[MetricSample(**m) for m in raw.get("metrics", [])],
+        collection=[CollectionAttempt(**item) for item in raw.get("collection", [])],
         resource=raw.get("resource", {}),
         collected_at=raw.get("collected_at"),
     )

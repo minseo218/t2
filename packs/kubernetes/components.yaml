@@ -1,43 +1,33 @@
-# 이 팩이 환경에서 무엇을 수집할지. t2 collect가 읽습니다.
+# 이 팩은 필요한 이름과 source만 선언합니다. 실제 읽기 전용 명령과 parser는
+# src/t2/collector.py의 allowlist registry가 소유합니다.
 # 레코드가 쓰는 구성 요소 이름과 같아야 대조됩니다.
 # 버전은 숫자만 남겨 env.yaml에 넣습니다(앞의 v는 있어도 됩니다). 예: "containerd github.com/containerd/containerd v1.7.27 ..." → 1.7.27
 components:
   # 클러스터(API 서버) 버전. CNA가 product를 "Kubernetes"로만 적은 CVE가 이걸 봅니다.
   - name: kubernetes
-    version_cmd: ["kubectl", "version", "-o", "json"]   # serverVersion.gitVersion
   - name: kube-apiserver
-    version_cmd: ["kubectl", "version", "-o", "json"]   # serverVersion.gitVersion (API 서버 자신)
   # 노드의 kubelet. 컨트롤 플레인과 버전이 다를 수 있어 따로 수집합니다.
   - name: kubelet
-    version_cmd: ["kubelet", "--version"]               # "Kubernetes v1.30.2"
   # 컨테이너 런타임(노드마다). K8S-5xxx(GHSA)가 봅니다.
   - name: containerd
-    version_cmd: ["containerd", "--version"]            # "containerd github.com/containerd/containerd/v2 v2.1.4 <커밋>"
   - name: runc
-    version_cmd: ["runc", "--version"]                  # 첫 줄 "runc version 1.2.6"
   # 컨트롤 플레인 애드온. kubeadm 기준 이름입니다(static pod etcd-<노드>, deployment coredns).
   - name: etcd
-    version_cmd: ["sh", "-c", "kubectl -n kube-system get pod -l component=etcd -o jsonpath='{.items[0].spec.containers[0].image}'"]   # 이미지 태그 "3.5.16-0" → 3.5.16
   - name: coredns
-    version_cmd: ["sh", "-c", "kubectl -n kube-system get deploy coredns -o jsonpath='{.spec.template.spec.containers[0].image}'"]   # 이미지 태그 "v1.11.3"
   # 설치한 경우만 수집합니다. 주의: 설치하지 않아 env.yaml에 없으면 지금 엔진은 관련 CVE를 "확인 못 함"으로
   # 보고합니다(scan 종료 코드 2). "설치 안 함"을 적는 방법은 엔진에 아직 없습니다.
   - name: ingress-nginx
-    version_cmd: ["sh", "-c", "kubectl get pods -A -l app.kubernetes.io/name=ingress-nginx,app.kubernetes.io/component=controller -o jsonpath='{.items[0].spec.containers[0].image}'"]   # 태그 "v1.12.1"
   - name: csi-driver-nfs
-    version_cmd: ["sh", "-c", "kubectl -n kube-system get pods -l app=csi-nfs-controller -o jsonpath='{.items[0].spec.containers[?(@.name==\"nfs\")].image}'"]   # 태그 "v4.13.1"
 
 observations:
   # 발생 중인 경보. 라벨이 alertname="이름" 형태로 들어 있으면 됩니다
   # (amtool -o extended 출력, Prometheus ALERTS 시계열 표기와 같음).
   # etcd 경보(K8S-3xxx)는 Prometheus가 etcd를 수집해야 나옵니다(kube-prometheus의 static-etcd addon 등).
   - source: alertmanager
-    cmd: ["amtool", "alert", "query", "-o", "extended", "--alertmanager.url", "${ALERTMANAGER_URL}"]
   # Kubernetes Event. 한 줄에 하나: '<ns>/<종류>/<이름> type="Warning" reason="FailedMount" message="..."'
   # Normal 타입에도 장애 원인이 있어(예: Killing, Preempting) 전부 가져옵니다.
   # API 서버는 Event를 기본 1시간만 보관합니다(--event-ttl).
   - source: k8s-events
-    cmd: ["kubectl", "get", "events", "-A", "-o", "jsonpath={range .items[*]}{.metadata.namespace}/{.involvedObject.kind}/{.involvedObject.name} type=\"{.type}\" reason=\"{.reason}\" message=\"{.message}\"{\"\\n\"}{end}"]
 
 freshness:
   alertmanager: 5m

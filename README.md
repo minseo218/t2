@@ -49,6 +49,22 @@ t2 show GPU-XID-079
 t2 show KubeletDown
 ```
 
+현장 입력도 Pack 선언을 바탕으로 수집할 수 있습니다. Pack YAML의 임의 명령은 실행하지 않고,
+코드에서 검토한 읽기 전용 collector만 사용합니다. 한 소스가 멈추거나 출력이 커져도 timeout과
+바이트 제한을 적용하고 다른 소스의 결과를 `env.yaml`에 보존합니다.
+
+```bash
+t2 collect --pack nvidia-gpu --output env.yaml
+t2 judge --env env.yaml
+```
+
+수집 결과에는 소스별 `collected / unavailable / timed_out / failed / skipped` 상태와 출력 잘림
+여부가 포함됩니다. DCGM처럼 모니터링이 push하는 지표는 별도 스냅샷으로 합칠 수 있습니다.
+
+```bash
+t2 collect --pack nvidia-gpu --metrics examples/metrics.dcgm.sample.yaml --output env.yaml
+```
+
 장애가 나기 **전에** 보는 모드도 있습니다. 로그가 없으니 버전만 봅니다.
 
 ```bash
@@ -118,6 +134,7 @@ condition: "> 0"                      # 수치 조건도 식으로
 | [판정 규칙](docs/judging.md) | Known / Possible / Unknown을 어떻게 내는지 |
 | [결정 기록](docs/decisions.md) | 무엇을 왜 그렇게 정했는지 |
 | [받은 피드백](docs/feedback.md) | 밖에서 받은 지적과 처리 |
+| [수집기](docs/collector.md) | timeout·출력 제한·부분 실패와 실제 GPU 검증 절차 |
 | [데이터 소스](docs/sources.md) | 어디서 가져와도 되는지, 레코드 라이선스 |
 | [디벨롭할 것](docs/roadmap.md) | 설계에서 빈 곳과 상용화를 볼 때 정할 것 |
 | [WBS](docs/wbs.md) | 일정과 진행 상황 |

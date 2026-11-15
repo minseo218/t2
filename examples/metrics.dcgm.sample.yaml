@@ -1,0 +1,13 @@
+metrics:
+  - source: dcgm
+    name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+    value: 0
+    at: "2026-11-15T09:00:00+09:00"
+  - source: dcgm
+    name: DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
+    value: 2
+    at: "2026-11-15T09:00:00+09:00"
+  - source: dcgm
+    name: DCGM_FI_DEV_GPU_TEMP
+    value: 71
+    at: "2026-11-15T09:00:00+09:00"
