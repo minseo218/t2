@@ -19,9 +19,12 @@ from .models import (
     MetricSample,
     Observation,
     Package,
+    Provenance,
     Reference,
+    Selection,
     Signature,
     Status,
+    Verification,
 )
 from .osv import spec_from_events
 
@@ -68,6 +71,41 @@ def _reference(raw: object) -> Reference:
     return Reference(url=raw["url"], type=raw.get("type", "WEB"))
 
 
+def _provenance(raw: object) -> Provenance | None:
+    if not isinstance(raw, dict):
+        return None
+    return Provenance(
+        source=str(raw.get("source", "")),
+        url=str(raw.get("url", "")),
+        retrieved=str(raw.get("retrieved", "")),
+        commit=raw.get("commit"),
+        license=raw.get("license"),
+        content_hash=raw.get("content_hash"),
+    )
+
+
+def _verification(raw: object) -> Verification | None:
+    if not isinstance(raw, dict):
+        return None
+    return Verification(
+        source_verified=bool(raw.get("source_verified", False)),
+        rule_validated=bool(raw.get("rule_validated", False)),
+        reviewer=raw.get("reviewer"),
+        reviewed_at=raw.get("reviewed_at"),
+        cases=tuple(str(case) for case in raw.get("cases", [])),
+    )
+
+
+def _selection(raw: object) -> Selection | None:
+    if not isinstance(raw, dict) or not raw.get("reason"):
+        return None
+    return Selection(
+        reason=str(raw["reason"]),
+        tags=tuple(str(tag) for tag in raw.get("tags", [])),
+        signals=dict(raw.get("signals", {})),
+    )
+
+
 def load_record(path: Path) -> IssueRecord:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     axes = _axes(raw.get("decided_by"))
@@ -93,6 +131,12 @@ def load_record(path: Path) -> IssueRecord:
         details=raw.get("details"),
         workaround=raw.get("workaround"),
         references=[_reference(r) for r in raw.get("references", [])],
+        provenance=_provenance(raw.get("provenance")),
+        verification=_verification(raw.get("verification")),
+        selection=_selection(raw.get("selection")),
+        duplicate_of=raw.get("duplicate_of"),
+        supersedes=[str(item) for item in raw.get("supersedes", [])],
+        related=[str(item) for item in raw.get("related", [])],
     )
 
 

@@ -1,3 +1,7 @@
 name: linux
+version: 0.1.0
+schema_version: 1
+engine: ">=0.0.1,<0.2.0"
+updated: "2026-11-15"
 description: 리눅스 커널·파일시스템·하드웨어 장애 (node-problem-detector 규칙 기반)
 maintainers: [minseo218]

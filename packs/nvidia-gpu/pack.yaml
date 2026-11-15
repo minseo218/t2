@@ -1,3 +1,7 @@
 name: nvidia-gpu
+version: 0.1.0
+schema_version: 1
+engine: ">=0.0.1,<0.2.0"
+updated: "2026-11-15"
 description: NVIDIA GPU 드라이버와 하드웨어 장애
 maintainers: [minseo218]

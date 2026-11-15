@@ -73,6 +73,14 @@ t2 redact --env env.yaml --output env.redacted.yaml
 t2 prepare-export --env env.yaml --destination local-review --output export.yaml
 ```
 
+KB 변경은 Pack 버전과 콘텐츠 manifest로 추적합니다.
+
+```bash
+t2 kb validate
+t2 kb manifest --output packs/manifest.json
+t2 kb diff --before previous-manifest.json
+```
+
 장애가 나기 **전에** 보는 모드도 있습니다. 로그가 없으니 버전만 봅니다.
 
 ```bash
@@ -144,6 +152,7 @@ condition: "> 0"                      # 수치 조건도 식으로
 | [받은 피드백](docs/feedback.md) | 밖에서 받은 지적과 처리 |
 | [수집기](docs/collector.md) | timeout·출력 제한·부분 실패와 실제 GPU 검증 절차 |
 | [민감정보 보호](docs/privacy.md) | 로컬 전용 기본값, 마스킹, 반출 승인과 감사 기록 |
+| [KB 수명주기](docs/kb-lifecycle.md) | 선별·검증·중복·갱신·Pack 버전과 재현성 |
 | [데이터 소스](docs/sources.md) | 어디서 가져와도 되는지, 레코드 라이선스 |
 | [디벨롭할 것](docs/roadmap.md) | 설계에서 빈 곳과 상용화를 볼 때 정할 것 |
 | [WBS](docs/wbs.md) | 일정과 진행 상황 |

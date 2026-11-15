@@ -16,6 +16,13 @@ from .collector import (
 )
 from .evaluation import evaluate, load_cases
 from .judge import judge
+from .kb import (
+    build_manifest,
+    diff_manifests,
+    load_manifest,
+    validate_kb,
+    write_manifest,
+)
 from .loader import load_environment, load_packs
 from .models import (
     Applies,
@@ -56,13 +63,19 @@ _APPLIES = {
 
 
 def cmd_judge(args: argparse.Namespace) -> int:
-    records, masks, freshness = load_packs(Path(args.packs))
+    packs_path = Path(args.packs)
+    records, masks, freshness = load_packs(packs_path)
     env = load_environment(Path(args.env))
     result = judge(records, env, masks, freshness)
     by_id = {record.id: record for record in records}
+    manifest = build_manifest(packs_path)
 
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
+    versions = ", ".join(
+        f"{name}@{item['version']}" for name, item in sorted(manifest["packs"].items())
+    )
+    print(f"KB {manifest['kb_sha256'][:12]} · {versions}")
 
     for e in result.evidence:
         axes = ", ".join(a.value for a in e.axes)
@@ -145,6 +158,16 @@ def cmd_show(args: argparse.Namespace) -> int:
         print("\n── 참고")
         for reference in record.references:
             print(f"  {reference.url}")
+    if record.provenance:
+        print("\n── 출처")
+        print(f"  {record.provenance.source} · {record.provenance.url}")
+        print(f"  수집: {record.provenance.retrieved}")
+    if record.duplicate_of:
+        print(f"\n중복 레코드: {record.duplicate_of}")
+    if record.supersedes:
+        print(f"\n대체한 레코드: {', '.join(record.supersedes)}")
+    if record.related:
+        print(f"\n관련 레코드: {', '.join(record.related)}")
     return 0
 
 
@@ -298,6 +321,8 @@ def cmd_scan(args: argparse.Namespace) -> int:
         f"점검 — 레코드 {len(records)}건 중 {result.checked}건을 봤고 "
         f"{len(result.findings)}건이 걸립니다."
     )
+    manifest = build_manifest(Path(args.packs))
+    print(f"KB {manifest['kb_sha256'][:12]}")
     if where:
         print(f"대상: {where}")
     if only is not None:
@@ -426,6 +451,50 @@ def cmd_prepare_export(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_kb_validate(args: argparse.Namespace) -> int:
+    report = validate_kb(Path(args.packs))
+    print(
+        f"KB 검증 — Pack {report.packs}개, 레코드 {report.records}건, "
+        f"오류 {len(report.errors)}건, 경고 {len(report.warnings)}건"
+    )
+    shown = report.messages if args.all else [*report.errors, *report.warnings[:20]]
+    for item in shown:
+        print(f"  {item.level.upper()} {item.location}: {item.message}")
+    if not args.all and len(report.warnings) > 20:
+        print(f"  ... 경고 {len(report.warnings) - 20}건 생략 (--all로 표시)")
+    return 1 if report.errors or (args.strict and report.warnings) else 0
+
+
+def cmd_kb_manifest(args: argparse.Namespace) -> int:
+    manifest = build_manifest(Path(args.packs))
+    if args.output == "-":
+        print(json.dumps(manifest, ensure_ascii=False, indent=2))
+    else:
+        write_manifest(manifest, Path(args.output))
+        print(
+            f"KB manifest를 {args.output}에 저장했습니다. "
+            f"{len(manifest['records'])}건 · {manifest['kb_sha256']}"
+        )
+    return 0
+
+
+def cmd_kb_diff(args: argparse.Namespace) -> int:
+    before = load_manifest(Path(args.before))
+    after = build_manifest(Path(args.packs))
+    result = diff_manifests(before, after)
+    print(
+        f"KB 변경 — 추가 {len(result['added'])}, 변경 {len(result['changed'])}, "
+        f"삭제 {len(result['removed'])}"
+    )
+    for key, label in (("added", "추가"), ("changed", "변경"), ("removed", "삭제")):
+        for record_id in result[key]:
+            print(f"  {label} {record_id}")
+    if result["unversioned_packs"]:
+        print(f"Pack 버전 미갱신: {', '.join(result['unversioned_packs'])}")
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -495,6 +564,25 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--approve", action="store_true", help="이번 외부 반출을 명시적으로 승인")
     p.add_argument("--audit", default=".t2/egress-audit.jsonl", help="append-only 감사 로그")
     p.set_defaults(func=cmd_prepare_export)
+
+    p = sub.add_parser("kb", help="KB Pack 검증, manifest, 변경 비교")
+    kb = p.add_subparsers(dest="kb_command", required=True)
+
+    q = kb.add_parser("validate", help="Pack과 레코드의 출처·관계·스키마를 검증합니다")
+    q.add_argument("--packs", default="packs")
+    q.add_argument("--strict", action="store_true", help="경고도 실패로 처리")
+    q.add_argument("--all", action="store_true", help="모든 경고 표시")
+    q.set_defaults(func=cmd_kb_validate)
+
+    q = kb.add_parser("manifest", help="Pack·레코드 콘텐츠 해시 manifest를 만듭니다")
+    q.add_argument("--packs", default="packs")
+    q.add_argument("--output", default="packs/manifest.json")
+    q.set_defaults(func=cmd_kb_manifest)
+
+    q = kb.add_parser("diff", help="이전 manifest와 현재 KB를 비교합니다")
+    q.add_argument("--packs", default="packs")
+    q.add_argument("--before", required=True)
+    q.set_defaults(func=cmd_kb_diff)
 
     args = parser.parse_args(argv)
     return args.func(args)

@@ -95,8 +95,8 @@ def scan(
     checked = 0
 
     for record in records:
-        if record.withdrawn:
-            continue  # 철회된 레코드. 지우지는 않지만 새 점검에 쓰지 않습니다.
+        if record.withdrawn or record.duplicate_of:
+            continue  # 철회·중복 레코드는 보존하지만 새 점검에는 쓰지 않습니다.
 
         # --target처럼 축을 명시한 호출은 "주어진 구성 요소만 보라"는 뜻입니다.
         # nvidia-driver만 주었는데 kubelet을 요구하면 배포 전 게이트로 쓸 수 없습니다.

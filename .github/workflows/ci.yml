@@ -20,6 +20,8 @@ jobs:
         run: pytest -v
       - name: 판정 평가 smoke set
         run: t2 eval --cases evaluations/cases
+      - name: KB Pack 스키마·출처·관계 검증
+        run: t2 kb validate --packs packs
       - name: t2 judge 동작 확인
         run: t2 judge --env examples/env.sample.yaml
 

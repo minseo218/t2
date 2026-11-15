@@ -323,6 +323,17 @@ def _known_met(record: IssueRecord, evidence: Evidence) -> bool:
     return False
 
 
+def _can_be_known(record: IssueRecord) -> bool:
+    """새 검증 메타데이터가 있으면 실제 사례 검증까지 통과해야 Known입니다.
+
+    기존 Pack은 단계적 이행을 위해 verification이 없을 때 예전 status 규칙을 유지하며,
+    `t2 kb validate --strict`가 이 레코드들을 이행 대상으로 표시합니다.
+    """
+    if record.status is not Status.VERIFIED:
+        return False
+    return record.verification is None or record.verification.rule_validated
+
+
 def _blocked_only_by_missing_info(e: Evidence) -> bool:
     """못 본 것만 없으면 Known이었을 레코드인가.
 
@@ -351,11 +362,11 @@ def judge(
     """
     masks = masks or []
     # 철회된 레코드는 과거 결과 재현을 위해 보관하지만 새 판정에는 사용하지 않습니다.
-    active = [r for r in records if not r.withdrawn]
+    active = [r for r in records if not r.withdrawn and not r.duplicate_of]
     looked = [match(r, env, masks, freshness) for r in active]
     evidence = [e for e, _ in looked if e is not None]
     by_id = {r.id: r for r in active}
-    verified = [e for e in evidence if by_id[e.record_id].status is Status.VERIFIED]
+    verified = [e for e in evidence if _can_be_known(by_id[e.record_id])]
 
     known = [e for e in verified if _known_met(by_id[e.record_id], e)]
     problems: list[str] = []

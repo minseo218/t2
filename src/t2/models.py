@@ -156,6 +156,38 @@ class Reference:
 
 
 @dataclass(frozen=True)
+class Provenance:
+    """레코드 사실을 가져온 원천과 고정된 revision."""
+
+    source: str
+    url: str
+    retrieved: str
+    commit: str | None = None
+    license: str | None = None
+    content_hash: str | None = None
+
+
+@dataclass(frozen=True)
+class Verification:
+    """원문 확인과 실제 판정 규칙 검증을 구분합니다."""
+
+    source_verified: bool = False
+    rule_validated: bool = False
+    reviewer: str | None = None
+    reviewed_at: str | None = None
+    cases: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Selection:
+    """왜 이 이슈를 KB에 넣었는지와 선별 신호."""
+
+    reason: str
+    tags: tuple[str, ...] = ()
+    signals: dict[str, str | int | float | bool] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class IssueRecord:
     """Known Issue 레코드 한 건."""
 
@@ -179,6 +211,12 @@ class IssueRecord:
     details: str | None = None  # OSV의 details
     workaround: str | None = None
     references: list[Reference] = field(default_factory=list)
+    provenance: Provenance | None = None
+    verification: Verification | None = None
+    selection: Selection | None = None
+    duplicate_of: str | None = None
+    supersedes: list[str] = field(default_factory=list)
+    related: list[str] = field(default_factory=list)
 
     @property
     def every_signature(self) -> list[Signature]:
