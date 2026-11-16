@@ -1,0 +1,22 @@
+about: 허용치를 선언 안 한 소스는 묵었다고 하지 않습니다. 모르는 것을 "묵었다"로 바꾸는 것도 추측입니다.
+
+records:
+  - id: GPU-ECC-DBE
+    title: 고칠 수 없는 ECC 오류가 쌓였습니다
+    status: verified
+    decided_by: [metric]
+    metrics:
+      - name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+        condition: "> 0"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  metrics:
+    - source: dcgm
+      name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+      value: 0
+      at: "2026-11-09T06:00:00+09:00"
+
+expect:
+  verdict: unknown
+  stale: []

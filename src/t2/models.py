@@ -530,3 +530,10 @@ class Judgement:
     """INCOMPLETE일 때 무엇을 더 받아야 하는지."""
     problems: list[str] = field(default_factory=list)
     """레코드나 도구를 고쳐야 하는 지점. 수집으로는 해결되지 않습니다."""
+    stale: list[str] = field(default_factory=list)
+    """수집이 멎은 소스. **판정이 무엇이든 같이 나옵니다.**
+
+    묵었다는 건 레코드의 성질이 아니라 수집기의 성질입니다. 레코드에 매달아 두면
+    걸린 레코드가 없을 때 한 마디도 안 나옵니다 — 모니터링이 멎은 바로 그때
+    조용해집니다. 그래서 환경만 보고 따로 셉니다.
+    """

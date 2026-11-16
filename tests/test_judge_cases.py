@@ -22,6 +22,7 @@
       context:  답은 아니지만 같이 보여야 하는 id
       needs:    INCOMPLETE 일 때 요구해야 하는 말 (부분 일치)
       problems: 수집으로는 안 풀리는 문제 (부분 일치)
+      stale:    수집이 멎었다고 말해야 하는 소스 (부분 일치). 빈 목록이면 "말하면 안 됨"
 """
 
 from pathlib import Path
@@ -65,6 +66,12 @@ def test_case(path: Path) -> None:
         assert any(need in n for n in got.needs), f"{need!r} 를 요구하지 않았습니다 — 받은 것: {got.needs}{why}"
     if "needs" in want and not want["needs"]:
         assert not got.needs, f"요구할 게 없는데 요구했습니다: {got.needs}{why}"
+    for line in want.get("stale", []):
+        assert any(line in n for n in got.stale), (
+            f"{line!r} 를 말하지 않았습니다 — 받은 것: {got.stale}{why}"
+        )
+    if "stale" in want and not want["stale"]:
+        assert not got.stale, f"수집이 멎지 않았는데 멎었다고 했습니다: {got.stale}{why}"
     for problem in want.get("problems", []):
         assert any(problem in p for p in got.problems), f"{problem!r} 를 알리지 않았습니다 — 받은 것: {got.problems}{why}"
 

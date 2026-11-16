@@ -491,6 +491,40 @@ def match(
     ), problems
 
 
+def stale_sources(env: Environment, freshness: dict[str, str]) -> list[str]:
+    """수집이 멎은 소스. **레코드와 상관없이 환경만 보고** 셉니다.
+
+    묵었다는 건 레코드의 성질이 아니라 수집기의 성질입니다. 레코드에 매달면
+    두 가지가 어긋납니다. 같은 말이 걸린 레코드 수만큼 나오고, 더 나쁘게는
+    **걸린 레코드가 하나도 없을 때 아무 말도 안 나옵니다.** 지표만 보는 레코드는
+    값이 묵으면 축이 UNKNOWN 이 되어 후보에서 빠지거든요 — 모니터링이 멎은
+    바로 그 순간에 "걸리는 레코드가 없습니다"가 나옵니다.
+
+    허용치를 선언하지 않은 소스는 묵었다고 하지 않습니다. 모르는 것을
+    "묵었다"로 바꾸는 것도 추측입니다(`freshness.stale`).
+    """
+    newest: dict[str, tuple[int, str]] = {}
+    for source, at in [(o.source, o.at) for o in env.observations] + [
+        (m.source, m.at) for m in env.metrics
+    ]:
+        when = at or env.collected_at
+        age = fresh.age_seconds(when, env.collected_at)
+        if age is None or when is None:
+            continue
+        if source not in newest or age < newest[source][0]:
+            newest[source] = (age, when)
+
+    out: list[str] = []
+    for source in sorted(newest):
+        age, when = newest[source]
+        if fresh.stale(when, env.collected_at, freshness.get(source)):
+            out.append(
+                f"{source} — 마지막 수집 {fresh.label(when)} ({fresh.describe(age)}),"
+                f" 허용치 {freshness[source]}. 그 뒤에 난 일은 못 봤습니다"
+            )
+    return out
+
+
 def _all_met(e: Evidence) -> bool:
     return all(s is AxisState.SATISFIED for s in e.states.values())
 
@@ -540,12 +574,18 @@ def judge(
     - Possible: 걸리기는 하는데 안 맞은 축이 있거나, 아직 검증되지 않은 레코드다.
     - Unknown: 걸리는 레코드가 없다.
 
+    그리고 **수집이 멎었으면 판정이 무엇이든 같이 말합니다.** 묵은 지표 위에서
+    "걸리는 레코드가 없습니다"는 거짓말에 가깝습니다.
+
     **버전만 보는 레코드는 답에 쓰지 않습니다.** 버전은 장애가 나든 말든 그대로라
     "방금 난 일"을 말해주지 못합니다. 그걸 섞으면 로그가 조용한 서버에서도
     "알려진 문제입니다"가 나옵니다. 걸린 건 `context`로 따로 돌려줍니다 — 숨기지는
     않습니다. 원인일 수도 있으니까요.
     """
     masks = masks or []
+    freshness = freshness or {}
+    # 수집이 멎었는지는 **레코드를 보기 전에** 정합니다. 판정이 무엇이든 같이 나갑니다.
+    stale = stale_sources(env, freshness)
     # 철회된 레코드는 새 판정에 쓰지 않습니다. 지우지는 않습니다 — 과거 판정을
     # 설명해야 하니까요. 점검(`t2 scan`)은 이미 이렇게 하고 있었는데 판정만
     # 안 하고 있었습니다. 벤더가 공지를 철회하면 **없는 문제를 보고**하게 됩니다.
@@ -573,7 +613,7 @@ def judge(
                 problems.append(why)
 
     if known:
-        return Judgement(Verdict.KNOWN, known, context, problems=problems)
+        return Judgement(Verdict.KNOWN, known, context, problems=problems, stale=stale)
 
     blocked = [e for e in verified if _blocked_only_by_missing_info(e)]
     if blocked:
@@ -582,9 +622,11 @@ def judge(
             for why in e.needs:
                 if why not in needs:
                     needs.append(why)
-        return Judgement(Verdict.INCOMPLETE, blocked, context, needs=needs, problems=problems)
+        return Judgement(
+            Verdict.INCOMPLETE, blocked, context, needs=needs, problems=problems, stale=stale
+        )
 
     if answers:
-        return Judgement(Verdict.POSSIBLE, answers, context, problems=problems)
+        return Judgement(Verdict.POSSIBLE, answers, context, problems=problems, stale=stale)
 
-    return Judgement(Verdict.UNKNOWN, [], context, problems=problems)
+    return Judgement(Verdict.UNKNOWN, [], context, problems=problems, stale=stale)
