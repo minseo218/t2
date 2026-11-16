@@ -1,0 +1,187 @@
+"""HTTP 입구. 표준 라이브러리만 씁니다.
+
+의존성을 안 늘립니다. `pip install t2kb` 로 들어온 것이 폐쇄망에서 그대로
+떠야 하고, 지금 붙어 있는 건 pyyaml 과 packaging 뿐입니다.
+
+**기본은 127.0.0.1 입니다.** 바깥에 열려면 `--bind` 로 일부러 적어야 합니다.
+인증이 없는 입구라 아무 데나 열면 아무나 발생 기록을 넣을 수 있습니다.
+
+    GET  /                 화면
+    GET  /episodes         묶어서 (JSON)
+    GET  /health           살아 있는지
+    POST /lines            줄을 받습니다
+    PUT  /standing/<host>  상시 사실을 올립니다 (env.yaml 글 그대로)
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, unquote, urlparse
+
+from .core import Hub
+from .page import render
+
+SERVER_SCHEMA = 1
+"""서버가 내놓는 JSON 의 모양. 바뀌면 올립니다."""
+
+MAX_BODY = 4 * 1024 * 1024
+
+
+def _now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Handler(BaseHTTPRequestHandler):
+    hub: Hub  # 아래 serve() 가 꽂아 줍니다
+
+    server_version = "t2"
+    sys_version = ""
+
+    # ── 내보내기 ──────────────────────────────────────────────
+
+    def _send(self, code: int, body: bytes, kind: str) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _json(self, code: int, payload: dict) -> None:
+        body = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+        self._send(code, body, "application/json; charset=utf-8")
+
+    def _oops(self, code: int, why: str) -> None:
+        self._json(code, {"schema": SERVER_SCHEMA, "error": why})
+
+    def log_message(self, fmt: str, *args) -> None:
+        """줄마다 한 줄씩 찍으면 로그가 로그를 낳습니다. 조용히 둡니다."""
+
+    # ── 받기 ─────────────────────────────────────────────────
+
+    def _body(self) -> bytes | None:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._oops(400, "Content-Length 를 못 읽었습니다")
+            return None
+        if length > MAX_BODY:
+            self._oops(413, f"본문이 {MAX_BODY} 바이트를 넘습니다")
+            return None
+        return self.rfile.read(length) if length else b""
+
+    def do_GET(self) -> None:  # noqa: N802
+        url = urlparse(self.path)
+        if url.path == "/health":
+            return self._json(200, {"schema": SERVER_SCHEMA, "ok": True,
+                                    "records": self.hub.record_count})
+        if url.path == "/episodes":
+            host = (parse_qs(url.query).get("host") or [None])[0]
+            return self._json(200, self._episodes(host))
+        if url.path == "/":
+            page = render(
+                self.hub.store.episodes(),
+                self.hub.titles(),
+                self.hub.store.hosts(),
+                self.hub.record_count,
+            )
+            return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+        self._oops(404, "그런 길은 없습니다")
+
+    do_HEAD = do_GET
+
+    def do_POST(self) -> None:  # noqa: N802
+        if urlparse(self.path).path != "/lines":
+            return self._oops(404, "그런 길은 없습니다")
+        body = self._body()
+        if body is None:
+            return
+        try:
+            payload = json.loads(body or b"{}")
+        except json.JSONDecodeError as exc:
+            return self._oops(400, f"JSON 을 못 읽었습니다: {exc}")
+
+        host = payload.get("host")
+        source = payload.get("source")
+        if not host or not source:
+            return self._oops(400, "host 와 source 가 있어야 합니다")
+
+        items = payload.get("lines")
+        if items is None:
+            if "line" not in payload:
+                return self._oops(400, "line 또는 lines 가 있어야 합니다")
+            items = [{"line": payload["line"], "at": payload.get("at")}]
+        if not isinstance(items, list):
+            return self._oops(400, "lines 는 배열이어야 합니다")
+
+        taken, stored = [], 0
+        for one in items:
+            if isinstance(one, str):
+                one = {"line": one}
+            if not isinstance(one, dict) or "line" not in one:
+                return self._oops(400, "lines 의 각 항목에 line 이 있어야 합니다")
+            # 시각을 안 주면 **받은 때**입니다. 찍힌 때가 아니라서 파이프라인이
+            # 밀리면 그만큼 어긋납니다. 보내는 쪽이 주는 게 낫습니다.
+            result = self.hub.take(host, source, one["line"], one.get("at") or _now())
+            stored += result.stored
+            if result.matched:
+                taken.append({"matched": result.matched,
+                              "verdict": result.verdict.value,
+                              "entity": result.entity})
+        self._json(200, {
+            "schema": SERVER_SCHEMA,
+            "received": len(items),
+            "stored": stored,
+            "records": self.hub.record_count,
+            "hits": taken,
+        })
+
+    def do_PUT(self) -> None:  # noqa: N802
+        path = urlparse(self.path).path
+        if not path.startswith("/standing/"):
+            return self._oops(404, "그런 길은 없습니다")
+        host = unquote(path[len("/standing/"):]).strip("/")
+        if not host:
+            return self._oops(400, "호스트 이름이 있어야 합니다")
+        body = self._body()
+        if body is None:
+            return
+        if not body.strip():
+            return self._oops(400, "본문이 비었습니다")
+        try:
+            text = body.decode("utf-8")
+        except UnicodeDecodeError:
+            return self._oops(400, "UTF-8 이 아닙니다")
+        self.hub.store.put_standing(host, text, _now())
+        self._json(200, {"schema": SERVER_SCHEMA, "host": host, "ok": True})
+
+    # ── 조회 ─────────────────────────────────────────────────
+
+    def _episodes(self, host: str | None) -> dict:
+        titles = self.hub.titles()
+        return {
+            "schema": SERVER_SCHEMA,
+            "records": self.hub.record_count,
+            "episodes": [
+                {
+                    "host": e.host,
+                    "record_id": e.record_id,
+                    "title": titles.get(e.record_id),
+                    "entity": e.entity,
+                    "severity": e.severity,
+                    "first_at": e.first_at,
+                    "last_at": e.last_at,
+                    "hits": e.hits,
+                    "sample": e.sample,
+                }
+                for e in self.hub.store.episodes(host)
+            ],
+        }
+
+
+def serve(hub: Hub, bind: str = "127.0.0.1", port: int = 8420) -> ThreadingHTTPServer:
+    """서버 하나. 돌리는 건 부르는 쪽이 합니다 — 테스트가 따로 세울 수 있게."""
+    handler = type("BoundHandler", (Handler,), {"hub": hub})
+    return ThreadingHTTPServer((bind, port), handler)

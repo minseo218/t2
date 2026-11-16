@@ -792,6 +792,14 @@ def cmd_collect(args: argparse.Namespace) -> int:
 
     taken = collect(packs)
 
+    if getattr(args, "standing", False):
+        # **로그를 빼고 올립니다.** 상시 사실(버전·하드웨어)은 장애 중에 안
+        # 바뀌니 서버가 멀쩡할 때 미리 떠 두면 됩니다. 로그까지 같이 보내면
+        # 이미 로그 길로 나가고 있는 것을 한 번 더 복사하는 셈이고, 받는
+        # 쪽에는 제일 민감한 글이 한 벌 더 쌓입니다.
+        taken.observations = []
+        taken.metrics = []
+
     # 지표는 **긁지 않습니다.** 이미 돌고 있는 수집기가 내놓은 글을 받아 읽습니다.
     # 파일이든 `curl ... > m.txt` 든, 받아 온 글이면 됩니다.
     for item in args.metrics or []:
@@ -909,6 +917,96 @@ def _packs_ready(where: str) -> int:
     return 0
 
 
+def cmd_serve(args) -> int:
+    """판정하는 쪽을 띄웁니다. **여기서 수집하지 않습니다.**"""
+    from .server.app import serve
+    from .server.core import Hub
+    from .server.store import Store
+
+    db = Path(args.db)
+    db.parent.mkdir(parents=True, exist_ok=True)
+    hub = Hub(args.packs, Store(db))
+    httpd = serve(hub, args.bind, args.port)
+
+    print(f"T2 — 레코드 {hub.record_count}건과 대조합니다")
+    print(f"  화면   http://{args.bind}:{args.port}/")
+    print(f"  줄     POST http://{args.bind}:{args.port}/lines")
+    print(f"  상시   PUT  http://{args.bind}:{args.port}/standing/<호스트>")
+    print(f"  기록   {db}")
+    if args.bind not in {"127.0.0.1", "localhost", "::1"}:
+        # 인증이 없습니다. 열어 두면 아무나 발생 기록을 넣을 수 있고,
+        # 발생 기록은 장애 보고의 근거가 됩니다.
+        print("  주의: 바깥에 열렸습니다. 인증이 없으니 앞에 뭔가 세우세요.", file=sys.stderr)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        httpd.server_close()
+    return 0
+
+
+def cmd_send(args) -> int:
+    """표준입력의 줄을 서버로 보냅니다.
+
+        journalctl -k -f | t2 send --server http://t2:8420 --host gpu-07
+
+    **줄마다 한 번씩 보내지 않습니다.** 커널 로그는 평소에 조용하다가
+    장애 때 폭주하는데, 그때 요청이 줄 수만큼 생기면 보내는 쪽이 먼저
+    무너집니다. 모아서 보내되 조용하면 기다리지 않고 비웁니다.
+    """
+    import select
+    import urllib.error
+    import urllib.request
+
+    url = args.server.rstrip("/") + "/lines"
+    batch: list[dict] = []
+    sent = hits = 0
+
+    def flush() -> None:
+        nonlocal batch, sent, hits
+        if not batch:
+            return
+        body = json.dumps(
+            {"host": args.host, "source": args.source, "lines": batch},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        request = urllib.request.Request(
+            url, data=body, headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=args.timeout) as answer:
+                got = json.loads(answer.read() or b"{}")
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            # 보내기가 실패해도 **읽기를 멈추지 않습니다.** 멈추면 그 사이
+            # 줄이 쌓이고, 다시 붙었을 때 이미 지나간 뒤입니다.
+            print(f"못 보냈습니다 ({len(batch)}줄): {exc}", file=sys.stderr)
+            batch = []
+            return
+        sent += int(got.get("received", 0))
+        hits += int(got.get("stored", 0))
+        for hit in got.get("hits", []):
+            print(f"  {', '.join(hit['matched'])}  {hit['verdict']}")
+        batch = []
+
+    while True:
+        ready = select.select([sys.stdin], [], [], args.every)[0]
+        if not ready:
+            flush()
+            continue
+        line = sys.stdin.readline()
+        if not line:  # EOF
+            break
+        line = line.rstrip("\n")
+        if line:
+            batch.append({"line": line})
+        if len(batch) >= args.batch:
+            flush()
+    flush()
+    print(f"보낸 줄 {sent}, 걸린 것 {hits}", file=sys.stderr)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -976,6 +1074,11 @@ def main(argv: list[str] | None = None) -> int:
         help="모니터링이 내놓은 지표 글 파일. `dcgm=/tmp/m.txt` 처럼 소스를 붙일 수 있습니다",
     )
     p.add_argument("--resource", action="append", help="host.name=gpu-07 처럼. 리포트에만 씁니다")
+    p.add_argument(
+        "--standing",
+        action="store_true",
+        help="로그를 빼고 버전·하드웨어만. 판정 서버로 올릴 때 씁니다",
+    )
     p.set_defaults(func=cmd_collect)
 
     p = sub.add_parser("redact", help="바깥으로 보내기 전에 로그에서 신원을 지웁니다")
@@ -1002,6 +1105,24 @@ def main(argv: list[str] | None = None) -> int:
         help="대조를 통과한 레코드를 verified로 올립니다 (--online 필요)",
     )
     p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser("serve", help="판정하는 쪽을 띄웁니다 (수집은 안 합니다)")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
+    p.add_argument("--db", default=".t2/server.db", help="발생 기록 (기본: .t2/server.db)")
+    p.add_argument("--bind", default="127.0.0.1", help="기본은 안쪽만. 바깥은 일부러 적습니다")
+    p.add_argument("--port", type=int, default=8420)
+    p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("send", help="표준입력의 줄을 서버로 보냅니다")
+    p.add_argument("--server", required=True, help="http://t2:8420")
+    p.add_argument("--host", required=True, help="어느 서버의 줄인지")
+    p.add_argument("--source", default="journal", help="dmesg 또는 journal (기본: journal)")
+    p.add_argument("--batch", type=int, default=50, help="이만큼 모이면 보냅니다")
+    p.add_argument("--every", type=float, default=2.0, help="이만큼 조용하면 보냅니다 (초)")
+    p.add_argument("--timeout", type=float, default=10.0)
+    p.set_defaults(func=cmd_send)
 
     args = parser.parse_args(argv)
     # 팩을 읽는 명령은 전부 여기서 한 번 봅니다. 명령마다 흩어 두면 하나가 빠집니다.
