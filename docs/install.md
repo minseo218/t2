@@ -100,6 +100,78 @@ t2 judge --env /tmp/env.yaml
 **빈 채로 조용히 Unknown이 나오지 않습니다.** 못 뜬 것은 `env.yaml` 맨 위에도
 주석으로 남습니다.
 
+### GPU가 없는 서버라면
+
+GPU 팩은 아무것도 못 뜹니다. **고장이 아닙니다** — 없는 명령은 못 뜬 것으로
+적히고 나머지는 계속 뜹니다.
+
+```
+수집 — 구성 요소 3개, 로그 1개, 못 뜬 것 11개
+  nvidia-driver 버전: 명령이 없습니다 — nvidia-smi
+```
+
+다만 **`t2 scan`은 여기서 쓸 게 못 됩니다.** 두 가지 이유입니다.
+
+하나, `linux` 레코드는 전부 시그니처로 갈립니다. 버전 범위로 갈리는 리눅스
+레코드가 없어서, 버전만 보는 `scan`은 아예 볼 게 없습니다.
+
+둘, GPU 팩이 섞여 있으면 **없는 부품을 "확인 못 함"으로 셉니다.**
+
+```
+점검 — 레코드 907건 중 207건을 봤고 207건이 걸립니다.
+확인 못 함 206건 — 수집부터 고칩니다
+  nvidia-driver 버전이 수집되지 않았습니다   (567건)
+종료 코드: 2
+```
+
+t2는 **"이 서버에 없는 부품"과 "있는데 못 떴다"를 아직 구별하지 않습니다.**
+GPU가 꽂힐 일이 없는 서버라면 팩을 갈라 둡니다 — `--pack`은 `collect`에만
+있어서 디렉터리로 가릅니다.
+
+```bash
+mkdir -p /opt/t2/packs-linux
+ln -s /opt/t2/packs/linux /opt/t2/packs-linux/linux
+t2 scan --env /tmp/env.yaml --packs /opt/t2/packs-linux
+```
+
+```
+점검 — 레코드 131건 중 0건을 봤고 0건이 걸립니다.
+종료 코드: 0
+```
+
+**`t2 judge`는 그냥 리눅스에서도 제 일을 합니다.** 커널 로그에 아는 줄이 있으면
+잡습니다. 진짜로 잡는지 보려면 OOM을 일부러 한 번 내 봅니다.
+
+```bash
+sudo systemd-run --scope -p MemoryMax=64M -p MemorySwapMax=0 bash -c 'tail /dev/zero'
+```
+
+cgroup 안에서만 죽습니다. 서버 전체 메모리는 건드리지 않고, 들어와 있는 SSH도
+안 끊깁니다. 바로 수집해서 판정합니다 — `journalctl -k`는 한 시간치만 받으므로
+미루지 마세요.
+
+```bash
+t2 collect --pack linux --out /tmp/oom.yaml
+t2 judge --env /tmp/oom.yaml
+```
+
+```
+Known — 알려진 문제입니다
+레코드 131건과 대조했습니다.
+
+  [높음] LNX-0001   (판정 축: signature)
+    시그니처 일치: Memory cgroup out of memory: Killed process (journal 기준)
+```
+
+여기까지 나오면 **수집부터 판정까지 한 줄로 확인된 것**입니다.
+
+> cgroup 한계로 죽으면 커널이 머리말을 바꿔 답니다 — 전역 OOM은
+> `Out of memory:`, cgroup은 `Memory cgroup out of memory:`
+> (`mm/oom_kill.c`). 레코드는 둘 다 적어 두었습니다.
+
+conntrack 포화, SYN 백로그, file-max도 레코드가 있지만 **일부러 내지 마세요.**
+들어와 있는 연결이 끊기거나 서버가 먹힙니다.
+
 ## 4. 수집이 막히는 자리
 
 ### 로그 — `dmesg_restrict`
