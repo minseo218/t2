@@ -344,6 +344,57 @@ def default_registry() -> CollectorRegistry:
             timeout=DEFAULT_OBSERVATION_TIMEOUT,
             max_bytes=DEFAULT_OBSERVATION_BYTES,
         ),
+        "nvidia-device-plugin-logs": CollectorDefinition(
+            (
+                "kubectl", "logs", "-A", "-l",
+                "app.kubernetes.io/name=nvidia-device-plugin",
+                "--all-containers=true", "--tail=2000", "--prefix=true",
+            ),
+            timeout=DEFAULT_OBSERVATION_TIMEOUT,
+            max_bytes=DEFAULT_OBSERVATION_BYTES,
+        ),
+        "gpu-operator-device-plugin-logs": CollectorDefinition(
+            (
+                "kubectl", "logs", "-A", "-l", "app=nvidia-device-plugin-daemonset",
+                "--all-containers=true", "--tail=2000", "--prefix=true",
+            ),
+            timeout=DEFAULT_OBSERVATION_TIMEOUT,
+            max_bytes=DEFAULT_OBSERVATION_BYTES,
+        ),
+        "gpu-operator-validator-logs": CollectorDefinition(
+            (
+                "kubectl", "logs", "-A", "-l", "app=nvidia-operator-validator",
+                "--all-containers=true", "--tail=2000", "--prefix=true",
+            ),
+            timeout=DEFAULT_OBSERVATION_TIMEOUT,
+            max_bytes=DEFAULT_OBSERVATION_BYTES,
+        ),
+        "gpu-operator-logs": CollectorDefinition(
+            (
+                "kubectl", "logs", "-A", "-l", "app=gpu-operator",
+                "--all-containers=true", "--tail=2000", "--prefix=true",
+            ),
+            timeout=DEFAULT_OBSERVATION_TIMEOUT,
+            max_bytes=DEFAULT_OBSERVATION_BYTES,
+        ),
+        "nvidia-dra-driver-logs": CollectorDefinition(
+            (
+                "kubectl", "logs", "-A", "-l",
+                "app.kubernetes.io/name=dra-driver-nvidia-gpu",
+                "--all-containers=true", "--tail=2000", "--prefix=true",
+            ),
+            timeout=DEFAULT_OBSERVATION_TIMEOUT,
+            max_bytes=DEFAULT_OBSERVATION_BYTES,
+        ),
+        "hami-scheduler-logs": CollectorDefinition(
+            (
+                "kubectl", "logs", "-A", "-l",
+                "app.kubernetes.io/component=hami-scheduler",
+                "--all-containers=true", "--tail=2000", "--prefix=true",
+            ),
+            timeout=DEFAULT_OBSERVATION_TIMEOUT,
+            max_bytes=DEFAULT_OBSERVATION_BYTES,
+        ),
     }
     return CollectorRegistry(components=components, observations=observations)
 

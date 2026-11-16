@@ -25,7 +25,7 @@ GENERATED = [r for r in RECORDS if not re.fullmatch(r"GPU-0\d{3}", r.id)]  # GPU
 
 def test_ids_are_numbers() -> None:
     for r in RECORDS:
-        assert re.fullmatch(r"(LNX|K8S|GPU)-\d{4}|GPU-XID-\d{3}", r.id), r.id
+        assert re.fullmatch(r"(LNX|K8S|GPU|KGPU)-\d{4}|GPU-XID-\d{3}", r.id), r.id
 
 
 def test_ids_are_unique_and_in_the_book() -> None:

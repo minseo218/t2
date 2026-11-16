@@ -1,0 +1,39 @@
+# Kubernetes Event와 GPU 노드 상태를 함께 수집합니다. 실제 명령은
+# src/t2/collector.py의 읽기 전용 allowlist registry가 소유합니다.
+components:
+  - name: kubernetes
+  - name: kubelet
+  - name: containerd
+  - name: nvidia-driver
+  - name: cuda
+
+observations:
+  - source: k8s-events
+  - source: dmesg
+  - source: nvidia-smi
+  # standalone Helm 배포와 GPU Operator 배포는 label이 다르므로
+  # device plugin 로그를 두 source로 나누어 부분 실패를 남깁니다.
+  - source: nvidia-device-plugin-logs
+  - source: gpu-operator-device-plugin-logs
+  - source: gpu-operator-validator-logs
+  - source: gpu-operator-logs
+  - source: nvidia-dra-driver-logs
+  - source: hami-scheduler-logs
+
+metrics:
+  - source: dcgm
+    names:
+      - DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+      - DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
+      - DCGM_FI_DEV_GPU_TEMP
+
+freshness:
+  k8s-events: 1h
+  nvidia-device-plugin-logs: 10m
+  gpu-operator-device-plugin-logs: 10m
+  gpu-operator-validator-logs: 10m
+  gpu-operator-logs: 10m
+  nvidia-dra-driver-logs: 10m
+  hami-scheduler-logs: 10m
+  dcgm: 1m
+  dmesg: 10m

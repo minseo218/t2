@@ -1,14 +1,38 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-15T09:21:23+00:00",
+  "generated_at": "2026-11-16T09:11:46+00:00",
   "engine_version": "0.0.1",
   "packs": {
+    "kube-gpu": {
+      "version": "0.1.0",
+      "schema_version": 1,
+      "engine": ">=0.0.1,<0.2.0",
+      "record_count": 12,
+      "sha256": "4f4865a6ccc10e4d7a24bd65cfc2f2466aa78081cfe1fdb22f61410c45933c87",
+      "files": {
+        "kube-gpu/pack.yaml": "307fdc636e1a77fe7d6ffcc2630fc38cebfa865b33789efdfd12429dcf04c3f5",
+        "kube-gpu/normalize.yaml": "78dc2eb16461f30348204eb657eb55d92c550ab6c733a5bcc1f47af1e6375370",
+        "kube-gpu/components.yaml": "3cd4c813650c6ca4dfd35e6cdeaf5979cea380bc28e16b24e402b25643c42f47",
+        "kube-gpu/issues/K8S-4017.yaml": "86cff05db34485e43a99ee1b1927a367f6fb3ca9da1139a32630592ecbfe7b48",
+        "kube-gpu/issues/KGPU-1001.yaml": "f79ee2e8df16ae4c6c7139de61d8dcd6d8408e9de7315f59e98f32cac7fa652b",
+        "kube-gpu/issues/KGPU-1002.yaml": "e0bcdede0ec74f2fc1876cd07df445712d44ba7f7a333aa6664a884b5e0285af",
+        "kube-gpu/issues/KGPU-1003.yaml": "f7004e89163af2040dbc95107f96e554537b43b3b1f53c452688e6296102baaf",
+        "kube-gpu/issues/KGPU-1004.yaml": "647001a899d0b732c8cc1f1d8c321cd6edb535b885bc802784569fc543225810",
+        "kube-gpu/issues/KGPU-1005.yaml": "701af90571eaa4db804f4054bbf8754eb3439cb212dd87bc8ec8cec3589cfee4",
+        "kube-gpu/issues/KGPU-1101.yaml": "97c3b4f20143f150af8f5d1efe8892f541a272057f636d9d81c8ac5159500637",
+        "kube-gpu/issues/KGPU-1102.yaml": "1db19b007709a7096f9b017775657d70e336e460de3887fb18d8c062d5fed40f",
+        "kube-gpu/issues/KGPU-1103.yaml": "e164a9e9c9d495c4b0703c8ddb29ecc25ce5f1d27f1a28131340445260ad1d2f",
+        "kube-gpu/issues/KGPU-1104.yaml": "abfeaee2be2673c8d31726349eb4fa19817be3006e2ee9120299ce122c361ff5",
+        "kube-gpu/issues/KGPU-1105.yaml": "afcf8b57df322ab072e1c5f4ac2a41039d32ac470d288a27b248082016c4c991",
+        "kube-gpu/issues/KGPU-1106.yaml": "eacf6b9f8d3d0845dc44e5c1d1c71956608b25edbcfea7e6a7d1454b7ac40b59"
+      }
+    },
     "kubernetes": {
       "version": "0.1.0",
       "schema_version": 1,
       "engine": ">=0.0.1,<0.2.0",
-      "record_count": 125,
-      "sha256": "af1216d64977085c87b5206e956fcaebd84dd3050fa44019b837fe897316d867",
+      "record_count": 124,
+      "sha256": "53563d473b049b4ccb27c24524d4172567badd40335513effbdfd3a5203c64bf",
       "files": {
         "kubernetes/pack.yaml": "912099b445449bafc889800db40dd363de2fca35728d01227a1cc0b3965ca0d4",
         "kubernetes/normalize.yaml": "aec55be792e271ca655580c2c713115fb7b89ec1c3b42f06f4db9131b4295d79",
@@ -105,7 +129,6 @@
         "kubernetes/issues/K8S-4014.yaml": "8a1e3ebc96f64c62af7ddde80013728f7b98e8babeda92f9413c351fc1b31964",
         "kubernetes/issues/K8S-4015.yaml": "2255230f98d11e6658ad8279fccf7f2d5910f997a4246b5b3e8f6b17dd073f33",
         "kubernetes/issues/K8S-4016.yaml": "b0a5fb60566039665f3bd4d879411740ea8eabe48ffc2a756a44c79f95d1ad0c",
-        "kubernetes/issues/K8S-4017.yaml": "18c461e8844003895595752ac945514eb14487b0dc8a8a44c4105700844d43ca",
         "kubernetes/issues/K8S-4018.yaml": "c4810b7247c9ff4c2176b06d8c2c5e105091e7ab382ac6ee70687605c19113bb",
         "kubernetes/issues/K8S-4019.yaml": "5d85aaa405d99f7a003651a2d6f0e44cdb3c36bda30f07690be8362c9b2e242b",
         "kubernetes/issues/K8S-4020.yaml": "55eca9378b0fbb4a842c37650654b6e1c59484321c8019ea0e665a66e7ff1dcd",
@@ -424,6 +447,66 @@
     }
   },
   "records": {
+    "K8S-4017": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/K8S-4017.yaml",
+      "sha256": "86cff05db34485e43a99ee1b1927a367f6fb3ca9da1139a32630592ecbfe7b48"
+    },
+    "KGPU-1001": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1001.yaml",
+      "sha256": "f79ee2e8df16ae4c6c7139de61d8dcd6d8408e9de7315f59e98f32cac7fa652b"
+    },
+    "KGPU-1002": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1002.yaml",
+      "sha256": "e0bcdede0ec74f2fc1876cd07df445712d44ba7f7a333aa6664a884b5e0285af"
+    },
+    "KGPU-1003": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1003.yaml",
+      "sha256": "f7004e89163af2040dbc95107f96e554537b43b3b1f53c452688e6296102baaf"
+    },
+    "KGPU-1004": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1004.yaml",
+      "sha256": "647001a899d0b732c8cc1f1d8c321cd6edb535b885bc802784569fc543225810"
+    },
+    "KGPU-1005": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1005.yaml",
+      "sha256": "701af90571eaa4db804f4054bbf8754eb3439cb212dd87bc8ec8cec3589cfee4"
+    },
+    "KGPU-1101": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1101.yaml",
+      "sha256": "97c3b4f20143f150af8f5d1efe8892f541a272057f636d9d81c8ac5159500637"
+    },
+    "KGPU-1102": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1102.yaml",
+      "sha256": "1db19b007709a7096f9b017775657d70e336e460de3887fb18d8c062d5fed40f"
+    },
+    "KGPU-1103": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1103.yaml",
+      "sha256": "e164a9e9c9d495c4b0703c8ddb29ecc25ce5f1d27f1a28131340445260ad1d2f"
+    },
+    "KGPU-1104": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1104.yaml",
+      "sha256": "abfeaee2be2673c8d31726349eb4fa19817be3006e2ee9120299ce122c361ff5"
+    },
+    "KGPU-1105": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1105.yaml",
+      "sha256": "afcf8b57df322ab072e1c5f4ac2a41039d32ac470d288a27b248082016c4c991"
+    },
+    "KGPU-1106": {
+      "pack": "kube-gpu",
+      "path": "kube-gpu/issues/KGPU-1106.yaml",
+      "sha256": "eacf6b9f8d3d0845dc44e5c1d1c71956608b25edbcfea7e6a7d1454b7ac40b59"
+    },
     "K8S-1001": {
       "pack": "kubernetes",
       "path": "kubernetes/issues/K8S-1001.yaml",
@@ -883,11 +966,6 @@
       "pack": "kubernetes",
       "path": "kubernetes/issues/K8S-4016.yaml",
       "sha256": "b0a5fb60566039665f3bd4d879411740ea8eabe48ffc2a756a44c79f95d1ad0c"
-    },
-    "K8S-4017": {
-      "pack": "kubernetes",
-      "path": "kubernetes/issues/K8S-4017.yaml",
-      "sha256": "18c461e8844003895595752ac945514eb14487b0dc8a8a44c4105700844d43ca"
     },
     "K8S-4018": {
       "pack": "kubernetes",
@@ -2280,5 +2358,5 @@
       "sha256": "5be044cf74cde9ffbdb13c8810bc6c3de7048d0594e9e00e787f317464e5e594"
     }
   },
-  "kb_sha256": "e1bd0ecba51c55768964e0c5c806a37f26d4195e78271958578812fd1f7f7e89"
+  "kb_sha256": "ce2c5421e6a11ccf2968f4e4583d792c445cd0915d8aa416f9ff57804cc7145b"
 }

@@ -14,6 +14,7 @@ sys.path.insert(0, str(IMPORT))
 
 from common import load_yaml, render_workaround  # noqa: E402
 from k8s_events import main as k8s_events_main  # noqa: E402
+from kube_gpu import main as kube_gpu_main  # noqa: E402
 from xid import BUCKETS, workaround_lines  # noqa: E402
 
 
@@ -43,7 +44,11 @@ def test_structured_workarounds_render_concisely() -> None:
 
 
 def test_k8s_event_generator_matches_pack() -> None:
-    assert k8s_events_main(["--check", "--out", str(ROOT / "packs" / "kubernetes" / "issues")]) == 0
+    assert k8s_events_main(["--check", "--packs", str(ROOT / "packs")]) == 0
+
+
+def test_kube_gpu_generator_matches_pack() -> None:
+    assert kube_gpu_main(["--check", "--out", str(ROOT / "packs" / "kube-gpu" / "issues")]) == 0
 
 
 def test_xid_workaround_renderer_is_concise() -> None:

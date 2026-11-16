@@ -1,0 +1,45 @@
+# 자동 생성 — tools/import/kube_gpu.py. 직접 고치지 말고 kube_gpu_rules.yaml을 고친 뒤 다시 돌리세요.
+id: KGPU-1102
+title: HAMi GPU 컴퓨트 코어 부족으로 스케줄링 실패
+status: verified
+decided_by:
+- signature
+known_when: signature
+aliases:
+- HamiCardInsufficientCore
+all:
+- source: k8s-events
+  pattern: reason="FilteringFailed"
+- source: k8s-events
+  pattern: CardInsufficientCore
+details: HAMi가 요청한 GPU 컴퓨트 코어 비율을 만족하는 카드를 찾지 못했습니다.
+workaround: |
+  Pod Event의 CardInsufficientCore 노드와 HAMi 할당 상태를 확인합니다.
+  gpucores 요청을 줄이거나 여유 컴퓨트 코어가 있는 GPU 노드를 확보합니다.
+  Pod를 재시도해 FilteringFailed가 사라졌는지 확인합니다.
+references:
+- https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/device/common/common.go
+- https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/scheduler/score.go
+provenance:
+  source: Project-HAMi/HAMi
+  url: https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/device/common/common.go
+  commit: 7edb538ce2e2bec5457f0da4f1f1e63879779e8e
+  license: Apache-2.0
+  retrieved: '2026-11-16'
+verification:
+  source_verified: true
+  rule_validated: true
+  reviewer: t2-maintainers
+  reviewed_at: '2026-11-16'
+  cases:
+  - test_every_kube_gpu_rule_matches_and_rejects_noise
+selection:
+  reason: HAMi 스케줄러가 Kubernetes Event로 남기는 구조화된 GPU 필터 실패 사유
+  tags:
+  - kubernetes
+  - gpu
+  - hami
+  - scheduling
+  signals:
+    source_code: true
+    event_reason: FilteringFailed

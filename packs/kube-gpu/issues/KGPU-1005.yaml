@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/kube_gpu.py. 직접 고치지 말고 kube_gpu_rules.yaml을 고친 뒤 다시 돌리세요.
+id: KGPU-1005
+title: GPU Operator NVIDIADriver 노드 선택자 충돌
+status: verified
+decided_by:
+- signature
+known_when: signature
+aliases:
+- GpuOperatorNodeSelectorValidationFailed
+signatures:
+- source: gpu-operator-logs
+  pattern: nodeSelector validation failed
+details: GPU Operator가 여러 NVIDIADriver 리소스의 노드 선택 범위를 검증하다 충돌을 발견한 상태입니다.
+workaround: |
+  NVIDIADriver 리소스들의 nodeSelector와 기본 드라이버 지정을 확인합니다.
+  한 GPU 노드가 두 드라이버 선택 범위에 동시에 들지 않도록 선택자를 분리합니다.
+  NVIDIADriver 상태가 Ready로 복구되는지 확인합니다.
+references:
+- https://github.com/NVIDIA/gpu-operator/blob/0addf2f67b32df8b3deeae6e4bd5f057335cc484/controllers/nvidiadriver_controller.go
+provenance:
+  source: NVIDIA/gpu-operator
+  url: https://github.com/NVIDIA/gpu-operator/blob/0addf2f67b32df8b3deeae6e4bd5f057335cc484/controllers/nvidiadriver_controller.go
+  commit: 0addf2f67b32df8b3deeae6e4bd5f057335cc484
+  license: Apache-2.0
+  retrieved: '2026-11-16'
+verification:
+  source_verified: true
+  rule_validated: true
+  reviewer: t2-maintainers
+  reviewed_at: '2026-11-16'
+  cases:
+  - test_every_kube_gpu_rule_matches_and_rejects_noise
+selection:
+  reason: Kubernetes GPU 할당을 막는 공식 NVIDIA 컴포넌트의 고정 오류 메시지
+  tags:
+  - kubernetes
+  - gpu
+  - nvidia
+  signals:
+    source_code: true
+    operational_impact: high

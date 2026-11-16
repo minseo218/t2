@@ -1,0 +1,230 @@
+# 소스 코드에 고정된 메시지만 Known 규칙으로 사용합니다.
+# 가변 객체명이나 포괄적인 "error"는 시그니처로 쓰지 않습니다.
+records:
+  - id: KGPU-1001
+    title: NVIDIA device plugin이 NVML을 초기화하지 못함
+    status: verified
+    decided_by: [signature]
+    known_when: signature
+    aliases: [NvidiaDevicePluginNvmlInitFailed]
+    signatures:
+      - {source: nvidia-device-plugin-logs, pattern: "Failed to initialize NVML:"}
+      - {source: gpu-operator-device-plugin-logs, pattern: "Failed to initialize NVML:"}
+    details: |
+      NVIDIA device plugin이 NVML 초기화에 실패해 GPU 자원을 kubelet에 정상 등록할 수 없는 상태입니다.
+      NVIDIA 코드의 오류 문구와 운영 이슈 #604의 재현 로그를 교차 확인했습니다.
+    workaround: |
+      device plugin Pod의 RuntimeClass·NVIDIA Container Toolkit·드라이버 마운트를 확인합니다.
+      노드에서 nvidia-smi를, Pod 안에서 libnvidia-ml.so.1 접근을 각각 확인합니다.
+      런타임 설정을 고친 뒤 device plugin Pod를 재생성하고 nvidia.com/gpu Allocatable을 확인합니다.
+    references:
+      - https://github.com/NVIDIA/k8s-device-plugin/blob/69439afcc740f6ea85a9f7f5a449c93e395deb73/internal/plugin/factory.go
+      - https://github.com/NVIDIA/k8s-device-plugin/issues/604
+    provenance:
+      source: NVIDIA/k8s-device-plugin
+      url: https://github.com/NVIDIA/k8s-device-plugin/blob/69439afcc740f6ea85a9f7f5a449c93e395deb73/internal/plugin/factory.go
+      commit: 69439afcc740f6ea85a9f7f5a449c93e395deb73
+      license: Apache-2.0
+      retrieved: '2026-11-16'
+    verification: &verified
+      source_verified: true
+      rule_validated: true
+      reviewer: t2-maintainers
+      reviewed_at: '2026-11-16'
+      cases: [test_every_kube_gpu_rule_matches_and_rejects_noise]
+    selection: &nvidia-selection
+      reason: Kubernetes GPU 할당을 막는 공식 NVIDIA 컴포넌트의 고정 오류 메시지
+      tags: [kubernetes, gpu, nvidia]
+      signals: {source_code: true, operational_impact: high}
+
+  - id: KGPU-1002
+    title: NVIDIA 공유 GPU에 1개를 초과한 장치를 한 컨테이너가 요청함
+    status: verified
+    decided_by: [signature]
+    known_when: signature
+    aliases: [NvidiaSharedGpuRequestTooLarge]
+    all:
+      - {source: k8s-events, pattern: 'reason="UnexpectedAdmissionError"'}
+      - {source: k8s-events, pattern: "maximum request size for shared resources is 1"}
+    details: |
+      NVIDIA device plugin의 time-slicing·MPS 공유 자원에서 failRequestsGreaterThanOne 정책이 활성화된 상태입니다.
+      공식 README와 할당 검증 코드의 고정 문구를 확인했습니다.
+    workaround: |
+      Pod의 컨테이너별 nvidia.com/gpu 요청량을 1로 조정합니다.
+      여러 GPU replica가 필요하면 워크로드를 나누거나 정책의 failRequestsGreaterThanOne 의도를 재검토합니다.
+      Pod를 재생성한 뒤 UnexpectedAdmissionError가 사라졌는지 확인합니다.
+    references:
+      - https://github.com/NVIDIA/k8s-device-plugin/blob/69439afcc740f6ea85a9f7f5a449c93e395deb73/README.md
+      - https://github.com/NVIDIA/k8s-device-plugin/blob/69439afcc740f6ea85a9f7f5a449c93e395deb73/internal/rm/rm.go
+    provenance:
+      source: NVIDIA/k8s-device-plugin
+      url: https://github.com/NVIDIA/k8s-device-plugin/blob/69439afcc740f6ea85a9f7f5a449c93e395deb73/internal/rm/rm.go
+      commit: 69439afcc740f6ea85a9f7f5a449c93e395deb73
+      license: Apache-2.0
+      retrieved: '2026-11-16'
+    verification: *verified
+    selection: *nvidia-selection
+
+  - id: KGPU-1003
+    title: GPU Operator 드라이버 검증 실패
+    status: verified
+    decided_by: [signature]
+    known_when: signature
+    aliases: [GpuOperatorDriverValidationFailed]
+    signatures:
+      - {source: gpu-operator-validator-logs, pattern: "failed to validate driver:"}
+    details: GPU Operator validator가 노드의 NVIDIA 드라이버 검증을 통과하지 못한 상태입니다.
+    workaround: |
+      nvidia-operator-validator의 driver-validation init container 로그에서 세부 오류를 확인합니다.
+      노드 커널·드라이버 조합과 드라이버 Pod의 완료 상태를 확인합니다.
+      원인을 고친 뒤 validator가 Ready가 되고 노드 GPU 라벨이 복구되는지 확인합니다.
+    references:
+      - https://github.com/NVIDIA/gpu-operator/blob/0addf2f67b32df8b3deeae6e4bd5f057335cc484/cmd/nvidia-validator/metrics.go
+    provenance: &operator-provenance
+      source: NVIDIA/gpu-operator
+      url: https://github.com/NVIDIA/gpu-operator/blob/0addf2f67b32df8b3deeae6e4bd5f057335cc484/cmd/nvidia-validator/metrics.go
+      commit: 0addf2f67b32df8b3deeae6e4bd5f057335cc484
+      license: Apache-2.0
+      retrieved: '2026-11-16'
+    verification: *verified
+    selection: *nvidia-selection
+
+  - id: KGPU-1004
+    title: NVIDIA GPU DRA ResourceClaim 장치 준비 실패
+    status: verified
+    decided_by: [signature]
+    known_when: signature
+    aliases: [NvidiaDraPrepareDevicesFailed]
+    signatures:
+      - {source: nvidia-dra-driver-logs, pattern: "error preparing devices for claim"}
+    details: NVIDIA DRA kubelet plugin이 ResourceClaim에 할당된 GPU 장치를 Pod에 준비하는 단계에서 실패했습니다.
+    workaround: |
+      nvidia-dra-driver-gpu kubelet plugin 로그의 claim 이름과 내부 오류를 확인합니다.
+      ResourceClaim·DeviceClass·CDI 생성 상태와 nvidiaDriverRoot 설정을 확인합니다.
+      원인을 고친 뒤 Pod의 FailedPrepareDynamicResources Event가 사라지는지 확인합니다.
+    references:
+      - https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu/blob/e775fdb63e593a121b40fc1cc4c9a9c89955e635/cmd/gpu-kubelet-plugin/driver.go
+    provenance:
+      source: kubernetes-sigs/dra-driver-nvidia-gpu
+      url: https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu/blob/e775fdb63e593a121b40fc1cc4c9a9c89955e635/cmd/gpu-kubelet-plugin/driver.go
+      commit: e775fdb63e593a121b40fc1cc4c9a9c89955e635
+      license: Apache-2.0
+      retrieved: '2026-11-16'
+    verification: *verified
+    selection: *nvidia-selection
+
+  - id: KGPU-1005
+    title: GPU Operator NVIDIADriver 노드 선택자 충돌
+    status: verified
+    decided_by: [signature]
+    known_when: signature
+    aliases: [GpuOperatorNodeSelectorValidationFailed]
+    signatures:
+      - {source: gpu-operator-logs, pattern: "nodeSelector validation failed"}
+    details: GPU Operator가 여러 NVIDIADriver 리소스의 노드 선택 범위를 검증하다 충돌을 발견한 상태입니다.
+    workaround: |
+      NVIDIADriver 리소스들의 nodeSelector와 기본 드라이버 지정을 확인합니다.
+      한 GPU 노드가 두 드라이버 선택 범위에 동시에 들지 않도록 선택자를 분리합니다.
+      NVIDIADriver 상태가 Ready로 복구되는지 확인합니다.
+    references:
+      - https://github.com/NVIDIA/gpu-operator/blob/0addf2f67b32df8b3deeae6e4bd5f057335cc484/controllers/nvidiadriver_controller.go
+    provenance:
+      <<: *operator-provenance
+      url: https://github.com/NVIDIA/gpu-operator/blob/0addf2f67b32df8b3deeae6e4bd5f057335cc484/controllers/nvidiadriver_controller.go
+    verification: *verified
+    selection: *nvidia-selection
+
+  - &hami-base
+    id: KGPU-1101
+    title: HAMi GPU 메모리 부족으로 스케줄링 실패
+    status: verified
+    decided_by: [signature]
+    known_when: signature
+    aliases: [HamiCardInsufficientMemory]
+    all:
+      - {source: k8s-events, pattern: 'reason="FilteringFailed"'}
+      - {source: k8s-events, pattern: CardInsufficientMemory}
+    details: HAMi가 요청한 vGPU 메모리를 만족하는 카드를 찾지 못했습니다.
+    workaround: |
+      Pod Event의 CardInsufficientMemory 노드와 HAMi 할당 어노테이션을 확인합니다.
+      gpumem·gpumem-percentage 요청을 줄이거나 메모리가 있는 GPU 노드를 확보합니다.
+      Pod를 재시도해 FilteringFailed가 사라졌는지 확인합니다.
+    references: &hami-references
+      - https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/device/common/common.go
+      - https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/scheduler/score.go
+    provenance: &hami-provenance
+      source: Project-HAMi/HAMi
+      url: https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/device/common/common.go
+      commit: 7edb538ce2e2bec5457f0da4f1f1e63879779e8e
+      license: Apache-2.0
+      retrieved: '2026-11-16'
+    verification: *verified
+    selection: &hami-selection
+      reason: HAMi 스케줄러가 Kubernetes Event로 남기는 구조화된 GPU 필터 실패 사유
+      tags: [kubernetes, gpu, hami, scheduling]
+      signals: {source_code: true, event_reason: FilteringFailed}
+
+  - <<: *hami-base
+    id: KGPU-1102
+    title: HAMi GPU 컴퓨트 코어 부족으로 스케줄링 실패
+    aliases: [HamiCardInsufficientCore]
+    all:
+      - {source: k8s-events, pattern: 'reason="FilteringFailed"'}
+      - {source: k8s-events, pattern: CardInsufficientCore}
+    details: HAMi가 요청한 GPU 컴퓨트 코어 비율을 만족하는 카드를 찾지 못했습니다.
+    workaround: |
+      Pod Event의 CardInsufficientCore 노드와 HAMi 할당 상태를 확인합니다.
+      gpucores 요청을 줄이거나 여유 컴퓨트 코어가 있는 GPU 노드를 확보합니다.
+      Pod를 재시도해 FilteringFailed가 사라졌는지 확인합니다.
+
+  - <<: *hami-base
+    id: KGPU-1103
+    title: HAMi가 비정상 GPU로 판정해 스케줄링에서 제외
+    aliases: [HamiCardNotHealth]
+    all:
+      - {source: k8s-events, pattern: 'reason="FilteringFailed"'}
+      - {source: k8s-events, pattern: CardNotHealth}
+    details: HAMi 장치 정보에서 GPU health가 false라 할당 후보에서 제외된 상태입니다.
+    workaround: |
+      HAMi device plugin 로그와 노드의 nvidia-smi·dmesg Xid를 함께 확인합니다.
+      GPU 하드웨어·드라이버 오류를 먼저 복구하고 device plugin의 재등록을 확인합니다.
+      장치가 healthy로 복구된 뒤에만 Pod를 재시도합니다.
+
+  - <<: *hami-base
+    id: KGPU-1104
+    title: HAMi GPU time-slicing replica 고갈
+    aliases: [HamiCardTimeSlicingExhausted]
+    all:
+      - {source: k8s-events, pattern: 'reason="FilteringFailed"'}
+      - {source: k8s-events, pattern: CardTimeSlicingExhausted}
+    details: HAMi에 설정된 GPU time-slicing 슬롯이 모두 할당되어 새 요청을 받지 못했습니다.
+    workaround: |
+      해당 GPU의 HAMi replica 수와 현재 할당된 Pod를 확인합니다.
+      종료된 워크로드를 정리하거나 용량 검토 후 replica 설정을 조정합니다.
+      Pod를 재시도해 할당 성공을 확인합니다.
+
+  - <<: *hami-base
+    id: KGPU-1105
+    title: HAMi 노드의 GPU 장치 수 부족
+    aliases: [HamiNodeInsufficientDevice]
+    all:
+      - {source: k8s-events, pattern: 'reason="FilteringFailed"'}
+      - {source: k8s-events, pattern: NodeInsufficientDevice}
+    details: HAMi가 Pod이 요청한 수만큼의 사용 가능한 GPU 장치를 노드에서 찾지 못했습니다.
+    workaround: |
+      Pod의 GPU 수량 요청과 노드별 HAMi 장치 등록 수를 비교합니다.
+      요청량을 줄이거나 GPU 노드를 확보하고 device plugin 등록 상태를 복구합니다.
+      Pod를 재시도해 FilteringFailed가 사라졌는지 확인합니다.
+
+  - <<: *hami-base
+    id: KGPU-1106
+    title: HAMi에서 GPU 카드가 cordon되어 할당 제외
+    aliases: [HamiCardCordoned]
+    all:
+      - {source: k8s-events, pattern: 'reason="FilteringFailed"'}
+      - {source: k8s-events, pattern: CardCordoned}
+    details: HAMi의 장치 상태에서 해당 GPU 카드가 cordon되어 새 Pod 할당 후보에서 제외됐습니다.
+    workaround: |
+      해당 GPU가 cordon된 운영상 이유와 현재 health를 확인합니다.
+      점검·장애 상태면 cordon을 유지하고 다른 GPU를 확보합니다.
+      정상 복구를 확인한 뒤에만 HAMi 장치 cordon을 해제하고 Pod를 재시도합니다.

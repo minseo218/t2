@@ -110,6 +110,8 @@ packs/           분야별 지식. 엔진 코드를 고치지 않고 늘립니�
     normalize.yaml   무엇을 가릴지
     components.yaml  무엇을 수집할지
     issues/*.yaml    레코드
+  kubernetes/        Kubernetes 코어·스케줄러·런타임
+  kube-gpu/          Kubernetes의 GPU 할당·DRA·디바이스 계층
   vllm/
 examples/        샘플 입력
 ```

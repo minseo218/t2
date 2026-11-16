@@ -1,0 +1,10 @@
+# Kubernetes GPU Event에 들어가는 파드·GPU·PCI 식별자를 가립니다.
+masks:
+  - name: PCI_ADDR
+    pattern: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}(?:\.[0-9a-fA-F])?(?: GPU-I:\d+)?(?: GPU-CI:\d+)?'
+  - name: GPU_UUID
+    pattern: 'GPU-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+  - name: POD
+    pattern: '[a-z0-9]([-a-z0-9]*[a-z0-9])?-[a-z0-9]{8,10}-[a-z0-9]{5}'
+  - name: TIMESTAMP
+    pattern: '\d{4}-\d{2}-\d{2}[T ][\d:,.]+'

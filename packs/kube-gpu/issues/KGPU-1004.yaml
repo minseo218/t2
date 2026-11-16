@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/kube_gpu.py. 직접 고치지 말고 kube_gpu_rules.yaml을 고친 뒤 다시 돌리세요.
+id: KGPU-1004
+title: NVIDIA GPU DRA ResourceClaim 장치 준비 실패
+status: verified
+decided_by:
+- signature
+known_when: signature
+aliases:
+- NvidiaDraPrepareDevicesFailed
+signatures:
+- source: nvidia-dra-driver-logs
+  pattern: error preparing devices for claim
+details: NVIDIA DRA kubelet plugin이 ResourceClaim에 할당된 GPU 장치를 Pod에 준비하는 단계에서 실패했습니다.
+workaround: |
+  nvidia-dra-driver-gpu kubelet plugin 로그의 claim 이름과 내부 오류를 확인합니다.
+  ResourceClaim·DeviceClass·CDI 생성 상태와 nvidiaDriverRoot 설정을 확인합니다.
+  원인을 고친 뒤 Pod의 FailedPrepareDynamicResources Event가 사라지는지 확인합니다.
+references:
+- https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu/blob/e775fdb63e593a121b40fc1cc4c9a9c89955e635/cmd/gpu-kubelet-plugin/driver.go
+provenance:
+  source: kubernetes-sigs/dra-driver-nvidia-gpu
+  url: https://github.com/kubernetes-sigs/dra-driver-nvidia-gpu/blob/e775fdb63e593a121b40fc1cc4c9a9c89955e635/cmd/gpu-kubelet-plugin/driver.go
+  commit: e775fdb63e593a121b40fc1cc4c9a9c89955e635
+  license: Apache-2.0
+  retrieved: '2026-11-16'
+verification:
+  source_verified: true
+  rule_validated: true
+  reviewer: t2-maintainers
+  reviewed_at: '2026-11-16'
+  cases:
+  - test_every_kube_gpu_rule_matches_and_rejects_noise
+selection:
+  reason: Kubernetes GPU 할당을 막는 공식 NVIDIA 컴포넌트의 고정 오류 메시지
+  tags:
+  - kubernetes
+  - gpu
+  - nvidia
+  signals:
+    source_code: true
+    operational_impact: high

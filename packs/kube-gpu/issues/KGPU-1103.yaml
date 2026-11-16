@@ -1,0 +1,45 @@
+# 자동 생성 — tools/import/kube_gpu.py. 직접 고치지 말고 kube_gpu_rules.yaml을 고친 뒤 다시 돌리세요.
+id: KGPU-1103
+title: HAMi가 비정상 GPU로 판정해 스케줄링에서 제외
+status: verified
+decided_by:
+- signature
+known_when: signature
+aliases:
+- HamiCardNotHealth
+all:
+- source: k8s-events
+  pattern: reason="FilteringFailed"
+- source: k8s-events
+  pattern: CardNotHealth
+details: HAMi 장치 정보에서 GPU health가 false라 할당 후보에서 제외된 상태입니다.
+workaround: |
+  HAMi device plugin 로그와 노드의 nvidia-smi·dmesg Xid를 함께 확인합니다.
+  GPU 하드웨어·드라이버 오류를 먼저 복구하고 device plugin의 재등록을 확인합니다.
+  장치가 healthy로 복구된 뒤에만 Pod를 재시도합니다.
+references:
+- https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/device/common/common.go
+- https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/scheduler/score.go
+provenance:
+  source: Project-HAMi/HAMi
+  url: https://github.com/Project-HAMi/HAMi/blob/7edb538ce2e2bec5457f0da4f1f1e63879779e8e/pkg/device/common/common.go
+  commit: 7edb538ce2e2bec5457f0da4f1f1e63879779e8e
+  license: Apache-2.0
+  retrieved: '2026-11-16'
+verification:
+  source_verified: true
+  rule_validated: true
+  reviewer: t2-maintainers
+  reviewed_at: '2026-11-16'
+  cases:
+  - test_every_kube_gpu_rule_matches_and_rejects_noise
+selection:
+  reason: HAMi 스케줄러가 Kubernetes Event로 남기는 구조화된 GPU 필터 실패 사유
+  tags:
+  - kubernetes
+  - gpu
+  - hami
+  - scheduling
+  signals:
+    source_code: true
+    event_reason: FilteringFailed

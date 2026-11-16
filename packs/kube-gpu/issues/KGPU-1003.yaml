@@ -1,0 +1,41 @@
+# 자동 생성 — tools/import/kube_gpu.py. 직접 고치지 말고 kube_gpu_rules.yaml을 고친 뒤 다시 돌리세요.
+id: KGPU-1003
+title: GPU Operator 드라이버 검증 실패
+status: verified
+decided_by:
+- signature
+known_when: signature
+aliases:
+- GpuOperatorDriverValidationFailed
+signatures:
+- source: gpu-operator-validator-logs
+  pattern: 'failed to validate driver:'
+details: GPU Operator validator가 노드의 NVIDIA 드라이버 검증을 통과하지 못한 상태입니다.
+workaround: |
+  nvidia-operator-validator의 driver-validation init container 로그에서 세부 오류를 확인합니다.
+  노드 커널·드라이버 조합과 드라이버 Pod의 완료 상태를 확인합니다.
+  원인을 고친 뒤 validator가 Ready가 되고 노드 GPU 라벨이 복구되는지 확인합니다.
+references:
+- https://github.com/NVIDIA/gpu-operator/blob/0addf2f67b32df8b3deeae6e4bd5f057335cc484/cmd/nvidia-validator/metrics.go
+provenance:
+  source: NVIDIA/gpu-operator
+  url: https://github.com/NVIDIA/gpu-operator/blob/0addf2f67b32df8b3deeae6e4bd5f057335cc484/cmd/nvidia-validator/metrics.go
+  commit: 0addf2f67b32df8b3deeae6e4bd5f057335cc484
+  license: Apache-2.0
+  retrieved: '2026-11-16'
+verification:
+  source_verified: true
+  rule_validated: true
+  reviewer: t2-maintainers
+  reviewed_at: '2026-11-16'
+  cases:
+  - test_every_kube_gpu_rule_matches_and_rejects_noise
+selection:
+  reason: Kubernetes GPU 할당을 막는 공식 NVIDIA 컴포넌트의 고정 오류 메시지
+  tags:
+  - kubernetes
+  - gpu
+  - nvidia
+  signals:
+    source_code: true
+    operational_impact: high

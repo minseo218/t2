@@ -19,12 +19,25 @@ blocks:
   K8S-3: kubernetes · etcd 경보 · etcd mixin 규칙 (alerts.py)
   K8S-4: kubernetes · Kubernetes Event · Kubernetes 소스 (k8s_events.py)
   GPU-1: nvidia-gpu · 커널·드라이버 로그 · gpud/NVSentinel 규칙 + NVIDIA 드라이버 소스 (kmsg.py)
+  KGPU-1: kube-gpu · NVIDIA device plugin·GPU Operator·DRA·HAMi 고정 메시지 (kube_gpu.py)
 ids:
   GPU-1:
     PeermemInvalidContext: GPU-1001
     NcclSegfault: GPU-1002
     NvlinkPostRxDetect: GPU-1003
     FallenOffBus: GPU-1004
+  KGPU-1:
+    NvidiaDevicePluginNvmlInitFailed: KGPU-1001
+    NvidiaSharedGpuRequestTooLarge: KGPU-1002
+    GpuOperatorDriverValidationFailed: KGPU-1003
+    NvidiaDraPrepareDevicesFailed: KGPU-1004
+    GpuOperatorNodeSelectorValidationFailed: KGPU-1005
+    HamiCardInsufficientMemory: KGPU-1101
+    HamiCardInsufficientCore: KGPU-1102
+    HamiCardNotHealth: KGPU-1103
+    HamiCardTimeSlicingExhausted: KGPU-1104
+    HamiNodeInsufficientDevice: KGPU-1105
+    HamiCardCordoned: KGPU-1106
   K8S-1:
     CVE-2022-3172: K8S-1001
     CVE-2023-2431: K8S-1002

@@ -1,0 +1,46 @@
+# 자동 생성 — tools/import/kube_gpu.py. 직접 고치지 말고 kube_gpu_rules.yaml을 고친 뒤 다시 돌리세요.
+id: KGPU-1002
+title: NVIDIA 공유 GPU에 1개를 초과한 장치를 한 컨테이너가 요청함
+status: verified
+decided_by:
+- signature
+known_when: signature
+aliases:
+- NvidiaSharedGpuRequestTooLarge
+all:
+- source: k8s-events
+  pattern: reason="UnexpectedAdmissionError"
+- source: k8s-events
+  pattern: maximum request size for shared resources is 1
+details: |
+  NVIDIA device plugin의 time-slicing·MPS 공유 자원에서 failRequestsGreaterThanOne 정책이 활성화된 상태입니다.
+  공식 README와 할당 검증 코드의 고정 문구를 확인했습니다.
+workaround: |
+  Pod의 컨테이너별 nvidia.com/gpu 요청량을 1로 조정합니다.
+  여러 GPU replica가 필요하면 워크로드를 나누거나 정책의 failRequestsGreaterThanOne 의도를 재검토합니다.
+  Pod를 재생성한 뒤 UnexpectedAdmissionError가 사라졌는지 확인합니다.
+references:
+- https://github.com/NVIDIA/k8s-device-plugin/blob/69439afcc740f6ea85a9f7f5a449c93e395deb73/README.md
+- https://github.com/NVIDIA/k8s-device-plugin/blob/69439afcc740f6ea85a9f7f5a449c93e395deb73/internal/rm/rm.go
+provenance:
+  source: NVIDIA/k8s-device-plugin
+  url: https://github.com/NVIDIA/k8s-device-plugin/blob/69439afcc740f6ea85a9f7f5a449c93e395deb73/internal/rm/rm.go
+  commit: 69439afcc740f6ea85a9f7f5a449c93e395deb73
+  license: Apache-2.0
+  retrieved: '2026-11-16'
+verification:
+  source_verified: true
+  rule_validated: true
+  reviewer: t2-maintainers
+  reviewed_at: '2026-11-16'
+  cases:
+  - test_every_kube_gpu_rule_matches_and_rejects_noise
+selection:
+  reason: Kubernetes GPU 할당을 막는 공식 NVIDIA 컴포넌트의 고정 오류 메시지
+  tags:
+  - kubernetes
+  - gpu
+  - nvidia
+  signals:
+    source_code: true
+    operational_impact: high

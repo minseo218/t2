@@ -499,6 +499,7 @@ records:
     steps:
     - 메시지가 가리키는 원인(볼륨, 런타임, 자원)을 고칩니다.
 - id: K8S-4017
+  pack: kube-gpu
   title: 동적 자원 할당(DRA) 준비 실패 — GPU DRA 등
   status: verified
   decided_by:
