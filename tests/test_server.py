@@ -303,3 +303,122 @@ def test_collect_standing_leaves_the_logs_behind(tmp_path, capsys, monkeypatch):
     assert "observations" not in body
     assert "metrics" not in body
     assert body["components"] == {"kernel": "6.8.0-40-generic"}
+
+
+# ── 지표 — 사건과 상태를 가릅니다 ──────────────────────────
+
+SCRAPE = """# HELP T_MARGIN margin
+T_MARGIN{{gpu="0"}} {margin}
+T_LATCH{{gpu="0"}} {latch}
+"""
+
+
+def two_kinds(tmp_path: Path) -> Path:
+    """게이지 하나, 래치 하나. 레코드가 **자기 종류를 선언**합니다."""
+    pack = tmp_path / "packs" / "p"
+    (pack / "issues").mkdir(parents=True)
+    (pack / "components.yaml").write_text(
+        "metrics:\n  - source: dcgm\n    names: [T_MARGIN, T_LATCH]\n", encoding="utf-8"
+    )
+    (pack / "issues" / "M-GAUGE.yaml").write_text(
+        "id: M-GAUGE\ntitle: 온도 여유가 없습니다\nstatus: verified\nseverity: high\n"
+        "decided_by: [metric]\nmetrics:\n  - name: T_MARGIN\n    condition: '<= 0'\n"
+        "    kind: gauge\nreferences: [https://example.test/a]\n",
+        encoding="utf-8",
+    )
+    (pack / "issues" / "M-LATCH.yaml").write_text(
+        "id: M-LATCH\ntitle: 리맵이 실패했습니다\nstatus: verified\nseverity: high\n"
+        "decided_by: [metric]\nmetrics:\n  - name: T_LATCH\n    condition: '> 0'\n"
+        "    kind: latched\nreferences: [https://example.test/b]\n",
+        encoding="utf-8",
+    )
+    return tmp_path / "packs"
+
+
+def test_a_gauge_is_an_event_and_a_latch_is_a_state(tmp_path):
+    """같은 스크랩인데 **놓이는 자리가 다릅니다.**"""
+    h = Hub(two_kinds(tmp_path), Store(tmp_path / "t.db"))
+    h.take_metrics("gpu-07", SCRAPE.format(margin=-2, latch=1), "dcgm", at())
+
+    assert [e.record_id for e in h.store.episodes()] == ["M-GAUGE"]
+    assert [f.record_id for f in h.store.findings()] == ["M-LATCH"]
+
+
+def test_a_state_seen_again_is_not_a_second_incident(tmp_path):
+    """ECC 가 꺼져 있는 걸 15초마다 쌓으면 하루에 5760건이 됩니다.
+
+    그건 5760번 일어난 게 아니라 하루 종일 그랬던 것입니다.
+    """
+    h = Hub(two_kinds(tmp_path), Store(tmp_path / "t.db"))
+    for n in range(20):
+        h.take_metrics("gpu-07", SCRAPE.format(margin=5, latch=1), "dcgm", at(n))
+
+    (one,) = h.store.findings()
+    assert (one.first_at, one.last_at) == (at(0), at(19))  # 처음과 마지막만 움직입니다
+    assert h.store.count() == 0
+
+
+def test_a_gauge_that_comes_back_stops_being_recorded(tmp_path):
+    """**여기가 수치 축의 값입니다.** 시그니처는 끝을 못 보는데 수치는 봅니다."""
+    h = Hub(two_kinds(tmp_path), Store(tmp_path / "t.db"))
+    h.take_metrics("gpu-07", SCRAPE.format(margin=-2, latch=0), "dcgm", at(0))
+    h.take_metrics("gpu-07", SCRAPE.format(margin=-1, latch=0), "dcgm", at(1))
+    h.take_metrics("gpu-07", SCRAPE.format(margin=7, latch=0), "dcgm", at(2))  # 식었습니다
+
+    (one,) = h.store.episodes()
+    assert one.hits == 2
+    assert one.last_at == at(1)  # 돌아온 뒤로는 안 쌓입니다
+
+
+def test_a_known_record_does_not_hide_the_others(tmp_path):
+    """`judge()` 는 확실한 답이 있으면 나머지를 접습니다 — 장애의 답은 하나여야
+    하니 맞습니다. 그런데 **점검 칸은 답이 아니라 걸려 있는 상태들**이고,
+    서로 경쟁하지 않습니다. 접으면 DBE 가 난 카드에서 "ECC 가 꺼져 있다"가
+    통째로 사라집니다.
+    """
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    scrape = (
+        'DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3"} 2\n'
+        'DCGM_FI_DEV_ECC_MODE{gpu="3"} 0\n'
+    )
+    h.take_metrics("gpu-07", scrape, "dcgm", at())
+    assert sorted(f.record_id for f in h.store.findings()) == ["GPU-0003", "GPU-0015"]
+
+
+def test_a_draft_record_is_marked_not_hidden(tmp_path):
+    """초안은 Known 이 안 됩니다. 숨기지도 않지만 확정처럼 보이게 두지도 않습니다."""
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    h.take_metrics("gpu-07", 'DCGM_FI_DEV_ECC_MODE{gpu="3"} 0\n', "dcgm", at())
+    (one,) = h.store.findings()
+    assert (one.record_id, one.status) == ("GPU-0015", "draft")
+    assert "초안" in render([], h.titles(), [], h.record_count, findings=[one])
+
+
+def test_two_cards_are_two_findings(tmp_path):
+    h = Hub(two_kinds(tmp_path), Store(tmp_path / "t.db"))
+    h.take_metrics(
+        "gpu-07",
+        'T_LATCH{gpu="0"} 1\nT_LATCH{gpu="5"} 1\n',
+        "dcgm",
+        at(),
+    )
+    assert sorted(f.label for f in h.store.findings()) == ["0", "5"]
+
+
+def test_records_must_say_which_kind_they_are(tmp_path):
+    """안 적으면 엔진이 게이지와 래치를 똑같이 봅니다. `verify` 가 막습니다."""
+    from t2.loader import load_packs
+    from t2.verify import unkinded_metrics
+
+    pack = tmp_path / "packs" / "p"
+    (pack / "issues").mkdir(parents=True)
+    (pack / "issues" / "M-NOKIND.yaml").write_text(
+        "id: M-NOKIND\ntitle: 종류를 안 적었습니다\nstatus: verified\n"
+        "decided_by: [metric]\nmetrics:\n  - name: T_X\n    condition: '> 0'\n"
+        "references: [https://example.test/c]\n",
+        encoding="utf-8",
+    )
+    records, _, _ = load_packs(tmp_path / "packs")
+    (problem,) = unkinded_metrics(records)
+    assert problem.record_id == "M-NOKIND"
+    assert "gauge" in problem.detail and "latched" in problem.detail

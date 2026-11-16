@@ -10,8 +10,11 @@ severity: low
 decided_by: [metric]
 
 metrics:
+  # **설정값입니다.** 누가 켜기 전까지 계속 0입니다. 시간이 지난다고 풀리지
+  # 않으므로 사건이 아니라 상태입니다.
   - name: DCGM_FI_DEV_ECC_MODE
     condition: "== 0"
+    kind: latched
 
 details: |
   ECC가 꺼져 있으면 메모리 오류를 잡지도 보고하지도 못합니다. 데이터센터 GPU는

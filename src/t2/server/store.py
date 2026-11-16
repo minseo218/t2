@@ -7,7 +7,13 @@ dmesg를 통째로 들고 있는 것과는 보안 심사에서 설명이 달라�
 표가 둘뿐입니다.
 
     occurrence  걸린 줄 하나하나. 쌓기만 하고 고치지 않습니다
+    finding     스스로 안 풀리는 수치 조건. **쌓지 않고 덮습니다**
     standing    호스트별 상시 사실(버전·하드웨어). 덮어씁니다
+
+`finding` 을 쌓지 않는 이유는 그게 사건이 아니라 **상태**이기 때문입니다.
+ECC 가 꺼져 있는 걸 15초마다 쌓으면 하루에 5760건이 되는데, 그건 5760번
+일어난 게 아니라 하루 종일 꺼져 있었던 것입니다. 언제부터 그런지와 마지막으로
+확인한 때만 있으면 됩니다.
 
 **에피소드 표는 없습니다.** 에피소드는 occurrence 를 묶어 읽은 결과라서
 저장할 게 없습니다. open/closed 칸이 없는 것도 같은 이유입니다 — 우리가
@@ -40,12 +46,40 @@ CREATE TABLE IF NOT EXISTS occurrence (
 CREATE INDEX IF NOT EXISTS occurrence_group
     ON occurrence (host, record_id, entity, at);
 
+CREATE TABLE IF NOT EXISTS finding (
+    host      TEXT NOT NULL,
+    record_id TEXT NOT NULL,
+    entity    TEXT NOT NULL DEFAULT '',
+    first_at  TEXT NOT NULL,
+    last_at   TEXT NOT NULL,
+    severity  TEXT NOT NULL,
+    sample    TEXT NOT NULL,
+    status    TEXT NOT NULL DEFAULT 'verified',
+    PRIMARY KEY (host, record_id, entity)
+);
+
 CREATE TABLE IF NOT EXISTS standing (
     host TEXT PRIMARY KEY,
     yaml TEXT NOT NULL,
     at   TEXT NOT NULL
 );
 """
+
+
+# 장치 이름으로 **보여줄** 라벨. 앞에 있는 것부터 씁니다.
+# dcgm-exporter 는 한 줄에 라벨을 다섯 개까지 답니다(gpu, UUID, pci_bus_id,
+# modelName, device). 묶는 키로는 전부 써야 맞지만, 화면에 다 뿌리면 칸이
+# 세 줄이 됩니다. 사람이 카드를 집을 때 쓰는 건 하나면 됩니다.
+SHOWN_FIRST = ("pci_bus_id", "PCI_ADDR", "UUID", "gpu", "device")
+
+
+def _shown_label(entity: dict[str, str]) -> str:
+    for name in SHOWN_FIRST:
+        if entity.get(name):
+            return entity[name]
+    if len(entity) == 1:
+        return next(iter(entity.values()))
+    return " ".join(f"{k}={v}" for k, v in entity.items())
 
 
 @dataclass(frozen=True)
@@ -64,15 +98,32 @@ class Episode:
 
     @property
     def label(self) -> str:
-        """사람에게 보여줄 장치 이름.
+        """사람에게 보여줄 장치 이름 하나. 묶는 키는 그대로 전부 씁니다."""
+        return _shown_label(self.entity)
 
-        하나뿐이면 **값만** 보여줍니다. `PCI_ADDR=PCI:0000:3b:00.0` 에서
-        앞쪽 이름은 값이 이미 말하고 있습니다. 둘 이상이면 어느 게 어느
-        것인지 알아야 하니 이름을 붙입니다.
-        """
-        if len(self.entity) == 1:
-            return next(iter(self.entity.values()))
-        return " ".join(f"{k}={v}" for k, v in self.entity.items())
+
+@dataclass(frozen=True)
+class Finding:
+    """스스로 안 풀리는 조건 하나. **에피소드가 아닙니다.**
+
+    "진행중"도 "조용함"도 안 붙입니다. 시간이 지난다고 달라지지 않아서,
+    마지막으로 확인한 때만 적습니다.
+    """
+
+    host: str
+    record_id: str
+    entity: dict[str, str]
+    first_at: str
+    last_at: str
+    severity: str
+    sample: str
+    status: str = "verified"
+    """레코드가 아직 초안이면 화면에 그렇게 적습니다. **초안은 Known 이
+    안 됩니다** — 숨기지도 않지만 확정처럼 보이게 두지도 않습니다."""
+
+    @property
+    def label(self) -> str:
+        return _shown_label(self.entity)
 
 
 class Store:
@@ -201,6 +252,53 @@ class Store:
                 hits=r["hits"],
                 severity=r["severity"],
                 sample=r["sample"] or "",
+            )
+            for r in rows
+        ]
+
+    # ── 상태(스스로 안 풀리는 조건) ──────────────────────────
+
+    def note(
+        self,
+        *,
+        host: str,
+        record_id: str,
+        entity: dict[str, str],
+        at: str,
+        severity: str,
+        sample: str,
+        status: str = "verified",
+    ) -> None:
+        """봤다고 적습니다. 이미 있으면 **마지막 확인 때만** 고칩니다."""
+        with self._db() as db:
+            db.execute(
+                "INSERT INTO finding "
+                "(host, record_id, entity, first_at, last_at, severity, sample, status) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(host, record_id, entity) DO UPDATE SET "
+                "  last_at=excluded.last_at, severity=excluded.severity, "
+                "  sample=excluded.sample, status=excluded.status",
+                (host, record_id, _entity_key(entity), at, at, severity, sample, status),
+            )
+
+    def findings(self, host: str | None = None) -> list[Finding]:
+        sql = (
+            "SELECT * FROM finding "
+            + ("WHERE host = ? " if host else "")
+            + "ORDER BY last_at DESC"
+        )
+        with self._db() as db:
+            rows = db.execute(sql, (host,) if host else ()).fetchall()
+        return [
+            Finding(
+                host=r["host"],
+                record_id=r["record_id"],
+                entity=_entity_read(r["entity"]),
+                first_at=r["first_at"],
+                last_at=r["last_at"],
+                severity=r["severity"],
+                sample=r["sample"],
+                status=r["status"],
             )
             for r in rows
         ]

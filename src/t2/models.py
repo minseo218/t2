@@ -57,6 +57,19 @@ class Axis(str, Enum):
         return self in SYMPTOM_AXES
 
 
+class MetricKind(str, Enum):
+    """수치 조건이 **스스로 풀리는가.**
+
+    팩이 정합니다. 엔진은 "선언된 종류대로 갈라 놓는다"까지만 압니다.
+    """
+
+    GAUGE = "gauge"
+    """스스로 풀립니다. 온도가 내려가면 여유가 돌아옵니다 — **사건**입니다."""
+
+    LATCHED = "latched"
+    """누가 손대야 풀립니다. 누적 카운터, 래치된 플래그, 설정값 — **상태**입니다."""
+
+
 STANDING_AXES = frozenset({Axis.VERSION, Axis.METRIC})
 SYMPTOM_AXES = frozenset({Axis.SIGNATURE, Axis.METRIC})
 """사건의 증거가 되는 축. 판정(`t2 judge`)의 답은 여기서만 나옵니다."""
@@ -336,6 +349,17 @@ class IssueRecord:
     references: list[Reference] = field(default_factory=list)
 
     @property
+    def clears_itself(self) -> bool:
+        """수치 조건이 **전부** 스스로 풀리는 종류인가.
+
+        하나라도 래치가 섞여 있으면 레코드는 안 풀립니다. 나머지가 풀려도
+        그 하나가 계속 잡고 있으니까요. 그래서 전부여야 합니다.
+        """
+        return bool(self.metrics) and all(
+            m.kind is MetricKind.GAUGE for m in self.metrics
+        )
+
+    @property
     def every_signature(self) -> list[Signature]:
         """세 묶음을 합친 것. 정규화 검사처럼 전부 훑어야 하는 곳에서 씁니다."""
         return [*self.signatures, *self.all_of, *self.none_of]
@@ -385,6 +409,18 @@ class MetricCheck:
 
     name: str
     condition: str
+    kind: MetricKind | None = None
+    """조건이 **스스로 풀리는 종류인지.** 판정은 안 바뀝니다 — 놓을 자리가 바뀝니다.
+
+    `DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS <= 0` 은 식으면 도로 양수가 됩니다.
+    사건입니다. `DCGM_FI_DEV_ECC_MODE == 0` 은 누가 켜기 전까지 계속 0입니다.
+    사건이 아니라 **상태**입니다.
+
+    둘을 같이 두면 상태 쪽이 영원히 "진행중"으로 남습니다. 그게 틀린 판정이라서가
+    아닙니다 — ECC 는 정말로 계속 꺼져 있습니다. 틀린 건 **놓는 자리**입니다.
+
+    안 적으면 `t2 verify` 가 잡습니다. 엔진이 넷을 똑같이 보면 조용히 어긋납니다.
+    """
 
 
 @dataclass(frozen=True)

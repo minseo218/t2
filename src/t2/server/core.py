@@ -18,9 +18,9 @@ from pathlib import Path
 
 import yaml
 
-from ..judge import judge
+from ..judge import _all_met, judge, match, stale_sources
 from ..loader import environment_from, load_packs
-from ..models import Environment, Observation, Verdict
+from ..models import Environment, MetricSample, Observation, Status, Verdict
 from ..normalize import captured
 from .store import Store
 
@@ -42,6 +42,7 @@ class Hub:
     def __init__(self, packs_dir: str | Path, store: Store) -> None:
         self.packs_dir = Path(packs_dir)
         self.records, self.masks, self.freshness = load_packs(self.packs_dir)
+        self.by_id = {r.id: r for r in self.records}
         self.store = store
 
     @property
@@ -98,6 +99,105 @@ class Hub:
             stored=len(result.evidence),
         )
 
+    def take_metrics(self, host: str, text: str, source: str, at: str) -> Taken:
+        """모니터링이 내놓은 지표 글 한 장을 받습니다.
+
+        **장치마다 따로 봅니다.** 같은 이름이 카드 수만큼 오는데 한 번에 넘기면
+        "여덟 장 중 어느 것"이 뭉개집니다. 줄에서 가린 값으로 카드를 가르는
+        것과 같은 이유입니다.
+
+        그리고 걸린 것을 **두 자리로 갈라 놓습니다.**
+
+            게이지   스스로 풀립니다 → 사건. 발생 기록에 쌓습니다
+            래치     누가 손대야 풀립니다 → 상태. 점검 칸에 덮어씁니다
+
+        안 가르면 ECC 가 꺼져 있는 호스트가 스크랩마다 한 건씩 쌓여서 하루면
+        5760건이 됩니다. 그건 5760번 일어난 게 아니라 **하루 종일 그랬던**
+        것입니다.
+
+        **`judge()` 가 아니라 `match()` 로 레코드마다 따로 봅니다.** `judge()` 는
+        확실한 답이 하나 나오면 나머지를 접습니다 — 장애의 답은 하나여야 하니
+        맞는 동작입니다. 그런데 여기서 보는 건 답이 아니라 **지금 걸려 있는
+        상태들**이고, 그건 서로 경쟁하지 않습니다. 접으면 DBE 가 난 카드에서
+        "ECC 가 꺼져 있다"가 통째로 사라집니다.
+        """
+        from ..collect import metrics_from
+
+        packs = sorted(d for d in self.packs_dir.iterdir() if d.is_dir())
+        raw = metrics_from(packs, text, source, at)
+        if not raw:
+            # 팩이 적어 둔 이름이 글에 하나도 없습니다. 고장이 아니라 "볼 게
+            # 없다"는 뜻이라 조용히 0을 돌려줍니다.
+            return Taken(verdict=Verdict.UNKNOWN)
+
+        grouped: dict[tuple, list[MetricSample]] = {}
+        for one in raw:
+            grouped.setdefault(tuple(sorted(one["entity"].items())), []).append(
+                MetricSample(**one)
+            )
+
+        base = self.standing_env(host)
+        watched = [r for r in self.records if r.metrics and not r.withdrawn]
+        matched: list[str] = []
+        stored = 0
+        stale: list[str] = []
+
+        for key, samples in grouped.items():
+            env = replace(base, observations=[], metrics=samples, collected_at=at)
+            for why in stale_sources(env, self.freshness):
+                if why not in stale:
+                    stale.append(why)
+            entity = dict(key)
+            for record in watched:
+                evidence, _ = match(record, env, self.masks, self.freshness)
+                if evidence is None or not _all_met(evidence):
+                    continue
+                shown = _shown(evidence)
+                matched.append(record.id)
+                if record.clears_itself:
+                    self.store.add(
+                        host=host,
+                        record_id=record.id,
+                        entity=entity,
+                        at=at,
+                        source=source,
+                        line=shown,
+                        severity=evidence.severity.value,
+                        verdict=_verdict_of(record).value,
+                    )
+                    stored += 1
+                else:
+                    self.store.note(
+                        host=host,
+                        record_id=record.id,
+                        entity=entity,
+                        at=at,
+                        severity=evidence.severity.value,
+                        sample=shown,
+                        status=record.status.value,
+                    )
+        return Taken(
+            verdict=Verdict.KNOWN if matched else Verdict.UNKNOWN,
+            matched=matched,
+            stale=stale,
+            stored=stored,
+        )
+
     def titles(self) -> dict[str, str]:
         """레코드 제목. 화면이 id 만 보여주면 사람이 다시 찾아야 합니다."""
         return {r.id: r.title for r in self.records}
+
+
+def _shown(evidence) -> str:
+    """사람이 보는 한 줄. 수치 근거는 `observed` 가 아니라 `notes` 에 옵니다."""
+    if evidence.observed:
+        return evidence.observed[0]
+    if evidence.notes:
+        return evidence.notes[0]
+    return evidence.record_id
+
+
+def _verdict_of(record) -> Verdict:
+    """레코드 하나만 볼 때의 판정. **검증된 것만 Known 입니다** — 초안은
+    아무리 잘 맞아도 Possible 까지입니다. `judge()` 와 같은 규칙입니다."""
+    return Verdict.KNOWN if record.status is Status.VERIFIED else Verdict.POSSIBLE

@@ -8,8 +8,10 @@
 
     GET  /                 화면
     GET  /episodes         묶어서 (JSON)
+    GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
     POST /lines            줄을 받습니다
+    POST /metrics          지표 글을 받습니다 (?host=&source=)
     PUT  /standing/<host>  상시 사실을 올립니다 (env.yaml 글 그대로)
 """
 
@@ -80,12 +82,16 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/episodes":
             host = (parse_qs(url.query).get("host") or [None])[0]
             return self._json(200, self._episodes(host))
+        if url.path == "/findings":
+            host = (parse_qs(url.query).get("host") or [None])[0]
+            return self._json(200, self._findings(host))
         if url.path == "/":
             page = render(
                 self.hub.store.episodes(),
                 self.hub.titles(),
                 self.hub.store.hosts(),
                 self.hub.record_count,
+                findings=self.hub.store.findings(),
             )
             return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
         self._oops(404, "그런 길은 없습니다")
@@ -93,7 +99,10 @@ class Handler(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self) -> None:  # noqa: N802
-        if urlparse(self.path).path != "/lines":
+        url = urlparse(self.path)
+        if url.path == "/metrics":
+            return self._metrics(url)
+        if url.path != "/lines":
             return self._oops(404, "그런 길은 없습니다")
         body = self._body()
         if body is None:
@@ -138,6 +147,38 @@ class Handler(BaseHTTPRequestHandler):
             "hits": taken,
         })
 
+    def _metrics(self, url) -> None:
+        """지표 글 한 장. **JSON 이 아니라 받은 글 그대로** 보냅니다.
+
+            curl -s http://node:9400/metrics \
+              | curl -XPOST --data-binary @- 't2:8420/metrics?host=gpu-07'
+
+        우리가 장비를 긁는 게 아니라 이미 돌고 있는 수집기가 내놓은 것을
+        받아 읽습니다. 한 번 더 감싸게 하면 보내는 쪽이 일을 더 합니다.
+        """
+        query = parse_qs(url.query)
+        host = (query.get("host") or [None])[0]
+        source = (query.get("source") or ["dcgm"])[0]
+        at = (query.get("at") or [None])[0] or _now()
+        if not host:
+            return self._oops(400, "host= 가 있어야 합니다")
+        body = self._body()
+        if body is None:
+            return
+        try:
+            text = body.decode("utf-8")
+        except UnicodeDecodeError:
+            return self._oops(400, "UTF-8 이 아닙니다")
+
+        taken = self.hub.take_metrics(host, text, source, at)
+        return self._json(200, {
+            "schema": SERVER_SCHEMA,
+            "stored": taken.stored,
+            "matched": taken.matched,
+            "stale": taken.stale,
+            "records": self.hub.record_count,
+        })
+
     def do_PUT(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if not path.startswith("/standing/"):
@@ -158,6 +199,27 @@ class Handler(BaseHTTPRequestHandler):
         self._json(200, {"schema": SERVER_SCHEMA, "host": host, "ok": True})
 
     # ── 조회 ─────────────────────────────────────────────────
+
+    def _findings(self, host: str | None) -> dict:
+        """스스로 안 풀리는 조건. **에피소드와 섞지 않습니다** — 사건이 아닙니다."""
+        titles = self.hub.titles()
+        return {
+            "schema": SERVER_SCHEMA,
+            "findings": [
+                {
+                    "host": f.host,
+                    "record_id": f.record_id,
+                    "title": titles.get(f.record_id),
+                    "entity": f.entity,
+                    "severity": f.severity,
+                    "status": f.status,
+                    "first_at": f.first_at,
+                    "last_at": f.last_at,
+                    "sample": f.sample,
+                }
+                for f in self.hub.store.findings(host)
+            ],
+        }
 
     def _episodes(self, host: str | None) -> dict:
         titles = self.hub.titles()

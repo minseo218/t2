@@ -264,9 +264,37 @@ def leaking(records: list[IssueRecord]) -> list[Problem]:
     return out
 
 
+def unkinded_metrics(records: list[IssueRecord]) -> list[Problem]:
+    """수치 조건이 **스스로 풀리는 종류인지** 적혀 있나.
+
+    안 적으면 엔진이 게이지와 래치를 똑같이 봅니다. 온도 여유처럼 도로 풀리는
+    조건과 ECC 가 꺼져 있는 상태가 같은 자리에 섞여서, 상태 쪽이 영원히
+    "진행중" 으로 남습니다. **모르는 채로 두면 조용히 어긋나는 자리**라
+    여기서 막습니다 — `version_re` 를 안 적으면 막는 것과 같은 이유입니다.
+    """
+    out = []
+    for record in records:
+        for check in record.metrics:
+            if check.kind is None:
+                out.append(
+                    Problem(
+                        record.id,
+                        "지표 종류 없음",
+                        f"{check.name} 에 kind 가 없습니다 — gauge(스스로 풀림) "
+                        f"또는 latched(누가 손대야 풀림)",
+                    )
+                )
+    return out
+
+
 def check(records: list[IssueRecord], get=None) -> list[Problem]:
     """오프라인 검사부터. `get`을 주면 원본 대조까지 합니다."""
-    found = overlapping(records) + unsourced(records) + leaking(records)
+    found = (
+        overlapping(records)
+        + unsourced(records)
+        + leaking(records)
+        + unkinded_metrics(records)
+    )
     if get is not None:
         found += unconfirmed(records, get)
     return found

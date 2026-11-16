@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from html import escape
 
 from ..models import Severity
-from .store import Episode
+from .store import Episode, Finding
 
 # 마지막 줄이 이보다 최근이면 아직 오는 중으로 봅니다. 팩이 적어 둔 freshness
 # (10분)와 같은 크기입니다 — 그보다 길게 잡으면 끝난 걸 진행중으로 보여주고,
@@ -65,6 +65,12 @@ tr:hover td { background: color-mix(in srgb, CanvasText 4%, transparent); }
 .hits { font-variant-numeric: tabular-nums; }
 .when { font-variant-numeric: tabular-nums; white-space: nowrap; opacity: .8; }
 .empty { padding: 3rem 0; opacity: .6; }
+.findings { margin-top: 3rem; }
+.draft { margin-left: .4rem; padding: .05rem .35rem; border-radius: .25rem;
+         font-size: .68rem; background: color-mix(in srgb, CanvasText 10%, transparent);
+         opacity: .7; }
+.findings h2 { font-size: .95rem; margin: 0 0 .25rem; font-weight: 600; }
+.hint { opacity: .55; font-size: .82rem; margin: 0 0 1rem; }
 .hosts { margin-top: 2.5rem; font-size: .84rem; opacity: .7; }
 .hosts h2 { font-size: .8rem; opacity: .7; margin: 0 0 .5rem; font-weight: 600; }
 .warn { color: #b07d12; }
@@ -136,9 +142,10 @@ def _severity_rank(value: str) -> int:
 def render(
     episodes: list[Episode],
     titles: dict[str, str],
-    hosts: list[tuple[str, str]],
+    hosts: list[tuple[str, str | None]],
     record_count: int,
     now: datetime | None = None,
+    findings: list[Finding] | None = None,
 ) -> str:
     now = now or datetime.now().astimezone()
     # 급한 것이 위로, 같은 심각도면 **최근 것이 위로**. 새벽에 보는 화면이라
@@ -161,6 +168,7 @@ def render(
 <h1>T2</h1>
 <p class="sub">레코드 {record_count}건과 대조하고 있습니다 · 호스트 {len(hosts)}대</p>
 {body}
+{_findings(findings or [], titles)}
 {_hosts(hosts, now)}
 <p class="note">
 끝났다는 표시는 없습니다. 줄이 안 들어오는 건 끝난 것일 수도, 로그 길이
@@ -196,7 +204,45 @@ def _short(text: str) -> str:
     return when.strftime("%m-%d %H:%M") if when else text
 
 
-def _hosts(hosts: list[tuple[str, str]], now: datetime) -> str:
+def _findings(findings: list[Finding], titles: dict[str, str]) -> str:
+    """점검 칸. **진행중도 조용함도 안 붙입니다.**
+
+    여기 있는 건 사건이 아니라 상태입니다. 시간이 지난다고 달라지지 않아서
+    "마지막 확인" 만 적습니다. 발생 기록과 같은 표에 두면 영원히 진행중으로
+    남아서, 보는 사람이 급한 것과 오래된 것을 못 가립니다.
+    """
+    if not findings:
+        return ""
+    rows = "\n".join(
+        "<tr>"
+        f'<td><span class="sev sev-{escape(f.severity)}">{escape(f.severity)}</span></td>'
+        f'<td data-label="레코드"><span class="id">{escape(f.record_id)}</span>'
+        # 초안은 숨기지 않습니다. 다만 확정처럼 보이게 두지도 않습니다.
+        + ('<span class="draft">초안</span>' if f.status != "verified" else "")
+        + f'<span class="title">{escape(titles.get(f.record_id, ""))}</span>'
+        f'<div class="line">{escape(f.sample)}</div></td>'
+        f'<td data-label="호스트">{escape(f.host)}'
+        + (f'<span class="title">{escape(f.label)}</span>' if f.entity else "")
+        + "</td>"
+        f'<td class="when" data-label="처음">{escape(_short(f.first_at))}</td>'
+        f'<td class="when" data-label="마지막 확인">{escape(_short(f.last_at))}</td>'
+        "</tr>"
+        for f in sorted(findings, key=lambda f: (_severity_rank(f.severity), f.record_id))
+    )
+    return (
+        '<div class="findings"><h2>점검 — 스스로 풀리지 않는 것</h2>'
+        '<p class="hint">누가 손대기 전까지 그대로입니다. 사건이 아니라 상태라 '
+        "진행중·조용함을 붙이지 않습니다.</p>"
+        "<table>"
+        '<colgroup><col style="width:5.5rem"><col><col style="width:11rem">'
+        '<col style="width:6.5rem"><col style="width:6.5rem"></colgroup>'
+        "<thead><tr><th>심각도</th><th>레코드</th><th>호스트</th>"
+        "<th>처음</th><th>마지막 확인</th></tr></thead>"
+        f"<tbody>{rows}</tbody></table></div>"
+    )
+
+
+def _hosts(hosts: list[tuple[str, str | None]], now: datetime) -> str:
     if not hosts:
         return (
             '<div class="hosts"><h2>상시 사실</h2>'
