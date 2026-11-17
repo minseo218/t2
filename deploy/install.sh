@@ -164,7 +164,7 @@ else
   if [ ! -w "$SRC" ]; then
     BUILD="$(mktemp -d)/t2"
     run cp -r "$SRC" "$BUILD"
-    note "소스가 읽기 전용이라 복사했습니다"
+    [ "$DRY" = 1 ] || note "소스가 읽기 전용이라 복사했습니다"
   fi
   run "$VENV/bin/pip" install -q --disable-pip-version-check --upgrade "$BUILD"
   [ "$DRY" = 1 ] || note "소스에서 깔았습니다"
