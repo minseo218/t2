@@ -182,8 +182,8 @@ def test_prepare_export_cli_defaults_to_local_only(tmp_path: Path, capsys) -> No
     assert "local_only" in capsys.readouterr().err
 
 
-def test_runtime_does_not_import_network_clients() -> None:
-    """v0.1 기본 실행 경로에는 네트워크 전송 구현 자체가 없습니다."""
+def test_only_explicit_source_verification_imports_a_network_client() -> None:
+    """기본 진단·반출 경로는 무전송이며 ``verify --online``만 조회할 수 있습니다."""
     forbidden = {"requests", "httpx", "aiohttp", "urllib.request", "socket"}
     found: list[tuple[str, str]] = []
     for path in (ROOT / "src" / "t2").glob("*.py"):
@@ -198,4 +198,4 @@ def test_runtime_does_not_import_network_clients() -> None:
             for name in names:
                 if name in forbidden:
                     found.append((path.name, name))
-    assert found == []
+    assert found == [("verify.py", "urllib.request")]

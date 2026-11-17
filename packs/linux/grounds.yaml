@@ -1,0 +1,17 @@
+# Linux 팩 수집 명령과 대표 로그 형식의 원문 근거입니다.
+grounds:
+  - what: "수집: uname -r"
+    url: https://raw.githubusercontent.com/coreutils/coreutils/master/src/uname.c
+    probe: "kernel-release"
+  - what: NVMe 상태 줄 형식
+    url: https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/core.c
+    probe: "(sct 0x%x / sc 0x%x)"
+  - what: "dmesg 접근 제한"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/sysctl/kernel.rst
+    probe: "users must have ``CAP_SYSLOG`` to use ``dmesg(8)``"
+  - what: "journalctl -k 커널 로그 대체 경로"
+    url: https://raw.githubusercontent.com/systemd/systemd/main/man/journalctl.xml
+    probe: "Show only kernel messages. This adds the match"
+  - what: cgroup OOM 로그 형식
+    url: https://raw.githubusercontent.com/torvalds/linux/master/mm/oom_kill.c
+    probe: '"Memory cgroup out of memory"'

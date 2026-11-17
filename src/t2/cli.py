@@ -378,6 +378,107 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_verify(args: argparse.Namespace) -> int:
+    """팩의 오프라인 불변식과 선택적인 외부 근거 URL을 검사합니다."""
+    from . import nvlink5
+    from .verify import offline, online
+
+    packs_path = Path(args.packs)
+    records, _, _ = load_packs(packs_path)
+    problems = offline(records)
+    unreachable = []
+    if args.online:
+        remote, unreachable = online(
+            records,
+            packs_dir=packs_path,
+            extra_urls=(nvlink5.TRACEPOINT, nvlink5.EVENTS),
+        )
+        problems.extend(remote)
+
+    mode = "외부 근거 URL까지" if args.online else "오프라인"
+    print(f"검증 — 레코드 {len(records)}건, {mode}")
+    if unreachable:
+        print(f"외부 사정으로 대조하지 못한 URL {len(unreachable)}개 (실패로 처리하지 않음)")
+        for item in unreachable[:20]:
+            print(f"  {item.url} — {item.detail}")
+    if not problems:
+        print("문제 없습니다.")
+        return 0
+
+    for problem in problems:
+        print(f"  {problem.kind}: {problem.record_id} — {problem.detail}")
+    return EXIT_FINDING
+
+
+_NVLINK_ACTIONS = {
+    "IGNORE": "조치가 필요하지 않습니다.",
+    "RESET_GPU": "GPU를 리셋합니다.",
+    "RESTART_BM": "서버를 재부팅합니다.",
+    "CONTACT_SUPPORT": "지원 조직에 추가 조사를 요청합니다.",
+    "RUN_FIELDDIAG": "NVIDIA Field Diagnostic을 실행합니다.",
+}
+
+
+def cmd_decode(args: argparse.Namespace) -> int:
+    """Xid 144~150 로그를 공식 NVLink5 디코드 표와 대조합니다."""
+    from . import nvlink5
+
+    pack = Path(args.pack)
+    table = nvlink5.load(pack / nvlink5.FILE)
+    if not table:
+        print(f"{pack / nvlink5.FILE}가 없습니다.")
+        return EXIT_INCOMPLETE
+
+    environment = load_environment(Path(args.env)) if args.env else None
+    driver = args.driver or (
+        environment.components.get("nvidia-driver") if environment else None
+    )
+    lines: list[str] = []
+    if environment:
+        lines.extend(
+            line
+            for observation in environment.observations
+            for line in observation.text.splitlines()
+        )
+    if args.log:
+        log = Path(args.log)
+        if not log.is_file():
+            print(f"{log}를 열 수 없습니다.")
+            return EXIT_INCOMPLETE
+        lines.extend(log.read_text(encoding="utf-8", errors="replace").splitlines())
+
+    events = [event for event in (nvlink5.parse(line) for line in lines) if event]
+    if not events:
+        print("Xid 144~150 줄이 없습니다. 디코드할 것이 없습니다.")
+        return 0
+
+    print(f"NVLink5 Xid {len(events)}건 — 공식 표 {len(table)}줄과 대조합니다")
+    if not driver:
+        print("  드라이버 버전을 몰라 R575 전후 해석을 모두 확인합니다.")
+
+    unsettled = 0
+    for event in events:
+        decoded = nvlink5.decode(event, table, driver)
+        print(f"\nXid {event.xid} {event.subcode} · Link {event.link}")
+        print(f"  IntrInfo 0x{event.intr_info:08x} · ErrStatus 0x{event.err_status:08x}")
+        if not decoded.rows:
+            unsettled += 1
+            print(f"  → {decoded.note or '표에 맞는 줄이 없습니다'}")
+            continue
+        if not decoded.settled:
+            unsettled += 1
+            print(f"  → 표에서 {len(decoded.rows)}줄이 걸려 하나로 고르지 않습니다.")
+        for matched in decoded.rows:
+            print(f"  → {_NVLINK_ACTIONS.get(matched.immediate, matched.immediate)}")
+            if matched.investigatory and matched.investigatory != matched.immediate:
+                action = _NVLINK_ACTIONS.get(matched.investigatory, matched.investigatory)
+                print(f"     조사: {action}")
+            print(f"     표: {matched.severity} · {matched.hw_sw} · {matched.impact[:80]}")
+        if decoded.note:
+            print(f"  ! {decoded.note}")
+    return EXIT_INCOMPLETE if unsettled else 0
+
+
 def cmd_collect(args: argparse.Namespace) -> int:
     """Pack 선언을 코드 allowlist 수집기로 실행해 부분 실패까지 env.yaml에 남깁니다."""
     if args.deadline <= 0:
@@ -386,7 +487,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
         raise SystemExit("--max-bytes는 0보다 커야 합니다")
     selected = set(args.pack) if args.pack else None
     plan = load_collection_plan(Path(args.packs), selected)
-    metric_samples = load_metric_files([Path(path) for path in args.metrics])
+    metric_samples = load_metric_files(args.metrics, plan.metrics)
     env = collect_environment(
         plan,
         deadline=args.deadline,
@@ -408,9 +509,11 @@ def cmd_collect(args: argparse.Namespace) -> int:
             if item.status in {"failed", "timed_out", "unavailable"}:
                 print(f"  {item.kind}/{item.name}: {item.status} — {item.error}", file=sys.stderr)
 
-    hard_failure = any(item.status in {"failed", "timed_out"} for item in env.collection)
+    # 전체 팩 수집은 의도적으로 부분 성공을 허용합니다. Kubernetes가 없는 호스트에서
+    # kubectl이 실패해도 kernel/dmesg 결과는 쓸 수 있으며, 실패 상태는 env.yaml에
+    # 빠짐없이 남습니다. 아무 소스도 얻지 못했을 때만 재수집이 필요한 종료 코드입니다.
     collected = any(item.status == "collected" for item in env.collection)
-    return EXIT_INCOMPLETE if hard_failure or not collected else 0
+    return 0 if collected else EXIT_INCOMPLETE
 
 
 def cmd_redact(args: argparse.Namespace) -> int:
@@ -532,6 +635,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
     p.add_argument("--format", choices=("text", "json"), default="text")
     p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser("verify", help="팩 규칙과 외부 근거의 생존 여부를 검증합니다")
+    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument("--online", action="store_true", help="외부 provenance URL도 확인")
+    p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser("decode", help="NVLink5 Xid 144~150 로그를 공식 표로 풉니다")
+    p.add_argument("--pack", default="packs/nvidia-gpu", help="NVIDIA GPU 팩 경로")
+    p.add_argument("--log", help="dmesg 또는 journal 로그 파일")
+    p.add_argument("--env", help="t2 collect가 만든 env.yaml")
+    p.add_argument("--driver", help="NVIDIA 드라이버 버전")
+    p.set_defaults(func=cmd_decode)
 
     p = sub.add_parser("collect", help="Pack이 요구하는 버전·로그·지표를 안전하게 수집합니다")
     p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")

@@ -251,7 +251,9 @@ def build_manifest(packs_dir: Path) -> dict[str, Any]:
     for pack in _pack_dirs(packs_dir):
         metadata = load_pack_metadata(pack)
         file_hashes: dict[str, str] = {}
-        candidates = [pack / "pack.yaml", pack / "normalize.yaml", pack / "components.yaml"]
+        # 디코드 표처럼 판정·조치에 쓰이는 팩 루트 자산도 manifest에 포함합니다.
+        # 파일 이름을 열거하면 새 자산이 추가될 때 해시에서 조용히 빠집니다.
+        candidates = sorted(pack.glob("*.yaml"))
         candidates.extend(sorted((pack / "issues").glob("*.yaml")))
         for path in candidates:
             if not path.is_file():

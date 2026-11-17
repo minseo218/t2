@@ -1,0 +1,42 @@
+# 수집 명령·파서·마스크의 원문 근거입니다. 레코드 스키마와 분리해 유지합니다.
+grounds:
+  - what: PCI_ADDR 마스크
+    url: https://docs.nvidia.com/deploy/xid-errors/working-with-xid-errors.html
+    probe: "Xid (0000:03:00): 14,"
+    why: 실제 로그의 PCI 주소 형식을 정규화합니다
+  - what: "수집: nvidia-smi 질의 형식"
+    url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
+    probe: "--query-gpu"
+  - what: "수집: nvidia-smi csv 출력"
+    url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
+    probe: "csv,noheader"
+  - what: "수집: nvidia-smi -q"
+    url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
+    probe: "-q, --query"
+  - what: "수집: nvcc --version"
+    url: https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/index.html
+    probe: "--version"
+  - what: "수집: dmesg --time-format iso"
+    url: https://raw.githubusercontent.com/util-linux/util-linux/master/sys-utils/dmesg.c
+    probe: '"time-format"'
+  - what: "대체 수집: journalctl short-iso"
+    url: https://raw.githubusercontent.com/systemd/systemd/main/src/shared/output-mode.c
+    probe: "short-iso"
+  - what: dcgm-exporter 지표 형식
+    url: https://raw.githubusercontent.com/NVIDIA/dcgm-exporter/main/internal/pkg/rendermetrics/render_metrics.go
+    probe: 'FIELD_ID{gpu="GPU_INDEX_0",UUID="GPU_UUID", attr...} VALUE'
+  - what: dcgm-exporter modelName 라벨
+    url: https://raw.githubusercontent.com/NVIDIA/dcgm-exporter/main/internal/pkg/rendermetrics/render_metrics.go
+    probe: 'builder.add("modelName", metric.GPUModelName)'
+  - what: "dmesg 접근 제한"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/sysctl/kernel.rst
+    probe: "users must have ``CAP_SYSLOG`` to use ``dmesg(8)``"
+  - what: "journalctl -k 커널 로그 대체 경로"
+    url: https://raw.githubusercontent.com/systemd/systemd/main/man/journalctl.xml
+    probe: "Show only kernel messages. This adds the match"
+  - what: NVLink5 Xid 출력 형식
+    url: https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/kernel-open/nvidia/nv-tracepoint.h
+    probe: 'TP_printk("Xid (PCI:%s): %u, %s"'
+  - what: NVLink5 레지스터 출력 형식
+    url: https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/nvidia/interface/events/gpu/nvlink/nvlink_events.c
+    probe: "XC%01u i%01u Link %02d"

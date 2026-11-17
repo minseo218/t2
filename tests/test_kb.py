@@ -19,14 +19,15 @@ def test_current_pack_metadata_is_versioned_and_compatible() -> None:
             continue
         metadata = load_pack_metadata(path)
         assert metadata.name == path.name
-        assert metadata.version == "0.1.0"
+        expected = "0.1.1" if path.name == "nvidia-gpu" else "0.1.0"
+        assert metadata.version == expected
         assert metadata.schema_version == 1
 
 
 def test_current_kb_has_no_validation_errors() -> None:
     report = validate_kb(PACKS)
     assert report.packs == 5
-    assert report.records == 382
+    assert report.records == 383
     assert report.errors == []
     assert report.warnings  # 기존 레코드의 verification/selection 이행 작업을 드러냅니다.
 
@@ -36,8 +37,9 @@ def test_manifest_is_deterministic_except_for_generation_time() -> None:
     second = build_manifest(PACKS)
     assert first["kb_sha256"] == second["kb_sha256"]
     assert first["packs"] == second["packs"]
-    assert len(first["records"]) == 382
+    assert len(first["records"]) == 383
     assert first["records"]["GPU-XID-079"]["sha256"]
+    assert "nvidia-gpu/nvlink5.yaml" in first["packs"]["nvidia-gpu"]["files"]
 
 
 def _small_pack(root: Path, *, version: str = "1.0.0", title: str = "원래 제목") -> Path:

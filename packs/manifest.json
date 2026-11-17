@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-16T09:11:46+00:00",
+  "generated_at": "2026-11-17T00:28:06+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -10,9 +10,9 @@
       "record_count": 12,
       "sha256": "4f4865a6ccc10e4d7a24bd65cfc2f2466aa78081cfe1fdb22f61410c45933c87",
       "files": {
-        "kube-gpu/pack.yaml": "307fdc636e1a77fe7d6ffcc2630fc38cebfa865b33789efdfd12429dcf04c3f5",
-        "kube-gpu/normalize.yaml": "78dc2eb16461f30348204eb657eb55d92c550ab6c733a5bcc1f47af1e6375370",
         "kube-gpu/components.yaml": "3cd4c813650c6ca4dfd35e6cdeaf5979cea380bc28e16b24e402b25643c42f47",
+        "kube-gpu/normalize.yaml": "78dc2eb16461f30348204eb657eb55d92c550ab6c733a5bcc1f47af1e6375370",
+        "kube-gpu/pack.yaml": "307fdc636e1a77fe7d6ffcc2630fc38cebfa865b33789efdfd12429dcf04c3f5",
         "kube-gpu/issues/K8S-4017.yaml": "86cff05db34485e43a99ee1b1927a367f6fb3ca9da1139a32630592ecbfe7b48",
         "kube-gpu/issues/KGPU-1001.yaml": "f79ee2e8df16ae4c6c7139de61d8dcd6d8408e9de7315f59e98f32cac7fa652b",
         "kube-gpu/issues/KGPU-1002.yaml": "e0bcdede0ec74f2fc1876cd07df445712d44ba7f7a333aa6664a884b5e0285af",
@@ -34,9 +34,9 @@
       "record_count": 124,
       "sha256": "53563d473b049b4ccb27c24524d4172567badd40335513effbdfd3a5203c64bf",
       "files": {
-        "kubernetes/pack.yaml": "912099b445449bafc889800db40dd363de2fca35728d01227a1cc0b3965ca0d4",
-        "kubernetes/normalize.yaml": "aec55be792e271ca655580c2c713115fb7b89ec1c3b42f06f4db9131b4295d79",
         "kubernetes/components.yaml": "70b0c4eb2580fcb16ae92b125708e278ab4ec9c4d4d5f57d5e7963f5971aef4c",
+        "kubernetes/normalize.yaml": "aec55be792e271ca655580c2c713115fb7b89ec1c3b42f06f4db9131b4295d79",
+        "kubernetes/pack.yaml": "912099b445449bafc889800db40dd363de2fca35728d01227a1cc0b3965ca0d4",
         "kubernetes/issues/K8S-1001.yaml": "5d9efaa289b7394832f78df494c431ccd48d5a635e1d9771f551ce1c6c3d708a",
         "kubernetes/issues/K8S-1002.yaml": "cf50e8b6d97d496b6ca550a5d0648f57b189b24876669fd7541e56ff7751e783",
         "kubernetes/issues/K8S-1003.yaml": "0a0da35d1b3d3bf58336ae14265c47ff1e6df184e36300648d0421d3c40d337a",
@@ -168,11 +168,12 @@
       "schema_version": 1,
       "engine": ">=0.0.1,<0.2.0",
       "record_count": 70,
-      "sha256": "9c86c8236a1179afa0f350282f1a9f0044402597382fd4856899480bcbe28fad",
+      "sha256": "fb5677262374f1e45e28fd334e0e73dd97345fa1ed29817f68471e60a6006ca1",
       "files": {
-        "linux/pack.yaml": "6bfeb97e17ad69066d2525f6811fd9fd12a071d8cbf5381037333cb57839f284",
-        "linux/normalize.yaml": "f0104886741a633d8649b3eebaed2eb80043121f8c4dadd25517aab7455ef033",
         "linux/components.yaml": "98bcbd306e39c07941614f63cfc750673ca1bb3a298f95957c1928cd0ba517e5",
+        "linux/grounds.yaml": "7d3c262fe3920404aaaf066618a7be57d554b806bf6f44bfc3a887a6cc065023",
+        "linux/normalize.yaml": "f0104886741a633d8649b3eebaed2eb80043121f8c4dadd25517aab7455ef033",
+        "linux/pack.yaml": "6bfeb97e17ad69066d2525f6811fd9fd12a071d8cbf5381037333cb57839f284",
         "linux/issues/LNX-1001.yaml": "fe355658b388b997b0ef85d34118a30167a1ab268859467387a97400ce074658",
         "linux/issues/LNX-1002.yaml": "222b2e4d2074f46e89705ff78609a85854dcb3ed4f9bc69880577bd32ce6f198",
         "linux/issues/LNX-1003.yaml": "f76730c289c71bfcfdaf0433cf34f7e14ebfc4c0b5fa4da9d21b80976a4cdeab",
@@ -246,19 +247,23 @@
       }
     },
     "nvidia-gpu": {
-      "version": "0.1.0",
+      "version": "0.1.1",
       "schema_version": 1,
       "engine": ">=0.0.1,<0.2.0",
-      "record_count": 176,
-      "sha256": "725fb46dc9cd98c42ba06500a815ce94a041ea292a87cd73ae60587deb187d64",
+      "record_count": 177,
+      "sha256": "8f98675683ba84a87a6cb2bd27a97d42af0f11b6866ab75409889a3639ff6f0b",
       "files": {
-        "nvidia-gpu/pack.yaml": "d87372fc52c6eb288ad4be3837b5df0d984acc5a1dca3b7ed4d4d474fbdd9b19",
-        "nvidia-gpu/normalize.yaml": "cabad80ec13c9e1e78ac933c88d29f1fbea34056004810791821fa9ca4c10a0d",
         "nvidia-gpu/components.yaml": "d0e209f5e226e0d334e2aa56bdcb7869e80e70054f8f447311f411e56bf2ee18",
+        "nvidia-gpu/grounds.yaml": "dd5474eb91de04d0671874dc88ce8753ca9c33a8563d3d3fd0a96c356b40d15f",
+        "nvidia-gpu/normalize.yaml": "cabad80ec13c9e1e78ac933c88d29f1fbea34056004810791821fa9ca4c10a0d",
+        "nvidia-gpu/nvlink5.yaml": "469a23789b74f634764658ff77591d36c78ff8ab34b20a306ac59ff1bef5b7dd",
+        "nvidia-gpu/pack.yaml": "8bc57349bbacf71c89dec511e1fec23da573b94b67f659218a0d501c38de51af",
+        "nvidia-gpu/sources.yaml": "0c58ac88d0cadaedee416927b7c2a4a703f5c24544f1f66928479fef0b47f170",
         "nvidia-gpu/issues/GPU-1001.yaml": "f975c42e7c99980bb866aba5dc7142fef83647438cef438c8f63cf15c551cf6f",
         "nvidia-gpu/issues/GPU-1002.yaml": "9a9e1f759b5a5be6482b02b631fc20a1d882ad763a8e6f18cf0269c069b8d4ca",
         "nvidia-gpu/issues/GPU-1003.yaml": "de636e37689bc3ba99c5690cdcbd8a45ecd3a17d663da56af7e6e586436e208d",
         "nvidia-gpu/issues/GPU-1004.yaml": "606449af4d0727dbb483ea3de44a9551ed20163b28e0619210141563a68bdef7",
+        "nvidia-gpu/issues/GPU-2001.yaml": "ee9e766fdf1f51222eed8b0048e67afab178a6b70315fe48b9a9d0484d126f2c",
         "nvidia-gpu/issues/GPU-XID-001.yaml": "65e576a931367fd9990b69b8cba42d11216ee5218e3ecb76c857f66adff170ac",
         "nvidia-gpu/issues/GPU-XID-002.yaml": "99b2eb4dff5a842677e7d74b4ad03c6e94f4cabe62a5396778d5c1a004d0a908",
         "nvidia-gpu/issues/GPU-XID-003.yaml": "b0c14fb639bd3af2d14eca8216caeed0a205595e07a1fc574fdf76b03bf30487",
@@ -438,11 +443,12 @@
       "schema_version": 1,
       "engine": ">=0.0.1,<0.2.0",
       "record_count": 0,
-      "sha256": "75d8c9dac59c5789873c6c1d982834c4bd7664cc3726fea09e501ed086f4b071",
+      "sha256": "e5d5793e865a042a85613529d89ded01e6e6096765f227f9e0cecd5907811d53",
       "files": {
-        "vllm/pack.yaml": "576f2d6d0e57e92c5d159f0455d8619ae3f72e37a1f24c3b96e1fdae47fd4ea2",
+        "vllm/components.yaml": "2628b2ea9db9c552aa2482c008552bbeda812899b8cf23e0567f603b589edda5",
         "vllm/normalize.yaml": "a912c23dd8092a2d59147a959a60f99ea9eff4321d79cbd20789dd78468cb1fc",
-        "vllm/components.yaml": "2628b2ea9db9c552aa2482c008552bbeda812899b8cf23e0567f603b589edda5"
+        "vllm/pack.yaml": "576f2d6d0e57e92c5d159f0455d8619ae3f72e37a1f24c3b96e1fdae47fd4ea2",
+        "vllm/sources.yaml": "ea23a8c05e8c32a03f7143b1e5c6d538a05bd7eb559b429103a96057657e1ef5"
       }
     }
   },
@@ -1497,6 +1503,11 @@
       "path": "nvidia-gpu/issues/GPU-1004.yaml",
       "sha256": "606449af4d0727dbb483ea3de44a9551ed20163b28e0619210141563a68bdef7"
     },
+    "GPU-2001": {
+      "pack": "nvidia-gpu",
+      "path": "nvidia-gpu/issues/GPU-2001.yaml",
+      "sha256": "ee9e766fdf1f51222eed8b0048e67afab178a6b70315fe48b9a9d0484d126f2c"
+    },
     "GPU-XID-001": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-XID-001.yaml",
@@ -2358,5 +2369,5 @@
       "sha256": "5be044cf74cde9ffbdb13c8810bc6c3de7048d0594e9e00e787f317464e5e594"
     }
   },
-  "kb_sha256": "ce2c5421e6a11ccf2968f4e4583d792c445cd0915d8aa416f9ff57804cc7145b"
+  "kb_sha256": "f3e0ef34a595afd10764b77e1f8ef4a42eeae0ac782dedda3db64914f2175de7"
 }
