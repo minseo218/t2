@@ -1,0 +1,28 @@
+# DCGM_FI_DEV_ROW_REMAP_FAILED — "Whether remapping of rows has failed"
+# 참/거짓 값입니다. 0보다 크면 실패입니다. 문턱값을 우리가 고른 게 아닙니다.
+#
+# 11/10: 심각도를 critical 에서 내렸습니다. **DCGM 은 high 로 분류합니다**
+# (DCGM_FR_ROW_REMAP_FAILURE). 조치도 "교체를 잡습니다" 라고 썼었는데 그렇게
+# 말하는 문서가 없습니다. 벤더가 말하는 건 리셋까지입니다.
+id: GPU-0010
+title: "행 리매핑에 실패했습니다"
+status: verified
+severity: high
+decided_by: [metric]
+
+metrics:
+  - name: DCGM_FI_DEV_ROW_REMAP_FAILED
+    condition: "> 0"
+
+details: |
+  DCGM 필드 정의: Whether remapping of rows has failed.
+  GPU는 ECC 불량 셀을 예비 행으로 치워가며 버팁니다. 이 값이 섰다는 건 그 치우기가
+  실패했다는 뜻입니다. DCGM 오류 문구도 같습니다 —
+  "GPU %u had uncorrectable memory errors and row remapping failed."
+
+workaround: |
+  GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+
+references:
+  - https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_fields.h
+  - https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_errors.h

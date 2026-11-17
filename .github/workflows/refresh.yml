@@ -1,0 +1,93 @@
+name: 레코드 갱신
+
+# 표는 갱신됩니다. 새 CVE 가 나고, 코드가 늘고, 가끔 빠집니다. 사람이 안 보면
+# 팩은 **조용히 낡습니다** — 아무 오류도 안 나면서요.
+#
+# 매일 한 번 받아서, 달라진 게 있을 때만 PR 을 엽니다. 팩에 바로 밀어 넣지
+# 않습니다 — 레코드가 바뀌면 판정이 바뀌는데 아무도 안 본 채로 바뀌면 안 됩니다.
+# "표에서 온 건 자동 승격" 은 **내용**에 대한 규칙이지 머지까지는 아닙니다.
+on:
+  schedule:
+    - cron: "17 19 * * *"   # UTC. 한국 새벽 4시 17분 — 정각을 피합니다
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+
+      - name: 표를 다시 받아 팩에 반영
+        id: pull
+        env:
+          # 공지 목록은 GitHub API 라 비인증이면 시간당 60회입니다. 토큰이 있으면
+          # 5000회가 됩니다. 매일 도는 배치가 한도에 걸려 조용히 실패하면 안 됩니다.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # 파이프 **안**에서 exit 하면 그 서브셸만 끝납니다. 판정은 tee 가
+          # 받아서, 도구가 죽어도 이 단계는 통과합니다. 그래서 파일에 쓰고
+          # 나중에 봅니다 — 파이프를 안 씁니다.
+          report="$RUNNER_TEMP/report.md"
+          : > "$report"
+          echo "## 무엇이 달라졌나" >> "$report"
+          echo >> "$report"
+          for pack in packs/*/; do
+            [ -f "$pack/sources.yaml" ] || continue
+            echo "### $pack" >> "$report"
+            t2 ingest --pack "$pack" --into "$pack" > "$RUNNER_TEMP/one.txt" 2>&1 && code=0 || code=$?
+            cat "$RUNNER_TEMP/one.txt"
+            cat "$RUNNER_TEMP/one.txt" >> "$report"
+            echo >> "$report"
+            # 2 는 도구가 죽은 것입니다. 1 은 "달라진 게 있다" 입니다.
+            test "$code" -le 1 || exit 1
+          done
+
+      - name: 바뀐 레코드가 말이 되는지
+        run: |
+          # 받아 온 것이 깨져 있으면 PR 을 열지 않습니다. 사람이 열어 보고
+          # 깨진 걸 발견하는 것보다 여기서 멈추는 게 낫습니다.
+          pytest -q
+          t2 verify --packs packs
+          t2 judge --env examples/demo/known.yaml    | head -1 | grep -q "^Known"
+          t2 judge --env examples/demo/possible.yaml | head -1 | grep -q "^Possible"
+          t2 judge --env examples/demo/unknown.yaml  | head -1 | grep -q "^Unknown"
+
+      - name: 달라진 게 있으면 PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # **`git diff` 로는 모자랍니다.** 새로 생긴 레코드는 추적 전 파일이라
+          # diff 에 안 잡힙니다 — 새 CVE 만 들어온 날 PR 이 안 열립니다.
+          if [ -z "$(git status --porcelain packs)" ]; then
+            echo "달라진 것 없음. PR 을 열지 않습니다."
+            exit 0
+          fi
+          # 실행 번호를 붙입니다. 날짜만 쓰면 같은 날 두 번 돌릴 때
+          # (workflow_dispatch) 브랜치가 겹칩니다. 거기서 억지로 밀면 사람이
+          # 그 브랜치에 올려 둔 수정이 사라집니다 — 새 브랜치가 낫습니다.
+          branch="refresh/$(date -u +%Y-%m-%d)-${GITHUB_RUN_NUMBER}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add packs
+          git commit -F - <<MSG
+          갱신: 표를 다시 받아 레코드를 맞춥니다
+
+          $(cat "$RUNNER_TEMP/report.md")
+
+          표에서 빠진 레코드는 지우지 않고 withdrawn 에 날짜를 적습니다.
+          과거에 왜 그렇게 판정했는지 설명해야 하고, 판정과 점검은 철회된
+          레코드를 이미 건너뜁니다.
+          MSG
+          git push -u origin "$branch"
+          gh pr create --fill --base main --head "$branch" \
+            --title "갱신: $(date -u +%Y-%m-%d) 표 변경분" \
+            || echo "PR 을 못 열었습니다. 브랜치는 올라갔습니다: $branch"

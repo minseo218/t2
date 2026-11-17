@@ -24,6 +24,7 @@ from .models import (
     Package,
     Reference,
     Signature,
+    Severity,
     Status,
 )
 
@@ -105,9 +106,12 @@ def from_osv(raw: dict[str, Any]) -> IssueRecord:
         id=raw["id"],
         title=raw.get("summary", raw["id"]),
         status=Status(ours.get("status", "draft")),
+        severity=Severity(ours.get("severity", "medium")),
         decided_by=tuple(Axis(a) for a in axes) if axes else (Axis.SIGNATURE, Axis.VERSION),
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),
+        source=ours.get("source"),
+        license=ours.get("license"),
         withdrawn=raw.get("withdrawn"),
         affected=[a for entry in raw.get("affected", []) for a in _affected_from_osv(entry)],
         signatures=[Signature(**s) for s in ours.get("signatures", [])],
@@ -147,10 +151,14 @@ def to_osv(record: IssueRecord) -> dict[str, Any]:
         "affected": affected,
         "database_specific": {
             VENDOR: {
+                "source": record.source,
+                "license": record.license,
                 "status": record.status.value,
+                "severity": record.severity.value,
                 "decided_by": [a.value for a in record.decided_by],
                 "signatures": [
-                    {"source": s.source, "pattern": s.pattern} for s in record.signatures
+                    {"source": s.source, "pattern": s.pattern, "times": s.times}
+                    for s in record.signatures
                 ],
                 "all": [{"source": s.source, "pattern": s.pattern} for s in record.all_of],
                 "none": [{"source": s.source, "pattern": s.pattern} for s in record.none_of],

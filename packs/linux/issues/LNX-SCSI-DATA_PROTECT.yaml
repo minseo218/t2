@@ -1,0 +1,18 @@
+# Linux SCSI sense keys에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-SCSI-DATA_PROTECT
+title: SCSI Data Protect
+status: verified
+severity: low
+decided_by:
+- signature
+source: Linux SCSI sense keys
+license: GPL-2.0 (커널 소스에서 문구만)
+signatures:
+- source: dmesg
+  pattern: 'Sense Key : Data Protect'
+details: '커널 SCSI 센스 키입니다. 커널이 적은 뜻: Access to the data is blocked'
+workaround: 쓰기가 막혀 있습니다. 쓰기 보호 설정을 봅니다.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

@@ -1,0 +1,18 @@
+# Linux SCSI sense keys에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-SCSI-ABORTED_COMMAND
+title: SCSI Aborted Command
+status: verified
+severity: medium
+decided_by:
+- signature
+source: Linux SCSI sense keys
+license: GPL-2.0 (커널 소스에서 문구만)
+signatures:
+- source: dmesg
+  pattern: 'Sense Key : Aborted Command'
+details: '커널 SCSI 센스 키입니다. 커널이 적은 뜻: The target aborted the command'
+workaround: 명령이 중단됐습니다. 반복되면 케이블과 컨트롤러를 봅니다.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

@@ -18,6 +18,7 @@ from .models import (
     Observation,
     Package,
     Reference,
+    Severity,
     Signature,
     Status,
 )
@@ -56,7 +57,13 @@ def _affected(raw: dict) -> Affected:
     if versions is None and (ranges := raw.get("ranges")):
         versions = spec_from_events(ranges[0].get("events", []))
 
-    return Affected(package=package, versions=versions, scheme=raw.get("scheme", "pep440"))
+    return Affected(
+        package=package,
+        versions=versions,
+        scheme=raw.get("scheme", "pep440"),
+        alternative_to=raw.get("alternative_to"),
+        differs_from=raw.get("differs_from"),
+    )
 
 
 def _reference(raw: object) -> Reference:
@@ -72,17 +79,26 @@ def load_record(path: Path) -> IssueRecord:
         id=raw["id"],
         title=raw["title"],
         status=Status(raw.get("status", "draft")),
+        severity=Severity(raw.get("severity", "medium")),
         decided_by=_axes(raw.get("decided_by")),
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),
+        source=raw.get("source"),
+        license=raw.get("license"),
         withdrawn=raw.get("withdrawn"),
+        retrieved=raw.get("retrieved"),
+        vendor=raw.get("vendor", {}),
+        assembled_from=raw.get("assembled_from", []),
         affected=[_affected(a) for a in raw.get("affected", [])],
+        affected_all=[_affected(a) for a in raw.get("affected_all", [])],
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
         all_of=[Signature(**s) for s in raw.get("all", [])],
         none_of=[Signature(**s) for s in raw.get("none", [])],
         metrics=[MetricCheck(**m) for m in raw.get("metrics", [])],
+        models=raw.get("models", []),
         details=raw.get("details"),
         workaround=raw.get("workaround"),
+        alone=raw.get("alone"),
         references=[_reference(r) for r in raw.get("references", [])],
     )
 
@@ -139,6 +155,7 @@ def load_environment(path: Path) -> Environment:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     return Environment(
         components=raw.get("components", {}),
+        hardware=raw.get("hardware", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
         metrics=[MetricSample(**m) for m in raw.get("metrics", [])],
         resource=raw.get("resource", {}),

@@ -1,0 +1,37 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-095
+title: Xid 95 — Uncontained memory error
+status: verified
+severity: high
+decided_by:
+- signature
+aliases:
+- ROBUST_CHANNEL_UNCONTAINED_ERROR
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 95,'
+models:
+- A100
+- H100
+- B100
+- GB200
+details: 'NVIDIA Xid 95. 니모닉 ROBUST_CHANNEL_UNCONTAINED_ERROR. 발생 조건: These events (94/95) are logged
+  when GPU drivers handle errors in GPUs that support error containment, starting with NVIDIA® A100 GPUs.
+  For Xid 95, these errors affect multiple applications, and the affected GPU must be reset before applications
+  can restart. Refer https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities
+  & limitations One possible cause of containment errors is the handling of ECC memory errors. Review
+  the NVIDIA GPU Memory Error Management manual: https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping
+  for coverage of ECC-triggered containment errors. Xid 45 will be seen in relation to this error. 조사
+  조치: 다른 문제에 딸려 나오는 것입니다. 원래 문제를 찾으세요. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를
+  보세요.'
+workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+vendor:
+  RESET_GPU: Refer to https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities
+    & limitations RESTART_BM is not deemed necessary.
+  IGNORE (sympathetic): This is a sympathetic error that is expected to be seen with other conditions.
+    Resolution for the other errors should be undertaken first. If this error was seen independently or
+    all other resolutions aren't suffficient then REPORT_ISSUE.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

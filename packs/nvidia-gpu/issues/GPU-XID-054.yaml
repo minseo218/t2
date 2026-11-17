@@ -1,0 +1,26 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-054
+title: Xid 54 — Auxiliary power is not connected to the GPU board
+status: verified
+severity: high
+decided_by:
+- signature
+aliases:
+- SILENT_RUNNING_PWR_REDUCED_CLOCKING
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 54,'
+models:
+- A100
+- H100
+- B100
+details: 'NVIDIA Xid 54. 니모닉 SILENT_RUNNING_PWR_REDUCED_CLOCKING. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의
+  NVIDIA 카탈로그를 보세요.'
+workaround: 카드 체결과 케이블, 보조 전원 연결을 확인합니다.
+vendor:
+  CHECK_MECHANICALS: Check to ensure that device seating and all applicable connections to it are secure.
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

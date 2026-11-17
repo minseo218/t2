@@ -1,0 +1,32 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-079
+title: Xid 79 — GPU has fallen off the bus
+status: verified
+severity: high
+decided_by:
+- signature
+aliases:
+- ROBUST_CHANNEL_GPU_HAS_FALLEN_OFF_THE_BUS
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 79,'
+models:
+- A100
+- H100
+- B100
+- GB200
+details: 'NVIDIA Xid 79. 니모닉 ROBUST_CHANNEL_GPU_HAS_FALLEN_OFF_THE_BUS. 발생 조건: This event is logged when
+  the GPU driver attempts to access the GPU over its PCI Express connection and finds that the GPU is
+  not accessible. This event is often caused by hardware failures on the PCI Express link causing the
+  GPU to be inaccessible due to the link being brought down. Reviewing system event logs and kernel PCI
+  event logs may provide additional indications of the source of the link failures. This event may also
+  be cause by failing GPU hardware or other driver issues. 조사 조치: NVIDIA 지원에 문의합니다. Xid 154 연동: CUDA 12.7;
+  GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 장비를 재부팅합니다.
+vendor:
+  RESTART_BM: Restart bare metal, system should be restarted
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

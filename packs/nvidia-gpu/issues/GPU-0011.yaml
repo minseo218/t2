@@ -1,0 +1,23 @@
+# NVSwitch 장비(HGX)에서 Fabric Manager가 죽으면 GPU가 서로 못 봅니다.
+id: GPU-0011
+title: "Fabric Manager가 떠 있지 않습니다 (NVSwitch 장비)"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: systemd
+    pattern: "nvidia-fabricmanager.service: Failed with result"
+
+details: |
+  NVSwitch가 있는 장비(HGX, DGX)에서는 Fabric Manager가 떠 있어야 GPU들이 서로
+  통신합니다. 죽으면 멀티 GPU 작업이 초기화 단계에서 실패합니다. 단일 GPU 작업은
+  멀쩡해서 더 헷갈립니다.
+
+workaround: |
+  systemctl status nvidia-fabricmanager 로 확인하고 올립니다. 드라이버를 올린 뒤
+  Fabric Manager 버전이 안 맞으면 안 뜹니다 — 두 버전을 같이 맞춥니다.
+
+references:
+  - https://raw.githubusercontent.com/systemd/systemd/main/src/core/unit.c
+  - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/

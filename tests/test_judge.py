@@ -334,3 +334,519 @@ def test_plain_signatures_still_mean_or() -> None:
         ],
     )
     assert judge([record], seen(dmesg=XID79), MASKS).verdict is Verdict.KNOWN
+
+
+# ---- 버전만 보는 레코드는 장애의 답이 아닙니다 ----
+
+
+def version_only(status: Status = Status.VERIFIED) -> IssueRecord:
+    return IssueRecord(
+        id="LNX-9001",
+        title="이 커널 범위에 알려진 결함",
+        status=status,
+        decided_by=(Axis.VERSION,),
+        affected=[Affected(package=Package(name="kernel"), versions="<9", scheme="pep440")],
+    )
+
+
+def test_a_quiet_server_is_not_a_known_failure() -> None:
+    """오탐이었습니다.
+
+    로그에 아무 일도 없는데 "Known — 알려진 문제입니다"가 나왔습니다. 버전이
+    범위 안이라는 이유만으로요. 버전은 장애가 나든 말든 그대로입니다.
+    """
+    quiet = Environment(
+        components={"kernel": "5"},
+        observations=[Observation(source="dmesg", text="조용합니다")],
+    )
+    result = judge([version_only()], quiet, MASKS)
+
+    assert result.verdict is Verdict.UNKNOWN
+    assert [e.record_id for e in result.context] == ["LNX-9001"]  # 숨기지는 않습니다
+
+
+def test_symptom_records_still_answer() -> None:
+    """증상 축이 하나라도 있으면 답이 됩니다. 섞여 있어도요."""
+    env = Environment(
+        components={"kernel": "5"},
+        observations=[Observation(source="dmesg", text=XID79)],
+    )
+    result = judge([version_only(), hardware_record()], env, MASKS)
+
+    assert result.verdict is Verdict.KNOWN
+    assert [e.record_id for e in result.evidence] == ["GPU-0001"]
+    assert [e.record_id for e in result.context] == ["LNX-9001"]
+
+
+def test_metric_counts_as_a_symptom() -> None:
+    """수치가 넘었다는 건 무슨 일이 있었다는 뜻이라 답이 됩니다."""
+    from t2.models import MetricCheck, MetricSample
+
+    record = IssueRecord(
+        id="GPU-9100",
+        title="ECC 누적",
+        status=Status.VERIFIED,
+        decided_by=(Axis.METRIC,),
+        metrics=[MetricCheck(name="ecc_dbe", condition="> 0")],
+    )
+    env = Environment(
+        collected_at="2026-11-09T15:00:00+09:00",
+        metrics=[
+            MetricSample(source="dcgm", name="ecc_dbe", value=3, at="2026-11-09T14:59:50+09:00")
+        ],
+    )
+
+    assert judge([record], env, MASKS).verdict is Verdict.KNOWN
+
+
+# ---- 반복 조건 (times) ----
+#
+# 한 번이면 일시적인데 반복되면 진짜인 것들이 있습니다. 디스크 I/O 오류가 그렇습니다.
+# times 없이 쓰면 한 번에도 "죽어가는 중"이 떠서 오탐이 됩니다.
+
+IO_ERR = "blk_update_request: I/O error, dev sda, sector 123456"
+
+
+def dying_disk(times: int = 3) -> IssueRecord:
+    return IssueRecord(
+        id="LNX-9009",
+        title="I/O 오류 반복",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="I/O error, dev sda, sector", times=times)],
+    )
+
+
+def logged(n: int) -> Environment:
+    return Environment(observations=[Observation(source="dmesg", text="\n".join([IO_ERR] * n))])
+
+
+def test_one_occurrence_is_not_enough() -> None:
+    """일시적인 것을 "죽어가는 중"이라고 하지 않습니다."""
+    assert judge([dying_disk()], logged(1), []).verdict is Verdict.UNKNOWN
+
+
+def test_two_is_still_not_enough() -> None:
+    assert judge([dying_disk()], logged(2), []).verdict is Verdict.UNKNOWN
+
+
+def test_three_matches() -> None:
+    result = judge([dying_disk()], logged(3), [])
+    assert result.verdict is Verdict.KNOWN
+    assert any("3번" in note for e in result.evidence for note in e.notes)
+
+
+def test_default_is_one_so_old_records_do_not_change() -> None:
+    """times를 안 적은 레코드는 지금까지와 똑같습니다."""
+    assert judge([dying_disk(times=1)], logged(1), []).verdict is Verdict.KNOWN
+
+
+def test_missing_log_is_still_unknown_not_unsatisfied() -> None:
+    """못 본 것을 "횟수가 모자라다"로 바꾸지 않습니다."""
+    nothing = Environment(observations=[Observation(source="nvidia-smi", text="조용합니다")])
+    assert judge([dying_disk()], nothing, []).verdict is Verdict.UNKNOWN
+    assert judge([dying_disk()], nothing, []).evidence == []
+
+
+# ---- 심각도 ----
+#
+# 심각도는 **레코드가 선언**합니다. 엔진은 순서만 매깁니다.
+# 판정을 바꾸지 않는 게 중요합니다 — 걸린 건 다 나오고 순서만 정합니다.
+
+
+def at(sev: str, rid: str) -> IssueRecord:
+    from t2.models import Severity
+
+    return IssueRecord(
+        id=rid,
+        title=rid,
+        status=Status.VERIFIED,
+        severity=Severity(sev),
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 79")],
+    )
+
+
+def test_urgent_comes_first() -> None:
+    records = [at("low", "A"), at("critical", "B"), at("info", "C"), at("high", "D")]
+    result = judge(records, env(), MASKS)
+
+    assert [e.record_id for e in result.evidence] == ["B", "D", "A", "C"]
+
+
+def test_severity_does_not_change_the_verdict() -> None:
+    """참고짜리 하나만 걸려도 Known은 Known입니다. 걸러내지 않습니다."""
+    result = judge([at("info", "C")], env(), MASKS)
+
+    assert result.verdict is Verdict.KNOWN
+    assert len(result.evidence) == 1
+
+
+def test_default_is_medium() -> None:
+    """안 적으면 보통입니다. 급한 것을 위로 올리려면 레코드가 말해야 합니다."""
+    from t2.models import Severity
+
+    assert hardware_record().severity is Severity.MEDIUM
+
+
+# ---- 마스크는 소스별로 걸립니다 ----
+#
+# 소스마다 가려야 할 것이 다릅니다. dmesg에서는 Xid **번호가 의미**라 가리면 안 되고,
+# DCGM 메시지는 "for GPU %u : %d" 처럼 숫자가 장비마다 달라서 가려야 합니다.
+# 팩 전체에 거는 마스크 하나로는 둘을 같이 못 다룹니다.
+
+NUM_FOR_DCGM = [Mask(name="NUM", pattern=r"\d+", source="dcgm")]
+
+
+def test_mask_applies_only_to_its_source() -> None:
+    from t2.normalize import normalize
+
+    dcgm = "Detected more than 8 PCIe replays per minute for GPU 0 : 12"
+    assert "<NUM>" in normalize(dcgm, NUM_FOR_DCGM, "dcgm")
+    assert "8" not in normalize(dcgm, NUM_FOR_DCGM, "dcgm")
+
+    # 같은 마스크를 dmesg에 걸면 Xid 번호가 사라집니다. 그래서 안 겁니다.
+    assert normalize(XID79, NUM_FOR_DCGM, "dmesg") == XID79
+
+
+def test_xid_number_survives_with_a_dcgm_number_mask() -> None:
+    """숫자 마스크를 팩에 넣어도 Xid 레코드는 그대로 걸려야 합니다."""
+    env_with = Environment(observations=[Observation(source="dmesg", text=XID79)])
+    result = judge([hardware_record()], env_with, MASKS + NUM_FOR_DCGM)
+
+    assert result.verdict is Verdict.KNOWN
+
+
+def test_a_maskless_mask_still_applies_everywhere() -> None:
+    """소스를 안 적은 마스크는 지금까지와 같습니다."""
+    from t2.normalize import normalize
+
+    assert "<PCI_ADDR>" in normalize(XID79, MASKS, "아무데나")
+
+
+# ---- 어느 카드인지 ----
+#
+# 대조는 가린 형태로 하지만 **보고는 원래 값으로** 합니다. 마스크는 비교를 되게 하려고
+# 가리는 것이지 정보를 버리려는 게 아닙니다. GPU가 여덟 장 꽂힌 서버에서
+# "Xid 94가 났다"만으로는 아무것도 못 합니다.
+
+XID94_A = "[12345.111] NVRM: Xid (PCI:0000:4f:00.0): 94, pid=7001, Contained ECC"
+XID94_B = "[12346.222] NVRM: Xid (PCI:0000:9e:00.0): 94, pid=7002, Contained ECC"
+
+
+def ecc_record() -> IssueRecord:
+    return IssueRecord(
+        id="GPU-9400",
+        title="Xid 94",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid (PCI:<PCI_ADDR>): 94")],
+    )
+
+
+def test_the_original_line_is_kept() -> None:
+    """가린 형태로 맞춰놓고, 근거에는 원래 줄을 싣습니다."""
+    env_one = Environment(observations=[Observation(source="dmesg", text=XID94_A)])
+    (e,) = judge([ecc_record()], env_one, MASKS).evidence
+
+    assert e.observed == [XID94_A]
+    assert "0000:4f:00.0" in e.observed[0]  # 어느 카드인지
+
+
+def test_every_card_that_matched_is_listed() -> None:
+    """두 장에서 났으면 두 줄 다 나와야 합니다. 한 장만 보여주면 나머지를 놓칩니다."""
+    both = Environment(observations=[Observation(source="dmesg", text=f"{XID94_A}\n{XID94_B}")])
+    (e,) = judge([ecc_record()], both, MASKS).evidence
+
+    assert len(e.observed) == 2
+    assert any("4f:00.0" in line for line in e.observed)
+    assert any("9e:00.0" in line for line in e.observed)
+
+
+def metric_record() -> IssueRecord:
+    from t2.models import MetricCheck
+
+    return IssueRecord(
+        id="GPU-9300",
+        title="ECC 누적",
+        status=Status.VERIFIED,
+        decided_by=(Axis.METRIC,),
+        metrics=[MetricCheck(name="ecc_dbe", condition="> 0")],
+    )
+
+
+def fleet(*values: int) -> Environment:
+    """GPU 여러 장이 같은 이름으로 지표를 보냅니다."""
+    from t2.models import MetricSample
+
+    return Environment(
+        collected_at="2026-11-09T23:30:00+09:00",
+        metrics=[
+            MetricSample(
+                source="dcgm",
+                name="ecc_dbe",
+                value=v,
+                at="2026-11-09T23:29:55+09:00",
+                entity={"gpu": str(i)},
+            )
+            for i, v in enumerate(values)
+        ],
+    )
+
+
+def test_one_bad_card_among_many_is_found() -> None:
+    """같은 지표가 GPU마다 옵니다. 하나만 남기면 나머지 카드를 못 봅니다."""
+    result = judge([metric_record()], fleet(0, 0, 0, 5), [])
+
+    assert result.verdict is Verdict.KNOWN
+    (e,) = result.evidence
+    assert any("gpu=3" in note for note in e.notes)
+
+
+def test_healthy_cards_are_not_listed_one_by_one() -> None:
+    """걸린 것만 보여줍니다. 멀쩡한 카드까지 줄줄이 적으면 안 읽힙니다."""
+    (e,) = judge([metric_record()], fleet(0, 0, 0, 5), []).evidence
+
+    assert sum("조건 안 맞음" in note for note in e.notes) == 0
+    assert any("4개 중 1개" in note for note in e.notes)
+
+
+def test_all_clean_is_still_not_a_match() -> None:
+    assert judge([metric_record()], fleet(0, 0, 0, 0), []).verdict is Verdict.UNKNOWN
+
+
+def test_the_same_source_may_arrive_in_several_pieces() -> None:
+    """dmesg를 나눠 떠오거나 이어붙일 수 있습니다.
+
+    사전으로 뭉개면 **마지막 덩어리만** 보고 앞엣것을 놓칩니다. 오탐이 아니라
+    놓침이라 더 안 좋습니다 — 조용히 못 잡습니다.
+    """
+    split = Environment(
+        observations=[
+            Observation(source="dmesg", text=XID79),
+            Observation(source="dmesg", text="그 뒤로는 조용합니다"),
+        ]
+    )
+    assert judge([hardware_record()], split, MASKS).verdict is Verdict.KNOWN
+
+
+def test_many_matching_lines_are_not_silently_cut() -> None:
+    """여덟 장에서 나면 다섯 줄 보여주고 **나머지가 몇 줄인지 적습니다.**"""
+    many = Environment(
+        observations=[
+            Observation(
+                source="dmesg",
+                text="\n".join(f"NVRM: Xid (PCI:0000:{i:02x}:00.0): 94" for i in range(8)),
+            )
+        ]
+    )
+    (e,) = judge([ecc_record()], many, MASKS).evidence
+
+    assert len(e.observed) == 6  # 다섯 줄 + "3줄 더"
+    assert "3줄 더" in e.observed[-1]
+
+
+# --- 같은 시그니처인데 다른 시그니처 때문에 갈리는 경우 -----------------------
+
+def test_the_same_xid_branches_on_another_xid() -> None:
+    """Xid 48은 혼자면 리셋, 63·64와 같이 나면 드레인 후 리셋입니다.
+
+    카탈로그가 분류 문장 안에 조건을 적어 둔 것이라 레코드를 둘로 나눕니다.
+    같은 로그 줄이 **다른 레코드로** 걸려야 합니다.
+    """
+    solo = IssueRecord(
+        id="X-48",
+        title="Xid 48 혼자",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        all_of=[Signature(source="dmesg", pattern="Xid 48,")],
+        none_of=[Signature(source="dmesg", pattern="Xid 63,")],
+        workaround="GPU를 리셋합니다.",
+    )
+    together = IssueRecord(
+        id="X-48-WITH-63",
+        title="Xid 48 + 63",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        all_of=[Signature(source="dmesg", pattern="Xid 48,")],
+        signatures=[Signature(source="dmesg", pattern="Xid 63,")],
+        workaround="작업을 내리고 리셋합니다.",
+    )
+
+    alone = Environment(observations=[Observation(source="dmesg", text="Xid 48, bad")])
+    got = judge([solo, together], alone, masks=[])
+    assert [e.record_id for e in got.evidence] == ["X-48"]
+    assert got.evidence[0].action == "GPU를 리셋합니다."
+
+    both = Environment(
+        observations=[Observation(source="dmesg", text="Xid 48, bad\nXid 63, remap")]
+    )
+    got = judge([solo, together], both, masks=[])
+    assert [e.record_id for e in got.evidence] == ["X-48-WITH-63"]
+    assert got.evidence[0].action == "작업을 내리고 리셋합니다."
+
+
+def test_a_solo_only_action_is_picked_when_nothing_else_matched() -> None:
+    """`Solo / Not Solo` 는 다른 **레코드**가 걸렸는지로 갈립니다.
+
+    시그니처로는 못 적습니다 — "다른 Xid 아무거나"를 글자로 쓸 수 없습니다.
+    그래서 엔진이 "혼자 걸렸는가"만 보고 고릅니다.
+    """
+    sympathetic = IssueRecord(
+        id="X-94",
+        title="Xid 94",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid 94,")],
+        workaround="다른 문제에 딸려 나온 것입니다. 원래 문제를 찾으세요.",
+        alone="혼자 났으면 NVIDIA에 신고합니다.",
+    )
+    other = IssueRecord(
+        id="X-79",
+        title="Xid 79",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid 79,")],
+        workaround="재부팅합니다.",
+    )
+
+    only = Environment(observations=[Observation(source="dmesg", text="Xid 94, contained")])
+    got = judge([sympathetic, other], only, masks=[])
+    assert got.evidence[0].action == "혼자 났으면 NVIDIA에 신고합니다."
+
+    crowded = Environment(
+        observations=[Observation(source="dmesg", text="Xid 94, contained\nXid 79, off bus")]
+    )
+    got = judge([sympathetic, other], crowded, masks=[])
+    by_id = {e.record_id: e for e in got.evidence}
+    assert by_id["X-94"].action == "다른 문제에 딸려 나온 것입니다. 원래 문제를 찾으세요."
+
+
+def test_a_version_only_record_does_not_make_it_not_solo() -> None:
+    """버전만 보는 레코드는 "방금 난 일"이 아닙니다. 혼자인지 셀 때 빼야 합니다."""
+    sympathetic = IssueRecord(
+        id="X-94",
+        title="Xid 94",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid 94,")],
+        workaround="원래 문제를 찾으세요.",
+        alone="혼자 났으면 신고합니다.",
+    )
+    standing = IssueRecord(
+        id="CVE-1",
+        title="드라이버 결함",
+        status=Status.VERIFIED,
+        decided_by=(Axis.VERSION,),
+        affected=[Affected(package=Package(name="nvidia-driver"), versions="<600")],
+    )
+    env = Environment(
+        components={"nvidia-driver": "550.1"},
+        observations=[Observation(source="dmesg", text="Xid 94, contained")],
+    )
+    got = judge([sympathetic, standing], env, masks=[])
+    assert got.evidence[0].action == "혼자 났으면 신고합니다."
+    assert [e.record_id for e in got.context] == ["CVE-1"]
+
+
+def test_a_withdrawn_record_is_not_used_for_a_new_judgement() -> None:
+    """벤더가 공지를 철회하면 **없는 문제를 보고**하게 됩니다.
+
+    점검(`t2 scan`)은 이미 건너뛰고 있었는데 판정만 안 하고 있었습니다.
+    지우지는 않습니다 — 과거 판정을 설명해야 합니다.
+    """
+    from dataclasses import replace
+
+    live = IssueRecord(
+        id="LIVE",
+        title="살아 있는 것",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="boom")],
+    )
+    env = Environment(observations=[Observation(source="dmesg", text="boom here")])
+
+    assert judge([live], env, masks=[]).verdict is Verdict.KNOWN
+
+    gone = replace(live, withdrawn="2026-11-10")
+    got = judge([gone], env, masks=[])
+    assert got.verdict is Verdict.UNKNOWN
+    assert got.evidence == []
+
+
+def test_scan_and_judge_agree_about_withdrawn() -> None:
+    """같은 레코드가 어디서 보느냐에 따라 달라지면 안 됩니다."""
+    from dataclasses import replace
+
+    from t2.scan import scan
+
+    record = IssueRecord(
+        id="W",
+        title="철회됨",
+        status=Status.VERIFIED,
+        decided_by=(Axis.VERSION,),
+        affected=[Affected(package=Package(name="kernel"), versions="<99")],
+        withdrawn="2026-11-10",
+    )
+    env = Environment(components={"kernel": "5.15.0"})
+
+    assert scan([record], env, masks=[]).findings == []
+    assert judge([record], env, masks=[]).context == []
+
+
+# --- 묵은 로그 ------------------------------------------------------------
+
+def _xid48() -> IssueRecord:
+    return IssueRecord(
+        id="X48",
+        title="Xid 48",
+        status=Status.VERIFIED,
+        decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid 48,")],
+    )
+
+
+def test_a_stale_log_still_counts_but_says_so() -> None:
+    """로그는 지표와 다릅니다.
+
+    지표가 묵으면 "지금 그렇다"를 말 못 하니 안 씁니다. 로그 한 줄은 **일어난
+    일의 기록**이라 묵어도 사실입니다 — 버리면 진짜 장애를 놓칩니다.
+
+    그렇다고 그냥 두면 30시간 전 Xid 가 "방금 난 장애"의 답으로 나옵니다.
+    """
+    old = Environment(
+        collected_at="2026-11-10T07:00:00Z",
+        observations=[
+            Observation(source="dmesg", at="2026-11-09T01:00:00Z", text="Xid 48, bad")
+        ],
+    )
+    got = judge([_xid48()], old, masks=[], freshness={"dmesg": "10m"})
+
+    assert got.verdict is Verdict.KNOWN, "묵었다고 버리면 진짜 장애를 놓칩니다"
+    note = " ".join(got.evidence[0].notes)
+    assert "묵었습니다" in note
+    assert "못 봤습니다" in note, "그 뒤에 난 일은 못 본 것이기도 합니다"
+
+
+def test_a_fresh_log_is_not_nagged() -> None:
+    """매번 경고를 달면 진짜 경고가 안 읽힙니다."""
+    now = Environment(
+        collected_at="2026-11-10T07:00:00Z",
+        observations=[
+            Observation(source="dmesg", at="2026-11-10T06:59:00Z", text="Xid 48, bad")
+        ],
+    )
+    got = judge([_xid48()], now, masks=[], freshness={"dmesg": "10m"})
+    assert "묵었습니다" not in " ".join(got.evidence[0].notes)
+
+
+def test_without_a_declared_freshness_nothing_is_called_stale() -> None:
+    """얼마나 묵으면 묵은 건지는 **팩이 정합니다.** 엔진이 숫자를 고르지 않습니다."""
+    old = Environment(
+        collected_at="2026-11-10T07:00:00Z",
+        observations=[
+            Observation(source="dmesg", at="2026-11-01T01:00:00Z", text="Xid 48, bad")
+        ],
+    )
+    got = judge([_xid48()], old, masks=[], freshness={})
+    assert "묵었습니다" not in " ".join(got.evidence[0].notes)

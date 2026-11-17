@@ -4,13 +4,23 @@
 #
 # 순서대로 적용되므로 넓은 규칙을 뒤에 둡니다.
 masks:
+  # 드라이버 판에 따라 두 모양이 다 나옵니다.
+  #   문서 예시:  NVRM: Xid (0000:03:00): 14, Channel 00000001
+  #   실제 로그:  NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus
+  # 접두어 'PCI:'까지 같이 가려야 둘이 같은 모양이 됩니다.
   - name: PCI_ADDR
-    pattern: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
   - name: PCI_ADDR
-    pattern: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
   - name: UUID
     pattern: 'GPU-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
   - name: TIMESTAMP
     pattern: '\d{4}-\d{2}-\d{2}T[\d:,.]+'
   - name: KTIME
     pattern: '\[\s*\d+\.\d+\]'
+
+  # DCGM 메시지는 "... for GPU %u : %d" 처럼 숫자가 장비마다 박혀 나옵니다.
+  # dmesg에는 걸지 않습니다 — 거기서는 Xid **번호가 의미**라 가리면 안 됩니다.
+  - name: NUM
+    pattern: '\d+(?:\.\d+)?'
+    source: dcgm
