@@ -13,8 +13,11 @@ severity: low               # DCGM 이 열 때문의 클럭 이벤트를 MONITOR
 decided_by: [metric]
 
 metrics:
+  # **스스로 풀립니다.** 온도가 내려가면 여유가 도로 돌아옵니다. 닿았다는 건
+  # 그때 일어난 일이지 계속 서 있는 상태가 아니므로 상태가 아니라 사건입니다.
   - name: DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS
     condition: "<= 0"
+    kind: gauge
 
 details: |
   DCGM 필드 정의: Thermal margin temperature (distance to nearest slowdown threshold)

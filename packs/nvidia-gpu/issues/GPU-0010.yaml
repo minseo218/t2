@@ -11,8 +11,11 @@ severity: high
 decided_by: [metric]
 
 metrics:
+  # **래치된 플래그입니다.** 한 번 서면 시간이 지난다고 내려가지 않습니다 —
+  # 리셋해야 풀립니다. 조건이 스스로 풀리지 않으므로 사건이 아니라 상태입니다.
   - name: DCGM_FI_DEV_ROW_REMAP_FAILED
     condition: "> 0"
+    kind: latched
 
 details: |
   DCGM 필드 정의: Whether remapping of rows has failed.
