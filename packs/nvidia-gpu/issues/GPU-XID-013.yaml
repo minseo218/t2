@@ -6,7 +6,8 @@ severity: medium
 decided_by:
 - signature
 aliases:
-- ROBUST_CHANNEL_GR_EXCEPTION / ROBUST_CHANNEL_GR_ERROR_SW_NOTIFY
+- ROBUST_CHANNEL_GR_EXCEPTION
+- ROBUST_CHANNEL_GR_ERROR_SW_NOTIFY
 source: NVIDIA Xid Catalog
 signatures:
 - source: dmesg

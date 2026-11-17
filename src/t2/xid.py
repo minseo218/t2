@@ -295,6 +295,17 @@ def _said(bucket: str) -> str | None:
     return ACTIONS.get(bucket) or f"NVIDIA 분류: {bucket}"
 
 
+
+def _mnemonics(cell: str) -> list[str]:
+    """니모닉 칸이 **여러 개를 한 칸에** 적어 둔 줄이 있습니다.
+
+        Xid 13: "GR_EXCEPTION /\n GR_ERROR_SW_NOTIFY"
+
+    통째로 담으면 별칭 하나가 `A / B` 가 됩니다. 그 이름으로 찾으면 안 나오고,
+    둘 중 아무 이름으로도 안 나옵니다 — **검색되라고 두는 칸인데 검색이 안 됩니다.**
+    """
+    return [one.strip() for one in cell.split("/") if one.strip()]
+
 def to_records(
     rows: list[list[str]],
     reference: str = PAGE,
@@ -359,7 +370,7 @@ def to_records(
         said_short = " ".join(description.split())
         base = {
             "title": f"Xid {code} — {said_short}" if said_short else f"Xid {code}",
-            "aliases": [mnemonic] if mnemonic else [],
+            "aliases": _mnemonics(mnemonic),
             "status": Status.VERIFIED,  # 추론 0 — 모듈 설명 참고
             "decided_by": (Axis.SIGNATURE,),
             "models": applies,
