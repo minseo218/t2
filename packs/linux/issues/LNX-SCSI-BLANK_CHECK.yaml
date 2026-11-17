@@ -1,0 +1,17 @@
+# Linux SCSI sense keys에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-SCSI-BLANK_CHECK
+title: SCSI Blank Check
+status: verified
+severity: low
+decided_by:
+- signature
+source: Linux SCSI sense keys
+license: GPL-2.0 (커널 소스에서 문구만)
+signatures:
+- source: dmesg
+  pattern: 'Sense Key : Blank Check'
+details: '커널 SCSI 센스 키입니다. 커널이 적은 뜻: Reached unexpected written or unwritten region of the medium'
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

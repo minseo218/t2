@@ -1,0 +1,30 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-078
+title: Xid 78 — vGPU Start Error
+status: verified
+severity: high
+decided_by:
+- signature
+aliases:
+- VGPU_START_ERROR
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 78,'
+models:
+- A100
+- H100
+- B100
+- GB200
+details: NVIDIA Xid 78. 니모닉 VGPU_START_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+workaround: 드라이버와 펌웨어를 최신으로 올립니다.
+vendor:
+  UPDATE_SWFW: 'Update Firmware and Software to latest versions XID 78: basic issues will keep vGPU functionality
+    from being able to operate; must resolve to progress 1. Guest driver version is incompatible with
+    the host driver * In this case error string should be “Guest driver is incompatible with host driver"
+    2. This vGPU type is not compatible with the guest OS type/GPU type. For example, user is trying to
+    use a compute profile on an old Maxwell GPU on windows guest. * In this case error string should be
+    "vGPU type is not supported"'
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

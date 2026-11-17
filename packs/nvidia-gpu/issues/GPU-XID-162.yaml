@@ -1,0 +1,20 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-162
+title: Xid 162 — Power Smoothing HW Circuitry capability reengaged
+status: verified
+severity: medium
+decided_by:
+- signature
+aliases:
+- PSHC_REENGAGED
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 162,'
+models:
+- B100
+- GB200
+details: NVIDIA Xid 162. 니모닉 PSHC_REENGAGED. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

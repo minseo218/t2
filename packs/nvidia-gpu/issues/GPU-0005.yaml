@@ -1,0 +1,37 @@
+# 11/10: 시그니처가 **틀려 있었습니다.** 기억으로 쓴 것이고, 어떤 로그에도
+# 안 걸렸습니다. 오픈 커널 모듈 소스에 실제 문구가 있습니다:
+#
+#   src/nvidia/arch/nvalloc/unix/src/osapi.c
+#     "NVRM: API mismatch: the client '%s' (pid %u)\n"
+#     "NVRM: has the version %s, but this kernel module has\n"
+#
+# 클라이언트 이름과 pid 가 중간에 끼고, "has the version" 은 **다음 줄**입니다.
+# 우리가 적어 둔 "the client has the version" 은 한 줄로 이어진 적이 없습니다.
+#
+# nvidia-smi 쪽 문구는 NVML 바이너리가 찍는 것이라 아직 못 받칩니다. 그래서
+# 그 줄은 뺐습니다 — 받칠 수 있는 것만 둡니다.
+id: GPU-0005
+title: "드라이버와 커널 모듈 버전이 어긋났습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "NVRM: API mismatch: the client"
+
+details: |
+  사용자 공간 라이브러리(libnvidia-ml, libcuda)와 커널에 올라가 있는 nvidia 모듈의
+  버전이 다릅니다. 드라이버 패키지를 올렸는데 모듈이 아직 옛날 것이 올라가 있을 때
+  납니다. GPU 하드웨어 문제가 아닙니다.
+
+  커널 모듈이 찍는 문구는 네 줄짜리입니다. 첫 줄에 클라이언트 이름과 pid 가,
+  둘째 줄부터 양쪽 버전이 나옵니다.
+
+workaround: |
+  재부팅이 가장 확실합니다. 재부팅 없이 가려면 GPU를 쓰는 프로세스를 전부 내리고
+  모듈을 다시 올립니다: nvidia-smi로 사용 중인 pid를 확인하고 종료한 뒤
+  `rmmod nvidia_uvm nvidia_drm nvidia_modeset nvidia` → `modprobe nvidia`.
+
+references:
+  - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/nvidia/arch/nvalloc/unix/src/osapi.c

@@ -1,0 +1,18 @@
+# NVIDIA NVSwitch header에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-SXID-19071
+title: SXid 19071 (NVLTLC_TX_LNK_RSP1_RAM_ECC_LIMIT_ERR)
+status: verified
+severity: low
+decided_by:
+- signature
+source: NVIDIA NVSwitch header
+signatures:
+- source: dmesg
+  pattern: 'SXid (<PCI_ADDR>): 19071,'
+details: NVSwitch SXid 19071. 식별자 NVSWITCH_ERR_HW_NVLTLC_TX_LNK_RSP1_RAM_ECC_LIMIT_ERR. 멀티 GPU 장비(HGX·DGX)의
+  스위치에서 나는 오류입니다. 자세한 분류는 참조의 Fabric Manager 가이드를 보세요.
+workaround: 스위치는 계속 돕니다. 가이드의 비치명 표에서 그 코드의 영향과 복구를 봅니다.
+references:
+- https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
+- https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
+retrieved: '2026-11-11'

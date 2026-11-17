@@ -1,0 +1,16 @@
+# Linux NVMe status table에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-NVME-0018
+title: NVMe — Host Identifier Inconsistent Format
+status: verified
+severity: medium
+decided_by:
+- signature
+source: Linux NVMe status table
+signatures:
+- source: dmesg
+  pattern: Host Identifier Inconsistent Format (sct 0x
+details: NVMe 상태 코드 0x18 (NVME_SC_HOST_ID_INCONSIST). 분류 0.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
+retrieved: '2026-11-11'

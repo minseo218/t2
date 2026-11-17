@@ -1,0 +1,20 @@
+id: LNX-0014
+title: "NFS 서버가 응답하지 않습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "not responding, still trying"
+
+details: |
+  마운트한 NFS 서버가 응답하지 않아 I/O가 멈춰 있습니다. 프로세스는 D 상태로 굳고,
+  부하 평균만 올라가서 CPU 문제로 오해하기 쉽습니다.
+
+workaround: |
+  서버 쪽과 네트워크를 먼저 봅니다. soft 마운트가 아니면 프로세스가 영영 안 풀립니다 —
+  마운트 옵션도 같이 검토합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/sunrpc/clnt.c

@@ -1,0 +1,18 @@
+# Linux SCSI sense keys에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-SCSI-HARDWARE_ERROR
+title: SCSI Hardware Error
+status: verified
+severity: high
+decided_by:
+- signature
+source: Linux SCSI sense keys
+license: GPL-2.0 (커널 소스에서 문구만)
+signatures:
+- source: dmesg
+  pattern: 'Sense Key : Hardware Error'
+details: '커널 SCSI 센스 키입니다. 커널이 적은 뜻: Controller or device failure'
+workaround: 장치나 컨트롤러 고장입니다. 케이블·백플레인 체결을 보고 안 되면 교체합니다.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

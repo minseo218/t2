@@ -1,0 +1,18 @@
+# Linux SCSI sense keys에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-SCSI-NOT_READY
+title: SCSI Not Ready
+status: verified
+severity: medium
+decided_by:
+- signature
+source: Linux SCSI sense keys
+license: GPL-2.0 (커널 소스에서 문구만)
+signatures:
+- source: dmesg
+  pattern: 'Sense Key : Not Ready'
+details: '커널 SCSI 센스 키입니다. 커널이 적은 뜻: The addressed target is not ready'
+workaround: 장치가 준비되지 않았습니다. 스핀업 중이거나 빠졌는지 봅니다.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

@@ -19,3 +19,8 @@ grounds:
     url: https://raw.githubusercontent.com/systemd/systemd/main/man/journalctl.xml
     probe: "Show only kernel messages. This adds the match"
     why: "같은 커널 줄입니다. dmesg 가 막히면 이걸로 갈아탑니다"
+
+  - what: "OOM 줄의 머리말이 갈리는 자리"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/mm/oom_kill.c
+    probe: '"Memory cgroup out of memory"'
+    why: cgroup 한계로 죽으면 머리말이 다릅니다. 전역 OOM 패턴만으로는 안 걸립니다

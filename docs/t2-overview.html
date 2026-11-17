@@ -1,0 +1,279 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<style>
+  @page { size: A4 landscape; margin: 13mm 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
+         color: #1a1a1a; margin: 0; font-size: 10.4pt; line-height: 1.47; }
+  h1 { font-size: 20pt; margin: 0 0 1.5mm; letter-spacing: -.4px; }
+  h2 { font-size: 13pt; margin: 7mm 0 2.5mm; padding-bottom: 1mm;
+       border-bottom: 1.4px solid #1a1a1a; }
+  .sub { color: #777; font-size: 10.5pt; margin-bottom: 6mm; }
+  .two { display: flex; gap: 7mm; } .two > div { flex: 1; }
+  .row { display: flex; gap: 3mm; align-items: stretch; }
+  .box { border: 1px solid #c4c4c4; border-radius: 2mm; padding: 3mm 3.2mm; flex: 1; }
+  .src{background:#f6f8fb;border-color:#a8bcd6} .eng{background:#fff8ee;border-color:#e0bd84}
+  .gate{background:#f4f9f4;border-color:#9ac49a} .out{background:#faf5fb;border-color:#c3a3cd}
+  .t { font-weight: 700; margin-bottom: 1.5mm; }
+  .m, code, pre { font-family: ui-monospace, Menlo, monospace; }
+  .m { font-size: 9.6pt; color: #555; }
+  pre { font-size: 9.6pt; background:#f7f7f8; border:1px solid #e3e3e5; border-radius:1.5mm;
+        padding: 3mm 3.4mm; margin: 2mm 0 0; white-space: pre-wrap; line-height: 1.45; }
+  code { font-size: 10pt; background:#f0f0f0; padding: 0 .8mm; border-radius: 1mm; }
+  ul { margin: 1mm 0 0; padding-left: 4.2mm; } li { margin: .8mm 0; }
+  .arrow { display:flex; align-items:center; font-size:14pt; color:#aaa; }
+  .down { text-align:center; color:#aaa; font-size:13pt; margin:1.5mm 0; }
+  .note { background:#fffbe8; border-left:3px solid #e0bd84; padding:2.6mm 3.4mm; margin-top:3mm; }
+  .new { background:#eef5ff; border-left:3px solid #6f9bd8; padding:2.6mm 3.4mm; margin-top:3mm; }
+  table { border-collapse:collapse; width:100%; margin-top:2mm; }
+  th,td { border:1px solid #dadada; padding:1.8mm 2.4mm; text-align:left; vertical-align:top; }
+  th { background:#f2f2f2; font-weight:700; }
+  .pb { page-break-before: always; }
+  .k{color:#1a7f37;font-weight:700} .p{color:#9a6700;font-weight:700} .u{color:#6e7781;font-weight:700}
+</style></head><body>
+
+<h1>T2 — 한 바퀴</h1>
+<div class="sub">장애가 났을 때 "이거 알려진 문제냐"를 <b>규칙으로</b> 답하는 도구 ·
+레코드 907건 · github.com/minseo218/t2</div>
+
+<div class="two">
+<div>
+<h2>답은 셋</h2>
+<table>
+  <tr><td style="width:22%"><span class="k">Known</span></td><td>알려진 문제 + <b>조치</b></td></tr>
+  <tr><td><span class="p">Possible</span></td><td>비슷한데 확정 못 함 + <b>무엇이 더 필요한지</b></td></tr>
+  <tr><td><span class="u">Unknown</span></td><td>걸리는 레코드 없음 → 새 문제</td></tr>
+</table>
+
+<div class="note">
+<b>LLM을 안 부릅니다.</b> 같은 입력이면 같은 답, 근거를 사람이 따라갈 수 있어야 합니다.<br>
+<b>못 본 것을 "안 맞았다"고 안 합니다.</b> 자료가 없으면 멈추고 무엇이 필요한지 말합니다.
+</div>
+
+<h2>써 보기</h2>
+<pre>$ t2 collect -o env.yaml
+$ t2 judge --env env.yaml
+
+Known — 알려진 문제입니다
+  [높음] GPU-XID-048
+    조치: GPU를 리셋합니다. nvidia-smi -r
+    시그니처: Xid (&lt;PCI_ADDR&gt;): 48,</pre>
+</div>
+
+<div>
+<h2>레코드 한 건</h2>
+<pre>id: LNX-SCSI-MEDIUM_ERROR
+title: SCSI Medium Error
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: 'Sense Key : Medium Error'
+
+workaround: 그 디스크의 SMART 를 보고 교체를 잡습니다.
+
+source: Linux SCSI sense keys    # 어디서 왔나
+references: [ 커널 소스 URL ]     # 근거
+retrieved: '2026-11-11'          # 언제 받았나</pre>
+
+<h2>판정 축 셋 — 레코드가 고릅니다</h2>
+<table>
+  <tr><th style="width:24%">축</th><th style="width:20%">건수</th><th>쓰임</th></tr>
+  <tr><td><b>signature</b> 로그 글자</td><td>700</td>
+      <td rowspan="2"><b>사건</b> — <span class="k">Known</span> 은 여기서만</td></tr>
+  <tr><td><b>metric</b> 지표 수치</td><td>4</td></tr>
+  <tr><td><b>version</b> 깔린 버전</td><td>202</td>
+      <td><b>상시</b> — 점검(<span class="m">t2 scan</span>) 쪽</td></tr>
+</table>
+</div>
+</div>
+
+<div class="pb"></div>
+<h1>팩 — 분야 지식은 전부 여기</h1>
+<div class="sub"><b>엔진에는 NVIDIA 지식이 한 줄도 없습니다.</b> 엔진은 "가린다 · 비교한다"만 알고,
+<i>무엇을</i> 가리고 비교할지는 팩이 말합니다.</div>
+
+<div class="two">
+<div>
+<pre>packs/
+├── nvidia-gpu/   776건
+├── linux/        131건
+└── kubernetes/   (예찬님)
+
+packs/nvidia-gpu/
+├── issues/              레코드
+├── pack.yaml            이름·담당자
+├── components.yaml      뭘 수집할지
+├── normalize.yaml       뭘 가릴지
+├── sources.yaml         어디서 받을지
+├── grounds.yaml         위 셋의 근거
+├── unconfirmable.yaml   대조 못 하는 것
+├── buckets.yaml     ┐ 받아 둔 벤더 원문
+└── nvlink5.yaml     ┘ (손대지 않음)</pre>
+</div>
+
+<div>
+<table>
+  <tr><th style="width:36%">파일</th><th>한 줄</th></tr>
+  <tr><td><b>issues/</b></td><td><b>무엇이</b> 알려진 문제인가</td></tr>
+  <tr><td colspan="2" style="background:#fafafa;color:#666">↓ 나머지는 전부 <b>그걸 이 환경에서 어떻게 알아볼 것인가</b></td></tr>
+  <tr><td>components.yaml</td><td>수집 명령 · 지표 · <b>얼마나 묵으면 "모른다"</b></td></tr>
+  <tr><td>normalize.yaml</td><td>PCI 주소 · UUID · 타임스탬프를 가림</td></tr>
+  <tr><td>sources.yaml</td><td>어떤 어댑터로, <b>어느 주소에서</b></td></tr>
+  <tr><td>grounds.yaml</td><td>위 셋이 <b>어느 문서에서 왔는지</b></td></tr>
+  <tr><td>unconfirmable.yaml</td><td>"대조 못 함"을 미리 선언</td></tr>
+  <tr><td>buckets · nvlink5</td><td>벤더 표 원문 (오프라인용)</td></tr>
+</table>
+
+<div class="note">
+<b>마스크가 핵심입니다.</b> <span class="m">Xid (PCI:0000:3b:00.0): 48,</span> 를 그대로 쓰면
+<b>그 장비에서만</b> 걸립니다. <span class="m">&lt;PCI_ADDR&gt;</span> 로 가리고, 안 가려진 값이
+남으면 CI가 잡습니다.
+</div>
+</div>
+</div>
+
+<div class="pb"></div>
+<h1>자동화 — 907건 중 884건(97%)이 기계가 만든 것</h1>
+<div class="sub">매일 새벽 4:17, 원본 표를 다시 받아 <b>달라진 게 있을 때만</b> PR을 엽니다.</div>
+
+<div class="row">
+  <div class="box src"><div class="t">① 원본</div>
+    <div class="m">Xid 카탈로그 · SXid 헤더 · 보안 공지 · DCGM · 릴리즈 노트 · 커널 소스</div></div>
+  <div class="arrow">→</div>
+  <div class="box"><div class="t">② 팩이 주소를 말함</div>
+    <div class="m">sources.yaml</div>
+    <ul><li>어떤 어댑터로</li><li><b>어느 주소에서</b></li></ul></div>
+  <div class="arrow">→</div>
+  <div class="box eng"><div class="t">③ 어댑터</div>
+    <ul><li><b>표만 옮김</b> (산문 ✕)</li><li>벤더 원문 보존</li><li>추론 0 → 자동 승격</li></ul></div>
+  <div class="arrow">→</div>
+  <div class="box"><div class="t">④ 팩에 반영</div>
+    <ul><li>생김 / 바뀜 / 사라짐</li><li>사라진 건 <b>안 지움</b></li><li>손으로 쓴 건 <b>안 건드림</b></li></ul></div>
+</div>
+
+<div class="note"><b>네트워크가 끊긴 날이 제일 위험합니다.</b> "받다 실패"를 "사라졌다"로 읽으면 팩이
+통째로 철회됩니다. 그래서 <b>실패한 소스는 철회를 보류</b>하고 PR에 적습니다.</div>
+
+<div class="down">▼</div>
+<div class="row">
+  <div class="box gate"><div class="t">⑤ 자기 검사</div>
+    <div class="m">pytest · t2 verify · 데모 3종</div>
+    <div>깨져 있으면 <b>PR을 안 엽니다</b></div></div>
+  <div class="arrow">→</div>
+  <div class="box out"><div class="t">⑥ PR</div>
+    <div>바뀐 게 없으면 PR도 없음.<br><b>사람이 보고 머지</b> — 레코드가 바뀌면 판정이 바뀌므로</div></div>
+</div>
+
+<h2>어디서 몇 건이 오나 <span class="m" style="font-weight:400">— 어느 소스든
+<b>표만</b> 읽고 산문은 안 읽습니다</span></h2>
+<table>
+  <tr><td style="width:17%">SXid 헤더 <b>399</b></td>
+      <td style="width:17%">보안 공지 <b>199</b></td>
+      <td style="width:17%">Xid 카탈로그 <b>110</b></td>
+      <td style="width:17%">NVMe·SCSI <b>117</b></td>
+      <td style="width:16%">DCGM·릴리즈 <b>60</b></td>
+      <td><b>손으로 23</b></td></tr>
+</table>
+
+<div class="pb"></div>
+<h1>CI — 올릴 때마다 기계가 보는 것</h1>
+<div class="sub"><span class="m">.github/workflows/</span> 파일 둘. GitHub Actions.</div>
+
+<div class="two">
+<div>
+<h2>ci.yml <span class="m" style="font-weight:400">— push→main · 모든 PR</span></h2>
+<table>
+  <tr><td style="width:30%"><b>test</b></td><td>
+    <b>판정 경로에 LLM이 끼었는지</b> (제일 먼저)<br>
+    테스트 405건<br>
+    judge · scan 동작과 <b>종료 코드</b><br>
+    묵은 지표를 "모른다"로 다루는지<br>
+    데모 3종 판정<br>
+    collect · redact · verify · decode</td></tr>
+  <tr><td><b>grounds</b></td><td>바깥 문서를 받아
+    <b>레코드가 말하는 글자가 아직 있는지</b></td></tr>
+  <tr><td><b>direct-push</b></td><td>main에 PR 없이 올라왔는지</td></tr>
+</table>
+
+<h2>refresh.yml <span class="m" style="font-weight:400">— 매일 1회</span></h2>
+<table>
+  <tr><td style="width:30%">표를 받아 반영</td><td><span class="m">t2 ingest --into</span></td></tr>
+  <tr><td>말이 되는지</td><td>깨져 있으면 멈춤</td></tr>
+  <tr><td>달라졌으면</td><td>PR</td></tr>
+</table>
+</div>
+
+<div>
+<h2>레코드를 쓰면 CI가 잡는 것</h2>
+<table>
+  <tr><td style="width:52%">안 가려진 시그니처</td><td>그 장비에서만 걸림</td></tr>
+  <tr><td>수집 안 하는 소스·지표를 봄</td><td>영영 안 걸림</td></tr>
+  <tr><td>급하다면서 조치 없음</td><td>경보만 있고 지시 0</td></tr>
+  <tr><td>짧은 시그니처가 긴 것 안에</td><td>둘 다 걸림</td></tr>
+  <tr><td>벤더 원문 칸에 우리 말</td><td>원문인 척</td></tr>
+  <tr><td>받은 날짜 없음</td><td>얼마나 묵었는지 모름</td></tr>
+  <tr><td>근거를 안 검</td><td>적어 두고 안 보면 없는 것</td></tr>
+</table>
+
+<div class="note"><b><span class="m">t2 verify</span> 는 "글자가 원본에 있나"만 봅니다.</b>
+조건이 말이 되는지는 안 봅니다 — 11/11에 그래서 넷이 늦게 드러났습니다.</div>
+</div>
+</div>
+
+<div class="pb"></div>
+<h1>회의에서 정한 것 — 11/11</h1>
+<div class="sub">예찬님 설계안 채택. 상세는 <span class="m">docs/design-trigger-required.md</span></div>
+
+<div class="two">
+<div>
+<h2>① trigger 와 required 를 가릅니다</h2>
+<p style="margin:0"><b>지금 <span class="m">signatures</span> 가 두 일을 같이 합니다</b> —
+후보 찾기 + Known 확정.</p>
+<pre>trigger:              # 후보 → 기본은 Possible
+  - {source: alertmanager,
+     pattern: 'KubePodCrashLooping'}
+known_when: required
+cases:                # 원인별 증거
+  - id: container_oom
+    required: [ OOMKilled, exit 137 ]
+    excluding: [ ... ]
+    action: limit 부족 / 메모리 누수 구분</pre>
+<div class="note"><b>지금 레코드 대부분은 그대로입니다.</b> 공식 Xid 처럼 신호가 사건을 직접
+식별하는 것은 <span class="m">known_when: trigger</span>.</div>
+
+<h2>② 정보가 없으면 더 물어봅니다</h2>
+<p style="margin:0">후보가 요구하는 source 만 더 수집하고 다시 평가합니다.
+팩은 <b>임의 shell 을 실행하지 않고</b> source 이름만 선언 → <span class="m">SourceRegistry</span>.</p>
+<div class="note" style="background:#f7f7f8;border-left-color:#bbb">
+<b>읽기 전용 수집.</b> 재시작·drain·설정 변경은 자동 실행 안 함</div>
+</div>
+
+<div>
+<h2>③ 답은 여전히 셋</h2>
+<table>
+  <tr><th style="width:52%">상황</th><th>결과</th></tr>
+  <tr><td>required 를 만족한 원인 <b>정확히 1개</b></td><td><span class="k">Known</span></td></tr>
+  <tr><td>증상만 / 증거 부족</td><td><span class="p">Possible</span></td></tr>
+  <tr><td>권한·API 없어 못 받음</td><td><span class="p">Possible</span></td></tr>
+  <tr><td>원인 <b>2개 이상</b></td><td><span class="p">Possible</span></td></tr>
+  <tr><td>trigger 후보 없음</td><td><span class="u">Unknown</span></td></tr>
+</table>
+<div class="note"><b>수집 실패 ≠ 관련 없음.</b> Possible 로 두고
+<span class="m">needs</span> 에 이유를 적습니다.</div>
+
+<h2>④ 누가 무엇을</h2>
+<table>
+  <tr><th style="width:18%">민서</th><td>엔진 · 자동화 · CI ·
+      <span class="m">nvidia-gpu</span> · <span class="m">linux</span></td></tr>
+  <tr><th>예찬</th><td><span class="m">kubernetes</span> —
+      <b>이 CI로 돌리면서 추론을 뺍니다</b></td></tr>
+</table>
+
+<div class="new"><b>먼저 할 일.</b> <span class="m">known_when: trigger</span> 허용 기준 중
+<b>검증 상태</b>(레코드마다 오탐 fixture)가 지금 없습니다.</div>
+</div>
+</div>
+
+</body></html>
