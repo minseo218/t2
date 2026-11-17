@@ -23,6 +23,7 @@ SERVICE_USER="t2"
 WHEEL=""
 USE_SYSTEMD=1
 DRY=0
+START=0
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$(cd "$HERE/.." && pwd)"
@@ -55,12 +56,14 @@ T2 설치
   --wheel 파일      미리 만든 휠로 깝니다 (없으면 소스에서 빌드)
   --user 이름       서비스를 돌릴 계정 (기본 t2)
   --no-systemd      유닛을 안 만듭니다. 명령만 알려줍니다
+  --start           깔고 나서 바로 띄웁니다 (포그라운드). systemd 없을 때
   --dry-run         무엇을 할지만 찍고 아무것도 안 합니다
 
 예
   sudo ./install.sh server --bind 0.0.0.0
   sudo ./install.sh agent --server http://t2:8420
   ./install.sh server --prefix ~/t2 --state ~/t2/var --no-systemd
+  ./install.sh server --bind 0.0.0.0 --no-systemd --start   # 컨테이너에서
 EOF
 }
 
@@ -83,12 +86,14 @@ while [ $# -gt 0 ]; do
     --wheel)      WHEEL="${2:?}"; shift 2 ;;
     --user)       SERVICE_USER="${2:?}"; shift 2 ;;
     --no-systemd) USE_SYSTEMD=0; shift ;;
+    --start)      START=1; shift ;;
     --dry-run)    DRY=1; shift ;;
     -h|--help)    usage; exit 0 ;;
     *)            usage; die "모르는 옵션입니다: $1" ;;
   esac
 done
 
+[ "$ROLE" = agent ] && [ "$START" = 1 ] && die "--start 는 server 만 됩니다. agent 는 상주하지 않습니다."
 [ "$ROLE" = agent ] && [ -z "$SERVER" ] && die "agent 는 --server 가 있어야 합니다. 줄을 어디로 보낼지 모릅니다."
 SERVER="${SERVER%/}"
 
@@ -216,9 +221,12 @@ WantedBy=multi-user.target
 "
     run systemctl daemon-reload
     run systemctl enable --now t2.service
+  elif [ "$START" = 1 ]; then
+    note "바로 띄웁니다. 끄려면 Ctrl-C."
   else
     note "직접 띄우세요:"
     say  "    $T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT"
+    note "또는 --start 를 주면 깔고 나서 바로 띄웁니다."
   fi
 else
   step "5. 상시 사실 — 하루 한 번"
@@ -260,6 +268,17 @@ fi
 
 step "끝났습니다"
 if [ "$DRY" = 1 ]; then note "아무것도 안 했습니다 (--dry-run)"; exit 0; fi
+
+if [ "$ROLE" = server ] && [ "$START" = 1 ] && [ "$USE_SYSTEMD" = 0 ]; then
+  WHERE="$BIND"; [ "$WHERE" = "0.0.0.0" ] && WHERE="127.0.0.1"
+  say ""
+  say "  화면   http://$WHERE:$PORT/"
+  say ""
+  # **포그라운드로 띄웁니다.** 스크립트가 & 로 띄우고 끝나면 아무도 안 보는
+  # 고아가 남습니다 — 죽어도 안 살아나고, 로그도 없고, 끄려면 pkill 입니다.
+  # 여기서 자리를 넘겨주면 Ctrl-C 로 끄고 로그도 그대로 보입니다.
+  exec "$T2" serve --packs "$PACKS" --db "$STATE/server.db" --bind "$BIND" --port "$PORT"
+fi
 
 if [ "$ROLE" = server ]; then
   WHERE="$BIND"; [ "$WHERE" = "0.0.0.0" ] && WHERE="127.0.0.1"

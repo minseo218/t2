@@ -22,6 +22,17 @@ sudo ./deploy/install.sh agent --server http://t2:8420
 ./deploy/install.sh server --dry-run
 ```
 
+systemd 가 있으면 **설치가 끝나면서 알아서 뜹니다.** 없는 곳(컨테이너 등)에서는
+`--start` 를 주면 깔고 나서 바로 띄웁니다.
+
+```bash
+./deploy/install.sh server --bind 0.0.0.0 --no-systemd --start
+```
+
+포그라운드로 띄웁니다. 스크립트가 `&` 로 띄우고 끝나면 **아무도 안 보는 고아**가
+남습니다 — 죽어도 안 살아나고, 로그도 없고, 끄려면 `pkill` 입니다. 자리를
+넘겨주면 `Ctrl-C` 로 끄고 로그도 그대로 보입니다.
+
 ## 옵션
 
 | 옵션 | 기본값 | 설명 |
@@ -34,6 +45,7 @@ sudo ./deploy/install.sh agent --server http://t2:8420
 | `--user 이름` | `t2` | 서비스를 돌릴 계정. systemd 쓸 때만 |
 | `--wheel 파일` | — | 미리 만든 휠로 깝니다. 없으면 소스에서 빌드 |
 | `--no-systemd` | 끔 | 유닛을 안 만듭니다. 띄울 명령만 알려줍니다 |
+| `--start` | 끔 | 깔고 나서 **바로 띄웁니다**(포그라운드). systemd 없을 때 |
 | `--dry-run` | 끔 | 찍기만 하고 아무것도 안 합니다 |
 
 ### `--bind` 를 꼭 보세요
