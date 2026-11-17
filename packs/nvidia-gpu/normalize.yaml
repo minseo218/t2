@@ -1,17 +1,19 @@
 # 로그에서 장비마다 달라지는 자리를 가립니다.
-# 레코드의 시그니처는 처음부터 이 형태로 씁니다: "Xid (PCI:<PCI_ADDR>): 79"
+# 레코드의 시그니처는 처음부터 이 형태로 씁니다: "Xid (<PCI_ADDR>): 79,"
 # 가려지지 않은 값이 시그니처에 남아 있으면 CI가 잡습니다.
 #
 # 순서대로 적용되므로 넓은 규칙을 뒤에 둡니다.
 masks:
-  # 드라이버 판에 따라 두 모양이 다 나옵니다.
+  # 같은 Xid가 드라이버 판과 장비에 따라 세 모양으로 찍힙니다.
   #   문서 예시:  NVRM: Xid (0000:03:00): 14, Channel 00000001
   #   실제 로그:  NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus
-  # 접두어 'PCI:'까지 같이 가려야 둘이 같은 모양이 됩니다.
+  #   MIG 장비:   NVRM: Xid (PCI:0000:65:00.0 GPU-I:3 GPU-CI:1): 94, Contained
+  # 접두어 'PCI:'와 MIG 꼬리까지 같이 가려야 셋이 같은 모양이 됩니다.
+  # 꼬리를 안 가리면 MIG 장비에서 같은 레코드가 안 걸립니다.
   - name: PCI_ADDR
-    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F](?: GPU-I:\d+)?(?: GPU-CI:\d+)?'
   - name: PCI_ADDR
-    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}(?: GPU-I:\d+)?(?: GPU-CI:\d+)?'
   - name: UUID
     pattern: 'GPU-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
   - name: TIMESTAMP
