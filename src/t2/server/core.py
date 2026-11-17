@@ -44,6 +44,14 @@ class Hub:
         self.records, self.masks, self.freshness = load_packs(self.packs_dir)
         self.by_id = {r.id: r for r in self.records}
         self.store = store
+        # 줄을 볼 때는 **사건 축을 가진 레코드만** 봅니다. 버전만 보는 레코드는
+        # 상시 사실만으로 걸려서 판정의 `context` 로 가는데, 서버는 그걸
+        # 안 남깁니다(줄마다 수백 건이 쌓입니다). 안 쓸 것을 줄마다 계산하면
+        # 폭주할 때 그만큼 못 받습니다. 판정과 종료는 안 바뀝니다 — 버전만
+        # 보는 레코드는 애초에 답이 되지 않습니다.
+        self.on_symptom = [
+            r for r in self.records if any(a.symptom for a in r.decided_by)
+        ]
 
     @property
     def record_count(self) -> int:
@@ -74,7 +82,7 @@ class Hub:
             observations=[Observation(source=source, text=line, at=at)],
             collected_at=at,
         )
-        result = judge(self.records, env, self.masks, self.freshness)
+        result = judge(self.on_symptom, env, self.masks, self.freshness)
 
         # `context` 는 안 남깁니다. 버전만 보는 레코드는 상시 사실만으로 걸려서
         # **줄이 뭐든 매번 걸립니다.** 남기면 한 줄에 수백 건이 쌓입니다.

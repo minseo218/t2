@@ -78,8 +78,39 @@ def _when(sig: Signature, cleaned: dict, env: Environment, freshness: dict | Non
     return seen
 
 
+Masked = dict[str, tuple[list[tuple[str, str]], "str | None"]]
+
+
+def masked(env: Environment, masks: list[Mask]) -> Masked:
+    """관측한 글을 **가린 모양으로** 한 번 만들어 둡니다. {소스: (줄들, 시각)}
+
+    줄마다 (가린 것, 원본) 짝입니다. 대조는 가린 것으로 하고 보고는 원본으로
+    합니다.
+
+    같은 소스를 여러 번 수집할 수 있습니다(dmesg 를 나눠 떠오거나 이어붙이거나).
+    사전으로 뭉개면 **마지막 덩어리만** 보고 앞엣것을 놓칩니다.
+
+    **레코드와 무관합니다.** 가리는 건 마스크와 소스만 보고 하는 일이라, 레코드
+    907건을 대조하면서 같은 줄을 907번 다시 가릴 이유가 없습니다. 한 번 만들어
+    `judge()` 가 돌려씁니다 — 줄 하나에 `re.sub` 가 11000번에서 16번이 됩니다.
+    """
+    out: Masked = {}
+    for obs in env.observations:
+        lines = [
+            (normalize(line, masks, obs.source), line.strip())
+            for line in obs.text.splitlines()
+        ]
+        before, at = out.get(obs.source, ([], None))
+        out[obs.source] = (before + lines, obs.at or at)  # 가장 최근 시각을 씁니다
+    return out
+
+
 def _signature_axis(
-    record: IssueRecord, env: Environment, masks: list[Mask], freshness: dict | None = None
+    record: IssueRecord,
+    env: Environment,
+    masks: list[Mask],
+    freshness: dict | None = None,
+    cleaned: Masked | None = None,
 ) -> tuple[AxisState, list[str], list[str], list[str], list[str], list[str]]:
     """(상태, 걸린 시그니처, 근거 줄, 필요한데 없는 것, 레코드 문제, **걸린 원본 줄**)
 
@@ -92,13 +123,8 @@ def _signature_axis(
     셋을 같이 적으면 전부 만족해야 축이 만족입니다.
     그리고 못 본 것을 안 맞았다고 하지 않습니다. 로그를 안 받았으면 "모름"입니다.
     """
-    # 같은 소스를 여러 번 수집할 수 있습니다(dmesg를 나눠 떠오거나 이어붙이거나).
-    # 사전으로 뭉개면 **마지막 덩어리만** 보고 앞엣것을 놓칩니다.
-    cleaned: dict[str, tuple[list[tuple[str, str]], str | None]] = {}
-    for obs in env.observations:
-        lines = [(normalize(line, masks, obs.source), line.strip()) for line in obs.text.splitlines()]
-        before, at = cleaned.get(obs.source, ([], None))
-        cleaned[obs.source] = (before + lines, obs.at or at)  # 가장 최근 시각을 씁니다
+    if cleaned is None:
+        cleaned = masked(env, masks)
 
     if not (record.signatures or record.all_of):
         why = f"{record.id}: 시그니처를 판정 축으로 쓰는데 맞춰볼 시그니처가 없습니다"
@@ -422,6 +448,7 @@ def match(
     env: Environment,
     masks: list[Mask],
     freshness: dict[str, str] | None = None,
+    cleaned: Masked | None = None,
 ) -> tuple[Evidence | None, list[str]]:
     """레코드 하나를 환경과 대조합니다. (근거, 레코드·도구 문제)
 
@@ -441,7 +468,7 @@ def match(
 
     if Axis.SIGNATURE in record.decided_by:
         state, hits, lines, missing, broken, seen = _signature_axis(
-            record, env, masks, freshness
+            record, env, masks, freshness, cleaned
         )
         states[Axis.SIGNATURE] = state
         notes += lines
@@ -590,7 +617,9 @@ def judge(
     # 설명해야 하니까요. 점검(`t2 scan`)은 이미 이렇게 하고 있었는데 판정만
     # 안 하고 있었습니다. 벤더가 공지를 철회하면 **없는 문제를 보고**하게 됩니다.
     records = [r for r in records if not r.withdrawn]
-    looked = [match(r, env, masks, freshness) for r in records]
+    # 가린 글은 레코드와 무관합니다. 한 번 만들어 전부에 돌려씁니다.
+    cleaned = masked(env, masks)
+    looked = [match(r, env, masks, freshness, cleaned) for r in records]
     evidence = [e for e, _ in looked if e is not None]
     by_id = {r.id: r for r in records}
 

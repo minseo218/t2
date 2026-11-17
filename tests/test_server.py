@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import yaml
 from datetime import UTC, datetime, timedelta
@@ -422,3 +423,54 @@ def test_records_must_say_which_kind_they_are(tmp_path):
     (problem,) = unkinded_metrics(records)
     assert problem.record_id == "M-NOKIND"
     assert "gauge" in problem.detail and "latched" in problem.detail
+
+
+# ── 빨라진 길이 같은 답을 내는가 ──────────────────────────
+
+
+def test_masking_once_gives_the_same_answer_as_masking_per_record(tmp_path):
+    """가린 글을 레코드마다 다시 만들지 않습니다. **답이 달라지면 안 됩니다.**
+
+    줄 하나를 레코드 907건마다 다시 가리면 `re.sub` 가 11000번 넘게 돕니다.
+    가리는 건 마스크와 소스만 보고 하는 일이라 레코드와 무관합니다 — 한 번
+    만들어 돌려씁니다. 이 테스트가 그 전제를 지킵니다.
+    """
+    from t2.judge import judge, masked, match
+    from t2.loader import load_packs
+    from t2.models import Environment, Observation
+
+    records, masks, fresh = load_packs(PACKS)
+    env = Environment(
+        observations=[Observation(source="journal", text=OOM, at=at())],
+        collected_at=at(),
+    )
+    shared = masked(env, masks)
+    alone = [match(r, env, masks, fresh) for r in records]           # 레코드마다
+    together = [match(r, env, masks, fresh, shared) for r in records]  # 한 번 만들어
+    assert alone == together
+
+    result = judge(records, env, masks, fresh)
+    assert [e.record_id for e in result.evidence] == ["LNX-0001"]
+
+
+def test_skipping_version_only_records_does_not_change_the_line_verdict(tmp_path):
+    """줄을 볼 때는 사건 축을 가진 레코드만 봅니다.
+
+    버전만 보는 레코드는 상시 사실만으로 걸려 `context` 로 가는데 서버는 그걸
+    안 남깁니다. 안 쓸 것을 줄마다 계산하면 폭주할 때 그만큼 못 받습니다.
+    **대신 판정이 달라지면 안 됩니다.**
+    """
+    from t2.judge import judge
+    from t2.models import Environment, Observation
+
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    h.store.put_standing("gpu-07", "components:\n  nvidia-driver: 535.129.03\n", at())
+    env = replace(
+        h.standing_env("gpu-07"),
+        observations=[Observation(source="journal", text=OOM, at=at())],
+        collected_at=at(),
+    )
+    whole = judge(h.records, env, h.masks, h.freshness)
+    trimmed = judge(h.on_symptom, env, h.masks, h.freshness)
+    assert whole.verdict is trimmed.verdict
+    assert [e.record_id for e in whole.evidence] == [e.record_id for e in trimmed.evidence]

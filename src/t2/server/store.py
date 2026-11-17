@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -129,27 +130,43 @@ class Finding:
 class Store:
     """발생 기록 한 파일.
 
-    연결을 들고 있지 않고 **쓸 때마다 엽니다.** HTTP 서버가 스레드를 여러 개
-    쓰는데 sqlite 연결은 스레드를 건너 쓰면 안 됩니다. 파일 하나에 붙었다
-    떼는 비용은 이 규모에서 문제가 안 됩니다.
+    연결은 **스레드마다 하나**를 들고 돌려씁니다. sqlite 연결은 스레드를 건너
+    쓰면 안 되고, 그렇다고 쓸 때마다 열면 한 요청에 50줄이 들어올 때 50번
+    열고 닫습니다.
     """
 
     def __init__(self, path: str | Path) -> None:
         self.path = str(path)
+        self._local = threading.local()
         with self._db() as db:
+            # WAL 은 파일에 적히는 설정이라 **한 번만** 걸면 됩니다. 연결마다
+            # 걸면 줄마다 문장이 하나씩 더 나갑니다.
+            db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+
+    def _connect(self) -> sqlite3.Connection:
+        """스레드마다 **연결 하나**를 들고 돌려씁니다.
+
+        sqlite 연결은 스레드를 건너 쓰면 안 되니 스레드별로 둡니다. 쓸 때마다
+        새로 열면 `t2 send` 가 50줄을 한 요청으로 보낼 때 연결을 50번 열고
+        닫습니다 — 폭주할 때 그 비용이 그대로 처리량이 됩니다.
+        """
+        db = getattr(self._local, "db", None)
+        if db is None:
+            db = sqlite3.connect(self.path, timeout=10)
+            db.row_factory = sqlite3.Row
+            self._local.db = db
+        return db
 
     @contextmanager
     def _db(self):
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
+        db = self._connect()
         try:
-            # 읽는 쪽이 쓰는 쪽을 안 막습니다. 화면을 열어 둔 채로 줄이 들어옵니다.
-            db.execute("PRAGMA journal_mode=WAL")
             yield db
             db.commit()
-        finally:
-            db.close()
+        except BaseException:
+            db.rollback()
+            raise
 
     # ── 상시 사실 ─────────────────────────────────────────────
 
