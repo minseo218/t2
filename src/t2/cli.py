@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import json
 from pathlib import Path
@@ -24,6 +25,9 @@ from .models import (
 from .ingest import from_pack, ingest
 from .scan import diff, scan, snapshot, upgrade_options
 from .verify import Problem, check
+
+_PACKS = os.environ.get("T2_PACKS") or "packs"
+"""팩 디렉터리 기본값. 서버에 깔면 저장소 밖에서 돌므로 환경변수로도 받습니다."""
 
 _LABEL = {
     Verdict.KNOWN: "Known — 알려진 문제입니다",
@@ -810,6 +814,28 @@ def cmd_redact(args: argparse.Namespace) -> int:
     return 0
 
 
+def _packs_ready(where: str) -> int:
+    """팩 디렉터리를 쓸 수 있나. 못 쓰면 **트레이스백 대신** 무엇을 해야 하는지 말합니다.
+
+    엔진과 팩은 따로 받습니다(`docs/install.md`). 휠에 팩을 넣지 않는 건
+    레코드가 매일 바뀌기 때문입니다 — 넣으면 판 올릴 때마다 지식이 굳습니다.
+    그래서 설치 직후 팩이 없는 건 **고장이 아니라 다음 단계**이고, 그렇게
+    말해야 합니다.
+    """
+    path = Path(where)
+    if not path.is_dir():
+        print(f"팩 디렉터리가 없습니다 — {path}", file=sys.stderr)
+        print("", file=sys.stderr)
+        print("엔진과 팩은 따로 받습니다. 팩을 내려받은 뒤 둘 중 하나로 알려주세요.", file=sys.stderr)
+        print("  t2 <명령> --packs /opt/t2/packs", file=sys.stderr)
+        print("  export T2_PACKS=/opt/t2/packs", file=sys.stderr)
+        return 2
+    if not any(d.is_dir() for d in path.iterdir()):
+        print(f"{path} 에 팩이 하나도 없습니다 — 폴더는 있는데 비었습니다.", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="t2", description="Known Issue 대조")
     parser.add_argument("--version", action="version", version=f"t2 {__version__}")
@@ -817,7 +843,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("judge", help="환경을 레코드와 대조해 판정합니다")
     p.add_argument("--env", required=True, help="t2 collect가 만든 env.yaml")
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
     p.add_argument("--all", action="store_true", help="접어둔 것까지 전부 펼칩니다")
     p.set_defaults(func=cmd_judge)
 
@@ -829,7 +857,9 @@ def main(argv: list[str] | None = None) -> int:
         metavar="이름=버전",
         help="env.yaml 없이 버전만 봅니다. 여러 번 줄 수 있습니다",
     )
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
     p.add_argument("--all", action="store_true", help="접어둔 조건부까지 전부 펼칩니다")
     p.add_argument(
         "--state",
@@ -857,7 +887,9 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_ingest)
 
     p = sub.add_parser("collect", help="장애 난 서버에서 자료를 떠 env.yaml 을 만듭니다")
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
     p.add_argument("--pack", action="append", help="이 팩만 (여러 번 줄 수 있습니다)")
     p.add_argument("--out", help="쓸 파일. 없으면 표준출력")
     p.add_argument(
@@ -877,12 +909,14 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("decode", help="Xid 144~150 을 풀어 조치를 찾습니다")
     p.add_argument("--env", help="t2 collect가 만든 env.yaml")
     p.add_argument("--log", help="로그 파일 (env 없이 줄만 볼 때)")
-    p.add_argument("--pack", default="packs/nvidia-gpu", help="디코드 표가 있는 팩")
+    p.add_argument("--pack", default=f"{_PACKS}/nvidia-gpu", help="디코드 표가 있는 팩")
     p.add_argument("--driver", help="드라이버 버전. 안 주면 env에서 읽습니다")
     p.set_defaults(func=cmd_decode)
 
     p = sub.add_parser("verify", help="레코드가 원본과 맞는지 대조합니다")
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
     p.add_argument("--online", action="store_true", help="출처 URL을 열어 글자까지 대조합니다")
     p.add_argument(
         "--promote",
@@ -892,4 +926,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_verify)
 
     args = parser.parse_args(argv)
+    # 팩을 읽는 명령은 전부 여기서 한 번 봅니다. 명령마다 흩어 두면 하나가 빠집니다.
+    if getattr(args, "packs", None) is not None and (bad := _packs_ready(args.packs)):
+        return bad
     return args.func(args)

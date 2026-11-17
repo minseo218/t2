@@ -61,6 +61,21 @@ jobs:
           t2 judge --env examples/demo/possible.yaml | head -1 | grep -q "^Possible"
           t2 judge --env examples/demo/unknown.yaml  | head -1 | grep -q "^Unknown"
 
+      - name: 설치 플로우 — 저장소 밖에서 깔아도 도는지
+        run: |
+          # docs/install.md 가 시키는 대로 해 봅니다. 휠에 팩이 없으므로
+          # 팩을 못 찾는 게 설치 직후의 정상 상태입니다 — 트레이스백 대신
+          # 무엇을 해야 하는지 말해야 합니다.
+          python -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q .
+          mkdir -p "$RUNNER_TEMP/빈곳"
+          # 서브셸로 들어갑니다 — 뒤 단계가 이 cd 를 물려받지 않게.
+          ( cd "$RUNNER_TEMP/빈곳"
+            "$RUNNER_TEMP/v/bin/t2" judge --env x.yaml 2>&1 | grep -q "팩 디렉터리가 없습니다"
+            ! "$RUNNER_TEMP/v/bin/t2" judge --env x.yaml 2>&1 | grep -q "Traceback" )
+          # 팩을 알려주면 저장소 밖에서도 돕니다.
+          T2_PACKS="$GITHUB_WORKSPACE/packs" "$RUNNER_TEMP/v/bin/t2" \
+            judge --env "$GITHUB_WORKSPACE/examples/demo/known.yaml" | grep -q "^Known"
+
       - name: t2 collect — 아무 명령도 없는 곳에서 조용히 죽지 않는지
         run: |
           # GitHub 러너에는 nvidia-smi 도 dcgmi 도 없습니다. 그래도 떠지는 건

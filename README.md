@@ -27,6 +27,8 @@ T2는 이 대조를 자동화합니다. 환경을 수집해서 Known Issue 레�
 
 ## 해보기
 
+서버에 올리는 건 [`docs/install.md`](docs/install.md)에 있습니다. 여기서는 저장소 안에서 바로 돌려 봅니다.
+
 ```bash
 pip install -e ".[dev]"
 t2 collect --out env.yaml          # 장애 난 서버에서 자료를 뜹니다
