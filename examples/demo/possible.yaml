@@ -1,0 +1,3 @@
+observations:
+  - source: alertmanager
+    text: 'alertname="KubeletPodStartUpLatencyHigh" severity="warning"'

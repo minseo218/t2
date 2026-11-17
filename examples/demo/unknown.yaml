@@ -1,0 +1,3 @@
+observations:
+  - source: dmesg
+    text: "unrelated diagnostic line"

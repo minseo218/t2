@@ -1,0 +1,3 @@
+observations:
+  - source: dmesg
+    text: "NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus"

@@ -25,19 +25,123 @@ jobs:
       - name: t2 judge 동작 확인
         run: t2 judge --env examples/env.sample.yaml
 
+      - name: 데모 3종이 각각 맞는 판정을 내리는지
+        run: |
+          t2 judge --env examples/demo/known.yaml | head -1 | grep -q "^Known"
+          t2 judge --env examples/demo/possible.yaml | head -1 | grep -q "^Possible"
+          t2 judge --env examples/demo/unknown.yaml | head -1 | grep -q "^Unknown"
+
       - name: t2 scan 동작 확인 (종료 코드까지)
         run: |
           t2 scan --env examples/scan.sample.yaml && code=0 || code=$?
           test "$code" -eq 1   # 걸리는 레코드가 있으면 1. 배포 전 게이트가 이걸 봅니다
-          t2 scan --target nvidia-driver=550.90 && code=0 || code=$?
+          t2 scan --target nvidia-driver=99999.0 --target nvidia-driver-rtx=99999.0 \
+            --target cuda=99999.0 --target dcgm=99999.0 --target fabric-manager=99999.0 \
+            --target kernel=99.0.0-0-generic --target kubernetes=99999.0 \
+            --target kube-apiserver=99999.0 --target kubelet=99999.0 \
+            --target containerd=99999.0 --target runc=99999.0 --target etcd=99999.0 \
+            --target coredns=99999.0 --target ingress-nginx=99999.0 \
+            --target csi-driver-nfs=99999.0 --target vllm=99999.0 \
+            && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
 
       - name: t2 scan — 묵은 지표를 "모른다"로 다루는지
         run: |
           t2 scan --env examples/scan.sample.yaml | grep -q "마지막 수집"
 
+      - name: t2 collect — 전체 팩에서 일부 명령이 없어도 수집을 계속하는지
+        run: |
+          t2 collect --output "$RUNNER_TEMP/env.yaml" && code=0 || code=$?
+          test "$code" -eq 0
+          test -s "$RUNNER_TEMP/env.yaml"
+          grep -Eq "status: (collected|unavailable|failed|timed_out)" "$RUNNER_TEMP/env.yaml"
+          t2 judge --env "$RUNNER_TEMP/env.yaml" > /dev/null || true
+
+      - name: t2 collect — 모니터링 지표 입력을 읽는지
+        run: |
+          cat > "$RUNNER_TEMP/dcgm.prom" <<'TXT'
+          DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="0",modelName="NVIDIA H100 80GB HBM3"} 0
+          DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3",modelName="NVIDIA H100 80GB HBM3"} 2
+          DCGM_FI_DEV_FB_FREE{gpu="0"} 81000
+          TXT
+          t2 collect --pack nvidia-gpu --metrics "dcgm=$RUNNER_TEMP/dcgm.prom" \
+            --output "$RUNNER_TEMP/metrics-env.yaml" || true
+          grep -q "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL" "$RUNNER_TEMP/metrics-env.yaml"
+          grep -q "gpu: '3'" "$RUNNER_TEMP/metrics-env.yaml"
+          ! grep -q "DCGM_FI_DEV_FB_FREE" "$RUNNER_TEMP/metrics-env.yaml"
+          t2 judge --env "$RUNNER_TEMP/metrics-env.yaml" | grep -q "gpu=3"
+
+      - name: t2 redact — 외부 검토 사본에서 민감정보가 제거되는지
+        run: |
+          cat > "$RUNNER_TEMP/leaky.yaml" <<'YAML'
+          resource:
+            host.name: gpu-node-07
+          observations:
+            - source: dmesg
+              text: "gpu-node-07 10.0.3.14 ops@whatap.io /home/minseo/report.log PCI:0000:3b:00 Xid 48,"
+          YAML
+          cat > "$RUNNER_TEMP/privacy.yaml" <<'YAML'
+          local_only: true
+          host_identifiers: [gpu-node-07]
+          customer_identifiers: [minseo]
+          YAML
+          t2 redact --env "$RUNNER_TEMP/leaky.yaml" --policy "$RUNNER_TEMP/privacy.yaml" \
+            --output "$RUNNER_TEMP/clean.yaml"
+          for leak in gpu-node-07 10.0.3.14 ops@whatap.io minseo; do
+            ! grep -q "$leak" "$RUNNER_TEMP/clean.yaml"
+          done
+          grep -q "0000:3b:00" "$RUNNER_TEMP/clean.yaml"
+          grep -q "48," "$RUNNER_TEMP/clean.yaml"
+
+      - name: t2 verify — 오프라인 규칙·출처 검사
+        run: |
+          t2 verify --packs packs
+          python tools/import/dcgm_metrics.py --check
+          python tools/import/k8s_events.py --check
+          python tools/import/kube_gpu.py --check
+
+      - name: t2 decode — NVLink5 디코드 표가 동작하는지
+        run: |
+          t2 decode --log examples/nvlink5.sample.log --driver 575.51.02 | grep -q "리셋"
+
       - name: t2 scan — 달라진 게 없으면 조용한지
         run: |
           t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json" > /dev/null || true
           out=$(t2 scan --env examples/scan.sample.yaml --state "$RUNNER_TEMP/t2.json")
           test -z "$out"   # 두 번째 실행은 한 글자도 찍으면 안 됩니다
+
+  grounds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - name: t2 verify — 외부 근거 URL 대조
+        run: |
+          t2 verify --packs packs --online
+          python tools/import/dcgm_metrics.py --verify
+          python tools/import/xid.py --check
+          python tools/import/k8s_cve.py --check
+          python tools/import/npd.py --check
+          python tools/import/kmsg.py --verify
+
+  direct-push:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: PR을 거쳐 main에 반영됐는지 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          count=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq 'length')
+          if [ "$count" -eq 0 ]; then
+            echo "::error::main에 PR 없이 직접 push된 커밋입니다."
+            exit 1
+          fi
