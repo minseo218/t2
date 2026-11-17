@@ -91,10 +91,86 @@ def _decoded(raw: str, table: list, driver: str | None) -> list[str]:
     return out
 
 
+JUDGE_SCHEMA = 1
+"""`--json` 이 내놓는 모양의 판. 모양을 바꾸면 올립니다.
+
+에이전트가 떠서 보내고 다른 쪽이 받아 읽습니다. 둘의 판올림이 어긋나는 건
+정상이므로, 받는 쪽이 모양을 보고 갈라질 수 있어야 합니다.
+"""
+
+
+def _evidence_json(e, titles: dict[str, str], table, driver) -> dict:
+    """근거 한 건. **사람 출력과 같은 것을 담습니다** — 줄여서 내보내지 않습니다.
+
+    제목은 Evidence 에 없고 레코드에 있습니다. 받는 쪽에 팩이 없을 수 있으므로
+    여기서 붙여 보냅니다 — id 만 보내면 받는 쪽이 번역을 다시 해야 합니다.
+    """
+    observed = []
+    for raw in e.observed:
+        one = {"line": raw}
+        decoded = _decoded(raw, table, driver)
+        if decoded:
+            # Xid 144~150 은 번호가 조치를 말해주지 않습니다. 푼 것을 같이 보냅니다.
+            one["decoded"] = decoded
+        observed.append(one)
+    out = {
+        "record_id": e.record_id,
+        "title": titles.get(e.record_id),
+        "severity": e.severity.value,
+        "action": e.action,
+        "axes": [a.value for a in e.axes],
+        # "안 맞았다"와 "못 봤다"는 다릅니다. 받는 쪽에서도 갈라야 합니다.
+        "states": {a.value: s.value for a, s in e.states.items()},
+        "version": e.version.value,
+        "signature_hits": e.signature_hits,
+        "observed": observed,
+        "notes": e.notes,
+        "needs": e.needs,
+        "problems": e.problems,
+    }
+    return out
+
+
+def _judgement_json(result, records, env, where: str, table, driver) -> dict:
+    """판정 하나를 기계가 읽을 모양으로.
+
+    사람 출력은 접고 줄이고 한국어 딱지를 붙입니다. 여기서는 **안 접고 안 줄입니다** —
+    `--all` 로 갈리던 context 도 전부 담습니다. 접는 건 보는 쪽이 정할 일입니다.
+    """
+    titles = {r.id: r.title for r in records}
+    return {
+        "schema": JUDGE_SCHEMA,
+        "tool": "t2",
+        "tool_version": __version__,
+        "verdict": result.verdict.value,
+        "records": len(records),
+        "env": where,
+        "collected_at": env.collected_at,
+        "resource": env.resource,
+        # 묵은 자료 위에서 내린 판정은 그 자료만큼만 믿을 수 있습니다.
+        # **판정이 무엇이든** 같이 나갑니다.
+        "stale": result.stale,
+        "evidence": [_evidence_json(e, titles, table, driver) for e in result.evidence],
+        "context": [_evidence_json(e, titles, table, driver) for e in result.context],
+        "needs": result.needs,
+        "problems": result.problems,
+    }
+
+
 def cmd_judge(args: argparse.Namespace) -> int:
     records, masks, freshness = load_packs(Path(args.packs))
     env = load_environment(Path(args.env))
     result = judge(records, env, masks, freshness)
+
+    table = _decode_table(Path(args.packs))
+    driver = env.components.get("nvidia-driver")
+
+    if args.json:
+        # 기계가 읽는 쪽에는 **JSON 한 덩이만** 나갑니다. 사람용 줄이 섞이면
+        # 파이프 건너편에서 파싱이 깨집니다.
+        print(json.dumps(_judgement_json(result, records, env, args.env, table, driver),
+                         ensure_ascii=False, indent=2))
+        return EXIT_INCOMPLETE if result.verdict is Verdict.INCOMPLETE else 0
 
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
@@ -105,9 +181,6 @@ def cmd_judge(args: argparse.Namespace) -> int:
         print("\n⚠ 수집이 멎었습니다. 아래 판정은 그 시각까지만 봅니다.")
         for why in result.stale:
             print(f"  - {why}")
-
-    table = _decode_table(Path(args.packs))
-    driver = env.components.get("nvidia-driver")
 
     for e in result.evidence:
         axes = ", ".join(a.value for a in e.axes)
@@ -847,6 +920,11 @@ def main(argv: list[str] | None = None) -> int:
         "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
     )
     p.add_argument("--all", action="store_true", help="접어둔 것까지 전부 펼칩니다")
+    p.add_argument(
+        "--json",
+        action="store_true",
+        help="사람 글 대신 JSON 한 덩이. 에이전트가 떠서 보낼 때 씁니다",
+    )
     p.set_defaults(func=cmd_judge)
 
     p = sub.add_parser("scan", help="장애가 나기 전에 지금 걸리는 레코드를 봅니다")

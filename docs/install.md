@@ -220,6 +220,62 @@ t2 collect --metrics dcgm=/tmp/dcgm.txt --out /tmp/env.yaml
 | `0` | 판정이 났습니다 (Known / Possible / Unknown) |
 | `2` | **판정 보류.** 자료가 모자랍니다 — 무엇이 필요한지 같이 나옵니다 |
 
+#### 기계가 읽을 때 — `--json`
+
+에이전트가 떠서 어딘가로 보내려면 `--json`을 줍니다. **사람 글이 한 줄도 안
+섞입니다** — 섞이면 파이프 건너편에서 파싱이 깨집니다.
+
+```bash
+t2 judge --env /tmp/env.yaml --json
+```
+
+```json
+{
+  "schema": 1,
+  "verdict": "known",
+  "records": 131,
+  "collected_at": "2026-11-16T10:00:30Z",
+  "resource": { "host.name": "app-01" },
+  "stale": [],
+  "evidence": [
+    {
+      "record_id": "LNX-0001",
+      "title": "OOM Killer가 프로세스를 종료했습니다",
+      "severity": "high",
+      "action": "죽은 프로세스와 total-vm을 먼저 봅니다. ...",
+      "axes": ["signature"],
+      "states": { "signature": "satisfied" },
+      "observed": [{ "line": "... Memory cgroup out of memory: Killed process 4821 (tail) ..." }]
+    }
+  ],
+  "context": [],
+  "needs": [],
+  "problems": []
+}
+```
+
+**판정도 종료 코드도 사람 출력과 같습니다.** 출력 방식이 게이트를 바꾸면 CI가 본
+결과와 사람이 본 결과가 갈립니다.
+
+담기는 내용이 사람 출력과 세 군데 다릅니다.
+
+- **접지 않습니다.** `--all`로 갈리던 `context`가 항상 전부 실립니다. 접는 건 보는
+  쪽이 정할 일입니다.
+- **제목이 같이 갑니다.** 받는 쪽에 팩이 없어도 읽힙니다.
+- **`schema`가 붙습니다.** 보내는 쪽과 받는 쪽의 판올림은 어긋나기 마련이라,
+  받는 쪽이 모양을 보고 갈라질 수 있어야 합니다.
+
+`stale`은 **판정이 무엇이든** 실립니다. 수집이 멎은 걸 Known일 때 빼면, 제일
+조용해야 할 때 제일 조용해집니다.
+
+`observed`는 **가리기 전 원본 줄**입니다. 호스트명과 IP가 들어 있습니다. 서버
+밖으로 보낸다면 지우고 판정하세요.
+
+```bash
+t2 redact --env /tmp/env.yaml --out /tmp/env.clean.yaml
+t2 judge --env /tmp/env.clean.yaml --json
+```
+
 ### `t2 scan` — 장애가 나기 전
 
 이 환경이 지금 걸리는 게 있는지 봅니다. 버전만 봐도 돌아서 배포 게이트에 씁니다.
@@ -247,6 +303,24 @@ t2 scan --env /tmp/env.yaml --state /var/lib/t2/last.json   # 매일: 달라진 
 ```cron
 17 7 * * * /opt/t2/venv/bin/t2 scan --env /tmp/env.yaml --state /var/lib/t2/last.json
 ```
+
+에이전트처럼 쓰려면 수집과 판정을 묶습니다. 데몬은 여전히 필요 없습니다.
+
+```cron
+*/5 * * * * /opt/t2/venv/bin/t2 collect --pack linux --out /var/lib/t2/env.yaml && /opt/t2/venv/bin/t2 judge --env /var/lib/t2/env.yaml --json > /var/lib/t2/judge.json
+```
+
+**버튼을 누를 때 수집하게 만들지 마세요.** 이유는 두 가지입니다.
+
+하나, 장애 난 서버는 멀쩡하지 않습니다. OOM이라 메모리가 없는데 그때 파이썬을
+띄웁니다. soft lockup이면 `dmesg`가 안 돌아옵니다. **수집해야 할 바로 그 상황이
+수집을 막습니다.**
+
+둘, 그때는 로그가 이미 없을 수 있습니다. 팩이 부르는 건 `journalctl -k --since
+-1h` — **한 시간치**입니다. dmesg 링버퍼는 더 짧아서 바쁜 서버면 몇 분이면
+밀립니다. 사람이 알아채는 시점은 장애 시점보다 한참 뒤입니다. 새벽에 난 OOM을
+아침에 떠 봐야 **그 줄이 없습니다.** 그때 나오는 답이 `Unknown — 걸리는 레코드가
+없습니다`이고, 그건 괜찮다는 뜻이 아닙니다.
 
 ## 6. 팩 갱신
 
