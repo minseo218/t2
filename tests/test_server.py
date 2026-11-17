@@ -474,3 +474,69 @@ def test_skipping_version_only_records_does_not_change_the_line_verdict(tmp_path
     trimmed = judge(h.on_symptom, env, h.masks, h.freshness)
     assert whole.verdict is trimmed.verdict
     assert [e.record_id for e in whole.evidence] == [e.record_id for e in trimmed.evidence]
+
+
+# ── 지표가 안 오는 걸 조용히 넘기지 않습니다 ────────────────
+
+
+LIVE_DCGM = """# HELP DCGM_FI_DEV_SM_CLOCK SM clock frequency (in MHz).
+DCGM_FI_DEV_SM_CLOCK{gpu="0",UUID="GPU-aaaa"} 1980
+DCGM_FI_DEV_GPU_TEMP{gpu="0",UUID="GPU-aaaa"} 41
+DCGM_FI_DEV_ECC_DBE_AGG_TOTAL{gpu="0",UUID="GPU-aaaa"} 0
+"""
+"""진짜 dcgm-exporter 가 기본 설정으로 내보내는 모양.
+
+**팩이 보는 이름이 하나도 없습니다.** 지어낸 게 아니라 실제로 돌고 있는
+exporter 에서 받아 본 것입니다 — `DCGM_FI_DEV_ECC_DBE_VOL_TOTAL` 은
+`etc/default-counters.csv` 에서 주석 처리되어 있고, `ECC_MODE` 는 그 파일에
+아예 없습니다.
+"""
+
+
+def test_a_scrape_with_none_of_our_names_is_not_silent(tmp_path):
+    """**이게 이 변경의 본론입니다.**
+
+    레코드가 거는 지표가 애초에 안 오면 그 레코드는 영영 안 걸립니다. 그런데
+    발생 기록에는 아무것도 안 남으니 화면이 멀쩡해 보입니다. 오탐이 아니라
+    미탐이고, 조용해서 더 위험합니다.
+    """
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    taken = h.take_metrics("gpu-node-01", LIVE_DCGM, "dcgm", at())
+
+    assert taken.stored == 0
+    assert "DCGM_FI_DEV_ECC_MODE" in taken.missing
+    assert "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL" in taken.missing
+
+    (one,) = h.store.scrapes()
+    assert (one.host, one.source, one.seen) == ("gpu-node-01", "dcgm", 0)
+    assert sorted(one.missing) == one.missing  # 보기 좋게 정렬해 둡니다
+
+
+def test_the_page_says_which_metrics_never_arrive(tmp_path):
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    h.take_metrics("gpu-node-01", LIVE_DCGM, "dcgm", at())
+    text = render(
+        [], h.titles(), [], h.record_count, scrapes=h.store.scrapes()
+    )
+    assert "안 옵니다" in text
+    assert "DCGM_FI_DEV_ECC_MODE" in text
+
+
+def test_a_scrape_that_has_everything_says_nothing_alarming(tmp_path):
+    """다 오면 조용해야 합니다. 안 그러면 경고가 배경음이 됩니다."""
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    full = "".join(
+        f'{name}{{gpu="0"}} 0\n' for name in sorted(h.wants.get("dcgm", set()))
+    )
+    taken = h.take_metrics("gpu-07", full, "dcgm", at())
+    assert taken.missing == []
+    text = render([], h.titles(), [], h.record_count, scrapes=h.store.scrapes())
+    assert "안 옵니다" not in text
+
+
+def test_the_scrape_summary_is_overwritten_not_piled_up(tmp_path):
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    for n in range(5):
+        h.take_metrics("gpu-node-01", LIVE_DCGM, "dcgm", at(n))
+    (one,) = h.store.scrapes()
+    assert one.at == at(4)
