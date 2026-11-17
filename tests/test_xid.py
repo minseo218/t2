@@ -193,3 +193,15 @@ def test_solo_only_actions_are_declared() -> None:
     by_id = {r.id: r for r in to_records(ROWS)}
     assert by_id["GPU-XID-045"].alone == "Fabric Manager를 재시작합니다."
     assert "다른 Xid와 같이" in by_id["GPU-XID-045"].workaround
+
+
+def test_two_mnemonics_in_one_cell_become_two_aliases() -> None:
+    """니모닉 칸에 **둘을 한 칸에** 적어 둔 줄이 있습니다.
+
+        Xid 13: "GR_EXCEPTION /\\nGR_ERROR"
+
+    통째로 담으면 별칭 하나가 `GR_EXCEPTION / GR_ERROR` 가 됩니다. 별칭은
+    **그 이름으로 찾으라고** 두는 칸인데, 그러면 둘 중 아무 이름으로도 안 나옵니다.
+    """
+    (thirteen,) = [r for r in to_records(ROWS) if r.id == "GPU-XID-013"]
+    assert thirteen.aliases == ["GR_EXCEPTION", "GR_ERROR"]
