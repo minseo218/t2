@@ -540,3 +540,25 @@ def test_the_scrape_summary_is_overwritten_not_piled_up(tmp_path):
         h.take_metrics("gpu-node-01", LIVE_DCGM, "dcgm", at(n))
     (one,) = h.store.scrapes()
     assert one.at == at(4)
+
+
+def test_the_dbe_record_counts_the_driver_session_not_the_card_lifetime():
+    """`ECC_DBE_AGG_TOTAL` 로 바꾸고 싶어지는 자리입니다. **바꾸면 안 됩니다.**
+
+    기본 설정에서 `VOL` 은 주석 처리돼 안 들어오는데 `AGG` 는 들어옵니다.
+    그래서 바꾸고 싶어집니다. 그런데 헤더가 둘을 갈라 적습니다 —
+    311 volatile / 313 persistent, "monotonically increasing".
+
+    `VOL` 은 드라이버 세션을 세고 `AGG` 는 카드 평생을 셉니다. 바꾸면 3년 전에
+    나고 교체까지 끝난 카드가 영원히 걸립니다. 조치도 안 맞습니다 — "지금
+    작업에서 빼라" 를 3년 전 이력에 대고 할 수 없습니다.
+
+    안 들어오는 건 exporter 설정에서 고칩니다. docs/decisions.md 2026-11-17.
+    """
+    from t2.loader import load_packs
+
+    records, _, _ = load_packs(PACKS)
+    (dbe,) = [r for r in records if r.id == "GPU-0003"]
+    names = [m.name for m in dbe.metrics]
+    assert names == ["DCGM_FI_DEV_ECC_DBE_VOL_TOTAL"]
+    assert not any("AGG" in n for n in names)

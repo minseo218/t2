@@ -16,6 +16,15 @@ metrics:
   # **누적 수입니다.** 한 번 1이 되면 다시 0이 되지 않습니다 — volatile 은
   # 재부팅하면 0으로 돌아간다는 뜻이지 문제가 없어졌다는 뜻이 아닙니다.
   # 조건이 스스로 풀리지 않으므로 사건이 아니라 상태입니다.
+  #
+  # 11/17: **AGG(누적) 로 바꾸지 마세요.** dcgm-exporter 기본 설정에서 VOL 이
+  # 주석 처리돼 있어 안 들어오는데, AGG 는 들어옵니다. 바꾸고 싶어집니다.
+  # 다른 값입니다 — 헤더가 갈라 적습니다(311 volatile / 313 persistent,
+  # "monotonically increasing"). VOL 은 드라이버 세션을 세고 AGG 는 카드
+  # 평생을 셉니다. 3년 전에 나고 교체까지 끝난 카드가 영원히 걸립니다.
+  # 조치도 안 맞습니다 — "지금 작업에서 빼라" 를 3년 전 이력에 대고 할 수
+  # 없습니다. 안 들어오는 건 팩이 아니라 exporter 설정에서 고칩니다
+  # (components.yaml 에 켜는 법이 있습니다). docs/decisions.md 2026-11-17.
   - name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
     condition: "> 0"
     kind: latched
