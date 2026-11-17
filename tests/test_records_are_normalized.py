@@ -358,3 +358,43 @@ def test_a_pack_says_where_its_records_come_from(pack: Path) -> None:
         f"{pack.name}: 주소를 안 적은 소스가 있습니다 — 코드 안에만 있습니다: "
         + ", ".join(silent)
     )
+
+
+def test_one_xid_record_matches_the_three_shapes_the_driver_prints() -> None:
+    """같은 Xid가 세 모양으로 찍힙니다. **셋 다 같은 레코드에 걸려야 합니다.**
+
+        문서 예시:  NVRM: Xid (0000:03:00): 14, Channel 00000001
+        실제 로그:  NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus
+        MIG 장비:   NVRM: Xid (PCI:0000:65:00.0 GPU-I:3 GPU-CI:1): 94, Contained
+
+    `PCI:` 접두어는 전부터 가리고 있었는데 **MIG 꼬리는 안 가리고 있었습니다.**
+    MIG 장비에서는 괄호 안이 `<PCI_ADDR> GPU-I:3 GPU-CI:1` 로 남아서 레코드
+    시그니처(`Xid (<PCI_ADDR>): 94,`)와 글자가 어긋나 **영영 안 걸렸습니다.**
+    조용히 안 걸립니다 — 오류도 안 나고 "알려진 문제 없음" 으로 나옵니다.
+
+    MIG는 데모 장애 목록에 들어 있습니다.
+    """
+    from t2.normalize import captured, normalize
+
+    _, masks, _ = load_pack(PACKS / "nvidia-gpu")
+    shapes = {
+        "문서 예시": ("NVRM: Xid (0000:03:00): 14, Channel 00000001", "14"),
+        "실제 로그": ("NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus", "79"),
+        "MIG 장비": ("NVRM: Xid (PCI:0000:65:00.0 GPU-I:3 GPU-CI:1): 94, Contained", "94"),
+    }
+    for name, (line, code) in shapes.items():
+        got = normalize(line, masks, "dmesg")
+        assert f"Xid (<PCI_ADDR>): {code}," in got, f"{name}: 레코드와 글자가 어긋납니다 — {got!r}"
+
+
+def test_the_masked_value_still_says_which_mig_instance() -> None:
+    """가린 값은 **어느 장비인지**를 말해 줍니다. MIG면 어느 인스턴스까지.
+
+    3번 인스턴스의 Xid 94와 5번 인스턴스의 Xid 94는 조치할 자리가 달라
+    **다른 사건**입니다. 꼬리를 버리면 둘이 한 덩이로 뭉칩니다.
+    """
+    from t2.normalize import captured
+
+    _, masks, _ = load_pack(PACKS / "nvidia-gpu")
+    got = captured("NVRM: Xid (PCI:0000:65:00.0 GPU-I:3 GPU-CI:1): 94, Contained", masks, "dmesg")
+    assert got["PCI_ADDR"] == "PCI:0000:65:00.0 GPU-I:3 GPU-CI:1"
