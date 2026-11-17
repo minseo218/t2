@@ -38,6 +38,18 @@ export T2_PACKS=/opt/t2/packs      # 한 번 적어두면 생략됩니다
 
 ## 2. 설치
 
+> **한 줄로 끝내려면** `deploy/install.sh` 가 아래를 전부 합니다 — 파이썬 확인,
+> venv, 엔진, 팩, systemd 유닛, 확인까지.
+>
+> ```bash
+> sudo ./deploy/install.sh server --bind 0.0.0.0      # 판정하는 쪽
+> sudo ./deploy/install.sh agent --server http://t2:8420   # 볼 쪽
+> ```
+>
+> `--dry-run` 을 주면 **무엇을 할지만 찍고 아무것도 안 합니다.** 남의 서버에
+> 처음 걸 때는 이걸 먼저 보세요. 아래는 그 스크립트가 하는 일을 손으로 하는
+> 방법이고, 뭐가 어디에 깔리는지 알아야 할 때 봅니다.
+
 **한 번 받아서 둘 다 씁니다.** 저장소 하나에 엔진 소스와 팩이 같이 있습니다.
 
 ```bash
@@ -343,6 +355,12 @@ T2 서버      t2 serve                  받아서 판정하고 모읍니다
 해석할 버전은 장애 중에 안 바뀌니 미리 떠 둡니다.
 
 ### 띄우기
+
+```bash
+sudo ./deploy/install.sh server --bind 0.0.0.0
+```
+
+유닛까지 만들고 띄우고 `/health` 로 확인까지 합니다. 손으로 하려면:
 
 ```bash
 t2 serve --packs /opt/t2/packs --db /var/lib/t2/server.db
