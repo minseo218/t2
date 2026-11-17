@@ -1,0 +1,17 @@
+# NVIDIA DCGM에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-DCGM-FALLEN_OFF_BUS
+title: DCGM FALLEN_OFF_BUS
+status: verified
+severity: critical
+decided_by:
+- signature
+source: NVIDIA DCGM
+license: Apache-2.0
+signatures:
+- source: dcgm
+  pattern: GPU <NUM> has fallen off the bus
+details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: hardware other.'
+workaround: 해당 GPU를 작업에서 빼고 점검합니다.
+references:
+- https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html
+retrieved: '2026-11-11'

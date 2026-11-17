@@ -5,19 +5,43 @@ status: verified
 severity: high
 decided_by: [signature]
 
+# 커널은 같은 줄을 찍되 **머리말을 세 가지로 갈라 씁니다**(mm/oom_kill.c).
+#   oom_kill_process(oc, !is_memcg_oom(oc) ? "Out of memory"
+#                                          : "Memory cgroup out of memory");
+#   oom_kill_process(oc, "Out of memory (oom_kill_allocating_task)");
+# 그 뒤에 __oom_kill_process() 가 "%s: Killed process %d (%s) total-vm:..." 를 붙입니다.
+# 전역 OOM 머리말 하나만 적어 두면 cgroup 한계로 죽은 건은 안 걸립니다.
 signatures:
   - source: dmesg
     pattern: "Out of memory: Killed process"
   - source: journal
     pattern: "Out of memory: Killed process"
 
+  - source: dmesg
+    pattern: "Memory cgroup out of memory: Killed process"
+  - source: journal
+    pattern: "Memory cgroup out of memory: Killed process"
+
+  - source: dmesg
+    pattern: "Out of memory (oom_kill_allocating_task): Killed process"
+  - source: journal
+    pattern: "Out of memory (oom_kill_allocating_task): Killed process"
+
 details: |
-  커널이 메모리를 확보하지 못해 점수가 가장 높은 프로세스를 종료했습니다.
+  커널이 메모리를 확보하지 못해 프로세스를 종료했습니다.
   어느 프로세스가 죽었는지, 그때 누가 메모리를 쥐고 있었는지는 같은 로그 블록에 나옵니다.
+
+  머리말이 어느 쪽인지 먼저 봅니다.
+  "Out of memory" 는 서버 전체가 모자란 것이고,
+  "Memory cgroup out of memory" 는 그 cgroup 이 **자기 한계**에 닿은 것입니다 —
+  서버에는 메모리가 남아 있을 수 있습니다.
+  "Out of memory (oom_kill_allocating_task)" 는 vm.oom_kill_allocating_task=1 이라
+  점수를 매기지 않고 할당하던 프로세스를 죽인 것입니다.
 
 workaround: |
   죽은 프로세스와 total-vm을 먼저 봅니다. 한 프로세스가 몰아 쓴 것이면 그쪽 한계를
   걸고(cgroup/systemd MemoryMax), 전체가 모자라면 증설하거나 swap을 확인합니다.
+  cgroup 쪽 줄이면 그 서비스의 MemoryMax 와 실제 사용량을 같이 봅니다.
   반복되면 vm.overcommit_memory 설정을 같이 봅니다.
 
 references:

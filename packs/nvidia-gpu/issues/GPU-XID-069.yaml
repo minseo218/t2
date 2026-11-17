@@ -1,0 +1,29 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-069
+title: Xid 69 — Graphics Engine class error
+status: verified
+severity: medium
+decided_by:
+- signature
+aliases:
+- ROBUST_CHANNEL_GR_CLASS_ERROR
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 69,'
+models:
+- A100
+- H100
+- B100
+- GB200
+details: 'NVIDIA Xid 69. 니모닉 ROBUST_CHANNEL_GR_CLASS_ERROR. 조사 조치: 애플리케이션이 잘못된 데이터나 사용법을 쓴 쪽을 먼저 봅니다.
+  자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+vendor:
+  RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
+  CHECK_APP/CUDA: Issue likely caused by an application passing bad data or utilizing incorrect methods
+    in communications with GPU. Some errors will contain PID that can be used to identify source of the
+    problem. If determined to be a driver issue then REPORT_ISSUE
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

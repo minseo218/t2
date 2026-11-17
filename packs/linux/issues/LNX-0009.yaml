@@ -1,0 +1,21 @@
+# 반복 조건을 쓰는 레코드. times로 몇 번 이상인지 적습니다.
+id: LNX-0009
+title: "같은 디스크에서 I/O 오류가 반복됩니다"
+status: verified
+severity: critical
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "I/O error, dev <DEVICE>, sector"
+    times: 3            # 한 번은 일시적입니다. 세 번 이상 나와야 이 레코드입니다.
+
+details: |
+  한 번이면 일시적일 수 있지만 **반복되면** 디스크가 죽어가는 중입니다.
+  수집된 dmesg 안에서 세 번 이상 나와야 이 레코드로 봅니다.
+
+workaround: |
+  smartctl로 재할당 섹터 수를 봅니다. 늘고 있으면 교체입니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/block/blk-mq.c

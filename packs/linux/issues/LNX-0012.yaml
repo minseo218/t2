@@ -1,0 +1,23 @@
+id: LNX-0012
+title: "커널 oops — NULL 포인터 참조"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "BUG: unable to handle page fault for address"
+  - source: dmesg
+    pattern: "Kernel panic - not syncing"
+
+details: |
+  커널 코드가 잘못된 주소를 건드렸습니다. 대개 드라이버 버그이고, 같은 모듈이
+  반복해서 나오면 그 드라이버 버전을 먼저 의심합니다.
+
+workaround: |
+  같은 블록의 콜 스택 맨 위 모듈 이름을 봅니다. 서드파티 모듈이면 빼고 재현해 봅니다.
+  순정 커널 모듈이면 커널 버전과 함께 기록해 둡니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/panic.c
+  - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/mm/fault.c

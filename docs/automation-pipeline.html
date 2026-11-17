@@ -1,0 +1,206 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<style>
+  @page { size: A4 landscape; margin: 12mm 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
+         color: #1a1a1a; margin: 0; font-size: 8.5pt; line-height: 1.38; }
+  h1 { font-size: 15pt; margin: 0 0 1mm; letter-spacing: -.3px; }
+  .sub { color: #666; font-size: 8pt; margin-bottom: 4mm; }
+  h2 { font-size: 10pt; margin: 4mm 0 2mm; padding-bottom: 1mm;
+       border-bottom: 1.2px solid #1a1a1a; letter-spacing: -.2px; }
+  .row { display: flex; gap: 3mm; align-items: stretch; }
+  .box { border: 1px solid #c4c4c4; border-radius: 2mm; padding: 2mm 2.4mm; background: #fff; flex: 1; }
+  .box.src  { background: #f6f8fb; border-color: #a8bcd6; }
+  .box.eng  { background: #fff8ee; border-color: #e0bd84; }
+  .box.gate { background: #f4f9f4; border-color: #9ac49a; }
+  .box.out  { background: #faf5fb; border-color: #c3a3cd; }
+  .t { font-weight: 700; font-size: 9pt; margin-bottom: 1.2mm; }
+  .m { font-family: ui-monospace, Menlo, monospace; font-size: 7.6pt; color: #444; }
+  ul { margin: .8mm 0 0; padding-left: 3.6mm; }
+  li { margin: .5mm 0; }
+  .arrow { display: flex; align-items: center; font-size: 13pt; color: #999; padding: 0 .5mm; }
+  .down { text-align: center; color: #999; font-size: 11pt; margin: 0.8mm 0; }
+  .note { background: #fffbe8; border-left: 2.5px solid #e0bd84; padding: 1.5mm 2.4mm;
+          margin-top: 1.5mm; font-size: 7.8pt; }
+  .two { display: flex; gap: 5mm; }
+  .two > div { flex: 1; }
+  table { border-collapse: collapse; width: 100%; font-size: 7.7pt; margin-top: 1.2mm; }
+  th, td { border: 1px solid #d8d8d8; padding: 0.9mm 1.6mm; text-align: left; vertical-align: top; }
+  th { background: #f2f2f2; font-weight: 700; }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 8pt; background: #f0f0f0;
+         padding: 0 .8mm; border-radius: 1mm; }
+  .pagebreak { page-break-before: always; }
+  .lbl { display:inline-block; background:#1a1a1a; color:#fff; font-size:7pt;
+         padding: .3mm 1.4mm; border-radius: 1mm; margin-right: 1.2mm; vertical-align: 1px; }
+</style></head><body>
+
+<h1>T2 자동화 파이프라인</h1>
+<div class="sub">레코드 907건 · 자동 생성 884건(97%) · 손으로 쓴 것 23건 &nbsp;|&nbsp; 2026-11-11</div>
+
+<h2>1. 레코드가 만들어지는 길 — 매일 1회</h2>
+<div class="row">
+  <div class="box src">
+    <div class="t">① 원본 (벤더·커널)</div>
+    <ul>
+      <li>NVIDIA Xid 카탈로그 <span class="m">xlsx</span></li>
+      <li>NVSwitch SXid 헤더 + FM 가이드</li>
+      <li>NVIDIA 보안 공지 <span class="m">CSAF json</span></li>
+      <li>DCGM 오류표 <span class="m">.c / .h</span></li>
+      <li>CUDA·드라이버 릴리즈 노트</li>
+      <li>리눅스 커널 <span class="m">NVMe · SCSI</span></li>
+    </ul>
+  </div>
+  <div class="arrow">→</div>
+  <div class="box">
+    <div class="t">② 팩이 주소를 말함</div>
+    <div class="m">packs/&lt;팩&gt;/sources.yaml</div>
+    <ul>
+      <li>어떤 어댑터를 쓸지(<span class="m">type</span>)</li>
+      <li><b>받을 주소까지 팩에</b> — 폐쇄망 거울로 바꿀 때 코드를 안 고침</li>
+    </ul>
+    <div class="m" style="margin-top:1.2mm">엔진은 분야를 모름</div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="box eng">
+    <div class="t">③ 어댑터 <span class="m">t2 ingest</span></div>
+    <ul>
+      <li><b>표만 옮김.</b> 산문은 안 건드림</li>
+      <li>칸 → 레코드 칸으로 그대로</li>
+      <li>벤더 원문을 <span class="m">vendor</span> 에 보존</li>
+      <li>받은 날짜 <span class="m">retrieved</span></li>
+      <li>추론 0 → <span class="m">verified</span> 자동 승격</li>
+    </ul>
+  </div>
+  <div class="arrow">→</div>
+  <div class="box">
+    <div class="t">④ 팩에 반영 <span class="m">--into</span></div>
+    <ul>
+      <li>새로 생김 / 바뀜 / 사라짐을 셈</li>
+      <li>사라진 건 <b>지우지 않고</b> <span class="m">withdrawn</span> 날짜</li>
+      <li>손으로 쓴 것(<span class="m">source</span> 없음)은 안 건드림</li>
+      <li>받다 실패한 소스는 <b>철회 보류</b></li>
+    </ul>
+  </div>
+</div>
+
+<div class="note">
+  <b>가장 위험한 경우 — 네트워크가 끊긴 날.</b> "받다 실패"를 "표에서 사라졌다"로 읽으면
+  팩이 통째로 철회되고, 다음 날 되돌아와도 그 사이 판정은 틀립니다. 그래서 받기가 실패한
+  소스는 철회를 통째로 보류하고 PR에 적습니다. 무엇이 실패인지는 글자를 맞춰 보지 않고
+  <code>ingest.PRODUCES</code> 가 어댑터와 소스 이름을 짝지어 둡니다.
+</div>
+
+<div class="down">▼ 달라진 게 있을 때만</div>
+
+<div class="row">
+  <div class="box gate">
+    <div class="t">⑤ 자기 검사 <span class="m">.github/workflows/refresh.yml</span></div>
+    <div class="m">pytest -q &nbsp;·&nbsp; t2 verify --packs packs &nbsp;·&nbsp; 데모 3종 판정 확인</div>
+    <div style="margin-top:1.2mm">받아 온 것이 깨져 있으면 <b>PR을 열지 않습니다.</b></div>
+  </div>
+  <div class="arrow">→</div>
+  <div class="box out">
+    <div class="t">⑥ PR 자동 생성</div>
+    <div class="m">branch: refresh/&lt;날짜&gt;-&lt;실행번호&gt;</div>
+    <div style="margin-top:1.2mm">바뀐 게 없으면 <b>PR도 안 열림.</b> 사람이 보고 머지.
+    팩에 바로 밀어 넣지 않습니다 — 레코드가 바뀌면 판정이 바뀌므로.</div>
+  </div>
+</div>
+
+<h2>지금 어디서 몇 건이 오나</h2>
+<table>
+  <tr>
+    <th style="width:22%">소스</th><th style="width:7%">건수</th><th style="width:24%">무엇을 읽나</th>
+    <th style="width:22%">안 읽는 것</th><th>판정 축</th>
+  </tr>
+  <tr><td>NVSwitch SXid 헤더</td><td>399</td><td>enum 코드 + FM 가이드 분류 표 4개</td>
+      <td>가이드 산문</td><td>시그니처</td></tr>
+  <tr><td>NVIDIA 보안 공지</td><td>199</td><td>CSAF 제품·버전 범위</td>
+      <td>색인(플랫폼 칸이 없음)</td><td>버전</td></tr>
+  <tr><td>NVIDIA Xid 카탈로그</td><td>110</td><td>9칸 중 8칸 + 조치 분류 정의 원문</td>
+      <td><span class="m">Unused</span> 로 적힌 코드</td><td>시그니처</td></tr>
+  <tr><td>리눅스 NVMe 상태 코드</td><td>105</td><td><span class="m">constants.c</span> 문자열 +
+      <span class="m">nvme.h</span> 값</td><td>—</td><td>시그니처</td></tr>
+  <tr><td>NVIDIA DCGM</td><td>56</td><td>오류 코드·분류·DCGM이 쓴 권장 조치</td>
+      <td>메시지가 <span class="m">%s</span> 로 시작해 구분 안 되는 것</td><td>시그니처</td></tr>
+  <tr><td>리눅스 SCSI 센스 키</td><td>12</td><td>센스 키 16종 + 출력 형식</td>
+      <td>ASC/ASCQ 700여 개(조치가 대부분 같음)</td><td>시그니처</td></tr>
+  <tr><td>CUDA 릴리즈 노트</td><td>3</td><td>최소 드라이버 표(Min 칸만)</td>
+      <td>알려진 제약 산문</td><td>버전(AND)</td></tr>
+  <tr><td>드라이버 릴리즈 노트</td><td>1</td><td>Software Versions 절</td>
+      <td>Fixed / Known Issues 산문</td><td>버전(구성 요소 대조)</td></tr>
+  <tr><td><b>손으로 쓴 것</b></td><td><b>23</b></td><td>표에 없는 장애. 근거 URL을 레코드마다</td>
+      <td>—</td><td>시그니처 · 지표</td></tr>
+</table>
+
+<div class="pagebreak"></div>
+
+<h1>CI — 무엇이 어디에 정의되어 있나</h1>
+<div class="sub">.github/workflows/ 아래 파일 둘. 전부 GitHub Actions.</div>
+
+<div class="two">
+<div>
+<h2>ci.yml — 잡 3개</h2>
+<table>
+  <tr><th style="width:26%">잡</th><th>언제 / 무엇을</th></tr>
+  <tr><td><b>test</b><br><span class="m">ubuntu-latest</span></td>
+      <td>
+        <span class="lbl">먼저</span>판정 경로에 LLM이 끼어들지 않았는지<br>
+        테스트 전체 <span class="m">pytest -v</span> (405건)<br>
+        <span class="m">t2 judge</span> 동작 · <span class="m">t2 scan</span> 종료 코드까지<br>
+        묵은 지표를 "모른다"로 다루는지<br>
+        데모 3종이 각각 맞는 판정을 내는지<br>
+        <span class="m">t2 collect</span> — 명령 없는 곳에서 안 죽는지<br>
+        <span class="m">t2 redact</span> — 보내기 전 신원이 지워지는지<br>
+        <span class="m">t2 verify</span> 오프라인 · <span class="m">t2 decode</span><br>
+        달라진 게 없으면 조용한지
+      </td></tr>
+  <tr><td><b>grounds</b><br><span class="m">ubuntu-latest</span></td>
+      <td><span class="m">t2 verify --packs packs --online</span><br>
+      바깥 문서를 실제로 받아 <b>레코드가 말하는 글자가 원본에 아직 있는지</b> 대조</td></tr>
+  <tr><td><b>direct-push</b><br><span class="m">main push 시만</span></td>
+      <td>PR을 거치지 않고 main에 바로 올라왔는지. private 저장소라 브랜치 보호를
+      못 걸어서 <b>막는 대신 크게 알림</b></td></tr>
+</table>
+<div class="m" style="margin-top:2mm">트리거: <code>push → main</code>, <code>pull_request</code></div>
+</div>
+
+<div>
+<h2>refresh.yml — 잡 1개</h2>
+<table>
+  <tr><th style="width:26%">단계</th><th>무엇을</th></tr>
+  <tr><td><b>표를 다시 받아<br>팩에 반영</b></td>
+      <td><span class="m">t2 ingest --pack &lt;팩&gt; --into &lt;팩&gt;</span> 를 팩마다<br>
+      종료 2 = 도구가 죽음(중단) · 1 = 달라진 게 있음<br>
+      <span class="m">GITHUB_TOKEN</span> 을 붙여 API 한도를 60→5000회로</td></tr>
+  <tr><td><b>바뀐 레코드가<br>말이 되는지</b></td>
+      <td>pytest · verify · 데모 판정<br>깨져 있으면 여기서 멈춤</td></tr>
+  <tr><td><b>달라진 게<br>있으면 PR</b></td>
+      <td><span class="m">git status --porcelain packs</span> 로 판단<br>
+      (<span class="m">git diff</span> 는 새 파일을 못 봄)<br>
+      브랜치에 실행 번호를 붙여 같은 날 두 번 돌려도 안 겹침</td></tr>
+</table>
+<div class="m" style="margin-top:2mm">트리거: <code>cron "17 19 * * *"</code> (UTC) = 한국 새벽 4시 17분 · <code>workflow_dispatch</code></div>
+
+<h2>그 밖의 자동 검사</h2>
+<table>
+  <tr><td style="width:40%"><span class="m">tests/test_records_are_normalized.py</span></td>
+      <td>가려지지 않은 시그니처 · 수집 안 하는 소스/지표 · 급한데 조치 없음 ·
+      짧은 시그니처가 긴 것 안에 들어감 · 벤더 칸에 우리 말 · 받은 날짜 없음 ·
+      주소를 안 적은 소스</td></tr>
+  <tr><td><span class="m">tests/test_claims.py</span></td>
+      <td>어댑터마다 근거가 실제로 대조되는지</td></tr>
+  <tr><td><span class="m">tests/test_judge_has_no_llm.py</span></td>
+      <td>판정·점검 경로가 LLM·네트워크를 import 하지 않는지</td></tr>
+</table>
+</div>
+</div>
+
+<div class="note" style="margin-top:4mm">
+  <b>t2 verify 의 한계.</b> verify 는 "이 글자가 원본에 있나"만 봅니다.
+  <b>조건이 말이 되는지는 안 봅니다.</b> 11/11에 그래서 네 가지가 늦게 드러났습니다 —
+  시그니처 오탐, 없는 가이드 안내 307건, 가이드 표 하나 통째 누락, 누적 카운터 오독.
+  앞 둘은 이제 CI가 잡습니다.
+</div>
+
+</body></html>

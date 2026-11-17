@@ -1,0 +1,16 @@
+# Linux NVMe status table에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-NVME-000A
+title: NVMe — Command Aborted due to Missing Fused Command
+status: verified
+severity: medium
+decided_by:
+- signature
+source: Linux NVMe status table
+signatures:
+- source: dmesg
+  pattern: Command Aborted due to Missing Fused Command (sct 0x
+details: NVMe 상태 코드 0xA (NVME_SC_FUSED_MISSING). 분류 0.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
+retrieved: '2026-11-11'

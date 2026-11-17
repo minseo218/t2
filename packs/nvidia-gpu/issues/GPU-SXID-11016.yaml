@@ -1,0 +1,17 @@
+# NVIDIA NVSwitch header에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-SXID-11016
+title: SXid 11016 (NPORT_INGRESS_RLANTABCFGERR)
+status: verified
+severity: medium
+decided_by:
+- signature
+source: NVIDIA NVSwitch header
+signatures:
+- source: dmesg
+  pattern: 'SXid (<PCI_ADDR>): 11016,'
+details: NVSwitch SXid 11016. 식별자 NVSWITCH_ERR_HW_NPORT_INGRESS_RLANTABCFGERR. 멀티 GPU 장비(HGX·DGX)의 스위치에서
+  나는 오류입니다. 이 번호는 Fabric Manager 가이드의 분류 표에 없습니다 — 헤더의 열거에만 있습니다. 조치는 같은 시각의 다른 SXid·Xid 를 보세요.
+references:
+- https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
+- https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
+retrieved: '2026-11-11'

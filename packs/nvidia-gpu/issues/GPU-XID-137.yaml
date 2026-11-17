@@ -1,0 +1,39 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-137
+title: Xid 137 — NVLink Privilege Error
+status: verified
+severity: info
+decided_by:
+- signature
+aliases:
+- NVLINK_PRIV_ERR
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 137,'
+models:
+- A100
+- H100
+- B100
+- GB200
+details: 'NVIDIA Xid 137. 니모닉 NVLINK_PRIV_ERR. 발생 조건: This event is logged when a fault is reported by
+  the remote MMU, such as when an illegal NVLink peer-to-peer access is made by an applicable unit on
+  the chip. Typically these are application-level bugs, but can also be driver bugs or hardware bugs.
+  When this event is logged, NVIDIA recommends the following: #. Run the application in cuda-gdb or the
+  Compute Sanitizer memcheck tool , or #. Run the application with CUDA_DEVICE_WAITS_ON_EXCEPTION=1 and
+  then attach later with cuda-gdb, or #. File a bug if the previous two come back inconclusive to eliminate
+  potential NVIDIA driver or hardware bug. 조사 조치: NVLink 피어 접근이 잘못된 경우입니다. cuda-gdb나 compute-sanitizer로
+  돌려 보세요. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+vendor:
+  IGNORE: No Action required
+  XID_137_FLOW: 'This event is logged when a fault is reported by the remote MMU, such as when an illegal
+    NVLink peer-to-peer access is made by an applicable unit on the chip. Typically these are application-level
+    bugs. When this event is logged, NVIDIA recommends the following: • Run the application in cuda-gdb
+    or cuda-memcheck • Note: The cuda-memcheck tool instruments the running application and reports which
+    line of code performed the illegal read. or • Run the application with CUDA_DEVICE_WAITS_ON_EXCEPTION=1
+    and then attach later with cuda-gdb File a bug if the previous two come back inconclusive to eliminate
+    other possible causes.'
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

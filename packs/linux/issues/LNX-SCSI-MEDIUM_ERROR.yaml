@@ -1,0 +1,18 @@
+# Linux SCSI sense keys에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-SCSI-MEDIUM_ERROR
+title: SCSI Medium Error
+status: verified
+severity: high
+decided_by:
+- signature
+source: Linux SCSI sense keys
+license: GPL-2.0 (커널 소스에서 문구만)
+signatures:
+- source: dmesg
+  pattern: 'Sense Key : Medium Error'
+details: '커널 SCSI 센스 키입니다. 커널이 적은 뜻: Data error detected on the medium'
+workaround: 그 디스크의 SMART 를 보고 교체를 잡습니다. 매체에 난 오류는 재시도로 안 풀립니다.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
+retrieved: '2026-11-11'

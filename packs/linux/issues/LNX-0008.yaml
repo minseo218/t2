@@ -1,0 +1,20 @@
+id: LNX-0008
+title: "SYN 백로그가 넘쳤습니다"
+status: verified
+severity: medium
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Possible SYN flooding on port"
+
+details: |
+  대기 큐가 넘쳐 SYN 쿠키를 쓰기 시작했습니다. 공격일 수도 있지만, 대개는
+  **애플리케이션이 accept를 못 따라가는 것**입니다.
+
+workaround: |
+  net.core.somaxconn 과 애플리케이션의 backlog 설정을 같이 봅니다. 둘 중 작은
+  값이 실제 한계입니다. 그 전에 왜 accept가 밀리는지를 봅니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/ipv4/tcp_input.c
