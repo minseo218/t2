@@ -1,0 +1,29 @@
+about: 제외 시그니처가 보이면 이 레코드가 아닙니다. 짧은 시그니처가 긴 줄 안에 들어앉는 오탐을 막습니다.
+
+masks:
+  - name: NUM
+    pattern: '\d+'
+
+records:
+  - id: GPU-NVLINK-DOWN
+    title: NVLink 가 내려갔습니다 (스위치 말고 카드 쪽)
+    status: verified
+    decided_by: [signature]
+    signatures:
+      - source: dmesg
+        pattern: "Only <NUM> NvLinks are up"
+    none:
+      - source: dmesg
+        pattern: "NvSwitch"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      text: "NvSwitch 0 - Only 2 NvLinks are up, expected 4"
+
+expect:
+  verdict: unknown
+  evidence: []
+  context: []
+  needs: []

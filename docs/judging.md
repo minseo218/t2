@@ -3,6 +3,12 @@
 엔진이 Known / Possible / Unknown을 어떻게 내는지 전부 적습니다.
 구현은 [`src/t2/judge.py`](../src/t2/judge.py), 테스트는 [`tests/test_judge.py`](../tests/test_judge.py).
 
+**여기 적힌 규칙은 전부 사례로 고정돼 있습니다.** [`tests/fixtures/judge/`](../tests/fixtures/judge/)
+에 규칙 하나당 파일 하나, YAML 로 들어 있습니다. 파이썬을 안 읽어도 읽을 수 있고,
+보태는 것도 파일 하나 더 쓰면 됩니다. 규칙이 바뀌면 거기가 먼저 깨집니다.
+그리고 판정이 읽는 칸이 늘었는데 **이 문서를 안 고치면 CI 가 떨어집니다**
+([`tests/test_judging_doc.py`](../tests/test_judging_doc.py)).
+
 ## 0. 전제
 
 - **판정에 LLM이 개입하지 않습니다.** 규칙만 씁니다. 같은 입력이면 같은 결과입니다.
@@ -60,9 +66,9 @@ PCI 주소는 장비마다 달라서, 가리지 않으면 같은 장애인데도
 대조 전에 로그를 가립니다. 레코드의 시그니처는 **처음부터 가려진 형태로 저장**합니다.
 
 ```
-마스크:  PCI_ADDR = [0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}
-로그:    NVRM: Xid (PCI:0000:65:00.0): 79   →   NVRM: Xid (PCI:<PCI_ADDR>): 79
-레코드:  Xid (PCI:<PCI_ADDR>): 79
+마스크:  PCI_ADDR = (?:PCI:)?[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}
+로그:    NVRM: Xid (PCI:0000:65:00.0): 79   →   NVRM: Xid (<PCI_ADDR>): 79
+레코드:  Xid (<PCI_ADDR>): 79
 ```
 
 - 마스크는 팩이 적은 **순서대로** 적용됩니다. 넓은 규칙을 뒤에 둡니다.
@@ -94,7 +100,7 @@ masks:
 
 ```
   [보통] GPU-0007   (판정 축: signature)
-    시그니처 일치: Xid (PCI:<PCI_ADDR>): 94 (dmesg 11-09 22:59 기준)
+    시그니처 일치: Xid (<PCI_ADDR>): 94 (dmesg 11-09 22:59 기준)
       → [12345.111] NVRM: Xid (PCI:0000:4f:00.0): 94, pid=7001, Contained ECC
       → [12346.222] NVRM: Xid (PCI:0000:9e:00.0): 94, pid=7002, Contained ECC
 ```
@@ -135,7 +141,7 @@ decided_by: [metric]               # 로그에도 버전에도 안 나오고 숫
 ```yaml
 signatures:                       # 지금은 이 형태뿐이고 뜻은 OR입니다
   - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 79"
+    pattern: "Xid (<PCI_ADDR>): 79"
   - source: nvidia-smi
     pattern: "GPU is lost"        # 둘 중 하나만 보여도 만족
 ```
@@ -168,15 +174,15 @@ signatures:
 
 ```yaml
 signatures:                       # 하나라도 보이면        (OR)
-  - {source: dmesg, pattern: "Xid (PCI:<PCI_ADDR>): 79"}
+  - {source: dmesg, pattern: "Xid (<PCI_ADDR>): 79"}
   - {source: nvidia-smi, pattern: "GPU is lost"}
 
 all:                              # 전부 보여야            (AND)
-  - {source: dmesg, pattern: "Xid (PCI:<PCI_ADDR>): 48"}
+  - {source: dmesg, pattern: "Xid (<PCI_ADDR>): 48"}
   - {source: dcgm,  pattern: "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL"}
 
 none:                             # 하나라도 보이면 아님   (NOT)
-  - {source: dmesg, pattern: "Xid (PCI:<PCI_ADDR>): 79"}
+  - {source: dmesg, pattern: "Xid (<PCI_ADDR>): 79"}
 ```
 
 | | 언제 쓰나 |
@@ -193,7 +199,7 @@ none:                             # 하나라도 보이면 아님   (NOT)
 
 ```
   GPU-0004   (판정 축: signature)
-    시그니처 일치(필수): Xid (PCI:<PCI_ADDR>): 48 (dmesg 11-06 08:59 기준)
+    시그니처 일치(필수): Xid (<PCI_ADDR>): 48 (dmesg 11-06 08:59 기준)
     dcgm 로그가 수집되지 않았습니다
 ```
 
@@ -562,6 +568,26 @@ affected:
 드라이버와 CUDA 처럼 **둘 다 있어야 하는** 레코드에서 한쪽을 조용히 건너뜁니다.
 대체인지는 레코드가 말해야 압니다.
 
+### 저쪽과 같아야 하는 것 — `differs_from`
+
+범위가 아니라 **둘을 견주는** 칸입니다. Fabric Manager 는 드라이버와 **같은 판**이어야
+합니다. "535 미만이 문제"처럼 범위로 적을 수가 없습니다 — 문제인 조건이 *다르다는 것*
+자체니까요.
+
+```yaml
+affected_all:
+  - component: fabric-manager
+    differs_from: nvidia-driver        # 같아야 합니다. 다르면 걸립니다
+```
+
+- `versions` 를 안 적습니다. 범위가 아니라 **대조**입니다.
+- 같으면 **이 레코드가 아닙니다** (UNSATISFIED). 다르면 걸립니다.
+- **한쪽이라도 수집 안 됐으면 모르는 것입니다** (UNKNOWN). 이어 가면 안 됩니다 —
+  NVSwitch 없는 장비에는 Fabric Manager 가 아예 없어서, 그냥 두면 FM 이 없는
+  모든 장비에 "FM 버전이 다릅니다"가 뜹니다. 사례: `tests/fixtures/judge/10-*`.
+
+`affected_all` 안에서 씁니다. 버전 축이라 **답이 아니라 참고(`context`)로** 나옵니다.
+
 ## 4. 버전 대조는 세 상태입니다
 
 | 상태 | 뜻 |
@@ -657,6 +683,35 @@ freshness:
 
 **선언 안 했으면 묵었다고 하지 않습니다.** 모르는 것을 "묵었다"로 바꾸는 것도 추측입니다.
 
+### 수집이 멎으면 판정이 무엇이든 말합니다
+
+묵었다는 건 **레코드의 성질이 아니라 수집기의 성질**입니다. 그래서 레코드를 보기
+전에, 환경만 보고 따로 셉니다(`judge.stale_sources`).
+
+레코드에 매달아 두면 두 가지가 어긋납니다.
+
+1. 같은 말이 걸린 레코드 수만큼 나옵니다.
+2. 더 나쁘게는, **걸린 레코드가 하나도 없을 때 한 마디도 안 나옵니다.**
+   지표만 보는 레코드는 값이 묵으면 축이 UNKNOWN 이 되고, 걸린 축이 없어서
+   후보에서 빠지거든요(§5). 모니터링이 멎은 바로 그 순간에 "걸리는 레코드가
+   없습니다"가 나옵니다.
+
+```
+Unknown — 걸리는 레코드가 없습니다
+레코드 9건과 대조했습니다.
+
+⚠ 수집이 멎었습니다. 아래 판정은 그 시각까지만 봅니다.
+  - dcgm — 마지막 수집 11-05 06:14 (2시간 46분 전), 허용치 1m. 그 뒤에 난 일은 못 봤습니다
+```
+
+- **소스마다 한 줄**입니다. 레코드 수와 무관합니다.
+- 로그도 지표도 같이 봅니다. 사흘 된 dmesg 만 보고 "없습니다"라고 하면 안 됩니다.
+- 허용치를 선언 안 한 소스는 조용합니다.
+- **종료 코드는 안 바뀝니다.** 사람에게 말할 뿐이고, 배포 게이트가 이걸로
+  멈추게 할지는 아직 안 정했습니다.
+
+사례: `tests/fixtures/judge/14-*` ~ `17-*`.
+
 ## 5. 후보 선정
 
 선언한 축이 **하나라도** 만족되면 그 레코드를 후보로 올립니다.
@@ -686,7 +741,7 @@ freshness:
 판정 보류 — 판정에 필요한 정보가 없습니다
 
   GPU-0002   (판정 축: signature, version)
-    시그니처 일치: Xid (PCI:<PCI_ADDR>): 48
+    시그니처 일치: Xid (<PCI_ADDR>): 48
     nvidia-driver 버전이 수집되지 않았습니다
 
 아래를 받아야 판정할 수 있습니다.
@@ -920,7 +975,7 @@ Known — 알려진 문제입니다
 레코드 2건과 대조했습니다.
 
   GPU-0001   (판정 축: signature)
-    시그니처 일치: Xid (PCI:<PCI_ADDR>): 79
+    시그니처 일치: Xid (<PCI_ADDR>): 79
 ```
 
 ## 8. CI가 강제하는 것
@@ -933,6 +988,8 @@ Known — 알려진 문제입니다
 | 검사 | 무엇을 막나 |
 |---|---|
 | `test_judge_has_no_llm.py` | 판정 경로가 LLM·네트워크를 import하는 것 |
+| `test_judge_cases.py` | 판정 규칙이 바뀌는 것 — 사례 한 건이 규칙 하나 (`tests/fixtures/judge/`) |
+| `test_judging_doc.py` | **이 문서가 코드와 어긋나는 것** — 판정이 읽는 칸은 전부 여기 이름이 나와야 합니다 |
 | `test_records_are_normalized.py` | 가려지지 않은 시그니처 (그 장비에서만 걸리는 레코드) |
 | 〃 | version 축을 쓰면서 `affected`를 안 적은 레코드 |
 | 〃 | `vendor` 칸에 우리 말이 섞인 것 (원문인 척하게 됩니다) |
@@ -945,3 +1002,6 @@ Known — 알려진 문제입니다
 - **유사도 기반 Known 판정.** 벡터 거리로는 0.83이 맞고 0.79가 틀린 이유를 설명할 수 없습니다. Embed 2 검색(W3)은 **후보를 추리는 데만** 쓰고 Known 여부는 끝까지 시그니처와 버전으로 정합니다.
 - 커널(debian) 버전 비교. 지금은 `UNKNOWN`으로 나옵니다.
 - Known 다건일 때의 우선순위.
+- **수집이 멎었을 때 종료 코드로 알리기.** 지금은 말만 합니다(§4-1). 스크립트는
+  여전히 0 을 받습니다 — 배포 게이트가 묵은 자료 위에서 통과하는 셈인데,
+  거기까지 막을지는 안 정했습니다.

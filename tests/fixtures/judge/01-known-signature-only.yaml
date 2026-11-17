@@ -1,0 +1,29 @@
+about: 선언한 축을 전부 봤고 전부 맞았고 verified 면 Known 입니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-XID-079
+    title: Xid 79 — GPU has fallen off the bus
+    status: verified
+    severity: critical
+    decided_by: [signature]
+    signatures:
+      - source: dmesg
+        pattern: "Xid (<PCI_ADDR>): 79"
+    workaround: 호스트를 재부팅하고, 다시 나면 카드를 교체하세요.
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      at: "2026-11-12T08:59:00+09:00"
+      text: "NVRM: Xid (PCI:0000:65:00.0): 79, GPU has fallen off the bus"
+
+expect:
+  verdict: known
+  evidence: [GPU-XID-079]
+  context: []
+  needs: []

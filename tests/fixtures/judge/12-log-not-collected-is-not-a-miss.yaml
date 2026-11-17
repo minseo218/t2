@@ -1,0 +1,25 @@
+about: 로그를 아예 안 받았으면 "안 맞았다"가 아니라 "못 봤다"입니다. 그렇다고 걸리지도 않는 레코드가 정보를 달라고 하지는 않습니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-XID-079
+    title: Xid 79
+    status: verified
+    decided_by: [signature]
+    signatures:
+      - source: dmesg
+        pattern: "Xid (<PCI_ADDR>): 79"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  components:
+    nvidia-driver: "550.54.15"
+
+expect:
+  verdict: unknown
+  evidence: []
+  context: []
+  needs: []

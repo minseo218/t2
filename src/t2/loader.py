@@ -73,8 +73,12 @@ def _reference(raw: object) -> Reference:
     return Reference(url=raw["url"], type=raw.get("type", "WEB"))
 
 
-def load_record(path: Path) -> IssueRecord:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+def record_from(raw: dict) -> IssueRecord:
+    """읽어 둔 YAML 한 덩어리를 레코드로. 파일에서 읽은 것과 **같은 길**을 씁니다.
+
+    판정 사례 픽스처(`tests/fixtures/judge/`)가 이걸 씁니다. 테스트가 제 손으로
+    레코드를 지어내면 로더가 틀려도 테스트는 통과합니다 — 같은 문을 써야 합니다.
+    """
     return IssueRecord(
         id=raw["id"],
         title=raw["title"],
@@ -101,6 +105,10 @@ def load_record(path: Path) -> IssueRecord:
         alone=raw.get("alone"),
         references=[_reference(r) for r in raw.get("references", [])],
     )
+
+
+def load_record(path: Path) -> IssueRecord:
+    return record_from(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
 def load_masks(pack_dir: Path) -> list[Mask]:
@@ -151,8 +159,8 @@ def load_packs(packs_dir: Path) -> tuple[list[IssueRecord], list[Mask], dict[str
     return records, masks, freshness
 
 
-def load_environment(path: Path) -> Environment:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+def environment_from(raw: dict) -> Environment:
+    """읽어 둔 YAML 한 덩어리를 환경으로. `record_from` 과 같은 이유입니다."""
     return Environment(
         components=raw.get("components", {}),
         hardware=raw.get("hardware", {}),
@@ -161,3 +169,7 @@ def load_environment(path: Path) -> Environment:
         resource=raw.get("resource", {}),
         collected_at=raw.get("collected_at"),
     )
+
+
+def load_environment(path: Path) -> Environment:
+    return environment_from(yaml.safe_load(path.read_text(encoding="utf-8")))

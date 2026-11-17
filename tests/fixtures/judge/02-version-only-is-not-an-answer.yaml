@@ -1,0 +1,24 @@
+about: 버전만 보는 레코드는 장애의 답이 될 수 없습니다. 조용한 서버가 "알려진 문제"로 나오면 안 됩니다.
+
+records:
+  - id: GPU-CVE-0001
+    title: 드라이버 취약점
+    status: verified
+    decided_by: [version]
+    affected:
+      - component: nvidia-driver
+        versions: ">=535.0,<550.54"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  components:
+    nvidia-driver: "535.129.03"
+  observations:
+    - source: dmesg
+      text: "nvidia-nvlink: Nvlink Core is being initialized"
+
+expect:
+  verdict: unknown
+  evidence: []
+  context: [GPU-CVE-0001]
+  needs: []

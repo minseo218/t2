@@ -95,6 +95,13 @@ def cmd_judge(args: argparse.Namespace) -> int:
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
 
+    if result.stale:
+        # 판정보다 먼저 말합니다. 묵은 자료 위에서 내린 판정은 그 자료만큼만
+        # 믿을 수 있고, "걸리는 레코드가 없습니다"가 제일 위험합니다.
+        print("\n⚠ 수집이 멎었습니다. 아래 판정은 그 시각까지만 봅니다.")
+        for why in result.stale:
+            print(f"  - {why}")
+
     table = _decode_table(Path(args.packs))
     driver = env.components.get("nvidia-driver")
 

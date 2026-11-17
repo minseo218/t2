@@ -1,0 +1,27 @@
+about: 지표도 사건 축입니다. 넘어선 수치 하나로 Known 이 납니다 — 로그가 없어도 됩니다.
+
+records:
+  - id: GPU-ECC-DBE
+    title: 고칠 수 없는 ECC 오류가 쌓였습니다
+    status: verified
+    severity: critical
+    decided_by: [metric]
+    metrics:
+      - name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+        condition: "> 0"
+    workaround: 해당 카드를 빼고 메모리 재사상(remap)을 확인하세요.
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  metrics:
+    - source: dcgm
+      name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+      value: 3
+      at: "2026-11-12T08:59:52+09:00"
+      entity:
+        gpu: "2"
+
+expect:
+  verdict: known
+  evidence: [GPU-ECC-DBE]
+  needs: []

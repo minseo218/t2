@@ -16,6 +16,8 @@ jobs:
       - run: pip install -e ".[dev]"
       - name: 판정 경로에 LLM이 끼어들지 않았는지 검사
         run: pytest tests/test_judge_has_no_llm.py -v
+      - name: 판정 계약 — 문서와 코드가 어긋나지 않았는지
+        run: pytest tests/test_judging_doc.py tests/test_judge_cases.py -v
       - name: 테스트
         run: pytest -v
       - name: t2 judge 동작 확인
@@ -43,6 +45,14 @@ jobs:
       - name: t2 scan — 묵은 지표를 "모른다"로 다루는지
         run: |
           t2 scan --env examples/scan.sample.yaml | grep -q "마지막 수집"
+
+      - name: t2 judge — 수집이 멎었으면 판정이 말하는지
+        run: |
+          # 걸리는 레코드가 하나도 없을 때가 제일 위험합니다. 묵은 지표 위에서
+          # "걸리는 레코드가 없습니다"만 나오면 모니터링이 멎은 걸 아무도 모릅니다.
+          t2 judge --env examples/scan.sample.yaml | grep -q "수집이 멎었습니다"
+          # grep -v 로 쓰면 "안 맞는 줄이 하나라도 있나"가 되어 늘 통과합니다.
+          ! t2 judge --env examples/demo/known.yaml | grep -q "수집이 멎었습니다"
 
       - name: 데모 3종이 각각 맞는 판정을 내는지
         run: |
