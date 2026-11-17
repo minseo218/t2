@@ -22,6 +22,8 @@ from ..judge import _all_met, judge, match, stale_sources
 from ..loader import environment_from, load_packs
 from ..models import Environment, MetricSample, Observation, Status, Verdict
 from ..normalize import captured
+from ..prom import declared as prom_declared
+from ..prom import samples as prom_samples
 from .store import Store
 
 
@@ -34,6 +36,12 @@ class Taken:
     entity: dict[str, str] = field(default_factory=dict)
     stale: list[str] = field(default_factory=list)
     stored: int = 0
+    missing: list[str] = field(default_factory=list)
+    """팩이 보겠다고 했는데 **글에 없던 지표 이름.**
+
+    레코드가 거는 지표가 애초에 안 오면 그 레코드는 영영 안 걸립니다. 그런데
+    화면에는 아무 일도 없어 보입니다. 그래서 따로 셉니다.
+    """
 
 
 class Hub:
@@ -49,6 +57,17 @@ class Hub:
         # 안 남깁니다(줄마다 수백 건이 쌓입니다). 안 쓸 것을 줄마다 계산하면
         # 폭주할 때 그만큼 못 받습니다. 판정과 종료는 안 바뀝니다 — 버전만
         # 보는 레코드는 애초에 답이 되지 않습니다.
+        # 팩이 **어떤 지표를 보겠다고 했는지.** 들어온 것과 대 보려고 들고 있습니다.
+        self.wants: dict[str, set[str]] = {}
+        for pack in sorted(d for d in self.packs_dir.iterdir() if d.is_dir()):
+            raw = pack / "components.yaml"
+            if not raw.is_file():
+                continue
+            for source, names in prom_declared(
+                yaml.safe_load(raw.read_text(encoding="utf-8")) or {}
+            ).items():
+                self.wants.setdefault(source, set()).update(names)
+
         self.on_symptom = [
             r for r in self.records if any(a.symptom for a in r.decided_by)
         ]
@@ -133,10 +152,18 @@ class Hub:
 
         packs = sorted(d for d in self.packs_dir.iterdir() if d.is_dir())
         raw = metrics_from(packs, text, source, at)
+
+        # **무엇이 안 왔는지 셉니다.** dcgm-exporter 는 기본 설정에서 우리가 보는
+        # 필드를 대부분 주석 처리해 둡니다(etc/default-counters.csv). 그러면
+        # 레코드가 영영 안 걸리는데 화면은 멀쩡해 보입니다 — 오탐이 아니라
+        # 미탐이라 더 위험합니다. 조용히 넘기지 않습니다.
+        here = {s.name for s in prom_samples(text, source, at)}
+        missing = sorted(self.wants.get(source, set()) - here)
+        self.store.saw_metrics(
+            host=host, source=source, at=at, seen=len(raw), missing=missing
+        )
         if not raw:
-            # 팩이 적어 둔 이름이 글에 하나도 없습니다. 고장이 아니라 "볼 게
-            # 없다"는 뜻이라 조용히 0을 돌려줍니다.
-            return Taken(verdict=Verdict.UNKNOWN)
+            return Taken(verdict=Verdict.UNKNOWN, missing=missing)
 
         grouped: dict[tuple, list[MetricSample]] = {}
         for one in raw:
@@ -189,6 +216,7 @@ class Hub:
             matched=matched,
             stale=stale,
             stored=stored,
+            missing=missing,
         )
 
     def titles(self) -> dict[str, str]:
