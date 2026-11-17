@@ -34,17 +34,20 @@ def test_every_pack_record_declares_when_it_can_be_known() -> None:
             assert raw["known_when"] == "signature", path
         elif raw["decided_by"] == ["version"]:
             assert raw["known_when"] == "version", path
+        elif raw["decided_by"] == ["metric"]:
+            assert raw["known_when"] == "metric", path
         else:
             raise AssertionError(f"검토하지 않은 판정 축: {path} {raw['decided_by']}")
-    assert len(values) == 382
+    assert len(values) == 383
     assert values.count("signature") == 284
     assert values.count("required") == 91
     assert values.count("version") == 7
+    assert values.count("metric") == 1
 
 
 def test_loader_reads_known_when_for_every_record() -> None:
     records, _, _ = load_packs(ROOT / "packs")
-    assert len(records) == 382
+    assert len(records) == 383
     assert all(record.known_when is not None for record in records)
 
 
