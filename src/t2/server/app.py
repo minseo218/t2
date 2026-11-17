@@ -106,6 +106,7 @@ class Handler(BaseHTTPRequestHandler):
             self.hub.store.hosts(),
             self.hub.record_count,
             findings=self.hub.store.findings(),
+            scrapes=self.hub.store.scrapes(),
             packs=self.hub.packs,
             pack_of=self.hub.pack_of,
             view=view,
@@ -194,6 +195,9 @@ class Handler(BaseHTTPRequestHandler):
             "stored": taken.stored,
             "matched": taken.matched,
             "stale": taken.stale,
+            # 팩이 보겠다고 했는데 글에 없던 이름. 보내는 쪽이 바로 알아야
+            # 합니다 — 이게 비어 있지 않으면 그 레코드들은 영영 안 걸립니다.
+            "missing": taken.missing,
             "records": self.hub.record_count,
         })
 

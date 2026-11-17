@@ -8,6 +8,7 @@ dmesg를 통째로 들고 있는 것과는 보안 심사에서 설명이 달라�
 
     occurrence  걸린 줄 하나하나. 쌓기만 하고 고치지 않습니다
     finding     스스로 안 풀리는 수치 조건. **쌓지 않고 덮습니다**
+    scrape      지표 한 번 받은 요약. **무엇이 안 왔는지**를 들고 있습니다
     standing    호스트별 상시 사실(버전·하드웨어). 덮어씁니다
 
 `finding` 을 쌓지 않는 이유는 그게 사건이 아니라 **상태**이기 때문입니다.
@@ -57,6 +58,15 @@ CREATE TABLE IF NOT EXISTS finding (
     sample    TEXT NOT NULL,
     status    TEXT NOT NULL DEFAULT 'verified',
     PRIMARY KEY (host, record_id, entity)
+);
+
+CREATE TABLE IF NOT EXISTS scrape (
+    host    TEXT NOT NULL,
+    source  TEXT NOT NULL,
+    at      TEXT NOT NULL,
+    seen    INTEGER NOT NULL,
+    missing TEXT NOT NULL,
+    PRIMARY KEY (host, source)
 );
 
 CREATE TABLE IF NOT EXISTS standing (
@@ -153,6 +163,17 @@ class Finding:
     @property
     def label(self) -> str:
         return _shown_label(self.entity)
+
+
+@dataclass(frozen=True)
+class Scrape:
+    """지표를 한 번 받은 결과. **안 온 이름**이 본론입니다."""
+
+    host: str
+    source: str
+    at: str
+    seen: int
+    missing: list[str]
 
 
 class Store:
@@ -378,6 +399,46 @@ class Store:
         for r in rows:
             out.setdefault((r["host"], r["record_id"], r["entity"]), []).append(
                 Moment(at=r["at"], source=r["source"], line=r["line"])
+            )
+        return out
+
+    # ── 지표가 들어오긴 하는가 ───────────────────────────────
+
+    def saw_metrics(
+        self, *, host: str, source: str, at: str, seen: int, missing: list[str]
+    ) -> None:
+        """한 번 받은 결과를 덮어씁니다. **안 온 이름을 들고 있는 게 본론입니다.**
+
+        레코드가 거는 지표가 애초에 안 오면 그 레코드는 영영 안 걸립니다.
+        그런데 화면에는 아무 일도 없어 보입니다 — 발생 기록에 안 남는 거니까요.
+        오탐이 아니라 **미탐**이고, 조용해서 더 위험합니다.
+        """
+        with self._db() as db:
+            db.execute(
+                "INSERT INTO scrape (host, source, at, seen, missing) "
+                "VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(host, source) DO UPDATE SET "
+                "  at=excluded.at, seen=excluded.seen, missing=excluded.missing",
+                (host, source, at, seen, json.dumps(missing, ensure_ascii=False)),
+            )
+
+    def scrapes(self) -> list[Scrape]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM scrape ORDER BY host, source").fetchall()
+        out = []
+        for r in rows:
+            try:
+                missing = json.loads(r["missing"])
+            except json.JSONDecodeError:
+                missing = []
+            out.append(
+                Scrape(
+                    host=r["host"],
+                    source=r["source"],
+                    at=r["at"],
+                    seen=r["seen"],
+                    missing=missing,
+                )
             )
         return out
 

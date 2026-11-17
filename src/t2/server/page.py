@@ -20,7 +20,7 @@ from html import escape
 from urllib.parse import quote
 
 from ..models import SEVERITY_LABEL, Severity
-from .store import Episode, Finding, Moment
+from .store import Episode, Finding, Moment, Scrape
 
 # 마지막 줄이 이보다 최근이면 아직 오는 중으로 봅니다. 팩이 적어 둔 freshness
 # (10분)와 같은 크기입니다 — 그보다 길게 잡으면 끝난 걸 진행중으로 보여주고,
@@ -445,6 +445,7 @@ def render(
     moments: dict[tuple[str, str, str], list[Moment]] | None = None,
     records: dict | None = None,
     cap: int = 200,
+    scrapes: list[Scrape] | None = None,
 ) -> str:
     """화면 한 장.
 
@@ -511,6 +512,7 @@ def render(
 {_findings(found, titles, view, records)}
 {_hosts(hosts, episodes, findings, now, view)}
 {_packs(packs, at_host, view)}
+{_scrapes(scrapes or [], now)}
 <p class="note">
 끝났다는 표시는 없습니다. 줄이 안 들어오는 건 끝난 것일 수도, 로그 길이
 끊긴 것일 수도, journald 가 폭주를 억제하고 있는 것일 수도 있습니다.
@@ -1034,6 +1036,38 @@ def _findings(
         "<th>처음</th><th>마지막 확인</th></tr></thead>"
         f"<tbody>{rows}</tbody></table></div></section>"
     )
+
+
+def _scrapes(scrapes: list[Scrape], now: datetime) -> str:
+    """지표가 들어오긴 하는지. **안 오는 이름을 적어 둡니다.**
+
+    레코드가 거는 지표가 애초에 안 오면 그 레코드는 영영 안 걸립니다. 그런데
+    발생 기록에는 아무것도 안 남으니 화면이 멀쩡해 보입니다 — 오탐이 아니라
+    미탐이고, 조용해서 더 위험합니다.
+
+    dcgm-exporter 는 기본 설정에서 우리가 보는 필드를 대부분 주석 처리해
+    둡니다(`etc/default-counters.csv`). 고객사에서 그대로 쓰면 수치 레코드가
+    통째로 죽습니다. 그걸 여기서 말합니다.
+    """
+    if not scrapes:
+        return ""
+    lines = []
+    for one in scrapes:
+        when = _parse(one.at)
+        ago = ""
+        if when is not None:
+            ref = now.astimezone(when.tzinfo) if when.tzinfo else now
+            ago = f" · {_gap(ref - when)} 전"
+        where = f"{escape(one.host)} · {escape(one.source)}"
+        if one.missing:
+            lines.append(
+                f'<div class="warn">{where} — 선언한 지표 {len(one.missing)}개가 '
+                f"안 옵니다{ago}"
+                f'<div class="line">{escape(", ".join(one.missing))}</div></div>'
+            )
+        else:
+            lines.append(f"<div>{where} — {one.seen}줄{ago}</div>")
+    return '<div class="hosts"><h2>지표</h2>' + "".join(lines) + "</div>"
 
 
 # ── 호스트 ───────────────────────────────────────────────────
