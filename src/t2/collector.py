@@ -205,6 +205,7 @@ class CollectorDefinition:
     parser: VersionParser | None = None
     timeout: float = DEFAULT_COMPONENT_TIMEOUT
     max_bytes: int = DEFAULT_COMPONENT_BYTES
+    alternatives: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -300,6 +301,10 @@ def default_registry() -> CollectorRegistry:
             ("dmesg", "--time-format", "iso"),
             timeout=DEFAULT_OBSERVATION_TIMEOUT,
             max_bytes=DEFAULT_OBSERVATION_BYTES,
+            alternatives=(
+                ("journalctl", "-k", "-b", "--no-pager", "-o", "short-iso"),
+                ("journalctl", "-k", "--no-pager", "-o", "short-iso"),
+            ),
         ),
         "nvidia-smi": CollectorDefinition(
             ("nvidia-smi", "-q"),
@@ -440,14 +445,31 @@ def load_collection_plan(packs_dir: Path, selected: set[str] | None = None) -> C
     )
 
 
-def load_metric_files(paths: list[Path]) -> list[MetricSample]:
+def load_metric_files(
+    inputs: list[str | Path],
+    allowed: dict[str, tuple[str, ...]] | None = None,
+) -> list[MetricSample]:
+    """YAML 스냅샷과 ``source=Prometheus파일``을 모두 읽습니다."""
+    from .prom import samples as prometheus_samples
+
     samples: list[MetricSample] = []
-    for path in paths:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    for item in inputs:
+        value = str(item)
+        source, separator, filename = value.partition("=")
+        if not separator:
+            source, filename = "dcgm", value
+        path = Path(filename)
+        text = path.read_text(encoding="utf-8", errors="replace")
+        try:
+            raw = yaml.safe_load(text) or {}
+        except yaml.YAMLError:
+            raw = None
         rows = raw.get("metrics") if isinstance(raw, dict) else None
-        if not isinstance(rows, list):
-            raise ValueError(f"{path}: metrics 목록이 필요합니다")
-        samples.extend(MetricSample(**row) for row in rows)
+        if isinstance(rows, list):
+            samples.extend(MetricSample(**row) for row in rows)
+            continue
+        keep = None if allowed is None else set(allowed.get(source, ()))
+        samples.extend(prometheus_samples(text, source, _now(), keep))
     return samples
 
 
@@ -519,11 +541,36 @@ def collect_environment(
     for source in plan.observations:
         definition = registry.observations.get(source)
         result = execute("observation", source, definition)
+        if result.status != "collected" and definition:
+            primary_error = result.error
+            for alternative in definition.alternatives:
+                fallback = run_command(
+                    alternative,
+                    timeout=min(definition.timeout, max(0.01, deadline - (time.monotonic() - started))),
+                    max_bytes=max_observation_bytes,
+                    environ=environ,
+                )
+                if fallback.status == "collected":
+                    result = CommandResult(
+                        **{
+                            **asdict(fallback),
+                            "error": (
+                                f"{definition.command[0]} 실패 후 {alternative[0]} 사용"
+                                + (f": {primary_error}" if primary_error else "")
+                            ),
+                        }
+                    )
+                    break
+                result = fallback
         if result.stdout:
             observations.append(Observation(source=source, text=result.stdout, at=_now()))
         attempts.append(_attempt("observation", source, _now(), result))
 
-    metric_samples = metrics or []
+    metric_samples = [
+        sample
+        for sample in (metrics or [])
+        if sample.source in plan.metrics and sample.name in plan.metrics[sample.source]
+    ]
     for source, names in plan.metrics.items():
         found = [sample for sample in metric_samples if sample.source == source and sample.name in names]
         attempts.append(

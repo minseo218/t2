@@ -10,6 +10,7 @@ from t2.collector import (
     CollectorRegistry,
     collect_environment,
     load_collection_plan,
+    load_metric_files,
     run_command,
     write_environment,
 )
@@ -168,6 +169,47 @@ def test_metric_snapshot_and_collection_status_are_serialized(tmp_path: Path) ->
     assert loaded.metrics == [sample]
     assert loaded.collection[0].kind == "metric"
     assert loaded.collection[0].status == "collected"
+
+
+def test_metrics_from_undeclared_source_are_not_saved() -> None:
+    env = collect_environment(
+        CollectionPlan((), (), {"dcgm": ("temperature",)}),
+        registry=_registry(),
+        metrics=[MetricSample(source="other", name="temperature", value=71)],
+    )
+    assert env.metrics == []
+
+
+def test_prometheus_metrics_keep_gpu_labels_and_declared_names_only(tmp_path: Path) -> None:
+    snapshot = tmp_path / "dcgm.prom"
+    snapshot.write_text(
+        'DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="0"} 0\n'
+        'DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3",modelName="H100"} 2\n'
+        'DCGM_FI_DEV_FB_FREE{gpu="0"} 81000\n',
+        encoding="utf-8",
+    )
+    samples = load_metric_files(
+        [f"dcgm={snapshot}"],
+        {"dcgm": ("DCGM_FI_DEV_ECC_DBE_VOL_TOTAL",)},
+    )
+    assert len(samples) == 2
+    assert samples[1].entity == {"gpu": "3", "modelName": "H100"}
+    assert all(sample.name != "DCGM_FI_DEV_FB_FREE" for sample in samples)
+
+
+def test_observation_uses_allowlisted_fallback_after_primary_failure() -> None:
+    registry = _registry(
+        observations={
+            "kernel": CollectorDefinition(
+                (sys.executable, "-c", "raise SystemExit(1)"),
+                timeout=2,
+                alternatives=((sys.executable, "-c", "print('fallback kernel log')"),),
+            )
+        }
+    )
+    env = collect_environment(CollectionPlan((), ("kernel",), {}), registry=registry)
+    assert env.collection[0].status == "collected"
+    assert env.observations[0].text.strip() == "fallback kernel log"
 
 
 def test_collect_cli_writes_an_environment_file(tmp_path: Path) -> None:

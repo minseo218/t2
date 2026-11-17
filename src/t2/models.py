@@ -86,6 +86,7 @@ class KnownWhen(str, Enum):
 
     SIGNATURE = "signature"
     VERSION = "version"
+    METRIC = "metric"
     REQUIRED = "required"
 
 
@@ -249,6 +250,8 @@ class MetricSample:
     name: str
     value: float
     at: str | None = None
+    # 기존 필드는 그대로 두고, 다중 GPU·Pod를 구분하는 표준 라벨만 선택적으로 보존합니다.
+    entity: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

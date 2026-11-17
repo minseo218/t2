@@ -193,7 +193,9 @@ def _metric_axis(
         why = f"{record.id}: 지표를 판정 축으로 쓰는데 metrics가 비어 있습니다"
         return AxisState.UNKNOWN, [why], [], [why]
 
-    samples = {m.name: m for m in env.metrics}
+    samples: dict[str, list] = {}
+    for sample in env.metrics:
+        samples.setdefault(sample.name, []).append(sample)
     notes: list[str] = []
     needs: list[str] = []
     problems: list[str] = []
@@ -207,37 +209,58 @@ def _metric_axis(
             unknown = True
             continue
 
-        sample = samples.get(check.name)
-        if sample is None:
+        candidates = samples.get(check.name, [])
+        if not candidates:
             why = f"{check.name} 지표가 수집되지 않았습니다"
             needs.append(why)
             notes.append(why)
             unknown = True
             continue
 
-        when = sample.at or env.collected_at
-        if fresh.stale(when, env.collected_at, freshness.get(sample.source)):
-            seconds = fresh.age_seconds(when, env.collected_at)
-            ago = f" ({fresh.describe(seconds)})" if seconds is not None else ""
-            why = (
-                f"{check.name} — 마지막 수집 {fresh.label(when)}{ago}. "
-                f"그 뒤는 모릅니다. {sample.source} 수집을 확인하세요"
-            )
-            needs.append(why)
-            notes.append(why)
+        fresh_samples = []
+        stale_notes: list[str] = []
+        for sample in candidates:
+            when = sample.at or env.collected_at
+            if fresh.stale(when, env.collected_at, freshness.get(sample.source)):
+                seconds = fresh.age_seconds(when, env.collected_at)
+                ago = f" ({fresh.describe(seconds)})" if seconds is not None else ""
+                entity = _metric_entity(sample.entity)
+                why = (
+                    f"{check.name}{entity} — 마지막 수집 {fresh.label(when)}{ago}. "
+                    f"그 뒤는 모릅니다. {sample.source} 수집을 확인하세요"
+                )
+                notes.append(why)
+                stale_notes.append(why)
+                continue
+            fresh_samples.append((sample, when))
+
+        if not fresh_samples:
+            needs.extend(stale_notes or [f"{check.name}의 모든 샘플이 오래됐습니다"])
             unknown = True
             continue
 
-        shown = f"{check.name} {sample.value} ({check.condition})"
-        state = metric_state(sample.value, check.condition)
-        if state is AxisState.SATISFIED:
-            notes.append(f"{shown} — 조건 맞음 [{fresh.label(when)}]")
-            return AxisState.SATISFIED, notes, [], []
-        notes.append(f"{shown} — 조건 안 맞음")
+        for sample, when in fresh_samples:
+            entity = _metric_entity(sample.entity)
+            shown = f"{check.name}{entity} {sample.value} ({check.condition})"
+            state = metric_state(sample.value, check.condition)
+            if state is AxisState.SATISFIED:
+                notes.append(f"{shown} — 조건 맞음 [{fresh.label(when)}]")
+                return AxisState.SATISFIED, notes, [], []
+            notes.append(f"{shown} — 조건 안 맞음")
 
     if unknown:
         return AxisState.UNKNOWN, notes, needs, problems
     return AxisState.UNSATISFIED, notes, [], []
+
+
+def _metric_entity(entity: dict[str, str]) -> str:
+    if not entity:
+        return ""
+    preferred = ("gpu", "UUID", "pci_bus_id", "device", "pod", "namespace")
+    selected = [(key, entity[key]) for key in preferred if key in entity]
+    if not selected:
+        selected = sorted(entity.items())[:3]
+    return " [" + ", ".join(f"{key}={value}" for key, value in selected) + "]"
 
 
 def match(
@@ -320,6 +343,8 @@ def _known_met(record: IssueRecord, evidence: Evidence) -> bool:
         return evidence.states.get(Axis.SIGNATURE) is AxisState.SATISFIED
     if record.known_when is KnownWhen.VERSION:
         return evidence.states.get(Axis.VERSION) is AxisState.SATISFIED
+    if record.known_when is KnownWhen.METRIC:
+        return evidence.states.get(Axis.METRIC) is AxisState.SATISFIED
     return False
 
 
