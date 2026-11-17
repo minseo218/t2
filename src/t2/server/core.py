@@ -19,12 +19,29 @@ from pathlib import Path
 import yaml
 
 from ..judge import _all_met, judge, match, stale_sources
-from ..loader import environment_from, load_packs
+from ..loader import environment_from, load_pack
 from ..models import Environment, MetricSample, Observation, Status, Verdict
 from ..normalize import captured
 from ..prom import declared as prom_declared
 from ..prom import samples as prom_samples
 from .store import Store
+
+
+@dataclass(frozen=True)
+class Pack:
+    """팩 하나. **화면에 그대로 띄웁니다.**
+
+    무엇을 들고 있는지 안 보여주면, 걸린 게 없을 때 화면이 "아무 일 없음"과
+    "아무것도 안 보고 있음"을 똑같이 그립니다. 둘은 전혀 다른 상태입니다.
+    """
+
+    name: str
+    description: str
+    record_ids: tuple[str, ...]
+
+    @property
+    def records(self) -> int:
+        return len(self.record_ids)
 
 
 @dataclass(frozen=True)
@@ -49,7 +66,30 @@ class Hub:
 
     def __init__(self, packs_dir: str | Path, store: Store) -> None:
         self.packs_dir = Path(packs_dir)
-        self.records, self.masks, self.freshness = load_packs(self.packs_dir)
+        # `load_packs()` 를 그대로 쓰지 않고 팩마다 따로 읽습니다. 합쳐진
+        # 목록만 받으면 **어느 레코드가 어느 팩에서 왔는지**가 사라져서,
+        # 화면이 팩별로 나눠 보여줄 수가 없습니다. 읽는 순서와 결과는
+        # `load_packs()` 와 같습니다.
+        self.records, self.masks, self.freshness = [], [], {}
+        self.packs: list[Pack] = []
+        for folder in sorted(self.packs_dir.iterdir()):
+            if not (folder / "issues").is_dir():
+                continue
+            found, masks, fresh = load_pack(folder)
+            self.records += found
+            self.masks += masks
+            self.freshness |= fresh
+            meta = _pack_meta(folder)
+            self.packs.append(
+                Pack(
+                    name=meta.get("name") or folder.name,
+                    description=meta.get("description") or "",
+                    record_ids=tuple(r.id for r in found),
+                )
+            )
+        # 레코드가 0건인 팩도 목록에 남습니다. 들고는 있는데 아직 아는 게
+        # 없다는 것과, 아예 안 깔려 있다는 것은 다릅니다.
+        self.pack_of = {rid: pack.name for pack in self.packs for rid in pack.record_ids}
         self.by_id = {r.id: r for r in self.records}
         self.store = store
         # 줄을 볼 때는 **사건 축을 가진 레코드만** 봅니다. 버전만 보는 레코드는
@@ -237,3 +277,15 @@ def _verdict_of(record) -> Verdict:
     """레코드 하나만 볼 때의 판정. **검증된 것만 Known 입니다** — 초안은
     아무리 잘 맞아도 Possible 까지입니다. `judge()` 와 같은 규칙입니다."""
     return Verdict.KNOWN if record.status is Status.VERIFIED else Verdict.POSSIBLE
+
+
+def _pack_meta(folder: Path) -> dict:
+    """pack.yaml. 없거나 깨졌으면 폴더 이름으로 버팁니다 — 팩 하나가 이름을
+    안 적었다고 서버가 안 뜨면 안 됩니다."""
+    path = folder / "pack.yaml"
+    if not path.is_file():
+        return {}
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except (yaml.YAMLError, OSError):
+        return {}

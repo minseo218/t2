@@ -6,7 +6,7 @@
 **기본은 127.0.0.1 입니다.** 바깥에 열려면 `--bind` 로 일부러 적어야 합니다.
 인증이 없는 입구라 아무 데나 열면 아무나 발생 기록을 넣을 수 있습니다.
 
-    GET  /                 화면
+    GET  /                 화면 (?host= &pack= &verdict= 로 좁힙니다)
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .core import Hub
-from .page import render
+from .page import View, render
 
 SERVER_SCHEMA = 1
 """서버가 내놓는 JSON 의 모양. 바뀌면 올립니다."""
@@ -86,16 +86,34 @@ class Handler(BaseHTTPRequestHandler):
             host = (parse_qs(url.query).get("host") or [None])[0]
             return self._json(200, self._findings(host))
         if url.path == "/":
-            page = render(
-                self.hub.store.episodes(),
-                self.hub.titles(),
-                self.hub.store.hosts(),
-                self.hub.record_count,
-                findings=self.hub.store.findings(),
-                scrapes=self.hub.store.scrapes(),
-            )
-            return self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            return self._page(parse_qs(url.query))
         self._oops(404, "그런 길은 없습니다")
+
+    def _page(self, query: dict) -> None:
+        """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
+
+        걸러서 넘기지 않고 **전부** 넘깁니다. 화면이 "다른 팩에는 몇 건"
+        까지 답해야 하는데, 이미 걸러진 것만 주면 그 수를 못 만듭니다.
+        """
+
+        def one(key: str) -> str | None:
+            return (query.get(key) or [None])[0] or None
+
+        view = View(host=one("host"), pack=one("pack"), verdict=one("verdict"))
+        page = render(
+            self.hub.store.episodes(),
+            self.hub.titles(),
+            self.hub.store.hosts(),
+            self.hub.record_count,
+            findings=self.hub.store.findings(),
+            scrapes=self.hub.store.scrapes(),
+            packs=self.hub.packs,
+            pack_of=self.hub.pack_of,
+            view=view,
+            moments=self.hub.store.moments(),
+            records=self.hub.by_id,
+        )
+        self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     do_HEAD = do_GET
 
