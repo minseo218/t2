@@ -47,3 +47,28 @@ def unnormalized(pattern: str, masks: list[Mask], source: str | None = None) -> 
     그 레코드는 그 장비에서만 걸립니다. 50건을 쓴 뒤에 알면 전부 고쳐야 합니다.
     """
     return [m.name for m in for_source(masks, source) if re.search(m.pattern, pattern)]
+
+
+def captured(text: str, masks: list[Mask], source: str | None = None) -> dict[str, str]:
+    """마스크가 **가린 값**을 돌려줍니다. `{"PCI_ADDR": "0000:3b:00"}`.
+
+    대조는 가린 형태로 하지만, 가린 값 자체가 **어느 장비인지**를 말해 줍니다.
+    GPU가 여덟 장 꽂힌 서버에서 3번 카드의 Xid 48과 5번 카드의 Xid 48은
+    조치할 카드가 다르니 **다른 사건**입니다. 가린 값을 버리면 둘이 한 덩이로
+    뭉쳐서 "Xid 48이 두 번 났다"가 됩니다.
+
+    `normalize()` 와 같은 마스크를 같은 순서로 보되 바꾸지 않고 **읽기만** 합니다.
+    판정에는 안 쓰입니다 — 사건을 가르는 데만 씁니다.
+    """
+    out: dict[str, str] = {}
+    working = text
+    for pattern, placeholder in compile_masks(for_source(masks, source)):
+        hit = pattern.search(working)
+        if hit:
+            # **먼저 건 마스크가 이깁니다.** `normalize()` 가 글을 고쳐 가며
+            # 차례로 적용하니, 앞 마스크가 가린 자리는 뒤 마스크에 안 걸립니다.
+            # 같은 이름을 좁은 것부터 넓은 것 순으로 두 번 거는 팩이 있어서
+            # (PCI 주소의 `.0` 유무), 덮어쓰면 넓은 쪽이 이겨 버립니다.
+            out.setdefault(placeholder.strip("<>"), hit.group(0))
+            working = pattern.sub(placeholder, working)
+    return out

@@ -14,6 +14,7 @@ from .models import (
     IssueRecord,
     Mask,
     MetricCheck,
+    MetricKind,
     MetricSample,
     Observation,
     Package,
@@ -98,12 +99,23 @@ def record_from(raw: dict) -> IssueRecord:
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
         all_of=[Signature(**s) for s in raw.get("all", [])],
         none_of=[Signature(**s) for s in raw.get("none", [])],
-        metrics=[MetricCheck(**m) for m in raw.get("metrics", [])],
+        metrics=[_metric_check(m) for m in raw.get("metrics", [])],
         models=raw.get("models", []),
         details=raw.get("details"),
         workaround=raw.get("workaround"),
         alone=raw.get("alone"),
         references=[_reference(r) for r in raw.get("references", [])],
+    )
+
+
+def _metric_check(raw: dict) -> MetricCheck:
+    """`kind` 는 글로 적히고 enum 으로 들어옵니다. 모르는 값이면 **터집니다** —
+    조용히 None 으로 두면 래치가 사건 자리에 가거나 그 반대가 됩니다."""
+    kind = raw.get("kind")
+    return MetricCheck(
+        name=raw["name"],
+        condition=raw["condition"],
+        kind=MetricKind(kind) if kind is not None else None,
     )
 
 

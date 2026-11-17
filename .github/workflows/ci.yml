@@ -72,6 +72,54 @@ jobs:
           t2 judge --env examples/demo/known.yaml --json > /dev/null && b=0 || b=$?
           test "$a" = "$b"
 
+      - name: t2 serve — 진짜 소켓으로 받아서 묶어 내놓는지
+        run: |
+          # 단위 테스트는 파이썬 **안에서** 부릅니다. 여기서는 포트를 열고
+          # curl 로 넣어 봅니다 — HTTP 가 끼어드는 자리를 거는 게 목적입니다.
+          t2 serve --db "$RUNNER_TEMP/s.db" --port 8420 & pid=$!
+          for _ in $(seq 30); do
+            curl -sf http://127.0.0.1:8420/health >/dev/null && break
+            sleep 0.3
+          done
+
+          curl -sf -X PUT http://127.0.0.1:8420/standing/gpu-07 \
+            --data-binary "$(printf 'components:\n  nvidia-driver: 535.129.03\n')" >/dev/null
+
+          # 안 걸리는 줄은 **안 남아야** 합니다. 여기가 무너지면 로그 수집기입니다.
+          curl -sf -X POST http://127.0.0.1:8420/lines -H 'Content-Type: application/json' \
+            -d '{"host":"gpu-07","source":"journal","line":"systemd[1]: Started something."}' \
+            | python -c "import json,sys; d=json.load(sys.stdin); assert d['stored']==0, d"
+
+          # 같은 레코드라도 장치가 다르면 **에피소드가 둘**이어야 합니다.
+          curl -sf -X POST http://127.0.0.1:8420/lines -H 'Content-Type: application/json' \
+            -d '{"host":"gpu-07","source":"dmesg","lines":[{"at":"2026-11-16T03:14:10Z","line":"NVRM: Xid (PCI:0000:3b:00.0): 48, pid=1"},{"at":"2026-11-16T03:52:00Z","line":"NVRM: Xid (PCI:0000:3b:00.0): 48, pid=2"},{"at":"2026-11-16T03:14:12Z","line":"NVRM: Xid (PCI:0000:5e:00.0): 48, pid=3"}]}' \
+            | python -c "import json,sys; d=json.load(sys.stdin); assert d['stored']==3, d"
+
+          curl -sf http://127.0.0.1:8420/episodes \
+            | python -c "import json,sys; d=json.load(sys.stdin); got=sorted((e['record_id'],e['hits']) for e in d['episodes']); assert got==[('GPU-XID-048',1),('GPU-XID-048',2)], got; assert all(e['title'] for e in d['episodes']), '제목이 비었습니다'"
+
+          curl -sf http://127.0.0.1:8420/ > "$RUNNER_TEMP/page.html"
+          # 화면에 **해소가 없어야** 합니다. 침묵은 끝났다는 뜻이 아닙니다.
+          ! grep -q "해소" "$RUNNER_TEMP/page.html"
+          grep -q "조용함" "$RUNNER_TEMP/page.html"
+          # 폐쇄망에 올라갑니다. 바깥을 보는 줄이 있으면 안 됩니다.
+          ! grep -qE "https?://" "$RUNNER_TEMP/page.html"
+
+          # 지표: 같은 스크랩을 여섯 번 보내도 **쌓이면 안 됩니다.** ECC 가 꺼져
+          # 있는 건 스크랩마다 한 번씩 난 사건이 아니라 하루 종일 그런 상태입니다.
+          printf 'DCGM_FI_DEV_ECC_MODE{gpu="3"} 0\nDCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3"} 2\n' > "$RUNNER_TEMP/m.prom"
+          for _ in 1 2 3 4 5 6; do
+            curl -sf -XPOST --data-binary "@$RUNNER_TEMP/m.prom" \
+              "http://127.0.0.1:8420/metrics?host=gpu-07&source=dcgm" > /dev/null
+          done
+          curl -sf http://127.0.0.1:8420/findings \
+            | python -c "import json,sys; d=json.load(sys.stdin); got=sorted((f['record_id'],f['status']) for f in d['findings']); assert got==[('GPU-0003','verified'),('GPU-0015','draft')], got"
+          # 래치는 사건이 아니므로 발생 기록은 그대로여야 합니다.
+          curl -sf http://127.0.0.1:8420/episodes \
+            | python -c "import json,sys; d=json.load(sys.stdin); assert len(d['episodes'])==2, d"
+
+          kill $pid
+
       - name: 설치 플로우 — 저장소 밖에서 깔아도 도는지
         run: |
           # docs/install.md 가 시키는 대로 해 봅니다. 휠에 팩이 없으므로

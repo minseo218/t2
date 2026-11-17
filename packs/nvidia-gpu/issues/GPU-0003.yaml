@@ -13,8 +13,12 @@ severity: critical          # DCGM 이 이 오류를 ISOLATE 로 분류합니다
 decided_by: [metric]
 
 metrics:
+  # **누적 수입니다.** 한 번 1이 되면 다시 0이 되지 않습니다 — volatile 은
+  # 재부팅하면 0으로 돌아간다는 뜻이지 문제가 없어졌다는 뜻이 아닙니다.
+  # 조건이 스스로 풀리지 않으므로 사건이 아니라 상태입니다.
   - name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
     condition: "> 0"
+    kind: latched
 
 details: |
   DCGM 필드 정의: Total double bit volatile ECC errors.
