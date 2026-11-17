@@ -1,0 +1,105 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<style>
+  @page { size: A4 portrait; margin: 14mm 14mm; }
+  * { box-sizing: border-box; }
+  body { zoom: .92; font-family: -apple-system, "Apple SD Gothic Neo", sans-serif;
+         color: #1a1a1a; margin: 0; font-size: 10.5pt; line-height: 1.45; }
+  h1 { font-size: 19pt; margin: 0 0 1mm; letter-spacing: -.4px; }
+  .sub { color: #777; font-size: 9.6pt; margin-bottom: 6mm; }
+  .step { margin-bottom: 5mm; }
+  .hd { display:flex; align-items:baseline; gap:2.5mm; margin-bottom:2mm; }
+  .n { display:inline-block; background:#1a1a1a; color:#fff; border-radius:50%;
+       width:6mm; height:6mm; line-height:6mm; text-align:center; font-size:10pt; flex:none; }
+  .ti { font-size: 12.5pt; font-weight: 700; }
+  .wh { color:#888; font-size:9.3pt; }
+  .row { display:flex; gap:3mm; align-items:stretch; }
+  .box { border:1px solid #c9c9c9; border-radius:2mm; padding:3mm 3.4mm; flex:1; }
+  .src{background:#f6f8fb;border-color:#a8bcd6} .eng{background:#fff8ee;border-color:#e0bd84}
+  .out{background:#faf5fb;border-color:#c3a3cd} .gate{background:#f4f9f4;border-color:#9ac49a}
+  .t { font-weight:700; margin-bottom:1mm; }
+  .m, code, pre { font-family: ui-monospace, Menlo, monospace; }
+  .m { font-size:9pt; color:#555; }
+  pre { font-size:9.2pt; background:#f7f7f8; border:1px solid #e3e3e5; border-radius:1.5mm;
+        padding:2.6mm 3.2mm; margin:0; white-space:pre-wrap; line-height:1.5; }
+  code { font-size:9.6pt; background:#f0f0f0; padding:0 .8mm; border-radius:1mm; }
+  .arrow { display:flex; align-items:center; font-size:13pt; color:#b0b0b0; }
+  .down { color:#b8b8b8; font-size:12pt; margin:1.5mm 0 1.5mm 2mm; }
+  table { border-collapse:collapse; width:100%; }
+  th,td { border:1px solid #dadada; padding:1.8mm 2.4mm; text-align:left; vertical-align:top; }
+  th { background:#f2f2f2; font-weight:700; font-size:9.6pt; }
+  .key { background:#fffbe8; border-left:3px solid #e0bd84; padding:2.6mm 3.4mm; margin-top:2.5mm; }
+  .k{color:#1a7f37;font-weight:700} .p{color:#9a6700;font-weight:700} .u{color:#6e7781;font-weight:700}
+  ul { margin:1mm 0 0; padding-left:4.4mm; } li { margin:.6mm 0; }
+</style></head><body>
+
+<h1>T2 — 실 사용 플로우</h1>
+<div class="sub">설치부터 장애 판정까지 · github.com/minseo218/t2</div>
+
+<div class="step">
+  <div class="hd"><span class="n">1</span><span class="ti">서버 둘을 가릅니다</span></div>
+  <div class="row">
+    <div class="box eng"><div class="t">T2 서버 — 판정하는 쪽</div>
+      <div class="m">장애가 안 나는 서버 · 상주 · 포트 1개</div></div>
+    <div class="box src"><div class="t">대상 서버 — 보는 쪽</div>
+      <div class="m">장애가 날 수 있는 서버 · 상주 안 함 · 포트 안 엶</div></div>
+  </div>
+</div>
+
+<div class="step">
+  <div class="hd"><span class="n">2</span><span class="ti">엔진 설치</span><span class="wh">양쪽 한 줄씩</span></div>
+<pre>sudo ./deploy/install.sh server --bind 0.0.0.0        # 판정하는 쪽
+sudo ./deploy/install.sh agent  --server http://t2:8420   # 대상 서버</pre>
+  <div class="m" style="margin-top:1.6mm">엔진(<code>/opt/t2/venv</code>)과 팩(<code>/opt/t2/packs</code>)은 따로입니다. 레코드가 매일 바뀌어서입니다.</div>
+</div>
+
+<div class="step">
+  <div class="hd"><span class="n">3</span><span class="ti">평소에 올라가는 것</span><span class="wh">대상 서버 → T2 서버</span></div>
+  <table>
+    <tr><th style="width:24%">무엇을</th><th style="width:46%">어떻게</th><th>언제</th></tr>
+    <tr><td><b>버전·하드웨어</b></td><td class="m">t2 collect --standing → PUT /standing/&lt;host&gt;</td><td>하루 한 번</td></tr>
+    <tr><td><b>커널 로그 줄</b></td><td class="m">journalctl -k -f | t2 send</td><td>상시</td></tr>
+    <tr><td><b>지표</b></td><td class="m">exporter 글을 그대로 → POST /metrics</td><td>수집 주기마다</td></tr>
+  </table>
+  <div class="key">
+    <b>에이전트가 수집기가 아닙니다.</b> cron 한 줄 + 파이프 한 줄입니다.<br>
+    <b>exporter를 T2가 긁지 않습니다.</b> 이미 나온 글을 받습니다 — 서버가 당겨오는 pull은 없습니다.
+  </div>
+</div>
+
+<div class="step">
+  <div class="hd"><span class="n">4</span><span class="ti">장애가 나면</span><span class="wh">T2 서버가 하는 일</span></div>
+  <div class="row">
+    <div class="box src"><div class="t">줄 도착</div><div class="m">로그 · 지표</div></div>
+    <div class="arrow">→</div>
+    <div class="box"><div class="t">마스크</div><div class="m">PCI·호스트명·IP</div></div>
+    <div class="arrow">→</div>
+    <div class="box gate"><div class="t">레코드 대조</div><div class="m">시그니처 · 버전 · 수치</div></div>
+    <div class="arrow">→</div>
+    <div class="box out"><div class="t">판정 후 저장</div><div class="m">안 걸린 줄은 버립니다</div></div>
+  </div>
+  <div class="m" style="margin-top:2mm"><b>장애 난 서버에서 돌아야 하는 코드가 없습니다</b> — 그때 그 서버는 멀쩡하지 않고 로그는 이미 흘러갔을 수 있습니다.</div>
+</div>
+
+<div class="step">
+  <div class="hd"><span class="n">5</span><span class="ti">답은 셋</span></div>
+  <table>
+    <tr><td style="width:20%"><span class="k">Known</span></td><td>알려진 문제 + <b>조치</b> · 외부 호출 0회</td></tr>
+    <tr><td><span class="p">Possible</span></td><td>걸리는데 못 믿음 + <b>무엇이 더 필요한지</b></td></tr>
+    <tr><td><span class="u">Unknown</span></td><td>걸리는 레코드 없음 → 새 문제, 3선으로</td></tr>
+  </table>
+  <div class="m" style="margin-top:1.6mm">판정에 LLM이 개입하지 않습니다. 같은 입력이면 같은 결과입니다.</div>
+</div>
+
+<div class="step">
+  <div class="hd"><span class="n">6</span><span class="ti">본다</span><span class="wh">http://t2:8420</span></div>
+<pre>high  GPU-XID-048  Xid 48 — Double Bit ECC Error
+      gpu-07  PCI:0000:3b:00.0  03:14~03:52  2건  조용함 1시간 52분</pre>
+  <div class="m" style="margin-top:1.6mm">알림은 T2가 보내지 않습니다. 이미 뜬 알람에 <code>/episodes</code> 를 얹어 씁니다.</div>
+</div>
+
+<div class="m" style="margin-top:3mm">
+<b>서버 없이도 됩니다</b> — t2 collect → t2 judge (장애 뒤) · t2 scan (장애 전, 배포 게이트)<br>
+<b>안 하는 것</b> — 원격 수집 · 알림 발송 · 장애 탐지 · 해소 표시
+</div>
+
+</body></html>

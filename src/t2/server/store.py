@@ -83,6 +83,12 @@ def _shown_label(entity: dict[str, str]) -> str:
     return " ".join(f"{k}={v}" for k, v in entity.items())
 
 
+# 엔진이 내놓은 판정을 센 순서. 한 묶음 안에 섞여 있으면 **제일 확실한
+# 것**을 그 묶음의 판정으로 씁니다. 한 번 Known 으로 선 것이 나중 줄 때문에
+# 가능성으로 내려가면, 보는 사람은 확인된 장애가 사라진 것으로 읽습니다.
+VERDICT_RANK = ("known", "possible", "incomplete", "unknown")
+
+
 @dataclass(frozen=True)
 class Episode:
     """한 묶음. **조회할 때 계산합니다.**"""
@@ -96,11 +102,33 @@ class Episode:
     severity: str
     sample: str
     """원본 줄 하나. 어느 장비인지는 가린 값이 아니라 이 줄에 있습니다."""
+    verdict: str = "possible"
+    """엔진이 이 묶음에 준 판정. 화면이 **확실한 것과 아닌 것을 갈라**
+    보여주는 데 씁니다. 심각도와 다른 축입니다 — 심각도는 얼마나 급한지고
+    이건 얼마나 믿을 수 있는지입니다."""
 
     @property
     def label(self) -> str:
         """사람에게 보여줄 장치 이름 하나. 묶는 키는 그대로 전부 씁니다."""
         return _shown_label(self.entity)
+
+    @property
+    def key(self) -> tuple[str, str, str]:
+        """이 묶음을 가리키는 키. `moments()` 가 돌려주는 것과 같은 모양입니다."""
+        return (self.host, self.record_id, _entity_key(self.entity))
+
+
+@dataclass(frozen=True)
+class Moment:
+    """걸린 줄 **한 건**. 묶음이 아니라 그 안의 하나입니다.
+
+    처음과 마지막만 보여주면 2건이 1분 안에 난 것인지 열 시간에 걸쳐 두 번
+    난 것인지 구분이 안 됩니다. 둘은 전혀 다른 장애입니다.
+    """
+
+    at: str
+    source: str
+    line: str
 
 
 @dataclass(frozen=True)
@@ -248,6 +276,8 @@ class Store:
                    MIN(at) AS first_at, MAX(at) AS last_at,
                    COUNT(*) AS hits,
                    severity,
+                   MIN(CASE verdict WHEN 'known' THEN 0 WHEN 'possible' THEN 1
+                                    WHEN 'incomplete' THEN 2 ELSE 3 END) AS vrank,
                    (SELECT line FROM occurrence x
                      WHERE x.host = o.host AND x.record_id = o.record_id
                        AND x.entity = o.entity
@@ -269,6 +299,7 @@ class Store:
                 hits=r["hits"],
                 severity=r["severity"],
                 sample=r["sample"] or "",
+                verdict=VERDICT_RANK[min(r["vrank"], len(VERDICT_RANK) - 1)],
             )
             for r in rows
         ]
@@ -319,6 +350,36 @@ class Store:
             )
             for r in rows
         ]
+
+    def moments(self, cap: int = 200) -> dict[tuple[str, str, str], list[Moment]]:
+        """묶음마다 **건건이** 언제였는지. 최신 것부터 묶음당 `cap` 건.
+
+        한 번에 다 읽습니다. 묶음마다 따로 물으면 화면 한 장에 쿼리가 수십
+        개 나가는데, 폭주하는 중에 화면을 여는 게 제일 흔한 상황입니다.
+
+        묶음당 상한을 두는 건 한 레코드가 하루에 수만 건 쌓이는 일이 실제로
+        있기 때문입니다. 상한에 걸리면 화면이 **그 사실을 적습니다** — 조용히
+        자르면 건수와 목록이 안 맞는데, 보는 사람은 그걸 버그로 읽습니다.
+        """
+        sql = """
+            SELECT host, record_id, entity, at, source, line FROM (
+                SELECT host, record_id, entity, at, source, line,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY host, record_id, entity
+                           ORDER BY at DESC, id DESC
+                       ) AS rn
+                  FROM occurrence
+            ) WHERE rn <= ?
+            ORDER BY at ASC
+        """
+        with self._db() as db:
+            rows = db.execute(sql, (cap,)).fetchall()
+        out: dict[tuple[str, str, str], list[Moment]] = {}
+        for r in rows:
+            out.setdefault((r["host"], r["record_id"], r["entity"]), []).append(
+                Moment(at=r["at"], source=r["source"], line=r["line"])
+            )
+        return out
 
     def count(self) -> int:
         with self._db() as db:
