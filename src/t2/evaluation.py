@@ -14,7 +14,7 @@ from typing import Any
 import yaml
 
 from .judge import judge
-from .loader import environment_from_dict
+from .loader import environment_from
 from .models import Axis, Environment, IssueRecord, Judgement, Mask, Verdict
 
 ORIGIN_KINDS = frozenset({"external", "synthetic", "pack-derived"})
@@ -99,7 +99,7 @@ def _case(raw: dict, source: Path) -> EvaluationCase:
         id=raw["id"],
         description=raw.get("description"),
         origin=CaseOrigin(kind=kind, reference=reference),
-        environment=environment_from_dict(environment),
+        environment=environment_from(environment),
         expected_verdict=Verdict(expected["verdict"]),
         expected_records=tuple(expected.get("records", [])),
         allow_additional_records=bool(expected.get("allow_additional_records", False)),

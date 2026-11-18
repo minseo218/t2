@@ -1,3 +1,27 @@
-observations:
-  - source: alertmanager
-    text: 'alertname="KubeletPodStartUpLatencyHigh" severity="warning"'
+# 데모 2 — Possible: 비슷한 레코드는 있는데 아직 못 믿습니다.
+#
+# ECC 모드가 0으로 보고됐고 GPU-0015 가 걸립니다. 그런데 그 레코드는 **draft**
+# 입니다 — DCGM 필드 정의가 "Current ECC mode for the device" 까지만 말하고
+# **0이 꺼짐이라는 말이 어디에도 없습니다.** nvidia-smi 는 Enabled/Disabled 로
+# 보여주는데 그 맵을 공개 문서에서 못 찾았습니다.
+#
+# 검증 안 된 레코드는 Known 으로 올리지 않습니다. 그게 Possible 입니다.
+collected_at: "2026-11-10T06:30:00Z"
+
+resource:
+  host.name: gpu-node-11
+
+hardware:
+  gpu: NVIDIA H100 80GB HBM3
+
+components:
+  nvidia-driver: "580.178.04"
+
+metrics:
+  - source: dcgm
+    name: DCGM_FI_DEV_ECC_MODE
+    value: 0
+    at: "2026-11-10T06:29:55Z"
+    entity:
+      gpu: "2"
+      modelName: NVIDIA H100 80GB HBM3

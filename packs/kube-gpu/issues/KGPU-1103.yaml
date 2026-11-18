@@ -4,7 +4,6 @@ title: HAMi가 비정상 GPU로 판정해 스케줄링에서 제외
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - HamiCardNotHealth
 all:

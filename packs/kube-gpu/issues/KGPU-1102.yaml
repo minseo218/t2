@@ -4,7 +4,6 @@ title: HAMi GPU 컴퓨트 코어 부족으로 스케줄링 실패
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - HamiCardInsufficientCore
 all:

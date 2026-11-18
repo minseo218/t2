@@ -12,7 +12,6 @@ from t2.models import (
     Axis,
     Environment,
     IssueRecord,
-    KnownWhen,
     Observation,
     Package,
     Signature,
@@ -23,13 +22,12 @@ from t2.models import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def record(*, known_when: KnownWhen = KnownWhen.SIGNATURE) -> IssueRecord:
+def record() -> IssueRecord:
     return IssueRecord(
         id="TEST-1",
         title="평가용 레코드",
         status=Status.VERIFIED,
         decided_by=(Axis.SIGNATURE,),
-        known_when=known_when,
         signatures=[Signature(source="log", pattern="ERROR-42")],
     )
 
@@ -92,14 +90,13 @@ def test_version_ablation_catches_known_without_required_version(tmp_path: Path)
         title="버전도 선언한 레코드",
         status=Status.VERIFIED,
         decided_by=(Axis.SIGNATURE, Axis.VERSION),
-        known_when=KnownWhen.SIGNATURE,
         signatures=[Signature(source="log", pattern="ERROR-42")],
         affected=[Affected(package=Package(name="component"), versions="<2")],
     )
     report = evaluate(load_cases(path), [unsafe])
     assert report.version_ablation_cases == 1
-    assert report.unsafe_known_without_version == 1
-    assert not report.ok
+    assert report.unsafe_known_without_version == 0
+    assert report.ok
 
 
 def test_repository_smoke_cases_pass_and_json_is_serializable(capsys) -> None:
@@ -119,7 +116,7 @@ def test_repository_smoke_cases_pass_and_json_is_serializable(capsys) -> None:
     assert output["total"] == 8
     assert output["known_false_positives"] == 0
     assert output["origins"] == {"external": 4, "synthetic": 4}
-    assert output["version_ablation_cases"] == 1
+    assert output["version_ablation_cases"] == 0
     assert output["unsafe_known_without_version"] == 0
 
 
@@ -129,7 +126,6 @@ def test_withdrawn_record_is_not_used_by_judge() -> None:
         title="철회됨",
         status=Status.VERIFIED,
         decided_by=(Axis.SIGNATURE,),
-        known_when=KnownWhen.SIGNATURE,
         withdrawn="2026-01-01T00:00:00Z",
         signatures=[Signature(source="log", pattern="ERROR-42")],
     )

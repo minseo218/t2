@@ -4,7 +4,6 @@ title: HAMi GPU 메모리 부족으로 스케줄링 실패
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - HamiCardInsufficientMemory
 all:

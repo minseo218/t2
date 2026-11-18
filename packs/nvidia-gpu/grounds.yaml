@@ -1,42 +1,77 @@
-# 수집 명령·파서·마스크의 원문 근거입니다. 레코드 스키마와 분리해 유지합니다.
+# 이 팩이 쓰는 **마스크와 수집 명령**의 근거.
+#
+# 레코드마다 손으로 다듬는 대신 여기 한 번 적습니다. `t2 verify --online` 이
+# 파일을 받아 글자가 아직 있는지 봅니다. 레코드를 늘려도 비용이 안 늡니다.
+#
+# 11/10에 이걸 넣으면서 `dcgmi --version` 이 **없는 플래그**라는 걸 알았습니다.
+# DCGM 소스는 `SwitchArg versionArg("v", "vv", ...)` 입니다.
 grounds:
   - what: PCI_ADDR 마스크
     url: https://docs.nvidia.com/deploy/xid-errors/working-with-xid-errors.html
     probe: "Xid (0000:03:00): 14,"
-    why: 실제 로그의 PCI 주소 형식을 정규화합니다
+    why: "네 자리:두 자리:두 자리 모양입니다. 실제 로그는 앞에 PCI: 가 더 붙습니다"
+
+  - what: NUM 마스크 (dcgm 전용)
+    url: https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmlib/dcgm_errors.h
+    probe: "%u PCIe replays per minute for GPU %u"
+    why: DCGM 메시지는 숫자가 장비마다 박혀 나옵니다. dmesg 에는 걸지 않습니다
+
   - what: "수집: nvidia-smi 질의 형식"
     url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
     probe: "--query-gpu"
+    why: 드라이버 버전을 이 질의로 읽습니다
+
   - what: "수집: nvidia-smi csv 출력"
     url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
     probe: "csv,noheader"
+    why: 머리글 없이 값만 받습니다
+
   - what: "수집: nvidia-smi -q"
     url: https://docs.nvidia.com/deploy/nvidia-smi/index.html
     probe: "-q, --query"
+    why: 장비 상태 전체를 뜨는 관측 소스입니다
+
   - what: "수집: nvcc --version"
     url: https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/index.html
     probe: "--version"
+    why: CUDA 툴킷 버전을 읽습니다
+
+  - what: "수집: dcgmi -v"
+    url: https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmi/CommandLineParser.cpp
+    probe: 'versionArg("v", "vv"'
+    why: dcgmi 에 --version 은 없습니다. -v 또는 --vv 입니다
+
+  - what: "수집: dcgmi diag -r"
+    url: https://raw.githubusercontent.com/NVIDIA/DCGM/master/dcgmi/CommandLineParser.cpp
+    probe: 'make_pair("diag"'
+    why: 진단 하위명령입니다
+
   - what: "수집: dmesg --time-format iso"
     url: https://raw.githubusercontent.com/util-linux/util-linux/master/sys-utils/dmesg.c
     probe: '"time-format"'
-  - what: "대체 수집: journalctl short-iso"
+    why: 줄마다 시각을 ISO 로 받습니다. 묵은 데이터를 가리려면 시각이 필요합니다
+
+  - what: "수집: journalctl -o short-iso"
     url: https://raw.githubusercontent.com/systemd/systemd/main/src/shared/output-mode.c
     probe: "short-iso"
-  - what: dcgm-exporter 지표 형식
+    why: Fabric Manager 로그의 시각 형식입니다
+
+  - what: 지표 글 형식
     url: https://raw.githubusercontent.com/NVIDIA/dcgm-exporter/main/internal/pkg/rendermetrics/render_metrics.go
     probe: 'FIELD_ID{gpu="GPU_INDEX_0",UUID="GPU_UUID", attr...} VALUE'
-  - what: dcgm-exporter modelName 라벨
+    why: "dcgm-exporter 가 내놓는 모양입니다. 값 뒤에 시각이 없어서 at 은 읽은 때입니다"
+
+  - what: 지표 라벨 modelName
     url: https://raw.githubusercontent.com/NVIDIA/dcgm-exporter/main/internal/pkg/rendermetrics/render_metrics.go
     probe: 'builder.add("modelName", metric.GPUModelName)'
-  - what: "dmesg 접근 제한"
+    why: "카드 모델이 여기서 옵니다. models 판정이 이 라벨을 읽습니다"
+
+  - what: "수집: dmesg 가 막히는 조건"
     url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/sysctl/kernel.rst
     probe: "users must have ``CAP_SYSLOG`` to use ``dmesg(8)``"
-  - what: "journalctl -k 커널 로그 대체 경로"
+    why: "dmesg_restrict=1 이면 막힙니다. 그래서 대안 명령을 둡니다"
+
+  - what: "수집: journalctl -k 가 주는 것"
     url: https://raw.githubusercontent.com/systemd/systemd/main/man/journalctl.xml
     probe: "Show only kernel messages. This adds the match"
-  - what: NVLink5 Xid 출력 형식
-    url: https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/kernel-open/nvidia/nv-tracepoint.h
-    probe: 'TP_printk("Xid (PCI:%s): %u, %s"'
-  - what: NVLink5 레지스터 출력 형식
-    url: https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/nvidia/interface/events/gpu/nvlink/nvlink_events.c
-    probe: "XC%01u i%01u Link %02d"
+    why: "같은 커널 줄입니다. dmesg 가 막히면 이걸로 갈아탑니다"

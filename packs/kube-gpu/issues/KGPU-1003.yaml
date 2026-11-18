@@ -4,7 +4,6 @@ title: GPU Operator 드라이버 검증 실패
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - GpuOperatorDriverValidationFailed
 signatures:

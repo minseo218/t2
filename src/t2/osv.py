@@ -21,14 +21,11 @@ from .models import (
     Affected,
     Axis,
     IssueRecord,
-    KnownWhen,
     Package,
-    Provenance,
     Reference,
-    Selection,
     Signature,
+    Severity,
     Status,
-    Verification,
 )
 
 VENDOR = "t2"
@@ -105,17 +102,16 @@ def from_osv(raw: dict[str, Any]) -> IssueRecord:
     ours = (raw.get("database_specific") or {}).get(VENDOR, {})
     axes = ours.get("decided_by") or ([Axis.VERSION.value] if not ours.get("signatures") else None)
 
-    provenance = ours.get("provenance")
-    verification = ours.get("verification")
-    selection = ours.get("selection")
     return IssueRecord(
         id=raw["id"],
         title=raw.get("summary", raw["id"]),
         status=Status(ours.get("status", "draft")),
+        severity=Severity(ours.get("severity", "medium")),
         decided_by=tuple(Axis(a) for a in axes) if axes else (Axis.SIGNATURE, Axis.VERSION),
-        known_when=KnownWhen(ours["known_when"]) if ours.get("known_when") else None,
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),
+        source=ours.get("source"),
+        license=ours.get("license"),
         withdrawn=raw.get("withdrawn"),
         affected=[a for entry in raw.get("affected", []) for a in _affected_from_osv(entry)],
         signatures=[Signature(**s) for s in ours.get("signatures", [])],
@@ -126,30 +122,6 @@ def from_osv(raw: dict[str, Any]) -> IssueRecord:
         references=[
             Reference(url=r["url"], type=r.get("type", "WEB")) for r in raw.get("references", [])
         ],
-        provenance=Provenance(**provenance) if isinstance(provenance, dict) else None,
-        verification=(
-            Verification(
-                source_verified=bool(verification.get("source_verified", False)),
-                rule_validated=bool(verification.get("rule_validated", False)),
-                reviewer=verification.get("reviewer"),
-                reviewed_at=verification.get("reviewed_at"),
-                cases=tuple(verification.get("cases", [])),
-            )
-            if isinstance(verification, dict)
-            else None
-        ),
-        selection=(
-            Selection(
-                reason=selection["reason"],
-                tags=tuple(selection.get("tags", [])),
-                signals=dict(selection.get("signals", {})),
-            )
-            if isinstance(selection, dict) and selection.get("reason")
-            else None
-        ),
-        duplicate_of=ours.get("duplicate_of"),
-        supersedes=list(ours.get("supersedes", [])),
-        related=list(ours.get("related", [])),
     )
 
 
@@ -179,10 +151,14 @@ def to_osv(record: IssueRecord) -> dict[str, Any]:
         "affected": affected,
         "database_specific": {
             VENDOR: {
+                "source": record.source,
+                "license": record.license,
                 "status": record.status.value,
+                "severity": record.severity.value,
                 "decided_by": [a.value for a in record.decided_by],
                 "signatures": [
-                    {"source": s.source, "pattern": s.pattern} for s in record.signatures
+                    {"source": s.source, "pattern": s.pattern, "times": s.times}
+                    for s in record.signatures
                 ],
                 "all": [{"source": s.source, "pattern": s.pattern} for s in record.all_of],
                 "none": [{"source": s.source, "pattern": s.pattern} for s in record.none_of],
@@ -199,31 +175,6 @@ def to_osv(record: IssueRecord) -> dict[str, Any]:
         doc["details"] = record.details
     if record.workaround:
         doc["database_specific"][VENDOR]["workaround"] = record.workaround
-    if record.known_when:
-        doc["database_specific"][VENDOR]["known_when"] = record.known_when.value
     if record.references:
         doc["references"] = [{"type": r.type, "url": r.url} for r in record.references]
-    ours = doc["database_specific"][VENDOR]
-    if record.provenance:
-        ours["provenance"] = {k: v for k, v in record.provenance.__dict__.items() if v is not None}
-    if record.verification:
-        ours["verification"] = {
-            "source_verified": record.verification.source_verified,
-            "rule_validated": record.verification.rule_validated,
-            "reviewer": record.verification.reviewer,
-            "reviewed_at": record.verification.reviewed_at,
-            "cases": list(record.verification.cases),
-        }
-    if record.selection:
-        ours["selection"] = {
-            "reason": record.selection.reason,
-            "tags": list(record.selection.tags),
-            "signals": record.selection.signals,
-        }
-    if record.duplicate_of:
-        ours["duplicate_of"] = record.duplicate_of
-    if record.supersedes:
-        ours["supersedes"] = record.supersedes
-    if record.related:
-        ours["related"] = record.related
     return doc

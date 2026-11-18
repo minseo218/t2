@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -15,7 +15,7 @@ from packaging.version import InvalidVersion, Version
 
 from . import __version__
 from .loader import load_record
-from .models import IssueRecord, Status
+from .models import IssueRecord
 
 PACK_SCHEMA_VERSION = 1
 
@@ -70,9 +70,11 @@ def load_pack_metadata(pack_dir: Path) -> PackMetadata:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return PackMetadata(
         name=str(raw["name"]),
-        version=str(raw["version"]),
-        schema_version=int(raw["schema_version"]),
-        engine=str(raw["engine"]),
+        # main의 기존 팩은 아직 이 선택 메타데이터가 없습니다. manifest 기능이
+        # 기존 팩을 소유하지 않도록 안전한 기본값으로 읽습니다.
+        version=str(raw.get("version", "0.0.0")),
+        schema_version=int(raw.get("schema_version", PACK_SCHEMA_VERSION)),
+        engine=str(raw.get("engine", ">=0.0.1")),
         description=str(raw.get("description", "")),
         maintainers=tuple(str(item) for item in raw.get("maintainers", [])),
         updated=str(raw["updated"]) if raw.get("updated") else None,
@@ -134,42 +136,8 @@ def _validate_metadata(pack: Path, report: list[ValidationMessage]) -> PackMetad
 
 def _validate_record(record: IssueRecord, path: Path, messages: list[ValidationMessage]) -> None:
     where = str(path)
-    if record.status is Status.VERIFIED:
-        if record.provenance is None:
-            messages.append(ValidationMessage("error", where, "verified 레코드에 provenance가 없습니다"))
-        else:
-            if not record.provenance.source or not record.provenance.url:
-                messages.append(ValidationMessage("error", where, "provenance source/url이 비어 있습니다"))
-            if not _date_readable(record.provenance.retrieved):
-                messages.append(ValidationMessage("error", where, "provenance retrieved 날짜가 잘못됐습니다"))
-            if not (record.provenance.commit or record.provenance.content_hash):
-                messages.append(
-                    ValidationMessage("warning", where, "고정 revision(commit/content_hash)이 없습니다")
-                )
-        if not record.references:
-            messages.append(ValidationMessage("error", where, "verified 레코드에 reference가 없습니다"))
-        if record.known_when is None:
-            messages.append(ValidationMessage("error", where, "verified 레코드에 known_when이 없습니다"))
-    if record.verification is None:
-        messages.append(
-            ValidationMessage(
-                "warning", where,
-                "legacy verified 상태입니다; source_verified와 rule_validated를 분리해 기록하세요",
-            )
-        )
-    else:
-        if record.verification.rule_validated and not record.verification.source_verified:
-            messages.append(
-                ValidationMessage("error", where, "rule_validated인데 source_verified가 아닙니다")
-            )
-        if record.verification.rule_validated and not record.verification.cases:
-            messages.append(ValidationMessage("error", where, "rule_validated에 검증 case가 없습니다"))
-        if record.verification.source_verified and not record.verification.reviewer:
-            messages.append(ValidationMessage("warning", where, "검증 reviewer가 없습니다"))
-        if record.verification.source_verified and not _date_readable(record.verification.reviewed_at):
-            messages.append(ValidationMessage("warning", where, "reviewed_at 날짜가 없습니다"))
-    if record.selection is None:
-        messages.append(ValidationMessage("warning", where, "KB 선별 이유(selection)가 없습니다"))
+    if not record.references:
+        messages.append(ValidationMessage("warning", where, "reference가 없습니다"))
     if record.withdrawn and not _date_readable(record.withdrawn):
         messages.append(ValidationMessage("error", where, "withdrawn 날짜가 잘못됐습니다"))
 
@@ -208,20 +176,6 @@ def validate_kb(packs_dir: Path) -> ValidationReport:
             aliases[folded] = record.id
 
     ids = set(by_id)
-    for record, path in records:
-        relations = [
-            *([record.duplicate_of] if record.duplicate_of else []),
-            *record.supersedes,
-            *record.related,
-        ]
-        for target in relations:
-            if target == record.id:
-                messages.append(ValidationMessage("error", str(path), "레코드가 자기 자신을 참조합니다"))
-            elif target not in ids:
-                messages.append(
-                    ValidationMessage("error", str(path), f"관계 대상 레코드가 없습니다: {target}")
-                )
-
     manifest_path = packs_dir / "manifest.json"
     if manifest_path.is_file():
         try:

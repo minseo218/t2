@@ -14,7 +14,7 @@ dependencies = [
 # import 패키지와 CLI 명령어는 `t2` 그대로입니다.
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "openpyxl>=3.1"]
+dev = ["pytest>=8.0"]
 
 [project.scripts]
 t2 = "t2.cli:main"

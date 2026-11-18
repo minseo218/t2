@@ -4,7 +4,6 @@ title: NVIDIA GPU DRA ResourceClaim 장치 준비 실패
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - NvidiaDraPrepareDevicesFailed
 signatures:

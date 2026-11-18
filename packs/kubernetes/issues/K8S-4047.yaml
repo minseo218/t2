@@ -1,16 +1,14 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4047
-title: "Job 실행 시간 한도 초과 (activeDeadlineSeconds)"
+title: Job 실행 시간 한도 초과 (activeDeadlineSeconds)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [DeadlineExceeded]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- DeadlineExceeded
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"DeadlineExceeded\""
-
+- source: k8s-events
+  pattern: reason="DeadlineExceeded"
 details: |
   Event reason: DeadlineExceeded
   분류: 컨트롤러
@@ -18,19 +16,16 @@ details: |
   · staging/src/k8s.io/api/batch/v1/types.go
   · pkg/controller/job/job_controller.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  시간 한도를 넘은 Job의 처리 시간을 확인합니다.
-  kubectl -n <네임스페이스> describe job <Job>
-  작업이 느린 원인(자원, 데이터 양)을 고치거나 activeDeadlineSeconds를 늘립니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/api/batch/v1/types.go
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/job/job_controller.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/api/batch/v1/types.go
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/job/job_controller.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/api/batch/v1/types.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  시간 한도를 넘은 Job의 처리 시간을 확인합니다.
+  kubectl -n <네임스페이스> describe job <Job>
+  작업이 느린 원인(자원, 데이터 양)을 고치거나 activeDeadlineSeconds를 늘립니다.

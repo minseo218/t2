@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4022
-title: "볼륨 확장 실패"
+title: 볼륨 확장 실패
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [VolumeResizeFailed]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- VolumeResizeFailed
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"VolumeResizeFailed\""
-
+- source: k8s-events
+  pattern: reason="VolumeResizeFailed"
 details: |
   Event reason: VolumeResizeFailed
   분류: 볼륨
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/events/event.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  볼륨 확장 실패 원인(스토리지클래스·CSI)을 확인합니다.
-  kubectl -n <네임스페이스> describe pvc <PVC>
-  스토리지클래스가 확장을 허용하는지, 스토리지 장비에 공간이 있는지 확인하고 고칩니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  볼륨 확장 실패 원인(스토리지클래스·CSI)을 확인합니다.
+  kubectl -n <네임스페이스> describe pvc <PVC>
+  스토리지클래스가 확장을 허용하는지, 스토리지 장비에 공간이 있는지 확인하고 고칩니다.

@@ -34,7 +34,12 @@ def load_entries() -> list[dict]:
     entries = raw.get("records")
     if not isinstance(entries, list) or not entries:
         raise SystemExit("kube_gpu_rules.yaml의 records가 비어 있습니다")
-    return entries
+    normalized = []
+    for entry in entries:
+        item = dict(entry)
+        item.pop("known_when", None)
+        normalized.append(item)
+    return normalized
 
 
 def render(entry: dict) -> str:

@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4042
-title: "노드 PID 압박 (PIDPressure)"
+title: 노드 PID 압박 (PIDPressure)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [NodeHasInsufficientPID]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- NodeHasInsufficientPID
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"NodeHasInsufficientPID\""
-
+- source: k8s-events
+  pattern: reason="NodeHasInsufficientPID"
 details: |
   Event reason: NodeHasInsufficientPID
   분류: 노드
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/nodestatus/setters.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  프로세스를 과도하게 만드는 파드를 찾습니다.
-  (그 노드) ps -eLf | wc -l, cat /proc/sys/kernel/pid_max
-  프로세스·스레드를 과도하게 만드는 파드를 고치고, 파드 PID 제한(podPidsLimit)을 둡니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/nodestatus/setters.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/nodestatus/setters.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/nodestatus/setters.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  프로세스를 과도하게 만드는 파드를 찾습니다.
+  (그 노드) ps -eLf | wc -l, cat /proc/sys/kernel/pid_max
+  프로세스·스레드를 과도하게 만드는 파드를 고치고, 파드 PID 제한(podPidsLimit)을 둡니다.

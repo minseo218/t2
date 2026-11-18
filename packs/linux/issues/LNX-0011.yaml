@@ -1,0 +1,20 @@
+id: LNX-0011
+title: "CPU가 열 때문에 클럭을 낮췄습니다"
+status: verified
+severity: low
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "temperature is above threshold, cpu clock is throttled"
+
+details: |
+  CPU가 임계 온도에 닿아 스스로 클럭을 낮췄습니다. 장애는 아니지만 처리량이 떨어지고,
+  방치하면 더 큰 문제로 갑니다.
+
+workaround: |
+  팬과 흡배기, 랙 온도를 봅니다. 한 대만 그러면 그 장비의 서멀과 히트싱크 체결을,
+  랙 전체가 그러면 공조를 봅니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/thermal/intel/therm_throt.c

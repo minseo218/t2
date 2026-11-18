@@ -113,7 +113,6 @@ def render(rid: str, item: dict, affected: list[dict], fixed: list[str], how: di
         f"title: {_q(f'{cid} — ' + item['summary'])}",
         "status: verified",
         "decided_by: [version]",
-        "known_when: version",
         f"aliases: [{cid}]",
         "",
         "# CNA(kubernetes)가 CVE 레코드에 적은 영향 버전을 그대로 옮겼습니다. 하나라도 맞으면 해당입니다.",

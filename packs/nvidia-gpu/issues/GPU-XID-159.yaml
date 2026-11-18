@@ -1,31 +1,28 @@
-# 자동 생성 — tools/import/xid.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-159
-title: "Xid 159 — CHI Non-Data Error"
+title: Xid 159 — CHI Non-Data Error
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [ROBUST_CHANNEL_CHI_NON_DATA_ERROR]
-
-# 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.
+severity: high
+decided_by:
+- signature
+aliases:
+- ROBUST_CHANNEL_CHI_NON_DATA_ERROR
+source: NVIDIA Xid Catalog
 signatures:
-  - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 159,"
-
-details: |
-  Mnemonic: ROBUST_CHANNEL_CHI_NON_DATA_ERROR
-  적용 GPU: B100, GB200
-  Xid 154 연계: yes; support with Xid introduction
-
-workaround: |
-  UVM/vGPU를 쓰면 GPU를 리셋하고, 아니면 조치하지 않습니다.
-  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-  UVM/vGPU를 쓰면 GPU를 리셋하고, 아니면 조치하지 않습니다. 재발하거나 예상하지 못한 경우: 다른 오류에 동반되는 부수 오류입니다. 다른 오류부터 처리하고, 단독으로 나오면 이슈를 보고합니다.
-
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 159,'
+models:
+- B100
+- GB200
+details: 'NVIDIA Xid 159. 니모닉 ROBUST_CHANNEL_CHI_NON_DATA_ERROR. 발생 조건: May be seen on any C2C link-connected
+  GPU. 조사 조치: 다른 문제에 딸려 나오는 것입니다. 혼자 났을 때만 신고합니다. Xid 154 연동: yes; support with Xid introduction. 자세한
+  내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: UVM이나 vGPU를 쓰면 GPU를 리셋하고, 아니면 무시해도 됩니다.
+vendor:
+  CHECK_UVM: If UVM/vGPU is being utilized, RESET_GPU; otherwise IGNORE
+  SYMPATHETIC_REPORT_SOLO: This is a sympathetic error that is expected to be seen with other conditions.
+    Resolution for the other errors should be undertaken first. If this error was seen independently or
+    all other resolutions aren't suffficient then REPORT_ISSUE.
 references:
-  - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
-  - https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html
-
-provenance:
-  source: NVIDIA Xid Catalog
-  url: https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx
-  retrieved: "2026-11-08"
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4004
-title: "컨테이너 재시작 대기 (CrashLoopBackOff)"
+title: 컨테이너 재시작 대기 (CrashLoopBackOff)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [CrashLoopBackOff]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- CrashLoopBackOff
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"BackOff\" message=\"Back-off restarting failed container"
-
+- source: k8s-events
+  pattern: reason="BackOff" message="Back-off restarting failed container
 details: |
   Event reason: BackOff · 메시지가 "Back-off restarting failed container"로 시작
   분류: 파드
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/kuberuntime/kuberuntime_manager.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  컨테이너가 죽는 원인을 직전 로그로 찾아 고칩니다.
-  kubectl -n <네임스페이스> logs <파드> -c <컨테이너> --previous
-  로그의 오류(설정, 의존 서비스, 권한)를 고칩니다. OOMKilled면 메모리 limit을 올리거나 누수를 고칩니다. liveness probe가 원인이면 probe 설정을 고칩니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kuberuntime/kuberuntime_manager.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kuberuntime/kuberuntime_manager.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kuberuntime/kuberuntime_manager.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  컨테이너가 죽는 원인을 직전 로그로 찾아 고칩니다.
+  kubectl -n <네임스페이스> logs <파드> -c <컨테이너> --previous
+  로그의 오류(설정, 의존 서비스, 권한)를 고칩니다. OOMKilled면 메모리 limit을 올리거나 누수를 고칩니다. liveness probe가 원인이면 probe 설정을 고칩니다.

@@ -1,21 +1,26 @@
-# 이 팩은 필요한 이름과 source만 선언합니다. 실제 명령은 코드의 allowlist registry가 소유합니다.
+# 이 팩이 환경에서 무엇을 수집할지. t2 collect가 읽습니다.
 components:
   - name: kernel
+    version_cmd: ["uname", "-r"]
+    scheme: kernel          # 5.15.0-91-generic 같은 값은 pep440으로 못 읽습니다
+  - name: glibc
+    version_cmd: ["ldd", "--version"]
+    version_re: '([0-9]+\.[0-9]+)\s*$' 
+  - name: systemd
+    version_cmd: ["systemctl", "--version"]
+    version_re: 'systemd ([0-9]+)' 
 
 observations:
-  # 커널 로그. nvidia-gpu 팩도 dmesg를 수집하므로 같은 관측을 같이 씁니다.
   - source: dmesg
-  # 발생 중인 경보. 라벨이 alertname="이름" 형태로 들어 있으면 됩니다
-  # (amtool -o extended 출력, Prometheus ALERTS 시계열 표기와 같음).
-  - source: alertmanager
-  # InfiniBand 포트 상태. 포트마다 한 줄: "<포트 경로> state=4: ACTIVE phys_state=5: LinkUp link_layer=InfiniBand"
-  # 값은 커널 sysfs 그대로입니다. 설계상 꺼 둔 포트는 이 명령에서 빼야 오탐이 나지 않습니다.
-  - source: infiniband
-  # 디스크 SMART 경고. smartd(smartmontools)가 돌고 있어야 합니다.
-  - source: smartd
+    cmd: ["dmesg", "--time-format", "iso"]
+    # dmesg_restrict=1 이면 CAP_SYSLOG 없이는 막힙니다(커널 문서). 흔한 설정입니다.
+    # 막히면 Xid 레코드가 통째로 죽으므로 같은 커널 줄을 주는 명령으로 갈아탑니다 —
+    # journalctl -k 는 _TRANSPORT=kernel 로 커널 줄만 뽑습니다(systemd 문서).
+    instead:
+      - ["journalctl", "-k", "--since", "-1h", "-o", "short-iso"]
+  - source: journal
+    cmd: ["journalctl", "-k", "--since", "-1h", "-o", "short-iso"]
 
 freshness:
   dmesg: 10m
-  alertmanager: 5m
-  infiniband: 10m
-  smartd: 1d
+  journal: 10m

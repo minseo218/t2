@@ -1,33 +1,32 @@
-# 자동 생성 — tools/import/xid.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-079
-title: "Xid 79 — GPU has fallen off the bus"
+title: Xid 79 — GPU has fallen off the bus
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [ROBUST_CHANNEL_GPU_HAS_FALLEN_OFF_THE_BUS]
-
-# 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.
+severity: high
+decided_by:
+- signature
+aliases:
+- ROBUST_CHANNEL_GPU_HAS_FALLEN_OFF_THE_BUS
+source: NVIDIA Xid Catalog
 signatures:
-  - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 79,"
-
-details: |
-  Mnemonic: ROBUST_CHANNEL_GPU_HAS_FALLEN_OFF_THE_BUS
-  적용 GPU: A100, H100, B100, GB200
-  예전 GPU 문서(Volta 이전): GPU has fallen off the bus · 원인 후보: HW Error, Driver Error, System Memory Corruption, Bus Error, Thermal Issue
-  Xid 154 연계: CUDA 12.7; GPU driver R565
-
-workaround: |
-  서버(베어메탈)를 재부팅합니다.
-  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-  kubectl cordon <노드>, kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data로 워크로드를 옮깁니다. 서버를 재부팅합니다.
-  재부팅 뒤 nvidia-smi에 모든 GPU가 보이는지, 같은 Xid가 다시 나지 않는지 확인하고 kubectl uncordon <노드>.
-
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 79,'
+models:
+- A100
+- H100
+- B100
+- GB200
+details: 'NVIDIA Xid 79. 니모닉 ROBUST_CHANNEL_GPU_HAS_FALLEN_OFF_THE_BUS. 발생 조건: This event is logged when
+  the GPU driver attempts to access the GPU over its PCI Express connection and finds that the GPU is
+  not accessible. This event is often caused by hardware failures on the PCI Express link causing the
+  GPU to be inaccessible due to the link being brought down. Reviewing system event logs and kernel PCI
+  event logs may provide additional indications of the source of the link failures. This event may also
+  be cause by failing GPU hardware or other driver issues. 조사 조치: NVIDIA 지원에 문의합니다. Xid 154 연동: CUDA 12.7;
+  GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 장비를 재부팅합니다.
+vendor:
+  RESTART_BM: Restart bare metal, system should be restarted
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
-  - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
-  - https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html
-
-provenance:
-  source: NVIDIA Xid Catalog
-  url: https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx
-  retrieved: "2026-11-08"
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

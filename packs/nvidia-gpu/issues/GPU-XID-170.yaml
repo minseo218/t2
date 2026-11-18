@@ -1,30 +1,21 @@
-# 자동 생성 — tools/import/xid.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-170
-title: "Xid 170 — Interrupt seen in CC mode"
+title: Xid 170 — Interrupt seen in CC mode
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [NVLINK_SECURE_OTHER]
-
-# 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.
+severity: medium
+decided_by:
+- signature
+aliases:
+- NVLINK_SECURE_OTHER
+source: NVIDIA Xid Catalog
 signatures:
-  - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 170,"
-
-details: |
-  Mnemonic: NVLINK_SECURE_OTHER
-  적용 GPU: B100, GB200
-
-workaround: |
-  NVIDIA 카탈로그에 아직 정해진 조치가 없습니다. NVIDIA 설명(있으면)을 보고 판단하고, 필요하면 지원 조직에 문의합니다.
-  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-  NVIDIA 카탈로그에 이 Xid의 조치 분류가 아직 없습니다. T2도 조치를 정하지 않았습니다. 아래 NVIDIA 설명(있으면)을 보고 판단하고, 반복되거나 영향이 있으면 nvidia-bug-report.sh로 로그를 모아 NVIDIA 또는 서버 벤더에 문의합니다.
-
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 170,'
+models:
+- B100
+- GB200
+details: 'NVIDIA Xid 170. 니모닉 NVLINK_SECURE_OTHER. 발생 조건: Applicable to CC (confidential computing) mode
+  only. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 references:
-  - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
-  - https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html
-
-provenance:
-  source: NVIDIA Xid Catalog
-  url: https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx
-  retrieved: "2026-11-08"
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

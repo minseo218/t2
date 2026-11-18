@@ -4,7 +4,6 @@ title: NVIDIA device plugin이 NVML을 초기화하지 못함
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - NvidiaDevicePluginNvmlInitFailed
 signatures:

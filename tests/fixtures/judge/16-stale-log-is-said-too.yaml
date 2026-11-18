@@ -1,0 +1,30 @@
+about: 로그도 같습니다. 사흘 된 dmesg 만 보고 "걸리는 레코드가 없습니다"라고 하면 안 됩니다.
+
+freshness:
+  dmesg: "1h"
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-XID-079
+    title: Xid 79
+    status: verified
+    decided_by: [signature]
+    signatures:
+      - source: dmesg
+        pattern: "Xid (<PCI_ADDR>): 79"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      at: "2026-11-09T09:00:00+09:00"
+      text: "nvidia-nvlink: Nvlink Core is being initialized"
+
+expect:
+  verdict: unknown
+  evidence: []
+  stale:
+    - dmesg — 마지막 수집 11-09 09:00 (3일 전)

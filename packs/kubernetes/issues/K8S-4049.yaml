@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4049
-title: "ingress-nginx가 Ingress annotation을 거부함 (AnnotationParsingFailed)"
+title: ingress-nginx가 Ingress annotation을 거부함 (AnnotationParsingFailed)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [IngressNginxAnnotationDenied]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- IngressNginxAnnotationDenied
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"AnnotationParsingFailed\""
-
+- source: k8s-events
+  pattern: reason="AnnotationParsingFailed"
 details: |
   Event reason: AnnotationParsingFailed
   분류: ingress-nginx
   확인한 소스: kubernetes/ingress-nginx@controller-v1.13.0, kubernetes/ingress-nginx@controller-v1.15.1
   · internal/ingress/controller/store/store.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  거부된 Ingress annotation을 고칩니다.
-  kubectl -n <네임스페이스> describe ingress <Ingress>   (Event 메시지에 거부 이유가 있습니다)
-  Event 메시지가 가리키는 annotation 값을 허용되는 형태로 고칩니다. 정책상 필요한 annotation이면 ingress-nginx 관리자와 위험도 설정을 협의합니다. 보안 설정을 풀기 전에 관련 CVE(annotation 주입)를 확인합니다.
-
 references:
-  - https://github.com/kubernetes/ingress-nginx/blob/controller-v1.15.1/internal/ingress/controller/store/store.go
-
+- https://github.com/kubernetes/ingress-nginx/blob/controller-v1.15.1/internal/ingress/controller/store/store.go
 provenance:
   source: kubernetes/ingress-nginx
   url: https://github.com/kubernetes/ingress-nginx/blob/controller-v1.15.1/internal/ingress/controller/store/store.go
   commit: controller-v1.15.1
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  거부된 Ingress annotation을 고칩니다.
+  kubectl -n <네임스페이스> describe ingress <Ingress>   (Event 메시지에 거부 이유가 있습니다)
+  Event 메시지가 가리키는 annotation 값을 허용되는 형태로 고칩니다. 정책상 필요한 annotation이면 ingress-nginx 관리자와 위험도 설정을 협의합니다. 보안 설정을 풀기 전에 관련 CVE(annotation 주입)를 확인합니다.

@@ -27,9 +27,16 @@ T2는 이 대조를 자동화합니다. 환경을 수집해서 Known Issue 레�
 
 ## 해보기
 
+서버에 올리는 건 [`docs/install.md`](docs/install.md)에 있습니다. 여기서는 저장소 안에서 바로 돌려 봅니다.
+
 ```bash
 pip install -e ".[dev]"
-t2 judge --env examples/env.sample.yaml
+t2 collect --out env.yaml          # 장애 난 서버에서 자료를 뜹니다
+t2 judge --env env.yaml
+
+t2 judge --env examples/demo/known.yaml      # 아는 문제입니다
+t2 judge --env examples/demo/possible.yaml   # 걸리는데 아직 못 믿습니다
+t2 judge --env examples/demo/unknown.yaml    # 아는 것 중엔 없습니다
 ```
 
 ```
@@ -38,47 +45,6 @@ Known — 알려진 문제입니다
 
   GPU-0001   (판정 축: signature)
     시그니처 일치: Xid (PCI:<PCI_ADDR>): 79
-    ── 조치
-      서버를 재부팅합니다.
-```
-
-ID나 별칭으로 Pack 레코드의 판정 조건과 전체 조치만 따로 볼 수도 있습니다.
-
-```bash
-t2 show GPU-XID-079
-t2 show KubeletDown
-```
-
-현장 입력도 Pack 선언을 바탕으로 수집할 수 있습니다. Pack YAML의 임의 명령은 실행하지 않고,
-코드에서 검토한 읽기 전용 collector만 사용합니다. 한 소스가 멈추거나 출력이 커져도 timeout과
-바이트 제한을 적용하고 다른 소스의 결과를 `env.yaml`에 보존합니다.
-
-```bash
-t2 collect --pack nvidia-gpu --output env.yaml
-t2 judge --env env.yaml
-```
-
-수집 결과에는 소스별 `collected / unavailable / timed_out / failed / skipped` 상태와 출력 잘림
-여부가 포함됩니다. DCGM처럼 모니터링이 push하는 지표는 별도 스냅샷으로 합칠 수 있습니다.
-
-```bash
-t2 collect --pack nvidia-gpu --metrics examples/metrics.dcgm.sample.yaml --output env.yaml
-```
-
-원본 환경 파일은 로컬에 유지합니다. 공유가 필요하면 호스트명, IP, token, 고객 식별자를
-제거한 사본을 별도로 만듭니다. 기본 정책은 모든 외부 목적지를 거부합니다.
-
-```bash
-t2 redact --env env.yaml --output env.redacted.yaml
-t2 prepare-export --env env.yaml --destination local-review --output export.yaml
-```
-
-KB 변경은 Pack 버전과 콘텐츠 manifest로 추적합니다.
-
-```bash
-t2 kb validate
-t2 kb manifest --output packs/manifest.json
-t2 kb diff --before previous-manifest.json
 ```
 
 장애가 나기 **전에** 보는 모드도 있습니다. 로그가 없으니 버전만 봅니다.
@@ -95,6 +61,89 @@ t2 scan --env ... --state .t2/last.json         # 매일: 달라진 것만
       증상이 나면 이 레코드입니다 — dmesg: Xid (PCI:<PCI_ADDR>): 48
 ```
 
+Xid 중 일곱 개(144~150)만 **번호가 조치를 말해 주지 않습니다.** 메시지 안의
+서브코드와 레지스터를 풀어야 정해집니다 — 같은 `SAW_MVB` 인데 ErrStatus가
+`0x1`이면 무시, `0x2`면 GPU 리셋입니다.
+
+```bash
+t2 decode --env env.yaml
+```
+
+```
+  Xid 144 SAW_MVB  Link 05
+    IntrInfo 0x00000001  ErrStatus 0x00000002
+    → GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+       조사: NVIDIA 지원에 문의합니다.
+       표: Fatal · HW · Local: Xid 48, AppCrash (Xid 45); Remote: PacketLoss(possible)
+```
+
+추론이 아니라 **표를 찾는 것**입니다. 표는 팩 안에 있어서 네트워크 없이 돕니다.
+
+서버가 여러 대면 **판정하는 쪽을 하나** 세웁니다. 수집은 여전히 안 합니다 —
+줄은 이미 나가고 있는 로그 길로 받고, 버전은 서버가 멀쩡할 때 미리 올립니다.
+
+```bash
+t2 serve                                   # 받아서 판정하고 모읍니다
+t2 collect --standing | curl -T- .../standing/$(hostname)   # 하루 한 번
+journalctl -k -f | t2 send --server ... --host $(hostname)  # 줄은 흘려보냅니다
+```
+
+```
+  high  LNX-0001   OOM Killer가 프로세스를 종료했습니다
+        web-03     11-16 05:45 ~ 05:45   1건   진행중
+  high  GPU-XID-048  Xid 48 — Double Bit ECC Error
+        gpu-07  PCI:0000:3b:00.0   03:14 ~ 03:52   2건   조용함 1시간 52분
+```
+
+**장애 시점에 장애 난 서버에서 돌아야 하는 코드가 없습니다.** 그 서버는 멀쩡하지
+않고, 로그는 이미 흘러갔을 수 있습니다.
+
+**안 걸린 줄은 안 남습니다.** 들고 있는 건 공개된 레코드에 걸린 줄뿐입니다.
+
+**`해소`가 없습니다.** 줄이 안 들어오는 건 끝난 것일 수도, 로그 길이 끊긴 것일
+수도, journald가 폭주를 억제하고 있는 것일 수도 있습니다. T2는 **마지막 줄이
+언제였는지**까지 답하고, 끝났다는 선언은 담당자가 합니다.
+
+**무엇을 뜰지는 팩이 정합니다**(`components.yaml`). 수집기는 "팩이 적어 둔 명령을
+돌리고 받은 것을 적는다"까지만 압니다.
+
+안 깔린 명령은 **실패가 아닙니다.** 못 뜬 것은 이유와 같이 파일에 적고 나머지를
+계속 뜹니다 — `dcgmi` 하나 없다고 전부 포기하면 장애 때 못 씁니다.
+
+```
+수집 — 구성 요소 4개, 로그 1개, 못 뜬 것 7개
+  dcgm 버전: 명령이 없습니다 — dcgmi
+```
+
+**버전 칸에 산문을 넣지 않습니다.** `nvcc --version` 은 네 줄을 뱉습니다. 어디를
+읽을지 팩이 `version_re` 로 말하고, 안 맞으면 못 읽었다고 적습니다. 모르는 채
+적으면 버전 대조가 영영 어긋난 채 조용히 돕니다.
+
+레코드를 손으로만 쓰지 않습니다. **팩이 자기 소스를 선언하고** 수입기가 그걸 돕니다.
+
+```bash
+t2 ingest --pack packs/nvidia-gpu --out drafts/
+```
+
+```
+packs/nvidia-gpu — 팩이 선언한 소스에서 받았습니다
+받은 것 109건, 안 받은 것 1건
+```
+
+GPU는 NVIDIA Xid 카탈로그, 쿠버네티스는 osv.dev입니다. **어디서 받을지는 팩이 정합니다.**
+
+**아무 소스나 받지 않습니다.** 라이선스가 맞는 것만 받고, 안 받은 건 이유를 보여줍니다
+([데이터 소스](docs/sources.md)).
+
+레코드가 **원본과 맞는지** 대조합니다. 통과한 것만 올라갑니다.
+
+```bash
+t2 verify --packs packs                      # 겹침·출처 검사 (CI가 돌립니다)
+t2 verify --packs packs --online --promote   # 원본 대조 후 통과분만 verified로
+```
+
+**양보다 정확도입니다.** 대조가 안 되면 레코드를 늘리지 않습니다.
+
 ## 구조
 
 ```
@@ -110,8 +159,6 @@ packs/           분야별 지식. 엔진 코드를 고치지 않고 늘립니�
     normalize.yaml   무엇을 가릴지
     components.yaml  무엇을 수집할지
     issues/*.yaml    레코드
-  kubernetes/        Kubernetes 코어·스케줄러·런타임
-  kube-gpu/          Kubernetes의 GPU 할당·DRA·디바이스 계층
   vllm/
 examples/        샘플 입력
 ```
@@ -145,16 +192,26 @@ condition: "> 0"                      # 수치 조건도 식으로
 
 전체 규칙은 **[판정 규칙](docs/judging.md)** 에 있습니다.
 
+## 작업 방식
+
+각자 브랜치에서 작업하고 PR로 올립니다. **main에 직접 푸시하지 않습니다.**
+
+```bash
+git config core.hooksPath .githooks    # 한 번만. main 푸시를 막아줍니다
+```
+
+> GitHub 쪽 브랜치 보호는 private 저장소라 Pro 없이 못 겁니다.
+> **12월 공개 때 서버에서 겁니다** — PR 필수 + 승인 1건 + CI 통과.
+> 그때까지는 위 훅이 대신하므로 **각자 켜야** 합니다.
+
 ## 문서
 
 | | |
 |---|---|
+| [설치](deploy/README.md) | 한 줄 설치, 옵션과 기본값, 사양 |
 | [판정 규칙](docs/judging.md) | Known / Possible / Unknown을 어떻게 내는지 |
 | [결정 기록](docs/decisions.md) | 무엇을 왜 그렇게 정했는지 |
 | [받은 피드백](docs/feedback.md) | 밖에서 받은 지적과 처리 |
-| [수집기](docs/collector.md) | timeout·출력 제한·부분 실패와 실제 GPU 검증 절차 |
-| [민감정보 보호](docs/privacy.md) | 로컬 전용 기본값, 마스킹, 반출 승인과 감사 기록 |
-| [KB 수명주기](docs/kb-lifecycle.md) | 선별·검증·중복·갱신·Pack 버전과 재현성 |
 | [데이터 소스](docs/sources.md) | 어디서 가져와도 되는지, 레코드 라이선스 |
 | [디벨롭할 것](docs/roadmap.md) | 설계에서 빈 곳과 상용화를 볼 때 정할 것 |
 | [WBS](docs/wbs.md) | 일정과 진행 상황 |

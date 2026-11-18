@@ -1,4 +1,21 @@
-# 이 팩의 시그니처는 장비마다 달라지는 값을 처음부터 담지 않습니다
-# (NPD 정규식에서 고정 구간만 뽑았기 때문). 그래서 가릴 것이 없습니다.
-# 커널 시각([ 1234.5678])·타임스탬프 마스크는 nvidia-gpu 팩의 것이 같이 적용됩니다.
-masks: []
+# 커널 로그에서 장비·부팅마다 달라지는 자리를 가립니다.
+# 레코드 시그니처는 처음부터 이 형태로 씁니다. 안 가려져 있으면 CI가 잡습니다.
+#
+# 순서대로 적용되므로 넓은 규칙을 뒤에 둡니다.
+masks:
+  - name: KTIME                       # [12345.678901] 부팅 후 경과 시간
+    pattern: '\[\s*\d+\.\d+\]'
+  - name: TIMESTAMP
+    pattern: '\d{4}-\d{2}-\d{2}T[\d:,.+-]+'
+  - name: ADDR                        # 커널 주소 ffff8881… 포인터
+    pattern: '0x[0-9a-f]{8,16}'
+  - name: ADDR
+    pattern: 'ffff[0-9a-f]{12}'
+  - name: PID                         # pid 1234 / (1234)
+    pattern: '(?<=pid )\d+'
+  - name: CPU                         # CPU#3
+    pattern: '(?<=CPU#)\d+'
+  - name: DEVICE                      # dm-0, sda1, nvme0n1p2
+    pattern: '\b(?:dm-\d+|sd[a-z]\d*|nvme\d+n\d+(?:p\d+)?)\b'
+  - name: UUID
+    pattern: '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'

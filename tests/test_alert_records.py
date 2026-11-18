@@ -1,4 +1,4 @@
-"""Prometheus 경보에서 만든 레코드(K8S-2xxx/3xxx, LNX-4xxx)를 검사합니다."""
+"""Prometheus 경보에서 만든 Kubernetes 레코드(K8S-2xxx/3xxx)를 검사합니다."""
 
 from __future__ import annotations
 
@@ -11,7 +11,10 @@ from t2.normalize import normalize
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS, MASKS, _ = load_packs(ROOT / "packs")
-ALERTS = [r for r in RECORDS if any(s.source == "alertmanager" for s in r.signatures)]
+ALERTS = [
+    r for r in RECORDS
+    if r.id.startswith("K8S-") and any(s.source == "alertmanager" for s in r.signatures)
+]
 
 
 def _line(name: str) -> str:
@@ -22,12 +25,14 @@ def _line(name: str) -> str:
 def test_alert_records_look_right() -> None:
     assert len(ALERTS) >= 60
     for r in ALERTS:
-        assert r.status is Status.VERIFIED
+        # main은 verified 시그니처를 Known으로 판정합니다. 경보 이름만으로 원인을
+        # 확정하지 않도록 alert 후보는 draft여야 합니다.
+        assert r.status is Status.DRAFT
         assert r.decided_by == (Axis.SIGNATURE,)
         (sig,) = r.signatures
         assert sig.source == "alertmanager"
         assert sig.pattern == f'alertname="{r.aliases[0]}"'
-        assert r.id[:5] in ("K8S-2", "K8S-3", "LNX-4"), r.id
+        assert r.id[:5] in ("K8S-2", "K8S-3"), r.id
 
 
 def test_each_alert_hits_only_its_own_record() -> None:

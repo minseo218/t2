@@ -60,13 +60,26 @@ def test_imported_record_is_draft_and_version_only() -> None:
     assert r.decided_by == (Axis.VERSION,)
 
 
-def test_imported_record_judges_without_engine_changes() -> None:
-    """엔진 코드를 고치지 않고 OSV 레코드를 판정합니다."""
+def test_imported_record_is_scan_material_not_a_judgement() -> None:
+    """엔진 코드를 고치지 않고 OSV 레코드가 돕니다. 다만 **쓰이는 쪽이 점검입니다.**
+
+    버전은 장애가 나든 말든 그대로라 "방금 난 일"을 말해주지 못합니다. 그래서
+    judge의 답이 되지 않고 context로 빠집니다. 섞으면 조용한 서버에서도
+    "알려진 문제입니다"가 나옵니다.
+    """
+    from t2.scan import scan
+
     env = Environment(components={"kubernetes": "v1.28.3"})
-    assert judge([from_osv(K8S_OSV)], env).verdict is Verdict.POSSIBLE  # draft라 Known은 안 됨
+    result = judge([from_osv(K8S_OSV)], env)
+    assert result.verdict is Verdict.UNKNOWN  # 장애의 답은 아닙니다
+    assert [e.record_id for e in result.context] == ["GHSA-xxxx-yyyy-zzzz"]  # 숨기지도 않습니다
+
+    assert [f.record_id for f in scan([from_osv(K8S_OSV)], env).findings] == [
+        "GHSA-xxxx-yyyy-zzzz"
+    ]
 
     out_of_range = Environment(components={"kubernetes": "v1.28.9"})
-    assert judge([from_osv(K8S_OSV)], out_of_range).verdict is Verdict.UNKNOWN
+    assert judge([from_osv(K8S_OSV)], out_of_range).context == []
 
 
 def test_our_fields_survive_a_round_trip() -> None:
@@ -153,3 +166,19 @@ def test_modified_and_withdrawn_survive_a_round_trip() -> None:
     assert r.modified == "2026-11-03T00:00:00Z"
     assert r.withdrawn == "2026-11-03T00:00:00Z"
     assert to_osv(r)["withdrawn"] == "2026-11-03T00:00:00Z"
+
+
+def test_ingest_does_not_need_a_pack() -> None:
+    """팩 밖에서도 돌아야 합니다. 마스크는 팩이 거는 것이지 여기가 아닙니다.
+
+    11/10 이전에는 이 함수가 `load_masks(pack_dir)` 를 불렀는데 그런 이름이
+    함수에 없었습니다. osv 소스를 선언한 팩에서 돌리면 NameError 로 터집니다.
+    nvidia-gpu·linux 팩에 osv 소스가 없어서 안 드러났을 뿐입니다.
+    """
+    from unittest.mock import patch
+
+    from t2.ingest import ingest
+
+    with patch("t2.ingest.fetch", return_value=[]):
+        taken, skipped = ingest("Go", "k8s.io/kubernetes")
+    assert taken == [] and skipped == []

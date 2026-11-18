@@ -10,21 +10,18 @@ from .models import (
     DEFAULT_AXES,
     Affected,
     Axis,
-    CollectionAttempt,
     Environment,
     IssueRecord,
-    KnownWhen,
     Mask,
     MetricCheck,
+    MetricKind,
     MetricSample,
     Observation,
     Package,
-    Provenance,
     Reference,
-    Selection,
+    Severity,
     Signature,
     Status,
-    Verification,
 )
 from .osv import spec_from_events
 
@@ -61,7 +58,13 @@ def _affected(raw: dict) -> Affected:
     if versions is None and (ranges := raw.get("ranges")):
         versions = spec_from_events(ranges[0].get("events", []))
 
-    return Affected(package=package, versions=versions, scheme=raw.get("scheme", "pep440"))
+    return Affected(
+        package=package,
+        versions=versions,
+        scheme=raw.get("scheme", "pep440"),
+        alternative_to=raw.get("alternative_to"),
+        differs_from=raw.get("differs_from"),
+    )
 
 
 def _reference(raw: object) -> Reference:
@@ -71,73 +74,53 @@ def _reference(raw: object) -> Reference:
     return Reference(url=raw["url"], type=raw.get("type", "WEB"))
 
 
-def _provenance(raw: object) -> Provenance | None:
-    if not isinstance(raw, dict):
-        return None
-    return Provenance(
-        source=str(raw.get("source", "")),
-        url=str(raw.get("url", "")),
-        retrieved=str(raw.get("retrieved", "")),
-        commit=raw.get("commit"),
-        license=raw.get("license"),
-        content_hash=raw.get("content_hash"),
-    )
+def record_from(raw: dict) -> IssueRecord:
+    """읽어 둔 YAML 한 덩어리를 레코드로. 파일에서 읽은 것과 **같은 길**을 씁니다.
 
-
-def _verification(raw: object) -> Verification | None:
-    if not isinstance(raw, dict):
-        return None
-    return Verification(
-        source_verified=bool(raw.get("source_verified", False)),
-        rule_validated=bool(raw.get("rule_validated", False)),
-        reviewer=raw.get("reviewer"),
-        reviewed_at=raw.get("reviewed_at"),
-        cases=tuple(str(case) for case in raw.get("cases", [])),
-    )
-
-
-def _selection(raw: object) -> Selection | None:
-    if not isinstance(raw, dict) or not raw.get("reason"):
-        return None
-    return Selection(
-        reason=str(raw["reason"]),
-        tags=tuple(str(tag) for tag in raw.get("tags", [])),
-        signals=dict(raw.get("signals", {})),
-    )
-
-
-def load_record(path: Path) -> IssueRecord:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    axes = _axes(raw.get("decided_by"))
-    known_when = KnownWhen(raw["known_when"]) if raw.get("known_when") else None
-    if known_when is KnownWhen.SIGNATURE and Axis.SIGNATURE not in axes:
-        raise ValueError(f"{raw['id']}: known_when=signature인데 signature 판정 축이 없습니다")
-    if known_when is KnownWhen.VERSION and Axis.VERSION not in axes:
-        raise ValueError(f"{raw['id']}: known_when=version인데 version 판정 축이 없습니다")
+    판정 사례 픽스처(`tests/fixtures/judge/`)가 이걸 씁니다. 테스트가 제 손으로
+    레코드를 지어내면 로더가 틀려도 테스트는 통과합니다 — 같은 문을 써야 합니다.
+    """
     return IssueRecord(
         id=raw["id"],
         title=raw["title"],
         status=Status(raw.get("status", "draft")),
-        decided_by=axes,
-        known_when=known_when,
+        severity=Severity(raw.get("severity", "medium")),
+        decided_by=_axes(raw.get("decided_by")),
         aliases=raw.get("aliases", []),
         modified=raw.get("modified"),
+        source=raw.get("source"),
+        license=raw.get("license"),
         withdrawn=raw.get("withdrawn"),
+        retrieved=raw.get("retrieved"),
+        vendor=raw.get("vendor", {}),
+        assembled_from=raw.get("assembled_from", []),
         affected=[_affected(a) for a in raw.get("affected", [])],
+        affected_all=[_affected(a) for a in raw.get("affected_all", [])],
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
         all_of=[Signature(**s) for s in raw.get("all", [])],
         none_of=[Signature(**s) for s in raw.get("none", [])],
-        metrics=[MetricCheck(**m) for m in raw.get("metrics", [])],
+        metrics=[_metric_check(m) for m in raw.get("metrics", [])],
+        models=raw.get("models", []),
         details=raw.get("details"),
         workaround=raw.get("workaround"),
+        alone=raw.get("alone"),
         references=[_reference(r) for r in raw.get("references", [])],
-        provenance=_provenance(raw.get("provenance")),
-        verification=_verification(raw.get("verification")),
-        selection=_selection(raw.get("selection")),
-        duplicate_of=raw.get("duplicate_of"),
-        supersedes=[str(item) for item in raw.get("supersedes", [])],
-        related=[str(item) for item in raw.get("related", [])],
     )
+
+
+def _metric_check(raw: dict) -> MetricCheck:
+    """`kind` 는 글로 적히고 enum 으로 들어옵니다. 모르는 값이면 **터집니다** —
+    조용히 None 으로 두면 래치가 사건 자리에 가거나 그 반대가 됩니다."""
+    kind = raw.get("kind")
+    return MetricCheck(
+        name=raw["name"],
+        condition=raw["condition"],
+        kind=MetricKind(kind) if kind is not None else None,
+    )
+
+
+def load_record(path: Path) -> IssueRecord:
+    return record_from(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
 def load_masks(pack_dir: Path) -> list[Mask]:
@@ -188,20 +171,17 @@ def load_packs(packs_dir: Path) -> tuple[list[IssueRecord], list[Mask], dict[str
     return records, masks, freshness
 
 
-def environment_from_dict(raw: dict) -> Environment:
-    """파일뿐 아니라 webhook·평가 데이터도 같은 환경 스키마를 사용하게 합니다."""
+def environment_from(raw: dict) -> Environment:
+    """읽어 둔 YAML 한 덩어리를 환경으로. `record_from` 과 같은 이유입니다."""
     return Environment(
         components=raw.get("components", {}),
+        hardware=raw.get("hardware", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
         metrics=[MetricSample(**m) for m in raw.get("metrics", [])],
-        collection=[CollectionAttempt(**item) for item in raw.get("collection", [])],
         resource=raw.get("resource", {}),
         collected_at=raw.get("collected_at"),
     )
 
 
 def load_environment(path: Path) -> Environment:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    if not isinstance(raw, dict):
-        raise ValueError(f"환경 파일은 객체여야 합니다: {path}")
-    return environment_from_dict(raw)
+    return environment_from(yaml.safe_load(path.read_text(encoding="utf-8")))

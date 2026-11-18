@@ -1,0 +1,21 @@
+about: 견줄 두 쪽 중 하나라도 없으면 모르는 것입니다. NVSwitch 없는 장비에는 Fabric Manager 가 없고, 거기에 "FM 버전이 다릅니다"가 뜨면 안 됩니다.
+
+records:
+  - id: GPU-FM-VERSION-MISMATCH
+    title: Fabric Manager 와 드라이버 버전이 다릅니다
+    status: verified
+    decided_by: [version]
+    affected_all:
+      - component: fabric-manager
+        differs_from: nvidia-driver
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  components:
+    nvidia-driver: "550.54.15"
+
+expect:
+  verdict: unknown
+  evidence: []
+  context: []
+  needs: []

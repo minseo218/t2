@@ -1,0 +1,28 @@
+# 11/10: critical 에서 내렸습니다. 우리 기준은 "얼마나 나쁜가" 가 아니라
+# "무엇을 해야 하는가" 입니다(docs/judging.md). 심각은 하드웨어가 상하는 중이라
+# 드레인·교체가 필요할 때입니다. 파일시스템 셧다운의 조치는 마운트를 풀고
+# xfs_repair 이지 교체가 아닙니다 — 서비스에 영향이니 높음입니다.
+# 밑에 깔린 디스크가 죽는 중이면 그건 LNX-0009 가 잡습니다.
+# 파일시스템이 스스로 내려간 것. 밑에 디스크가 있습니다.
+id: LNX-0003
+title: "XFS 파일시스템이 셧다운됐습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "XFS (<DEVICE>): Filesystem has been shut down"
+  - source: dmesg
+    pattern: "XFS (<DEVICE>): log I/O error"
+
+details: |
+  XFS가 메타데이터 I/O 오류를 만나 추가 손상을 막으려고 파일시스템을 내렸습니다.
+  파일시스템 버그가 아니라 **밑의 블록 장치 문제인 경우가 대부분**입니다.
+
+workaround: |
+  같은 시각 dmesg에서 블록 장치 오류를 먼저 봅니다. 마운트를 풀고 xfs_repair 전에
+  장치 상태(SMART, 멀티패스)를 확인합니다. 살아 있는 상태로 repair하면 안 됩니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/fs/xfs/xfs_log.c

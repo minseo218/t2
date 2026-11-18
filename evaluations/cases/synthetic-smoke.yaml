@@ -32,11 +32,11 @@ cases:
       verdict: unknown
       records: []
 
-  - id: synthetic-version-known
+  - id: synthetic-version-context
     origin: {kind: synthetic}
-    description: "영향 범위 안의 kube-apiserver 버전이며, 버전 제거 ablation 대상이다"
+    description: "영향 범위 안의 버전은 원인 확정이 아니라 scan용 context로 남는다"
     environment:
       components: {kube-apiserver: "1.24.4"}
     expected:
-      verdict: known
-      records: [K8S-1001]
+      verdict: unknown
+      records: []

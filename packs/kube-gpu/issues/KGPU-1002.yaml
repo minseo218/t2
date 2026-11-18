@@ -4,7 +4,6 @@ title: NVIDIA 공유 GPU에 1개를 초과한 장치를 한 컨테이너가 요�
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - NvidiaSharedGpuRequestTooLarge
 all:

@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4011
-title: "probe 실패 (Unhealthy — liveness·readiness·startup)"
+title: probe 실패 (Unhealthy — liveness·readiness·startup)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [Unhealthy]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- Unhealthy
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"Unhealthy\""
-
+- source: k8s-events
+  pattern: reason="Unhealthy"
 details: |
   Event reason: Unhealthy
   분류: 파드
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/events/event.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  probe가 실패하는 원인(앱·probe 설정)을 확인합니다.
-  kubectl -n <네임스페이스> describe pod <파드>   (Liveness/Readiness probe failed: …)
-  애플리케이션이 실제로 응답하지 않으면 그 원인을 고칩니다. 기동이 느린 애플리케이션(모델 로딩 등)이면 startupProbe나 initialDelaySeconds·timeoutSeconds·failureThreshold를 실제 시간에 맞춥니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  probe가 실패하는 원인(앱·probe 설정)을 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Liveness/Readiness probe failed: …)
+  애플리케이션이 실제로 응답하지 않으면 그 원인을 고칩니다. 기동이 느린 애플리케이션(모델 로딩 등)이면 startupProbe나 initialDelaySeconds·timeoutSeconds·failureThreshold를 실제 시간에 맞춥니다.

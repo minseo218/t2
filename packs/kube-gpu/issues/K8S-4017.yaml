@@ -4,7 +4,6 @@ title: 동적 자원 할당(DRA) 준비 실패 — GPU DRA 등
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - FailedPrepareDynamicResources
 signatures:

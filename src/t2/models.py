@@ -43,8 +43,36 @@ class Axis(str, Enum):
         """
         return self in STANDING_AXES
 
+    @property
+    def symptom(self) -> bool:
+        """**사건이 났다는 증거**가 되는 축인가.
+
+        signature는 로그에 찍힌 흔적이고 metric은 넘어선 수치라, 둘 다 "무슨 일이
+        있었다"를 말합니다. version은 아닙니다 — 버전은 장애가 나든 말든 그대로입니다.
+
+        그래서 **버전만 보는 레코드는 장애의 답이 될 수 없습니다.** 걸리기는 하지만
+        "이 환경이 원래 해당하는 것"이지 "방금 난 일"이 아닙니다. 그걸 섞어서 내놓으면
+        조용한 서버에서도 "알려진 문제입니다"가 나옵니다. 오탐입니다.
+        """
+        return self in SYMPTOM_AXES
+
+
+class MetricKind(str, Enum):
+    """수치 조건이 **스스로 풀리는가.**
+
+    팩이 정합니다. 엔진은 "선언된 종류대로 갈라 놓는다"까지만 압니다.
+    """
+
+    GAUGE = "gauge"
+    """스스로 풀립니다. 온도가 내려가면 여유가 돌아옵니다 — **사건**입니다."""
+
+    LATCHED = "latched"
+    """누가 손대야 풀립니다. 누적 카운터, 래치된 플래그, 설정값 — **상태**입니다."""
+
 
 STANDING_AXES = frozenset({Axis.VERSION, Axis.METRIC})
+SYMPTOM_AXES = frozenset({Axis.SIGNATURE, Axis.METRIC})
+"""사건의 증거가 되는 축. 판정(`t2 judge`)의 답은 여기서만 나옵니다."""
 """상시 축. 축을 늘릴 때 여기에 넣을지만 정하면 나머지가 따라옵니다."""
 
 
@@ -71,23 +99,46 @@ class VersionMatch(str, Enum):
     UNKNOWN = "unknown"  # 확인하지 못함 (수집 안 됨, 값이나 식을 못 읽음, 모르는 체계)
 
 
+class Severity(str, Enum):
+    """얼마나 급한가. **레코드가 선언합니다** — 엔진은 순서를 매길 뿐입니다.
+
+    판정을 바꾸지 않습니다. 걸린 건 다 보여주고 **순서만** 정합니다.
+    심각도로 걸러내면 "근거를 다 보여준다"와 충돌합니다.
+    """
+
+    CRITICAL = "critical"  # 하드웨어가 상하는 중. 드레인·교체
+    HIGH = "high"  # 서비스에 영향. 리셋·재부팅이 필요
+    MEDIUM = "medium"  # 작업 재시작으로 풀림 (생략 시 기본)
+    LOW = "low"  # 성능 저하나 설정 문제
+    INFO = "info"  # 조치 불필요. 알아두기만
+
+    @property
+    def rank(self) -> int:
+        return _RANK[self]
+
+
+_RANK = {
+    Severity.CRITICAL: 0,
+    Severity.HIGH: 1,
+    Severity.MEDIUM: 2,
+    Severity.LOW: 3,
+    Severity.INFO: 4,
+}
+
+SEVERITY_LABEL = {
+    Severity.CRITICAL: "심각",
+    Severity.HIGH: "높음",
+    Severity.MEDIUM: "보통",
+    Severity.LOW: "낮음",
+    Severity.INFO: "참고",
+}
+
+
 class Status(str, Enum):
     """레코드의 검증 상태. judge는 VERIFIED만 Known 판정에 씁니다."""
 
     DRAFT = "draft"
     VERIFIED = "verified"
-
-
-class KnownWhen(str, Enum):
-    """어떤 증거가 레코드를 Known으로 올릴 수 있는가.
-
-    `required`는 후보 시그니처 외의 추가 증거가 필요한 레코드에 사용합니다.
-    """
-
-    SIGNATURE = "signature"
-    VERSION = "version"
-    METRIC = "metric"
-    REQUIRED = "required"
 
 
 @dataclass(frozen=True)
@@ -100,6 +151,14 @@ class Mask:
 
     name: str  # PCI_ADDR, TIMESTAMP, POD ...
     pattern: str  # 정규식
+    source: str | None = None
+    """어느 소스에만 적용할지. 비우면 전부입니다.
+
+    소스마다 가려야 할 것이 다릅니다. dmesg에서는 Xid **번호가 의미**라 숫자를
+    가리면 안 되는데, DCGM 메시지는 `"replays per minute for GPU %u"` 처럼
+    **숫자가 장비마다 달라서** 가려야 합니다. 팩 전체에 거는 마스크 하나로는
+    둘을 같이 못 다룹니다.
+    """
 
     @property
     def placeholder(self) -> str:
@@ -116,6 +175,16 @@ class Signature:
 
     source: str  # dmesg, nvidia-smi, pod_log, dcgm ...
     pattern: str
+    times: int = 1
+    """몇 번 이상 보여야 만족인가.
+
+    한 번이면 일시적인데 **반복되면 진짜**인 것들이 있습니다 — 디스크 I/O 오류,
+    Xid 반복. 1이면 지금까지와 같습니다.
+
+    **수집된 로그 안에서 셉니다.** 수집 범위를 좁게 잡으면 덜 세집니다.
+    "몇 분 안에"는 아직 못 적습니다 — 줄마다 시각을 읽어야 하는데 로그 형식이
+    소스마다 달라서 팩이 그걸 선언해야 합니다.
+    """
 
 
 @dataclass(frozen=True)
@@ -142,6 +211,33 @@ class Affected:
     package: Package
     versions: str | None = None
     scheme: str = "pep440"  # pep440 | exact
+    differs_from: str | None = None
+    """이 구성 요소가 **저 구성 요소와 같아야** 하는데 다를 때 걸립니다.
+
+    범위로는 못 씁니다. "드라이버가 580.82.07 이면 Fabric Manager 도
+    580.82.07" 은 드라이버 판마다 다른 숫자라, 범위로 쓰면 **드라이버 판
+    수만큼 레코드가 생깁니다.** 134건을 찍어 봤자 장비 한 대는 그중 하나만
+    맞습니다. 그리고 아직 안 나온 판은 영영 못 봅니다.
+
+    NVIDIA 가 이렇게 적습니다 —
+      "For NVIDIA GPU driver releases earlier than 620, the Fabric Manager
+       package version must match the driver package version."
+
+    **둘 다 수집됐을 때만** 봅니다. 하나라도 없으면 "모른다" 입니다.
+    """
+    alternative_to: str | None = None
+    """이 구성 요소 **대신** 깔리는 것. 둘 중 하나만 있는 게 정상입니다.
+
+    보안 공지 하나가 Tesla 드라이버와 RTX 드라이버를 같이 다루는데 번호가 달라서
+    칸이 둘입니다. 장비는 둘 중 하나만 깝니다.
+
+    이게 없으면 Tesla 서버에서 "RTX 드라이버 버전을 수집하세요"가 500건 넘게
+    쏟아집니다. 할 수 있는 게 없는 요구는 소음이고, 소음은 진짜 요구를 묻습니다.
+
+    **넓게 잡지 않습니다.** "다른 칸이 수집됐으면 이 칸은 안 묻는다"로 뭉뚱그리면,
+    드라이버와 CUDA 처럼 **둘 다 있어야 하는** 레코드에서 한쪽을 조용히 건너뜁니다.
+    대체인지는 레코드가 말해야 압니다.
+    """
 
     @property
     def component(self) -> str:
@@ -157,51 +253,69 @@ class Reference:
 
 
 @dataclass(frozen=True)
-class Provenance:
-    """레코드 사실을 가져온 원천과 고정된 revision."""
-
-    source: str
-    url: str
-    retrieved: str
-    commit: str | None = None
-    license: str | None = None
-    content_hash: str | None = None
-
-
-@dataclass(frozen=True)
-class Verification:
-    """원문 확인과 실제 판정 규칙 검증을 구분합니다."""
-
-    source_verified: bool = False
-    rule_validated: bool = False
-    reviewer: str | None = None
-    reviewed_at: str | None = None
-    cases: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class Selection:
-    """왜 이 이슈를 KB에 넣었는지와 선별 신호."""
-
-    reason: str
-    tags: tuple[str, ...] = ()
-    signals: dict[str, str | int | float | bool] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
 class IssueRecord:
     """Known Issue 레코드 한 건."""
 
     id: str
     title: str  # OSV의 summary
     status: Status
+    severity: Severity = Severity.MEDIUM
+    """생략하면 보통입니다. 급한 것을 위로 올리려면 레코드가 말해야 합니다."""
     decided_by: tuple[Axis, ...] = DEFAULT_AXES
-    known_when: KnownWhen | None = None
-    """None은 이전 Pack/직접 생성 레코드와의 호환을 위해 기존 전체 축 만족 규칙을 씁니다."""
     aliases: list[str] = field(default_factory=list)  # CVE-2024-1234, GHSA-...
     modified: str | None = None  # OSV의 modified. 팩 갱신과 철회를 다루려면 필요합니다
+    source: str | None = None
+    """어디서 받았나. 손으로 쓴 레코드는 비어 있습니다."""
+    license: str | None = None
+    """받아온 레코드가 달고 온 조건. 대부분 출처를 밝히라는 것입니다.
+
+    **통째로 받은 것에만 붙습니다.** 읽고 사실만 뽑아 쓴 레코드에는 안 붙습니다 —
+    사실에는 저작권이 없습니다(docs/sources.md).
+    """
     withdrawn: str | None = None  # 철회된 레코드. 지우지 않습니다 — 과거 판정을 설명해야 합니다
+    retrieved: str | None = None
+    """이 내용을 원본에서 **받은 날**. 받아온 레코드에만 있습니다.
+
+    바뀐 게 없으면 날짜도 그대로 둡니다. 매일 오늘 날짜로 덮으면 906건이
+    날마다 달라지고, 아무 내용 없는 PR 이 매일 열립니다. 그러면 "언제 받은
+    내용인가" 를 아무도 못 읽습니다.
+    """
+    vendor: dict[str, str] = field(default_factory=dict)
+    """벤더가 쓴 **원문 그대로**. 키는 벤더의 분류 이름, 값은 벤더 문장.
+
+    우리가 우리 말로 옮긴 것(`workaround`)과 **따로** 둡니다. 옮긴 말이
+    틀렸거나 좁으면 사람이 원문을 보고 압니다 — 번역은 우리 것이고 원문은
+    벤더 것입니다. 실제로 11/10에 분류 이름 6개를 다른 문장 안에서 뽑아
+    지어낸 적이 있습니다. 원문이 옆에 있었으면 바로 보였을 것입니다.
+
+    **여기에 우리 문장을 넣지 않습니다.** 원문이 없으면 비워 둡니다.
+    """
+    assembled_from: list[str] = field(default_factory=list)
+    """시그니처가 **여러 조각이 합쳐진** 것일 때, 그 조각들.
+
+    커널은 접두어를 매크로로 붙입니다. `mce: [Hardware Error]` 는 한 군데도
+    그렇게 적혀 있지 않습니다 —
+
+        include/linux/printk.h            #define HW_ERR "[Hardware Error]: "
+        arch/x86/.../mce/internal.h       #define pr_fmt(fmt) "mce: " fmt
+
+    통째로 찾으면 "원본에 없음" 이 됩니다. 멀쩡한 레코드인데요. 조각을 적어 두면
+    `t2 verify --online` 이 **조각마다** 참조 중 어디에 있는지 봅니다.
+
+    쓰는 쪽이 조각을 지어내면 소용없으므로, 조각은 **합쳐서 시그니처가 되어야**
+    합니다. CI 가 그걸 봅니다.
+    """
     affected: list[Affected] = field(default_factory=list)
+    """**하나라도** 범위 안이면 만족 (OR). 같은 결함이 여러 브랜치에 있을 때 씁니다."""
+    affected_all: list[Affected] = field(default_factory=list)
+    """**전부** 범위 안이어야 만족 (AND). YAML 키는 `affected_all`.
+
+    구성 요소 **둘이 맞물려야** 문제가 되는 것들이 있습니다. CUDA 12.x 는 드라이버
+    525 이상을 요구합니다 — CUDA 만 보거나 드라이버만 봐서는 아무 말도 못 합니다.
+    "CUDA 가 12.x 이면서 드라이버가 525 미만" 이라야 문제입니다.
+
+    OR 로 적으면 둘 중 하나만 맞아도 걸려서, 멀쩡한 장비가 전부 걸립니다.
+    """
     signatures: list[Signature] = field(default_factory=list)
     """**하나라도** 보이면 만족 (OR). 같은 장애가 여러 모습으로 찍힐 때 씁니다."""
     all_of: list[Signature] = field(default_factory=list)
@@ -209,15 +323,41 @@ class IssueRecord:
     none_of: list[Signature] = field(default_factory=list)
     """**하나라도 보이면 이 레코드가 아님** (NOT). YAML 키는 `none`. 오탐을 거릅니다."""
     metrics: list[MetricCheck] = field(default_factory=list)
+    models: list[str] = field(default_factory=list)
+    """이 문제가 **정의된 하드웨어 모델**. 비어 있으면 모델을 가리지 않습니다.
+
+    Xid 카탈로그는 코드마다 `Applies to A100 / H100 / B100 / GB200`를 따로 적습니다.
+    28개 코드는 B100·GB200에만 있고 A100에는 없습니다.
+
+    **판정을 바꾸지 않습니다.** 로그에 그 줄이 찍혔으면 그 일은 일어난 것입니다.
+    모델이 안 맞으면 틀린 건 레코드가 아니라 **환경 정보**입니다 — 로그를 다른
+    호스트 것으로 붙였거나 모델을 잘못 적은 것입니다. 그래서 떨어뜨리지 않고
+    경고만 답니다. 떨어뜨리면 조용히 놓칩니다.
+    """
     details: str | None = None  # OSV의 details
     workaround: str | None = None
+    alone: str | None = None
+    """**이 레코드만 걸렸을 때의** 조치. 비우면 `workaround` 하나로 갑니다.
+
+    벤더 문서에 "Solo / Not Solo"로 갈리는 조치가 실제로 있습니다. Xid 45는
+    혼자 났으면 Fabric Manager 재시작이고, 다른 Xid와 같이 났으면 그쪽을 따릅니다.
+    94·95는 혼자 났을 때만 신고합니다.
+
+    **엔진은 "혼자 걸렸는가"만 압니다.** 무엇이 혼자인지, 왜 갈리는지는 레코드가
+    정합니다. 분야를 모르는 채로 쓸 수 있는 조건이라 엔진에 둡니다.
+    """
     references: list[Reference] = field(default_factory=list)
-    provenance: Provenance | None = None
-    verification: Verification | None = None
-    selection: Selection | None = None
-    duplicate_of: str | None = None
-    supersedes: list[str] = field(default_factory=list)
-    related: list[str] = field(default_factory=list)
+
+    @property
+    def clears_itself(self) -> bool:
+        """수치 조건이 **전부** 스스로 풀리는 종류인가.
+
+        하나라도 래치가 섞여 있으면 레코드는 안 풀립니다. 나머지가 풀려도
+        그 하나가 계속 잡고 있으니까요. 그래서 전부여야 합니다.
+        """
+        return bool(self.metrics) and all(
+            m.kind is MetricKind.GAUGE for m in self.metrics
+        )
 
     @property
     def every_signature(self) -> list[Signature]:
@@ -250,8 +390,17 @@ class MetricSample:
     name: str
     value: float
     at: str | None = None
-    # 기존 필드는 그대로 두고, 다중 GPU·Pod를 구분하는 표준 라벨만 선택적으로 보존합니다.
     entity: dict[str, str] = field(default_factory=dict)
+    """**어느 장치인지.** dcgm-exporter가 라벨로 같이 줍니다 — `gpu`, `UUID`, `modelName`.
+
+    GPU가 여덟 장 꽂힌 서버에서 "ECC 오류가 2건"만으로는 아무것도 못 합니다.
+    OpenTelemetry 리소스 속성과 같은 생각이라 이름을 새로 만들지 않습니다.
+    """
+
+    @property
+    def label(self) -> str:
+        """사람에게 보여줄 한 줄. 비어 있으면 빈 문자열."""
+        return " ".join(f"{k}={v}" for k, v in self.entity.items())
 
 
 @dataclass(frozen=True)
@@ -260,21 +409,18 @@ class MetricCheck:
 
     name: str
     condition: str
+    kind: MetricKind | None = None
+    """조건이 **스스로 풀리는 종류인지.** 판정은 안 바뀝니다 — 놓을 자리가 바뀝니다.
 
+    `DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS <= 0` 은 식으면 도로 양수가 됩니다.
+    사건입니다. `DCGM_FI_DEV_ECC_MODE == 0` 은 누가 켜기 전까지 계속 0입니다.
+    사건이 아니라 **상태**입니다.
 
-@dataclass(frozen=True)
-class CollectionAttempt:
-    """수집 소스 하나의 실행 결과. 실패해도 다른 소스와 함께 스냅샷에 남습니다."""
+    둘을 같이 두면 상태 쪽이 영원히 "진행중"으로 남습니다. 그게 틀린 판정이라서가
+    아닙니다 — ECC 는 정말로 계속 꺼져 있습니다. 틀린 건 **놓는 자리**입니다.
 
-    kind: str  # component | observation | metric
-    name: str
-    status: str  # collected | unavailable | timed_out | failed | skipped
-    at: str
-    duration_ms: int = 0
-    exit_code: int | None = None
-    truncated: bool = False
-    stdout_bytes: int = 0
-    error: str | None = None
+    안 적으면 `t2 verify` 가 잡습니다. 엔진이 넷을 똑같이 보면 조용히 어긋납니다.
+    """
 
 
 @dataclass(frozen=True)
@@ -287,10 +433,15 @@ class Environment:
     """
 
     components: dict[str, str] = field(default_factory=dict)  # 이름 -> 버전
+    hardware: dict[str, str] = field(default_factory=dict)
+    """이름 -> 모델명. `{"gpu": "NVIDIA H100 80GB HBM3"}`.
+
+    components와 나눈 이유는 **버전이 아니기 때문**입니다. 모델명에는 대소 관계가
+    없어서 `>=535` 같은 식을 쓸 수 없습니다. 억지로 한 칸에 넣으면 버전 비교가
+    모델명을 만나 조용히 UNKNOWN을 냅니다.
+    """
     observations: list[Observation] = field(default_factory=list)
     metrics: list[MetricSample] = field(default_factory=list)
-    collection: list[CollectionAttempt] = field(default_factory=list)
-    """소스별 성공·실패·timeout·잘림 상태. 판정과 별개로 수집 신뢰성을 설명합니다."""
     resource: dict[str, str] = field(default_factory=dict)
     collected_at: str | None = None  # 언제 수집했나. 장애 시각과 맞는지 보려면 필요합니다
 
@@ -300,9 +451,20 @@ class Evidence:
     """왜 그렇게 판정했는지. 리포트에 그대로 실립니다."""
 
     record_id: str
+    severity: Severity = Severity.MEDIUM
+    action: str | None = None
+    """이 판정에서 **실제로 해야 하는 것**. 레코드의 조치를 그대로 쓰되,
+    혼자 걸렸고 `alone`이 있으면 그쪽입니다. 고른 결과를 근거에 실어 둡니다 —
+    보는 쪽이 다시 고르지 않게."""
     axes: tuple[Axis, ...] = DEFAULT_AXES
     states: dict[Axis, AxisState] = field(default_factory=dict)
     signature_hits: list[str] = field(default_factory=list)
+    observed: list[str] = field(default_factory=list)
+    """실제로 걸린 **원본 줄**. 마스크가 가리기 전 모습입니다.
+
+    대조는 가린 형태로 하지만 보고는 원래 값으로 합니다. GPU가 여덟 장 꽂힌
+    서버에서 "Xid 94가 났다"만으로는 아무것도 못 합니다 — 어느 카드인지가 있어야 합니다.
+    """
     version: VersionMatch = VersionMatch.UNKNOWN
     notes: list[str] = field(default_factory=list)
     needs: list[str] = field(default_factory=list)
@@ -327,6 +489,7 @@ class Finding:
     title: str
     applies: Applies
     status: Status
+    severity: Severity = Severity.MEDIUM
     pending: tuple[Axis, ...] = ()
     """점검으로는 볼 수 없어 남은 축. 비어 있으면 이 레코드는 점검으로 끝납니다."""
     watch: list[str] = field(default_factory=list)
@@ -394,7 +557,19 @@ class ScanDiff:
 class Judgement:
     verdict: Verdict
     evidence: list[Evidence] = field(default_factory=list)
+    context: list[Evidence] = field(default_factory=list)
+    """걸리기는 하는데 **방금 난 일의 답은 아닌** 레코드. 버전만 보는 것들입니다.
+
+    숨기지 않고 따로 보여줍니다. 원인일 수도 있으니까요. 다만 판정에는 안 씁니다.
+    """
     needs: list[str] = field(default_factory=list)
     """INCOMPLETE일 때 무엇을 더 받아야 하는지."""
     problems: list[str] = field(default_factory=list)
     """레코드나 도구를 고쳐야 하는 지점. 수집으로는 해결되지 않습니다."""
+    stale: list[str] = field(default_factory=list)
+    """수집이 멎은 소스. **판정이 무엇이든 같이 나옵니다.**
+
+    묵었다는 건 레코드의 성질이 아니라 수집기의 성질입니다. 레코드에 매달아 두면
+    걸린 레코드가 없을 때 한 마디도 안 나옵니다 — 모니터링이 멎은 바로 그때
+    조용해집니다. 그래서 환경만 보고 따로 셉니다.
+    """

@@ -4,7 +4,6 @@ title: GPU Operator NVIDIADriver 노드 선택자 충돌
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - GpuOperatorNodeSelectorValidationFailed
 signatures:

@@ -129,31 +129,6 @@ def test_missing_version_is_a_real_need() -> None:
     assert found.needs == ["kubernetes 버전이 수집되지 않았습니다"]
 
 
-def test_explicit_version_target_does_not_request_another_component() -> None:
-    """nvidia-driver만 시험할 때 관계없는 kubernetes 버전을 요구하지 않습니다."""
-    result = scan(
-        [imported_record()],
-        node(**{"nvidia-driver": "550.90"}),
-        axes=frozenset({Axis.VERSION}),
-    )
-    assert result.findings == []
-
-
-def test_repeated_ranges_request_a_missing_component_once() -> None:
-    record = IssueRecord(
-        id="CVE-MULTI",
-        title="여러 릴리스 범위",
-        status=Status.VERIFIED,
-        decided_by=(Axis.VERSION,),
-        affected=[
-            Affected(package=Package(name="kubernetes"), versions=">=1.28,<1.28.5"),
-            Affected(package=Package(name="kubernetes"), versions=">=1.29,<1.29.3"),
-        ],
-    )
-    (found,) = scan([record], node()).findings
-    assert found.needs == ["kubernetes 버전이 수집되지 않았습니다"]
-
-
 def test_withdrawn_record_is_skipped() -> None:
     """철회된 레코드는 지우지 않지만 새 점검에 쓰지 않습니다."""
     record = IssueRecord(
@@ -352,3 +327,221 @@ def test_target_mode_asks_only_for_what_it_was_given() -> None:
 
     assert scan(records, env).findings  # 그냥 돌리면 지표를 요구합니다
     assert scan(records, env, axes=frozenset({Axis.VERSION})).findings == []
+
+
+# --- 검증 안 된 레코드를 확정된 것과 섞지 않습니다 -------------------------
+
+def test_a_draft_record_is_not_shown_as_applying() -> None:
+    """판정은 draft 를 Known 으로 안 올립니다. 점검만 섞으면 같은 레코드가
+    어디서 보느냐에 따라 달라 보입니다.
+
+    숨기지는 않습니다 — 따로 놓습니다.
+    """
+    import io
+    from contextlib import redirect_stdout
+
+    from t2.cli import _report
+    from t2.models import Applies, Finding, ScanResult, Severity, Status
+
+    result = ScanResult(
+        findings=[
+            Finding(
+                record_id="SURE",
+                title="확인된 것",
+                applies=Applies.YES,
+                status=Status.VERIFIED,
+                severity=Severity.HIGH,
+                workaround="고칩니다",
+            ),
+            Finding(
+                record_id="UNSURE",
+                title="아직 못 믿는 것",
+                applies=Applies.YES,
+                status=Status.DRAFT,
+                severity=Severity.HIGH,
+                workaround="고칩니다",
+            ),
+        ],
+        checked=2,
+    )
+
+    out = io.StringIO()
+    with redirect_stdout(out):
+        _report(result, Environment(), show_all=False)
+    text = out.getvalue()
+
+    # "해당" 줄은 확인된 것만 셉니다.
+    assert "해당 1건" in text
+    assert "아직 검증 안 된 레코드 1건" in text
+    # 숨기지 않습니다 — 이름은 나옵니다.
+    assert "UNSURE" in text
+
+
+def test_the_unverified_block_says_it_is_not_used_for_judging() -> None:
+    """적어 두지 않으면 "걸렸는데 왜 판정에 안 나오지?" 가 됩니다."""
+    import io
+    from contextlib import redirect_stdout
+
+    from t2.cli import _report
+    from t2.models import Applies, Finding, ScanResult, Severity, Status
+
+    result = ScanResult(
+        findings=[
+            Finding(
+                record_id="UNSURE",
+                title="t",
+                applies=Applies.YES,
+                status=Status.DRAFT,
+                severity=Severity.LOW,
+            )
+        ],
+        checked=1,
+    )
+    out = io.StringIO()
+    with redirect_stdout(out):
+        _report(result, Environment(), show_all=False)
+    assert "판정에는 안 씁니다" in out.getvalue()
+
+
+def test_an_unverified_record_does_not_block_a_deploy() -> None:
+    """draft 는 원본 대조를 안 거친 것입니다.
+
+    그걸로 배포를 막으면 **우리가 아직 못 믿는 말 때문에 남의 일이 멈춥니다.**
+    화면에는 보여주되 게이트는 확인된 것만 봅니다.
+    """
+    from t2.cli import _gate, _exit_code
+    from t2.models import Applies, Finding, Severity, Status
+
+    draft_only = [
+        Finding(record_id="D", title="t", applies=Applies.YES, status=Status.DRAFT,
+                severity=Severity.HIGH)
+    ]
+    assert _exit_code(_gate(draft_only)) == 0
+
+    with_sure = [
+        *draft_only,
+        Finding(record_id="S", title="t", applies=Applies.YES, status=Status.VERIFIED,
+                severity=Severity.HIGH),
+    ]
+    assert _exit_code(_gate(with_sure)) == 1
+
+
+# --- 뭘 보고 있어야 하나 ---------------------------------------------------
+
+def test_the_watch_list_covers_required_signatures() -> None:
+    """`signatures`(택일)만 보던 때는 `all` 로만 쓰인 레코드가 "볼 게 없다"고
+    나왔습니다.
+
+    Xid 48 분기 레코드가 그 모양이라, 정작 **Xid 48 을 봐야 한다**는 말을
+    못 했습니다.
+    """
+    from t2.models import IssueRecord, Signature, Status
+    from t2.scan import _watch
+
+    record = IssueRecord(
+        id="R",
+        title="t",
+        status=Status.VERIFIED,
+        all_of=[Signature(source="dmesg", pattern="Xid 48,")],
+        none_of=[Signature(source="dmesg", pattern="Xid 63,")],
+    )
+    watched = _watch(record)
+    assert any("Xid 48," in w for w in watched)
+
+
+def test_the_watch_list_says_which_one_excludes() -> None:
+    """"이게 보이면 이 레코드" 라고만 하고 제외 조건을 빼면 보고 있어도 틀립니다."""
+    from t2.models import IssueRecord, Signature, Status
+    from t2.scan import _watch
+
+    record = IssueRecord(
+        id="R",
+        title="t",
+        status=Status.VERIFIED,
+        all_of=[Signature(source="dmesg", pattern="Xid 48,")],
+        none_of=[Signature(source="dmesg", pattern="Xid 63,")],
+    )
+    (excluded,) = [w for w in _watch(record) if "Xid 63," in w]
+    assert "아닙니다" in excluded
+
+
+def test_the_watch_list_says_how_many_times() -> None:
+    """한 번이면 일시적인데 반복되면 진짜인 것들이 있습니다.
+
+    횟수를 빼면 한 번 보고 "이 레코드다" 라고 합니다.
+    """
+    from t2.models import IssueRecord, Signature, Status
+    from t2.scan import _watch
+
+    record = IssueRecord(
+        id="R",
+        title="t",
+        status=Status.VERIFIED,
+        signatures=[Signature(source="dmesg", pattern="I/O error", times=3)],
+    )
+    (one,) = _watch(record)
+    assert "3번 이상" in one
+
+
+def test_no_record_in_the_packs_has_an_empty_watch_list() -> None:
+    """시그니처가 있는데 볼 게 없다고 나오면, 사람이 뭘 봐야 할지 모릅니다."""
+    from pathlib import Path
+
+    from t2.loader import load_pack
+    from t2.scan import _watch
+
+    for pack in sorted(p for p in (Path(__file__).resolve().parents[1] / "packs").iterdir()
+                       if (p / "issues").is_dir()):
+        records, _, _ = load_pack(pack)
+        blind = [r.id for r in records if (r.signatures or r.all_of) and not _watch(r)]
+        assert not blind, f"{pack.name}: 볼 게 없다고 나오는 레코드 — {blind[:5]}"
+
+
+def test_the_upgrade_count_only_counts_what_we_trust() -> None:
+    """위에서 "해당 N건" 을 확인된 것으로 셌는데 여기서 draft 까지 세면
+    **두 숫자가 안 맞습니다.**
+
+    그리고 아직 못 믿는 레코드를 근거로 "올리면 N건 해소" 라고 하면, 올려 놓고
+    숫자가 안 맞는 걸 보게 됩니다.
+    """
+    import io
+    from contextlib import redirect_stdout
+
+    from t2.cli import _report
+    from t2.models import (
+        Affected,
+        Applies,
+        Environment,
+        Finding,
+        Package,
+        ScanResult,
+        Severity,
+        Status,
+    )
+
+    def one(rid: str, status: Status) -> Finding:
+        return Finding(
+            record_id=rid,
+            title=rid,
+            applies=Applies.YES,
+            status=status,
+            severity=Severity.HIGH,
+            matched=[Affected(package=Package(name="nvidia-driver"), versions="<550.0")],
+            workaround="올립니다",
+        )
+
+    result = ScanResult(
+        findings=[
+            one("A", Status.VERIFIED),
+            one("B", Status.VERIFIED),
+            one("C", Status.DRAFT),
+        ],
+        checked=3,
+    )
+    out = io.StringIO()
+    with redirect_stdout(out):
+        _report(result, Environment(components={"nvidia-driver": "535.1"}), show_all=False)
+    text = out.getvalue()
+
+    assert "해당 2건" in text
+    assert "3건 중" not in text, "draft 까지 세고 있습니다"

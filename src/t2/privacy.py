@@ -19,8 +19,12 @@ from urllib.parse import urlparse
 
 import yaml
 
-from .collector import environment_dict
-from .models import CollectionAttempt, Environment, Observation
+from .models import Environment, Observation
+
+
+def environment_dict(env: Environment) -> dict:
+    """main의 Environment를 반출 묶음에 넣을 YAML 친화 형태로 바꿉니다."""
+    return asdict(env)
 
 
 class EgressDenied(ValueError):
@@ -133,26 +137,12 @@ def redact_environment(env: Environment, policy: PrivacyPolicy | None = None) ->
         Observation(source=item.source, text=redactor.redact(item.text) or "", at=item.at)
         for item in env.observations
     ]
-    collection = [
-        CollectionAttempt(
-            kind=item.kind,
-            name=item.name,
-            status=item.status,
-            at=item.at,
-            duration_ms=item.duration_ms,
-            exit_code=item.exit_code,
-            truncated=item.truncated,
-            stdout_bytes=item.stdout_bytes,
-            error=redactor.redact(item.error),
-        )
-        for item in env.collection
-    ]
     return RedactionReport(
         environment=Environment(
             components=dict(env.components),
+            hardware=dict(env.hardware),
             observations=observations,
             metrics=list(env.metrics),
-            collection=collection,
             resource=resource,
             collected_at=env.collected_at,
         ),

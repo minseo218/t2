@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4008
-title: "파드 샌드박스 상태 조회 실패"
+title: 파드 샌드박스 상태 조회 실패
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [FailedPodSandBoxStatus]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- FailedPodSandBoxStatus
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"FailedPodSandBoxStatus\""
-
+- source: k8s-events
+  pattern: reason="FailedPodSandBoxStatus"
 details: |
   Event reason: FailedPodSandBoxStatus
   분류: 파드
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/events/event.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  샌드박스 상태 조회 실패 — 컨테이너 런타임을 확인합니다.
-  (그 노드) systemctl status containerd, journalctl -u containerd --since "1 hour ago"
-  런타임 오류를 고치고, 런타임이 멈췄으면 다시 시작합니다(systemctl restart containerd).
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  샌드박스 상태 조회 실패 — 컨테이너 런타임을 확인합니다.
+  (그 노드) systemctl status containerd, journalctl -u containerd --since "1 hour ago"
+  런타임 오류를 고치고, 런타임이 멈췄으면 다시 시작합니다(systemctl restart containerd).

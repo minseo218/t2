@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4029
-title: "노드 NotReady"
+title: 노드 NotReady
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [NodeNotReady]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- NodeNotReady
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"NodeNotReady\""
-
+- source: k8s-events
+  pattern: reason="NodeNotReady"
 details: |
   Event reason: NodeNotReady
   분류: 노드
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/events/event.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  NotReady가 된 노드의 kubelet·런타임을 확인합니다.
-  kubectl describe node <노드>   (Conditions의 Reason·Message)
-  kubelet·런타임·네트워크 문제를 고칩니다(KubeNodeNotReady 레코드와 같은 절차).
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  NotReady가 된 노드의 kubelet·런타임을 확인합니다.
+  kubectl describe node <노드>   (Conditions의 Reason·Message)
+  kubelet·런타임·네트워크 문제를 고칩니다(KubeNodeNotReady 레코드와 같은 절차).

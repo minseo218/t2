@@ -1,32 +1,27 @@
-# 자동 생성 — tools/import/xid.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-089
-title: "Xid 89 — NVDEC4 Error"
+title: Xid 89 — NVDEC4 Error
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [ROBUST_CHANNEL_NVDEC4_ERROR]
-
-# 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.
+severity: medium
+decided_by:
+- signature
+aliases:
+- ROBUST_CHANNEL_NVDEC4_ERROR
+source: NVIDIA Xid Catalog
 signatures:
-  - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 89,"
-
-details: |
-  Mnemonic: ROBUST_CHANNEL_NVDEC4_ERROR
-  적용 GPU: A100, H100, B100, GB200
-  예전 GPU 문서(Volta 이전): NVDEC4 Error · 원인 후보: HW Error, Driver Error
-
-workaround: |
-  애플리케이션을 재시작합니다. GPU 리셋이나 서버 재부팅은 필요하지 않습니다.
-  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-  Xid 메시지의 pid로 원인 프로세스를 찾습니다(nvidia-smi --query-compute-apps=pid,process_name,gpu_bus_id --format=csv). 그 애플리케이션(파드)을 다시 시작합니다 — kubectl -n <네임스페이스> delete pod <파드>. GPU 리셋이나 서버 재부팅은 필요 없습니다.
-  재발하거나 예상하지 못한 경우: 로그 묶음과 Xid 메시지 원문을 NVIDIA 또는 서버 벤더에 보내 조사를 요청합니다.
-
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 89,'
+models:
+- A100
+- H100
+- B100
+- GB200
+details: 'NVIDIA Xid 89. 니모닉 ROBUST_CHANNEL_NVDEC4_ERROR. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의 NVIDIA
+  카탈로그를 보세요.'
+workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+vendor:
+  RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
-  - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
-  - https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html
-
-provenance:
-  source: NVIDIA Xid Catalog
-  url: https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx
-  retrieved: "2026-11-08"
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

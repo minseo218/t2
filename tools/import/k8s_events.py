@@ -49,6 +49,7 @@ def load_entries() -> list[dict]:
 def materialize(entry: dict) -> dict:
     record = copy.deepcopy(entry)
     record.pop("pack", None)
+    record.pop("known_when", None)
     spec = record.pop("workaround_spec", None)
     if not isinstance(spec, dict):
         raise ValueError(f"{record.get('id')}: workaround_spec이 없습니다")

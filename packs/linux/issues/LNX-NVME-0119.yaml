@@ -1,0 +1,16 @@
+# Linux NVMe status table에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: LNX-NVME-0119
+title: NVMe — Namespace Is Private
+status: verified
+severity: medium
+decided_by:
+- signature
+source: Linux NVMe status table
+signatures:
+- source: dmesg
+  pattern: Namespace Is Private (sct 0x
+details: NVMe 상태 코드 0x119 (NVME_SC_NS_IS_PRIVATE). 분류 1.
+references:
+- https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
+- https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
+retrieved: '2026-11-11'

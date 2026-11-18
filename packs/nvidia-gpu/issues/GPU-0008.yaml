@@ -1,0 +1,24 @@
+# 드라이버는 살아 있는데 특정 GPU만 응답을 안 합니다.
+id: GPU-0008
+title: "nvidia-smi가 GPU 하나를 못 읽습니다"
+status: draft
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: nvidia-smi
+    pattern: "Unable to determine the device handle for GPU"
+
+details: |
+  드라이버는 올라와 있는데 해당 GPU만 응답하지 않습니다. PCIe 연결, 보조 전원,
+  과열로 인한 차단, 카드 자체 고장에서 납니다.
+
+workaround: |
+  dmesg에서 같은 시각의 Xid를 먼저 봅니다. Xid 79가 같이 있으면 GPU-0001입니다.
+  아무것도 없으면 노드를 드레인하고 재부팅한 뒤, 재발하면 슬롯 체결과 보조 전원을 봅니다.
+
+references:
+  # 11/11: 끝에 `/` 를 붙인 것만 삽니다. `/deploy/xid-errors/` 는
+  # `/latest/index.html` 로 보내는데 그게 `/latest/latest/index.html` 로
+  # 다시 보내서 고리에 빠집니다.
+  - https://docs.nvidia.com/deploy/xid-errors/latest/

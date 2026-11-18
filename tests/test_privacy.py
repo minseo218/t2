@@ -3,14 +3,14 @@ from __future__ import annotations
 import ast
 import json
 import stat
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
 import yaml
 
 from t2.cli import main
-from t2.collector import write_environment
-from t2.models import CollectionAttempt, Environment, Observation
+from t2.models import Environment, Observation
 from t2.privacy import (
     EgressDenied,
     PrivacyPolicy,
@@ -36,15 +36,6 @@ def sensitive_environment() -> Environment:
                 ),
             )
         ],
-        collection=[
-            CollectionAttempt(
-                kind="observation",
-                name="pod_log",
-                status="failed",
-                at="2026-11-15T00:00:00Z",
-                error="request to 10.23.4.8 failed with token=another-secret",
-            )
-        ],
         collected_at="2026-11-15T00:00:00Z",
     )
 
@@ -67,7 +58,6 @@ def test_redaction_removes_sensitive_values_but_keeps_diagnostic_values() -> Non
     assert "version=1.24.4" in text
     assert "PCI=0000:65:00.0" in text
     assert report.environment.resource["host.name"] == "<HOST_1>"
-    assert "10.23.4.8" not in report.environment.collection[0].error
     assert sum(report.counts.values()) >= 7
     assert report.counts["host"] == 1
 
@@ -167,7 +157,10 @@ def test_audit_events_form_a_hash_chain(tmp_path: Path) -> None:
 
 def test_prepare_export_cli_defaults_to_local_only(tmp_path: Path, capsys) -> None:
     source = tmp_path / "env.yaml"
-    write_environment(sensitive_environment(), source)
+    source.write_text(
+        yaml.safe_dump(asdict(sensitive_environment()), allow_unicode=True, sort_keys=False),
+        encoding="utf-8",
+    )
     code = main(
         [
             "prepare-export",
@@ -182,11 +175,11 @@ def test_prepare_export_cli_defaults_to_local_only(tmp_path: Path, capsys) -> No
     assert "local_only" in capsys.readouterr().err
 
 
-def test_only_explicit_source_verification_imports_a_network_client() -> None:
-    """기본 진단·반출 경로는 무전송이며 ``verify --online``만 조회할 수 있습니다."""
+def test_export_module_does_not_import_a_network_client() -> None:
+    """반출 준비는 패키지만 만들고 실제 전송은 하지 않습니다."""
     forbidden = {"requests", "httpx", "aiohttp", "urllib.request", "socket"}
     found: list[tuple[str, str]] = []
-    for path in (ROOT / "src" / "t2").glob("*.py"):
+    for path in [ROOT / "src" / "t2" / "privacy.py"]:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -198,4 +191,4 @@ def test_only_explicit_source_verification_imports_a_network_client() -> None:
             for name in names:
                 if name in forbidden:
                     found.append((path.name, name))
-    assert found == [("verify.py", "urllib.request")]
+    assert found == []

@@ -1,6 +1,6 @@
-"""kube-prometheus 경보 규칙 → packs/kubernetes/issues/K8S-2xxx, packs/linux/issues/LNX-4xxx
+"""kube-prometheus 경보 규칙 → packs/kubernetes/issues/K8S-2xxx
 
-Kubernetes·노드 운영에서 표준으로 쓰는 경보(kube-prometheus가 kubernetes-mixin·node-mixin으로
+Kubernetes 운영에서 표준으로 쓰는 경보(kube-prometheus가 kubernetes-mixin으로
 만든 PrometheusRule)를 레코드로 옮깁니다. 경보가 발생해 있으면 그 경보 이름으로 대조합니다.
 조치는 workarounds/alerts.yaml에서 핵심 확인·조치·복구 확인만 가져옵니다. 상세 설명과
 근거는 생성 원본에 보관하고 레코드의 workaround는 2~4줄로 유지합니다.
@@ -13,7 +13,7 @@ ID는 ids.yaml 대장에서 받습니다(경보 이름 → 번호).
 
 고르는 기준:
   - severity가 warning 또는 critical (info, none은 뺍니다 — Watchdog 같은 상시 경보 포함)
-  - Kubernetes 경보 → kubernetes 팩, node-exporter 경보 → linux 팩
+  - Kubernetes 경보만 이 변환기가 관리합니다. linux 팩은 main의 변환기가 관리합니다.
   - Alertmanager·Prometheus·Grafana·kube-state-metrics 자체 경보는 뺍니다 (모니터링 시스템 자신의 상태)
 
 대조 형식: 관측 source `alertmanager`에 발생 중인 경보의 라벨이 `alertname="이름"` 형태로
@@ -40,13 +40,11 @@ RAW = f"https://raw.githubusercontent.com/{REPO}/{COMMIT}/{{path}}"
 BLOB = f"https://github.com/{REPO}/blob/{COMMIT}/{{path}}"
 MARK = "# 자동 생성 — tools/import/alerts.py"
 
-# 매니페스트 → (팩, ID 묶음). 경보 단위로 팩을 다르게 줄 때는 OVERRIDE를 씁니다.
+# 매니페스트 → (팩, ID 묶음).
 MANIFESTS = {
     "manifests/kubernetesControlPlane-prometheusRule.yaml": ("kubernetes", "K8S-2"),
-    "manifests/nodeExporter-prometheusRule.yaml": ("linux", "LNX-4"),
     "manifests/kubePrometheus-prometheusRule.yaml": ("kubernetes", "K8S-2"),
 }
-OVERRIDE = {"NodeNetworkInterfaceFlapping": ("linux", "LNX-4")}
 SEVERITIES = ("warning", "critical")
 
 # runbook 페이지가 실제로 있는 경보 (prometheus-operator/runbooks @ a685d14). 규칙에 링크만 있고
@@ -139,7 +137,7 @@ def collect(docs: dict[str, dict]) -> dict[str, dict]:
                 severity = (rule.get("labels") or {}).get("severity")
                 if not name or severity not in SEVERITIES:
                     continue
-                pack, block = OVERRIDE.get(name, MANIFESTS[path])
+                pack, block = MANIFESTS[path]
                 ann = rule.get("annotations") or {}
                 a = alerts.setdefault(name, {
                     "name": name, "pack": pack, "block": block, "id": None, "manifest": path,
@@ -166,9 +164,10 @@ def render(a: dict, how: dict, retrieved: str) -> str:
         f"{MARK}. 직접 고치지 말고 변환기를 다시 돌리세요.",
         f"id: {a['id']}",
         f"title: {_q(title)}",
-        "status: verified",
+        # main의 판정 계약에서는 verified 시그니처가 곧 Known입니다. 경보는
+        # 원인 확정 전의 후보이므로 Possible에 머물도록 draft로 둡니다.
+        "status: draft",
         "decided_by: [signature]",
-        "known_when: required",
         f"aliases: [{a['name']}]",
         "",
         "# 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.",
@@ -208,7 +207,8 @@ def path_of(a: dict) -> Path:
 def check_how(alerts: dict[str, dict], hows: dict[str, dict]) -> list[str]:
     """조치가 빠짐없이 있고, runbook을 근거로 적은 것은 실제로 runbook 페이지가 있는지."""
     problems = [w for name in alerts for w in check_workaround(name, hows.get(name))]
-    problems += [f"{name}: 규칙에 없는 경보의 조치입니다" for name in sorted(set(hows) - set(alerts))]
+    # alerts.yaml은 이전 Linux 번호의 이력을 ID 대장과 함께 보존합니다. 이
+    # 변환기는 Kubernetes 항목만 소유하므로 다른 팩의 조치는 검사하지 않습니다.
     for name, a in alerts.items():
         basis = (hows.get(name) or {}).get("basis")
         if basis in ("runbook", "runbook+docs") and not _has_page(a):

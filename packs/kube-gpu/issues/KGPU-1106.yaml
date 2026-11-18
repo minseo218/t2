@@ -4,7 +4,6 @@ title: HAMi에서 GPU 카드가 cordon되어 할당 제외
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - HamiCardCordoned
 all:

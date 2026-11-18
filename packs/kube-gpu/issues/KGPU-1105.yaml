@@ -4,7 +4,6 @@ title: HAMi 노드의 GPU 장치 수 부족
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - HamiNodeInsufficientDevice
 all:

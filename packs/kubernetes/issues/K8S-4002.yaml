@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4002
-title: "이미지 pull 실패 (ErrImagePull)"
+title: 이미지 pull 실패 (ErrImagePull)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [ImagePullFailed]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- ImagePullFailed
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"Failed\" message=\"Failed to pull image"
-
+- source: k8s-events
+  pattern: reason="Failed" message="Failed to pull image
 details: |
   Event reason: Failed · 메시지가 "Failed to pull image"로 시작
   분류: 파드
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/images/image_manager.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  이미지 pull 실패 원인(이름·레지스트리·인증)을 고칩니다.
-  kubectl -n <네임스페이스> describe pod <파드>   (Failed to pull image "<이미지>": <오류>)
-  not found면 이미지 이름·태그를 고치거나 사내 레지스트리에 이미지를 올립니다. unauthorized면 imagePullSecrets와 레지스트리 계정을 고칩니다. x509·timeout이면 노드의 레지스트리 인증서·미러 설정(containerd)과 네트워크를 고칩니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/images/image_manager.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/images/image_manager.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/images/image_manager.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  이미지 pull 실패 원인(이름·레지스트리·인증)을 고칩니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Failed to pull image "<이미지>": <오류>)
+  not found면 이미지 이름·태그를 고치거나 사내 레지스트리에 이미지를 올립니다. unauthorized면 imagePullSecrets와 레지스트리 계정을 고칩니다. x509·timeout이면 노드의 레지스트리 인증서·미러 설정(containerd)과 네트워크를 고칩니다.

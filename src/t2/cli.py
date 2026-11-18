@@ -3,28 +3,16 @@
 from __future__ import annotations
 
 import argparse
-import json
+import os
 import sys
+import json
 from pathlib import Path
 
 from . import __version__
-from .collector import (
-    collect_environment,
-    load_collection_plan,
-    load_metric_files,
-    write_environment,
-)
-from .evaluation import evaluate, load_cases
 from .judge import judge
-from .kb import (
-    build_manifest,
-    diff_manifests,
-    load_manifest,
-    validate_kb,
-    write_manifest,
-)
-from .loader import load_environment, load_packs
+from .loader import load_environment, load_pack, load_packs
 from .models import (
+    SEVERITY_LABEL,
     Applies,
     Axis,
     Environment,
@@ -34,13 +22,12 @@ from .models import (
     Status,
     Verdict,
 )
-from .privacy import (
-    EgressDenied,
-    load_privacy_policy,
-    prepare_export,
-    redact_environment,
-)
+from .ingest import from_pack, ingest
 from .scan import diff, scan, snapshot, upgrade_options
+from .verify import Problem, check
+
+_PACKS = os.environ.get("T2_PACKS") or "packs"
+"""팩 디렉터리 기본값. 서버에 깔면 저장소 밖에서 돌므로 환경변수로도 받습니다."""
 
 _LABEL = {
     Verdict.KNOWN: "Known — 알려진 문제입니다",
@@ -62,31 +49,164 @@ _APPLIES = {
 }
 
 
+def _decode_table(packs: Path) -> list:
+    """팩이 디코드 표를 들고 있으면 씁니다. 없으면 빈 목록.
+
+    **엔진이 아니라 여기서 합니다.** `judge()`는 분야를 모르는 채로 둡니다 —
+    NVLink 레지스터를 아는 순간 엔진이 아니라 NVIDIA 도구가 됩니다.
+    판정은 그대로고, 이건 걸린 줄에 **무엇을 해야 하는지**를 덧붙이는 것뿐입니다.
+    """
+    from . import nvlink5
+
+    table: list = []
+    for path in sorted(packs.glob(f"*/{nvlink5.FILE}")):
+        table += nvlink5.load(path)
+    return table
+
+
+def _decoded(raw: str, table: list, driver: str | None) -> list[str]:
+    """걸린 줄 하나에 붙일 조치. 디코드 대상이 아니면 빈 목록입니다.
+
+    번호가 같아도 **줄마다 답이 다릅니다.** Xid 144 SAW_MVB 는 ErrStatus 가
+    0x1이면 조치 불필요, 0x2면 GPU 리셋입니다. 레코드 하나로는 둘 다 "높음"이라
+    말할 수밖에 없어서, 걸린 줄 옆에 붙여 줍니다.
+    """
+    from . import nvlink5
+    from .xid import ACTIONS
+
+    if not table:
+        return []
+    event = nvlink5.parse(raw)
+    if event is None:
+        return []
+    got = nvlink5.decode(event, table, driver)
+    if not got.rows:
+        return [f"풀지 못했습니다 — {got.note or '표에 맞는 줄이 없습니다'}"]
+
+    out = [f"ErrStatus 0x{event.err_status:08x} → {ACTIONS.get(r.immediate, r.immediate)}" for r in got.rows]
+    if not got.settled:
+        out.insert(0, f"표에서 {len(got.rows)}줄이 걸립니다. 하나로 고르지 않습니다:")
+    if got.note:
+        out.append(got.note)
+    return out
+
+
+JUDGE_SCHEMA = 1
+"""`--json` 이 내놓는 모양의 판. 모양을 바꾸면 올립니다.
+
+에이전트가 떠서 보내고 다른 쪽이 받아 읽습니다. 둘의 판올림이 어긋나는 건
+정상이므로, 받는 쪽이 모양을 보고 갈라질 수 있어야 합니다.
+"""
+
+
+def _evidence_json(e, titles: dict[str, str], table, driver) -> dict:
+    """근거 한 건. **사람 출력과 같은 것을 담습니다** — 줄여서 내보내지 않습니다.
+
+    제목은 Evidence 에 없고 레코드에 있습니다. 받는 쪽에 팩이 없을 수 있으므로
+    여기서 붙여 보냅니다 — id 만 보내면 받는 쪽이 번역을 다시 해야 합니다.
+    """
+    observed = []
+    for raw in e.observed:
+        one = {"line": raw}
+        decoded = _decoded(raw, table, driver)
+        if decoded:
+            # Xid 144~150 은 번호가 조치를 말해주지 않습니다. 푼 것을 같이 보냅니다.
+            one["decoded"] = decoded
+        observed.append(one)
+    out = {
+        "record_id": e.record_id,
+        "title": titles.get(e.record_id),
+        "severity": e.severity.value,
+        "action": e.action,
+        "axes": [a.value for a in e.axes],
+        # "안 맞았다"와 "못 봤다"는 다릅니다. 받는 쪽에서도 갈라야 합니다.
+        "states": {a.value: s.value for a, s in e.states.items()},
+        "version": e.version.value,
+        "signature_hits": e.signature_hits,
+        "observed": observed,
+        "notes": e.notes,
+        "needs": e.needs,
+        "problems": e.problems,
+    }
+    return out
+
+
+def _judgement_json(result, records, env, where: str, table, driver) -> dict:
+    """판정 하나를 기계가 읽을 모양으로.
+
+    사람 출력은 접고 줄이고 한국어 딱지를 붙입니다. 여기서는 **안 접고 안 줄입니다** —
+    `--all` 로 갈리던 context 도 전부 담습니다. 접는 건 보는 쪽이 정할 일입니다.
+    """
+    titles = {r.id: r.title for r in records}
+    return {
+        "schema": JUDGE_SCHEMA,
+        "tool": "t2",
+        "tool_version": __version__,
+        "verdict": result.verdict.value,
+        "records": len(records),
+        "env": where,
+        "collected_at": env.collected_at,
+        "resource": env.resource,
+        # 묵은 자료 위에서 내린 판정은 그 자료만큼만 믿을 수 있습니다.
+        # **판정이 무엇이든** 같이 나갑니다.
+        "stale": result.stale,
+        "evidence": [_evidence_json(e, titles, table, driver) for e in result.evidence],
+        "context": [_evidence_json(e, titles, table, driver) for e in result.context],
+        "needs": result.needs,
+        "problems": result.problems,
+    }
+
+
 def cmd_judge(args: argparse.Namespace) -> int:
-    packs_path = Path(args.packs)
-    records, masks, freshness = load_packs(packs_path)
+    records, masks, freshness = load_packs(Path(args.packs))
     env = load_environment(Path(args.env))
     result = judge(records, env, masks, freshness)
-    by_id = {record.id: record for record in records}
-    manifest = build_manifest(packs_path)
+
+    table = _decode_table(Path(args.packs))
+    driver = env.components.get("nvidia-driver")
+
+    if args.json:
+        # 기계가 읽는 쪽에는 **JSON 한 덩이만** 나갑니다. 사람용 줄이 섞이면
+        # 파이프 건너편에서 파싱이 깨집니다.
+        print(json.dumps(_judgement_json(result, records, env, args.env, table, driver),
+                         ensure_ascii=False, indent=2))
+        return EXIT_INCOMPLETE if result.verdict is Verdict.INCOMPLETE else 0
 
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
-    versions = ", ".join(
-        f"{name}@{item['version']}" for name, item in sorted(manifest["packs"].items())
-    )
-    print(f"KB {manifest['kb_sha256'][:12]} · {versions}")
+
+    if result.stale:
+        # 판정보다 먼저 말합니다. 묵은 자료 위에서 내린 판정은 그 자료만큼만
+        # 믿을 수 있고, "걸리는 레코드가 없습니다"가 제일 위험합니다.
+        print("\n⚠ 수집이 멎었습니다. 아래 판정은 그 시각까지만 봅니다.")
+        for why in result.stale:
+            print(f"  - {why}")
 
     for e in result.evidence:
         axes = ", ".join(a.value for a in e.axes)
-        print(f"\n  {e.record_id}   (판정 축: {axes})")
+        print(f"\n  [{SEVERITY_LABEL[e.severity]}] {e.record_id}   (판정 축: {axes})")
+        if e.action:
+            # 판정만 내놓고 끝내지 않습니다. **무엇을 해야 하는지**가 본론입니다.
+            print(f"    조치: {e.action}")
         for note in e.notes:
             print(f"    {note}")
-        workaround = (by_id[e.record_id].workaround or "").strip()
-        if workaround:
-            print("    ── 조치")
-            for line in workaround.splitlines():
-                print(f"      {line}")
+        for raw in e.observed:
+            print(f"      → {raw[:150]}")
+            for line in _decoded(raw, table, driver):
+                print(f"          {line}")
+
+    if result.context:
+        # 버전만 보는 레코드는 "방금 난 일"의 답이 아닙니다. 그래도 원인일 수는
+        # 있으니 숨기지 않고 따로, 접어서 보여줍니다.
+        print(f"\n이 환경이 원래 해당하는 것 {len(result.context)}건 — 장애와의 관련은 확인 안 됐습니다")
+        if args.all:
+            for e in result.context:
+                print(f"  {e.record_id}")
+                for note in e.notes:
+                    print(f"      {note}")
+        else:
+            print(f"  {', '.join(e.record_id for e in result.context)}")
+            print("  (--all로 펼칩니다. t2 scan이 이쪽을 제대로 봅니다)")
 
     if result.problems:
         print("\n레코드나 도구를 고쳐야 합니다. 더 수집해도 풀리지 않습니다.")
@@ -100,74 +220,6 @@ def cmd_judge(args: argparse.Namespace) -> int:
         print(f"\n{args.env}에 채워 넣고 다시 실행하세요.")
         return EXIT_INCOMPLETE
 
-    return 0
-
-
-def _record_matches(record, query: str) -> bool:
-    """ID와 별칭은 대소문자를 무시하고 정확히 일치시킵니다."""
-    wanted = query.casefold()
-    return record.id.casefold() == wanted or any(alias.casefold() == wanted for alias in record.aliases)
-
-
-def cmd_show(args: argparse.Namespace) -> int:
-    """ID 또는 별칭으로 레코드 한 건과 전체 조치를 보여줍니다."""
-    records, _, _ = load_packs(Path(args.packs))
-    found = [record for record in records if _record_matches(record, args.record)]
-
-    if not found:
-        print(f"그런 레코드가 없습니다: {args.record}")
-        return 1
-    if len(found) > 1:
-        print(f"별칭이 여러 레코드와 겹칩니다: {args.record}")
-        for record in found:
-            print(f"  {record.id}  {record.title}")
-        return 1
-
-    record = found[0]
-    print(f"{record.id} — {record.title}")
-    print(f"상태: {record.status.value}")
-    print(f"판정 축: {', '.join(axis.value for axis in record.decided_by)}")
-    if record.known_when:
-        print(f"Known 기준: {record.known_when.value}")
-    if record.aliases:
-        print(f"별칭: {', '.join(record.aliases)}")
-
-    if record.workaround:
-        print("\n── 조치")
-        for line in record.workaround.strip().splitlines():
-            print(f"  {line}")
-
-    if record.details:
-        print("\n── 상세")
-        for line in record.details.strip().splitlines():
-            print(f"  {line}")
-
-    if record.affected:
-        print("\n── 영향 범위")
-        for affected in record.affected:
-            versions = affected.versions or "범위 미지정"
-            print(f"  {affected.component}: {versions} ({affected.scheme})")
-
-    signatures = record.every_signature
-    if signatures:
-        print("\n── 시그니처")
-        for signature in signatures:
-            print(f"  [{signature.source}] {signature.pattern}")
-
-    if record.references:
-        print("\n── 참고")
-        for reference in record.references:
-            print(f"  {reference.url}")
-    if record.provenance:
-        print("\n── 출처")
-        print(f"  {record.provenance.source} · {record.provenance.url}")
-        print(f"  수집: {record.provenance.retrieved}")
-    if record.duplicate_of:
-        print(f"\n중복 레코드: {record.duplicate_of}")
-    if record.supersedes:
-        print(f"\n대체한 레코드: {', '.join(record.supersedes)}")
-    if record.related:
-        print(f"\n관련 레코드: {', '.join(record.related)}")
     return 0
 
 
@@ -209,7 +261,7 @@ def _show_grouped(findings: list[Finding], show_all: bool) -> None:
         print(f"  {action}" + (f"   {len(found)}건" if len(found) > 1 else ""))
         for f in found:
             draft = " [초안]" if f.status is Status.DRAFT else ""
-            print(f"      {f.record_id}{draft}  {f.title}")
+            print(f"      [{SEVERITY_LABEL[f.severity]}] {f.record_id}{draft}  {f.title}")
             if not show_all:
                 continue
             for note in f.notes:
@@ -226,7 +278,12 @@ def _report(result: ScanResult, env: Environment, show_all: bool) -> None:
     할 일이 없습니다. 장애가 났을 때 judge가 후보를 좁히는 데 쓰는 목록입니다.
     그래서 개수만 보여주고 `--all`에서 펼칩니다. **숨기는 게 아니라 접는 겁니다.**
     """
-    groups = {a: [f for f in result.findings if f.applies is a] for a in Applies}
+    # **검증 안 된 레코드를 확정된 것과 같이 놓지 않습니다.** 판정(`t2 judge`)은
+    # draft 를 Known 으로 안 올리는데 점검만 섞어 보여주면, 같은 레코드가 어디서
+    # 보느냐에 따라 달라 보입니다. 숨기지는 않고 따로 놓습니다.
+    sure = [f for f in result.findings if f.status is Status.VERIFIED]
+    unsure = [f for f in result.findings if f.status is not Status.VERIFIED]
+    groups = {a: [f for f in sure if f.applies is a] for a in Applies}
 
     if hit := groups[Applies.YES]:
         print()
@@ -244,11 +301,25 @@ def _report(result: ScanResult, env: Environment, show_all: bool) -> None:
         else:
             print("  (--all로 펼칩니다)")
 
-    if options := upgrade_options(result.findings, env):
+    # **확인된 것만 셉니다.** 위에서 "해당 N건" 을 확인된 것으로 셌는데 여기서
+    # draft 까지 세면 두 숫자가 안 맞습니다. 그리고 아직 못 믿는 레코드를 근거로
+    # "올리면 N건 해소" 라고 하면, 올려 놓고 숫자가 안 맞는 걸 보게 됩니다.
+    if options := upgrade_options(sure, env):
         print()
         print("한 번에 해소되는 것")
         for u in options:
             print(f"  {u.component} {u.installed} → {u.to}   {u.of}건 중 {u.resolves}건")
+
+    if raw := [f for f in unsure if f.applies is Applies.YES]:
+        print()
+        print(
+            f"아직 검증 안 된 레코드 {len(raw)}건 — 걸리기는 하는데 원본 대조를 안 거쳤습니다"
+        )
+        if show_all:
+            _show_grouped(raw, show_all)
+        else:
+            print(f"  {', '.join(f.record_id for f in raw)}")
+            print("  (--all로 펼칩니다. 판정에는 안 씁니다)")
 
     if blocked := groups[Applies.UNCHECKED]:
         print()
@@ -291,6 +362,16 @@ def _exit_code(states: set[Applies]) -> int:
     return 0
 
 
+def _gate(findings) -> set[Applies]:
+    """배포 게이트가 볼 것. **검증 안 된 레코드로는 막지 않습니다.**
+
+    draft 는 원본 대조를 안 거친 것입니다. 그걸로 배포를 막으면, 우리가 아직
+    못 믿는 말 때문에 남의 일이 멈춥니다. 화면에는 보여주되(`_report`) 게이트는
+    확인된 것만 봅니다 — 판정이 draft 를 Known 으로 안 올리는 것과 같은 선입니다.
+    """
+    return {f.applies for f in findings if f.status is Status.VERIFIED}
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     if not args.env and not args.target:
         raise SystemExit("--env나 --target 중 하나는 있어야 합니다")
@@ -321,8 +402,6 @@ def cmd_scan(args: argparse.Namespace) -> int:
         f"점검 — 레코드 {len(records)}건 중 {result.checked}건을 봤고 "
         f"{len(result.findings)}건이 걸립니다."
     )
-    manifest = build_manifest(Path(args.packs))
-    print(f"KB {manifest['kb_sha256'][:12]}")
     if where:
         print(f"대상: {where}")
     if only is not None:
@@ -338,223 +417,648 @@ def cmd_scan(args: argparse.Namespace) -> int:
         for why in result.problems:
             print(f"  - {why}")
 
-    return _exit_code({f.applies for f in result.findings})
+    return _exit_code(_gate(result.findings))
 
 
-def _ratio(value: float | None) -> str:
-    return "N/A" if value is None else f"{value:.1%}"
+def _draft_yaml(record) -> str:
+    """사람이 검토할 수 있게 팩 형식으로 적습니다. 가져온 건 전부 draft입니다."""
+    import yaml
+
+    body: dict = {
+        "id": record.id,
+        "title": record.title,
+        "status": record.status.value,
+        "severity": record.severity.value,
+        "decided_by": [a.value for a in record.decided_by],
+    }
+    for key, value in (
+        ("aliases", record.aliases),
+        ("modified", record.modified),
+        ("source", record.source),
+        ("license", record.license),
+    ):
+        if value:
+            body[key] = value
+    def ranges(found):
+        return [
+            {
+                "component": a.component,
+                # 범위가 없는 칸이 있습니다 — `differs_from` 은 저쪽과 견주는
+                # 것이라 범위를 안 씁니다. `versions: null` 을 적어 두면
+                # 읽는 사람이 빠뜨린 줄 압니다.
+                **({"versions": a.versions} if a.versions else {}),
+                "scheme": a.scheme,
+                **({"alternative_to": a.alternative_to} if a.alternative_to else {}),
+                **({"differs_from": a.differs_from} if a.differs_from else {}),
+            }
+            for a in found
+        ]
+
+    if record.affected:
+        body["affected"] = ranges(record.affected)
+    if record.affected_all:
+        body["affected_all"] = ranges(record.affected_all)
+    for key, sigs in (
+        ("signatures", record.signatures),
+        ("all", record.all_of),
+        ("none", record.none_of),
+    ):
+        if sigs:
+            body[key] = [
+                {"source": x.source, "pattern": x.pattern, **({"times": x.times} if x.times > 1 else {})}
+                for x in sigs
+            ]
+    if record.metrics:
+        body["metrics"] = [{"name": m.name, "condition": m.condition} for m in record.metrics]
+    if record.models:
+        body["models"] = list(record.models)
+    for key, value in (
+        ("details", record.details),
+        ("workaround", record.workaround),
+        ("alone", record.alone),
+    ):
+        if value:
+            body[key] = value
+    # 벤더 원문은 **우리 말 바로 다음에** 둡니다. 옮긴 말이 틀렸거나 좁으면
+    # 사람이 바로 옆에서 원문을 보고 압니다.
+    if record.vendor:
+        body["vendor"] = dict(record.vendor)
+    if record.references:
+        body["references"] = [r.url for r in record.references]
+    if record.retrieved:
+        body["retrieved"] = record.retrieved
+
+    where = record.source or "자동 수집"
+    if record.status is Status.VERIFIED:
+        head = f"# {where}에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.\n"
+    else:
+        head = f"# {where}에서 받은 초안입니다. 사람이 보고 verified로 올립니다.\n"
+    return head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=100)
 
 
-def cmd_eval(args: argparse.Namespace) -> int:
-    """출처가 명시된 장애 사례로 Known 오탐과 미해결을 측정합니다."""
+def _branched(record) -> bool:
+    """조건이 갈린 레코드인가. 같은 글자를 써도 **중복이 아닙니다.**
+
+    Xid 48은 63·64가 같이 보이는지로 조치가 갈려서 레코드가 둘입니다. 둘 다
+    `Xid (<PCI_ADDR>): 48,` 을 씁니다. 그걸 중복이라고 "하나만 두세요" 하면
+    분기가 사라지고 조치가 한쪽으로 뭉갭니다.
+
+    조건을 **좁히는 묶음**(all/none)을 쓰면 분기입니다. 단순 중복은 signatures
+    하나만 들고 있습니다.
+    """
+    return bool(record.all_of or record.none_of)
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    if args.pack:
+        taken, skipped = from_pack(Path(args.pack))
+        print(f"{args.pack} — 팩이 선언한 소스에서 받았습니다")
+    else:
+        if not (args.ecosystem and args.package):
+            raise SystemExit("--pack 이나 --ecosystem/--package 중 하나는 있어야 합니다")
+        taken, skipped = ingest(args.ecosystem, args.package, args.as_component)
+        print(f"osv.dev — {args.ecosystem} / {args.package}")
+    print(f"받은 것 {len(taken)}건, 안 받은 것 {len(skipped)}건")
+
+    if skipped:
+        reasons: dict[str, int] = {}
+        for s in skipped:
+            reasons[s.why] = reasons.get(s.why, 0) + 1
+        print("\n안 받은 이유")
+        for why, n in sorted(reasons.items(), key=lambda kv: -kv[1]):
+            print(f"  {n:5}건  {why}")
+
+    if getattr(args, "into", None):
+        from .refresh import apply, report
+
+        changes = apply(Path(args.into), taken, skipped, _draft_yaml)
+        print(f"\n{args.into} 에 반영했습니다")
+        print(report(changes))
+        if changes.held:
+            # 받다 실패한 소스는 철회를 보류합니다. 네트워크가 끊긴 날 팩 전체가
+            # 철회되면, 다음 날 되돌아와도 그 사이 판정은 틀립니다.
+            print("\n보류한 것이 있어 이번 실행은 완전하지 않습니다.")
+        # 달라진 게 있으면 1. 배치가 이걸 보고 PR 을 엽니다.
+        return EXIT_FINDING if changes.any else 0
+
+    if not args.out:
+        if taken:
+            print("\n받은 것 (앞 10건)")
+            for r in taken[:10]:
+                print(f"  {r.id}  {r.title[:60]}")
+            print("\n--out 으로 초안 파일을 떨어뜨립니다.")
+        return 0
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for r in taken:
+        (out / f"{r.id}.yaml").write_text(_draft_yaml(r), encoding="utf-8")
+    print(f"\n{out}/ 에 초안 {len(taken)}건을 썼습니다. 검토 후 팩으로 옮기세요.")
+
+    if args.pack:
+        # 손으로 쓴 레코드와 겹치면 검토하는 사람이 알아야 합니다. 둘 다 팩에 들어가면
+        # 같은 장애에 두 건이 뜹니다. 대개 손으로 쓴 쪽이 더 자세합니다.
+        have, _, _ = load_pack(Path(args.pack))
+        # `none`은 제외 조건이라 같은 글자가 있어도 중복이 아닙니다.
+        # "이게 보이면 아니다"와 "이게 보이면 맞다"는 반대입니다.
+        mine = {
+            sig.pattern: r.id for r in have for sig in (*r.signatures, *r.all_of)
+            if not _branched(r)
+        }
+        clashes = [
+            f"{r.id} ↔ {mine[sig.pattern]}  ({sig.pattern})"
+            for r in taken
+            if not _branched(r)
+            for sig in (*r.signatures, *r.all_of)
+            if sig.pattern in mine and mine[sig.pattern] != r.id
+        ]
+        if clashes:
+            print(f"\n이미 팩에 같은 시그니처가 있습니다 {len(clashes)}건 — 둘 중 하나만 두세요")
+            for line in clashes:
+                print(f"  {line}")
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    """레코드가 주장하는 것이 원본에 실제로 있는지 대조합니다."""
+    records, masks, _ = load_packs(Path(args.packs))
+    get = None
+    if args.online:
+        from .verify import _get, drifted
+
+        get = _get
+    packs = [d for d in Path(args.packs).iterdir() if d.is_dir()]
+    problems = check(records, get)
+
+    # 팩이 "대조할 수 없다"고 적어 둔 것은 문제에서 뺍니다. 대신 따로 알립니다.
+    from .verify import declared_unconfirmable
+
+    known = declared_unconfirmable(packs)
+    aside = [p for p in problems if p.kind == "원본에 없음" and p.record_id in known]
+    problems = [p for p in problems if p not in aside]
+
+    # 우리가 우리 말로 옮긴 조치 분류. 오프라인에서는 **지어낸 분류가 있는지**만,
+    # --online 이면 원문이 바뀌었는지까지 봅니다.
+    from .verify import reworded
+
+    for pack in sorted(Path(args.packs).iterdir()):
+        if (pack / "buckets.yaml").is_file():
+            problems += reworded(pack)
+
+    if args.online:
+        from .dcgm import fetch as fetch_dcgm_src
+        from .dcgm import to_records as dcgm_records
+        from .nvme import fetch as fetch_nvme_src
+        from .nvme import to_records as nvme_records
+        from .sxid import fetch as fetch_sxid_src
+        from .sxid import fetch_guide as fetch_sxid_guide
+        from .sxid import to_records as sxid_records
+        from .xid import fetch as fetch_xid_src
+        from .xid import to_records as xid_records
+
+        problems += drifted(
+            records,
+            masks,
+            fetch_xid=lambda: xid_records(fetch_xid_src()),
+            fetch_dcgm=lambda: dcgm_records(*fetch_dcgm_src()),
+            fetch_sxid=lambda: sxid_records(fetch_sxid_src(), fetch_sxid_guide()),
+            fetch_nvme=lambda: nvme_records(*fetch_nvme_src()),
+        )
+
+        from .verify import ungrounded
+
+        # 어댑터 상수의 근거. 레코드 수와 무관하게 한 번씩만 봅니다.
+        problems += ungrounded(get, packs)
+
+        from .verify import unknown_metrics
+
+        problems += unknown_metrics(records, get)
+
+        from .verify import UNREACHED
+        from .xid import buckets, fetch_book
+
+        # 여기도 못 받을 수 있습니다. 429 하나에 대조 전체가 역추적을 토하고
+        # 죽으면 안 됩니다 — 실제로 CI 에서 그렇게 깨졌습니다.
+        try:
+            live = buckets(fetch_book())
+        except Exception as why:  # noqa: BLE001 — 못 받은 모든 경우
+            live = None
+            problems.append(
+                Problem("xid.ACTIONS", UNREACHED, " ".join(str(why).split())[:90])
+            )
+        for pack in sorted(Path(args.packs).iterdir()):
+            if (pack / "buckets.yaml").is_file():
+                problems += reworded(pack, live)
+
+    where = "원본 대조까지" if args.online else "오프라인 검사만 (--online으로 원본까지)"
+    print(f"검증 — 레코드 {len(records)}건, {where}")
+    if args.promote:
+        if not args.online:
+            raise SystemExit("--promote 는 --online 과 같이 씁니다. 대조 없이 올리지 않습니다")
+        _promote(args, records)
+    from .verify import UNREACHED as _UNREACHED
+
+    unreached = [p for p in problems if p.kind == _UNREACHED]
+    problems = [p for p in problems if p not in unreached]
+    if unreached:
+        # 보고는 합니다 — 안 적으면 대조한 줄 압니다. 실패로는 안 셉니다 —
+        # 바깥 사이트가 막은 것은 우리 레코드 잘못이 아닙니다.
+        print(f"\n바깥 문서를 못 받아 대조 못 한 것 {len(unreached)}건")
+        for p in unreached:
+            print(f"  {p.record_id:16} {p.detail[:80]}")
+
+    if aside:
+        print(f"\n대조할 수 없다고 적어 둔 것 {len(aside)}건 — 전부 draft 라 판정에 안 씁니다")
+        for p in aside:
+            print(f"  {p.record_id:16} {known[p.record_id][:80]}")
+
+    if not problems:
+        print("문제 없습니다.")
+        return 0
+
+    groups: dict[str, list] = {}
+    for p in problems:
+        groups.setdefault(p.kind, []).append(p)
+    for kind, found in sorted(groups.items(), key=lambda kv: -len(kv[1])):
+        print(f"\n{kind} {len(found)}건")
+        for p in found[:20]:
+            print(f"  {p.record_id:16} {p.detail[:96]}")
+        if len(found) > 20:
+            print(f"  … {len(found) - 20}건 더")
+    return EXIT_FINDING
+
+
+def _promote(args: argparse.Namespace, records) -> None:
+    """대조를 통과한 레코드를 verified로. 통과 못 한 것은 그대로 draft입니다."""
+    from .verify import _get, confirmed, promote
+
+    proven = confirmed(records, _get)
+    if not proven:
+        print("\n올릴 것이 없습니다.")
+        return
+    moved = []
+    for pack in sorted(Path(args.packs).iterdir()):
+        if (pack / "issues").is_dir():
+            moved += promote(pack, set(proven))
+    print(f"\n원본에서 확인돼 verified로 올립니다 — {len(moved)}건")
+    for rid in moved:
+        print(f"  {rid}  (확인된 조각: {', '.join(repr(x) for x in proven[rid])})")
+
+
+def cmd_decode(args: argparse.Namespace) -> int:
+    """Xid 144~150 을 풀어 조치를 찾습니다.
+
+    이 일곱 코드만 번호가 조치를 말해 주지 않습니다. 판정은 "Xid 145가 났다"까지
+    할 수 있고, 무엇을 해야 하는지는 메시지 안의 서브코드와 레지스터에 있습니다.
+    """
+    from . import nvlink5
+    from .xid import ACTIONS
+
+    pack = Path(args.pack)
+    table = nvlink5.load(pack / nvlink5.FILE)
+    if not table:
+        print(f"{pack / nvlink5.FILE} 가 없습니다. t2 ingest --pack {pack} 를 먼저 도세요.")
+        return 2
+
+    env = load_environment(Path(args.env)) if args.env else None
+    driver = args.driver or (env.components.get("nvidia-driver") if env else None)
+
+    lines: list[str] = []
+    if env:
+        lines += [ln for o in env.observations for ln in o.text.splitlines()]
+    if args.log:
+        log = Path(args.log)
+        if not log.is_file():
+            # 역추적을 토하지 않습니다. 장애 때 쓰는 도구가 파이썬 스택을 뱉으면
+            # 쓰는 사람은 도구가 깨진 줄 압니다.
+            print(f"{log} 를 열 수 없습니다.")
+            return 2
+        lines += log.read_text(encoding="utf-8", errors="replace").splitlines()
+
+    events = [e for e in (nvlink5.parse(ln) for ln in lines) if e]
+    if not events:
+        print("Xid 144~150 줄이 없습니다. 디코드할 것이 없습니다.")
+        return 0
+
+    print(f"NVLink5 Xid {len(events)}건 — 표 {len(table)}줄과 대조합니다")
+    if not driver:
+        print("  (드라이버 버전을 모릅니다. R575 전후로 해석이 달라서 둘 다 봅니다.)")
+
+    unsettled = 0
+    for event in events:
+        got = nvlink5.decode(event, table, driver)
+        print(f"\n  Xid {event.xid} {event.subcode}  Link {event.link}")
+        print(f"    IntrInfo 0x{event.intr_info:08x}  ErrStatus 0x{event.err_status:08x}")
+        if not got.rows:
+            unsettled += 1
+            print(f"    → {got.note or '표에 맞는 줄이 없습니다'}")
+            continue
+        if not got.settled:
+            unsettled += 1
+            print(f"    → 표에서 {len(got.rows)}줄이 걸립니다. 하나로 고르지 않습니다:")
+        for row in got.rows:
+            action = ACTIONS.get(row.immediate, row.immediate)
+            print(f"    → {action}")
+            if row.investigatory and row.investigatory != row.immediate:
+                print(f"       조사: {ACTIONS.get(row.investigatory, row.investigatory)}")
+            print(f"       표: {row.severity} · {row.hw_sw} · {row.impact[:80]}")
+        if got.note:
+            print(f"    ! {got.note}")
+
+    return 2 if unsettled else 0
+
+
+def cmd_collect(args: argparse.Namespace) -> int:
+    """장애 난 서버에서 자료를 떠서 env.yaml 을 만듭니다.
+
+    **무엇을 뜰지는 팩이 정합니다.** 수집기는 분야를 모릅니다.
+    """
+    from .collect import Missed, as_yaml, collect
+
+    packs = sorted(d for d in Path(args.packs).iterdir() if d.is_dir())
+    if args.pack:
+        want = set(args.pack)
+        packs = [d for d in packs if d.name in want]
+    if not packs:
+        print(f"{args.packs} 에 팩이 없습니다.")
+        return 2
+
+    resource = {}
+    for item in args.resource or []:
+        name, sep, value = item.partition("=")
+        if not sep:
+            raise SystemExit(f"--resource 는 이름=값 형태여야 합니다: {item!r}")
+        resource[name.strip()] = value.strip()
+
+    taken = collect(packs)
+
+    if getattr(args, "standing", False):
+        # **로그를 빼고 올립니다.** 상시 사실(버전·하드웨어)은 장애 중에 안
+        # 바뀌니 서버가 멀쩡할 때 미리 떠 두면 됩니다. 로그까지 같이 보내면
+        # 이미 로그 길로 나가고 있는 것을 한 번 더 복사하는 셈이고, 받는
+        # 쪽에는 제일 민감한 글이 한 벌 더 쌓입니다.
+        taken.observations = []
+        taken.metrics = []
+
+    # 지표는 **긁지 않습니다.** 이미 돌고 있는 수집기가 내놓은 글을 받아 읽습니다.
+    # 파일이든 `curl ... > m.txt` 든, 받아 온 글이면 됩니다.
+    for item in args.metrics or []:
+        source, sep, where = item.partition("=")
+        if not sep:
+            source, where = "dcgm", item
+        path = Path(where)
+        if not path.is_file():
+            taken.missed.append(Missed(f"{source} 지표", f"파일이 없습니다 — {where}"))
+            continue
+        from .collect import metrics_from
+
+        got = metrics_from(packs, path.read_text(encoding="utf-8", errors="replace"), source)
+        if not got:
+            taken.missed.append(
+                Missed(f"{source} 지표", "팩이 적어 둔 이름이 글에 없습니다")
+            )
+        taken.metrics += got
+
+    text = as_yaml(taken, resource)
+
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        where = f"{args.out} 에 썼습니다"
+    else:
+        print(text, end="")
+        where = None
+
+    # 떠온 것과 못 뜬 것을 **둘 다** 말합니다. 못 뜬 걸 숨기면 판정이 왜
+    # "수집부터 고치세요" 라고 하는지 알 수 없습니다.
+    out = sys.stderr if where is None else sys.stdout
+    print(
+        f"수집 — 구성 요소 {len(taken.components)}개, 로그 {len(taken.observations)}개"
+        + (f", 지표 {len(taken.metrics)}개" if taken.metrics else "")
+        + (f", 못 뜬 것 {len(taken.missed)}개" if taken.missed else ""),
+        file=out,
+    )
+    for miss in taken.missed:
+        print(f"  {miss.what}: {miss.why}", file=out)
+    if where:
+        print(where, file=out)
+        if taken.components or taken.observations:
+            print(f"  t2 judge --env {args.out}", file=out)
+
+    # 아무것도 못 떴으면 0 으로 끝내지 않습니다. 빈 파일을 쥐고 판정하면
+    # "걸리는 레코드가 없습니다" 가 나오는데, 그건 괜찮다는 뜻이 아닙니다.
+    return 0 if (taken.components or taken.observations or taken.metrics) else 2
+
+
+def cmd_redact(args: argparse.Namespace) -> int:
+    """바깥으로 보내기 전에 로그에서 신원을 지웁니다.
+
+    `normalize` 와 다릅니다 — 그건 비교용이라 뜻을 지켜야 하고, 이건 전송용이라
+    신원을 지워야 합니다. 목적이 반대입니다.
+    """
+    from .redact import known_values, redact
+
+    env = load_environment(Path(args.env))
+    known = known_values(env)
+    if args.also:
+        known = sorted({*known, *args.also}, key=len, reverse=True)
+
+    blocks = [(o.source, o.at, o.text) for o in env.observations]
+    if not blocks:
+        print("보낼 로그가 없습니다.")
+        return 2
+
+    counts: dict[str, int] = {}
+    out: list[str] = []
+    for source, at, text in blocks:
+        got = redact(text, known)
+        for kind, n in got.counts.items():
+            counts[kind] = counts.get(kind, 0) + n
+        out.append(f"# {source} ({at})\n{got.text}")
+
+    body = "\n".join(out)
+    if args.out:
+        Path(args.out).write_text(body, encoding="utf-8")
+    else:
+        print(body, end="")
+
+    where = sys.stdout if args.out else sys.stderr
+    print(
+        f"\n지움 — 로그 {len(blocks)}덩어리에서 {sum(counts.values())}곳",
+        file=where,
+    )
+    for kind, n in sorted(counts.items(), key=lambda kv: -kv[1]):
+        print(f"  {kind:9} {n}", file=where)
+    if known:
+        print(f"  (환경이 말한 신원 {len(known)}개를 먼저 지웠습니다)", file=where)
+    # 무엇을 지웠는지 보고하지 않으면 사람이 보내기 전에 확인할 수 없습니다.
+    print("  보내기 전에 위 결과를 한 번 보세요.", file=where)
+    return 0
+
+
+def _packs_ready(where: str) -> int:
+    """팩 디렉터리를 쓸 수 있나. 못 쓰면 **트레이스백 대신** 무엇을 해야 하는지 말합니다.
+
+    엔진과 팩은 따로 받습니다(`docs/install.md`). 휠에 팩을 넣지 않는 건
+    레코드가 매일 바뀌기 때문입니다 — 넣으면 판 올릴 때마다 지식이 굳습니다.
+    그래서 설치 직후 팩이 없는 건 **고장이 아니라 다음 단계**이고, 그렇게
+    말해야 합니다.
+    """
+    path = Path(where)
+    if not path.is_dir():
+        print(f"팩 디렉터리가 없습니다 — {path}", file=sys.stderr)
+        print("", file=sys.stderr)
+        print("엔진과 팩은 따로 받습니다. 팩을 내려받은 뒤 둘 중 하나로 알려주세요.", file=sys.stderr)
+        print("  t2 <명령> --packs /opt/t2/packs", file=sys.stderr)
+        print("  export T2_PACKS=/opt/t2/packs", file=sys.stderr)
+        return 2
+    if not any(d.is_dir() for d in path.iterdir()):
+        print(f"{path} 에 팩이 하나도 없습니다 — 폴더는 있는데 비었습니다.", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_serve(args) -> int:
+    """판정하는 쪽을 띄웁니다. **여기서 수집하지 않습니다.**"""
+    from .server.app import serve
+    from .server.core import Hub
+    from .server.store import Store
+
+    db = Path(args.db)
+    db.parent.mkdir(parents=True, exist_ok=True)
+    hub = Hub(args.packs, Store(db))
+    httpd = serve(hub, args.bind, args.port)
+
+    print(f"T2 — 레코드 {hub.record_count}건과 대조합니다")
+    print(f"  화면   http://{args.bind}:{args.port}/")
+    print(f"  줄     POST http://{args.bind}:{args.port}/lines")
+    print(f"  상시   PUT  http://{args.bind}:{args.port}/standing/<호스트>")
+    print(f"  기록   {db}")
+    if args.bind not in {"127.0.0.1", "localhost", "::1"}:
+        # 인증이 없습니다. 열어 두면 아무나 발생 기록을 넣을 수 있고,
+        # 발생 기록은 장애 보고의 근거가 됩니다.
+        print("  주의: 바깥에 열렸습니다. 인증이 없으니 앞에 뭔가 세우세요.", file=sys.stderr)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        httpd.server_close()
+    return 0
+
+
+def cmd_send(args) -> int:
+    """표준입력의 줄을 서버로 보냅니다.
+
+        journalctl -k -f | t2 send --server http://t2:8420 --host gpu-07
+
+    **줄마다 한 번씩 보내지 않습니다.** 커널 로그는 평소에 조용하다가
+    장애 때 폭주하는데, 그때 요청이 줄 수만큼 생기면 보내는 쪽이 먼저
+    무너집니다. 모아서 보내되 조용하면 기다리지 않고 비웁니다.
+    """
+    import select
+    import urllib.error
+    import urllib.request
+
+    url = args.server.rstrip("/") + "/lines"
+    batch: list[dict] = []
+    sent = hits = 0
+
+    def flush() -> None:
+        nonlocal batch, sent, hits
+        if not batch:
+            return
+        body = json.dumps(
+            {"host": args.host, "source": args.source, "lines": batch},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        request = urllib.request.Request(
+            url, data=body, headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=args.timeout) as answer:
+                got = json.loads(answer.read() or b"{}")
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            # 보내기가 실패해도 **읽기를 멈추지 않습니다.** 멈추면 그 사이
+            # 줄이 쌓이고, 다시 붙었을 때 이미 지나간 뒤입니다.
+            print(f"못 보냈습니다 ({len(batch)}줄): {exc}", file=sys.stderr)
+            batch = []
+            return
+        sent += int(got.get("received", 0))
+        hits += int(got.get("stored", 0))
+        for hit in got.get("hits", []):
+            print(f"  {', '.join(hit['matched'])}  {hit['verdict']}")
+        batch = []
+
+    while True:
+        ready = select.select([sys.stdin], [], [], args.every)[0]
+        if not ready:
+            flush()
+            continue
+        line = sys.stdin.readline()
+        if not line:  # EOF
+            break
+        line = line.rstrip("\n")
+        if line:
+            batch.append({"line": line})
+        if len(batch) >= args.batch:
+            flush()
+    flush()
+    print(f"보낸 줄 {sent}, 걸린 것 {hits}", file=sys.stderr)
+    return 0
+
+
+def cmd_eval(args) -> int:
+    """고정 사례로 판정 정확도와 Known 오탐을 측정합니다."""
+    from .evaluation import evaluate, load_cases
+
     records, masks, freshness = load_packs(Path(args.packs))
-    cases = load_cases(Path(args.cases))
-    report = evaluate(cases, records, masks, freshness)
-
+    report = evaluate(load_cases(Path(args.cases)), records, masks, freshness)
     if args.format == "json":
         print(json.dumps(report.as_dict(), ensure_ascii=False, indent=2))
     else:
+        ratio = lambda value: "-" if value is None else f"{value:.1%}"
         print(f"평가 — {report.total}건 중 {report.passed}건 통과 ({report.verdict_accuracy:.1%})")
         print(
-            f"Known 정밀도 {_ratio(report.known_precision)} · "
-            f"재현율 {_ratio(report.known_recall)} · 오탐 {report.known_false_positives}건"
+            f"Known 정밀도 {ratio(report.known_precision)} · "
+            f"재현율 {ratio(report.known_recall)} · 오탐 {report.known_false_positives}건"
         )
         print(
             f"버전 누락 시험 {report.version_ablation_cases}건 · "
             f"버전 없이 Known {report.unsafe_known_without_version}건"
         )
-        origins = ", ".join(f"{name} {count}건" for name, count in sorted(report.origins.items()))
-        print(f"데이터 출처: {origins or '없음'}")
-        failed = [result for result in report.results if not result.passed or result.unsafe_known_without_version]
-        if failed:
-            print("\n실패 사례")
-            for result in failed:
-                print(
-                    f"  {result.case_id}: {result.expected_verdict} {list(result.expected_records)}"
-                    f" → {result.actual_verdict} {list(result.actual_records)}"
-                )
-                if result.unsafe_known_without_version:
-                    print("    버전을 제거해도 Known이 됐습니다")
     return 0 if report.ok else 1
 
 
-def cmd_verify(args: argparse.Namespace) -> int:
-    """팩의 오프라인 불변식과 선택적인 외부 근거 URL을 검사합니다."""
-    from . import nvlink5
-    from .verify import offline, online
+def cmd_prepare_export(args) -> int:
+    """전송하지 않고 마스킹·승인 검사를 거친 반출 검토본만 만듭니다."""
+    from .privacy import EgressDenied, load_privacy_policy, prepare_export
 
-    packs_path = Path(args.packs)
-    records, _, _ = load_packs(packs_path)
-    problems = offline(records)
-    unreachable = []
-    if args.online:
-        remote, unreachable = online(
-            records,
-            packs_dir=packs_path,
-            extra_urls=(nvlink5.TRACEPOINT, nvlink5.EVENTS),
-        )
-        problems.extend(remote)
-
-    mode = "외부 근거 URL까지" if args.online else "오프라인"
-    print(f"검증 — 레코드 {len(records)}건, {mode}")
-    if unreachable:
-        print(f"외부 사정으로 대조하지 못한 URL {len(unreachable)}개 (실패로 처리하지 않음)")
-        for item in unreachable[:20]:
-            print(f"  {item.url} — {item.detail}")
-    if not problems:
-        print("문제 없습니다.")
-        return 0
-
-    for problem in problems:
-        print(f"  {problem.kind}: {problem.record_id} — {problem.detail}")
-    return EXIT_FINDING
-
-
-_NVLINK_ACTIONS = {
-    "IGNORE": "조치가 필요하지 않습니다.",
-    "RESET_GPU": "GPU를 리셋합니다.",
-    "RESTART_BM": "서버를 재부팅합니다.",
-    "CONTACT_SUPPORT": "지원 조직에 추가 조사를 요청합니다.",
-    "RUN_FIELDDIAG": "NVIDIA Field Diagnostic을 실행합니다.",
-}
-
-
-def cmd_decode(args: argparse.Namespace) -> int:
-    """Xid 144~150 로그를 공식 NVLink5 디코드 표와 대조합니다."""
-    from . import nvlink5
-
-    pack = Path(args.pack)
-    table = nvlink5.load(pack / nvlink5.FILE)
-    if not table:
-        print(f"{pack / nvlink5.FILE}가 없습니다.")
-        return EXIT_INCOMPLETE
-
-    environment = load_environment(Path(args.env)) if args.env else None
-    driver = args.driver or (
-        environment.components.get("nvidia-driver") if environment else None
-    )
-    lines: list[str] = []
-    if environment:
-        lines.extend(
-            line
-            for observation in environment.observations
-            for line in observation.text.splitlines()
-        )
-    if args.log:
-        log = Path(args.log)
-        if not log.is_file():
-            print(f"{log}를 열 수 없습니다.")
-            return EXIT_INCOMPLETE
-        lines.extend(log.read_text(encoding="utf-8", errors="replace").splitlines())
-
-    events = [event for event in (nvlink5.parse(line) for line in lines) if event]
-    if not events:
-        print("Xid 144~150 줄이 없습니다. 디코드할 것이 없습니다.")
-        return 0
-
-    print(f"NVLink5 Xid {len(events)}건 — 공식 표 {len(table)}줄과 대조합니다")
-    if not driver:
-        print("  드라이버 버전을 몰라 R575 전후 해석을 모두 확인합니다.")
-
-    unsettled = 0
-    for event in events:
-        decoded = nvlink5.decode(event, table, driver)
-        print(f"\nXid {event.xid} {event.subcode} · Link {event.link}")
-        print(f"  IntrInfo 0x{event.intr_info:08x} · ErrStatus 0x{event.err_status:08x}")
-        if not decoded.rows:
-            unsettled += 1
-            print(f"  → {decoded.note or '표에 맞는 줄이 없습니다'}")
-            continue
-        if not decoded.settled:
-            unsettled += 1
-            print(f"  → 표에서 {len(decoded.rows)}줄이 걸려 하나로 고르지 않습니다.")
-        for matched in decoded.rows:
-            print(f"  → {_NVLINK_ACTIONS.get(matched.immediate, matched.immediate)}")
-            if matched.investigatory and matched.investigatory != matched.immediate:
-                action = _NVLINK_ACTIONS.get(matched.investigatory, matched.investigatory)
-                print(f"     조사: {action}")
-            print(f"     표: {matched.severity} · {matched.hw_sw} · {matched.impact[:80]}")
-        if decoded.note:
-            print(f"  ! {decoded.note}")
-    return EXIT_INCOMPLETE if unsettled else 0
-
-
-def cmd_collect(args: argparse.Namespace) -> int:
-    """Pack 선언을 코드 allowlist 수집기로 실행해 부분 실패까지 env.yaml에 남깁니다."""
-    if args.deadline <= 0:
-        raise SystemExit("--deadline은 0보다 커야 합니다")
-    if args.max_bytes <= 0:
-        raise SystemExit("--max-bytes는 0보다 커야 합니다")
-    selected = set(args.pack) if args.pack else None
-    plan = load_collection_plan(Path(args.packs), selected)
-    metric_samples = load_metric_files(args.metrics, plan.metrics)
-    env = collect_environment(
-        plan,
-        deadline=args.deadline,
-        max_observation_bytes=args.max_bytes,
-        metrics=metric_samples,
-    )
-
-    output = None if args.output == "-" else Path(args.output)
-    text = write_environment(env, output)
-    if output is None:
-        print(text, end="")
-    else:
-        counts: dict[str, int] = {}
-        for item in env.collection:
-            counts[item.status] = counts.get(item.status, 0) + 1
-        summary = ", ".join(f"{key} {value}" for key, value in sorted(counts.items()))
-        print(f"수집 결과를 {output}에 저장했습니다. {summary}")
-        for item in env.collection:
-            if item.status in {"failed", "timed_out", "unavailable"}:
-                print(f"  {item.kind}/{item.name}: {item.status} — {item.error}", file=sys.stderr)
-
-    # 전체 팩 수집은 의도적으로 부분 성공을 허용합니다. Kubernetes가 없는 호스트에서
-    # kubectl이 실패해도 kernel/dmesg 결과는 쓸 수 있으며, 실패 상태는 env.yaml에
-    # 빠짐없이 남습니다. 아무 소스도 얻지 못했을 때만 재수집이 필요한 종료 코드입니다.
-    collected = any(item.status == "collected" for item in env.collection)
-    return 0 if collected else EXIT_INCOMPLETE
-
-
-def cmd_redact(args: argparse.Namespace) -> int:
-    """로컬 원본은 유지하고 외부 검토용 마스킹 사본을 만듭니다."""
-    source = Path(args.env)
-    env = load_environment(source)
-    policy = load_privacy_policy(Path(args.policy) if args.policy else None)
-    report = redact_environment(env, policy)
-    write_environment(report.environment, Path(args.output))
-    summary = ", ".join(f"{key} {value}" for key, value in sorted(report.counts.items()))
-    print(f"마스킹 사본을 {args.output}에 저장했습니다. {summary or '민감정보 없음'}")
-    return 0
-
-
-def cmd_prepare_export(args: argparse.Namespace) -> int:
-    """정책과 매회 승인을 검사한 뒤 전송하지 않은 반출 검토 패키지를 만듭니다."""
     source = Path(args.env)
     raw = source.read_bytes()
     env = load_environment(source)
-    policy = load_privacy_policy(Path(args.policy) if args.policy else None)
     try:
         bundle = prepare_export(
             env,
             input_bytes=raw,
             destination=args.destination,
-            policy=policy,
+            policy=load_privacy_policy(Path(args.policy) if args.policy else None),
             approved=args.approve,
             output=Path(args.output),
             audit=Path(args.audit),
         )
     except EgressDenied as exc:
-        print(f"반출 거부: {exc}", file=sys.stderr)
+        print(str(exc), file=sys.stderr)
         return 3
     print(
-        f"반출 검토 패키지를 {args.output}에 저장했습니다. 실제 전송은 하지 않았습니다. "
-        f"마스킹 {sum(bundle['redactions'].values())}건"
+        f"반출 검토본 — {args.output} · "
+        f"마스킹 {sum(bundle['redactions'].values())}건 · 실제 전송 안 함"
     )
     return 0
 
 
-def cmd_kb_validate(args: argparse.Namespace) -> int:
+def cmd_kb_validate(args) -> int:
+    from .kb import validate_kb
+
     report = validate_kb(Path(args.packs))
     print(
         f"KB 검증 — Pack {report.packs}개, 레코드 {report.records}건, "
@@ -568,7 +1072,9 @@ def cmd_kb_validate(args: argparse.Namespace) -> int:
     return 1 if report.errors or (args.strict and report.warnings) else 0
 
 
-def cmd_kb_manifest(args: argparse.Namespace) -> int:
+def cmd_kb_manifest(args) -> int:
+    from .kb import build_manifest, write_manifest
+
     manifest = build_manifest(Path(args.packs))
     if args.output == "-":
         print(json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -581,10 +1087,10 @@ def cmd_kb_manifest(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_kb_diff(args: argparse.Namespace) -> int:
-    before = load_manifest(Path(args.before))
-    after = build_manifest(Path(args.packs))
-    result = diff_manifests(before, after)
+def cmd_kb_diff(args) -> int:
+    from .kb import build_manifest, diff_manifests, load_manifest
+
+    result = diff_manifests(load_manifest(Path(args.before)), build_manifest(Path(args.packs)))
     print(
         f"KB 변경 — 추가 {len(result['added'])}, 변경 {len(result['changed'])}, "
         f"삭제 {len(result['removed'])}"
@@ -605,13 +1111,16 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("judge", help="환경을 레코드와 대조해 판정합니다")
     p.add_argument("--env", required=True, help="t2 collect가 만든 env.yaml")
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
+    p.add_argument("--all", action="store_true", help="접어둔 것까지 전부 펼칩니다")
+    p.add_argument(
+        "--json",
+        action="store_true",
+        help="사람 글 대신 JSON 한 덩이. 에이전트가 떠서 보낼 때 씁니다",
+    )
     p.set_defaults(func=cmd_judge)
-
-    p = sub.add_parser("show", help="ID나 별칭으로 레코드와 전체 조치를 봅니다")
-    p.add_argument("record", help="레코드 ID 또는 별칭")
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
-    p.set_defaults(func=cmd_show)
 
     p = sub.add_parser("scan", help="장애가 나기 전에 지금 걸리는 레코드를 봅니다")
     p.add_argument("--env", help="t2 collect가 만든 env.yaml")
@@ -621,7 +1130,9 @@ def main(argv: list[str] | None = None) -> int:
         metavar="이름=버전",
         help="env.yaml 없이 버전만 봅니다. 여러 번 줄 수 있습니다",
     )
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
     p.add_argument("--all", action="store_true", help="접어둔 조건부까지 전부 펼칩니다")
     p.add_argument(
         "--state",
@@ -630,74 +1141,126 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.set_defaults(func=cmd_scan)
 
-    p = sub.add_parser("eval", help="골든 데이터셋으로 판정 정확도와 Known 오탐을 측정합니다")
-    p.add_argument("--cases", default="evaluations/cases", help="평가 YAML 파일 또는 디렉터리")
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
-    p.add_argument("--format", choices=("text", "json"), default="text")
-    p.set_defaults(func=cmd_eval)
-
-    p = sub.add_parser("verify", help="팩 규칙과 외부 근거의 생존 여부를 검증합니다")
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
-    p.add_argument("--online", action="store_true", help="외부 provenance URL도 확인")
-    p.set_defaults(func=cmd_verify)
-
-    p = sub.add_parser("decode", help="NVLink5 Xid 144~150 로그를 공식 표로 풉니다")
-    p.add_argument("--pack", default="packs/nvidia-gpu", help="NVIDIA GPU 팩 경로")
-    p.add_argument("--log", help="dmesg 또는 journal 로그 파일")
-    p.add_argument("--env", help="t2 collect가 만든 env.yaml")
-    p.add_argument("--driver", help="NVIDIA 드라이버 버전")
-    p.set_defaults(func=cmd_decode)
-
-    p = sub.add_parser("collect", help="Pack이 요구하는 버전·로그·지표를 안전하게 수집합니다")
-    p.add_argument("--packs", default="packs", help="팩 디렉터리 (기본: packs)")
-    p.add_argument("--pack", action="append", help="수집할 Pack 이름. 여러 번 지정할 수 있습니다")
-    p.add_argument("--output", default="env.yaml", help="출력 YAML 경로. - 이면 표준 출력")
-    p.add_argument("--deadline", type=float, default=60.0, help="전체 수집 제한 시간(초)")
+    p = sub.add_parser("ingest", help="osv.dev에서 레코드 초안을 받아옵니다")
+    p.add_argument("--pack", help="팩 디렉터리. sources.yaml에 적힌 소스를 전부 돕니다")
+    p.add_argument("--ecosystem", help="OSV 생태계 이름 (Go, PyPI, Linux ...)")
+    p.add_argument("--package", help="패키지 이름")
     p.add_argument(
-        "--max-bytes", type=int, default=1024 * 1024,
-        help="관측 소스별 보관할 최대 바이트. 초과분은 앞부분부터 버립니다",
+        "--as",
+        dest="as_component",
+        metavar="이름",
+        help="구성 요소 이름을 팩이 쓰는 이름으로 바꿉니다 (osv의 Kernel → 우리 kernel)",
     )
+    p.add_argument("--out", help="초안을 쓸 디렉터리. 없으면 요약만 봅니다")
     p.add_argument(
-        "--metrics", action="append", default=[], metavar="YAML",
-        help="Prometheus/DCGM 등 push 방식 지표 스냅샷. 여러 번 지정할 수 있습니다",
+        "--into",
+        help="팩에 **바로 반영**합니다. 새로 생긴 것·바뀐 것·사라진 것을 세고, "
+        "달라진 게 있으면 1로 끝냅니다 (배치가 PR 을 열 신호)",
+    )
+    p.set_defaults(func=cmd_ingest)
+
+    p = sub.add_parser("collect", help="장애 난 서버에서 자료를 떠 env.yaml 을 만듭니다")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
+    p.add_argument("--pack", action="append", help="이 팩만 (여러 번 줄 수 있습니다)")
+    p.add_argument("--out", help="쓸 파일. 없으면 표준출력")
+    p.add_argument(
+        "--metrics",
+        action="append",
+        help="모니터링이 내놓은 지표 글 파일. `dcgm=/tmp/m.txt` 처럼 소스를 붙일 수 있습니다",
+    )
+    p.add_argument("--resource", action="append", help="host.name=gpu-07 처럼. 리포트에만 씁니다")
+    p.add_argument(
+        "--standing",
+        action="store_true",
+        help="로그를 빼고 버전·하드웨어만. 판정 서버로 올릴 때 씁니다",
     )
     p.set_defaults(func=cmd_collect)
 
-    p = sub.add_parser("redact", help="env.yaml의 민감정보를 제거한 로컬 사본을 만듭니다")
-    p.add_argument("--env", required=True, help="원본 환경 YAML")
-    p.add_argument("--output", required=True, help="마스킹된 환경 YAML")
-    p.add_argument("--policy", help="추가 호스트·고객 식별자가 담긴 개인정보 정책 YAML")
+    p = sub.add_parser("redact", help="바깥으로 보내기 전에 로그에서 신원을 지웁니다")
+    p.add_argument("--env", required=True, help="t2 collect 가 만든 env.yaml")
+    p.add_argument("--out", help="쓸 파일. 없으면 표준출력")
+    p.add_argument("--also", action="append", help="더 지울 값 (여러 번 줄 수 있습니다)")
     p.set_defaults(func=cmd_redact)
 
-    p = sub.add_parser(
-        "prepare-export", help="외부 반출 정책을 검사하고 마스킹된 검토 패키지를 만듭니다"
+    p = sub.add_parser("decode", help="Xid 144~150 을 풀어 조치를 찾습니다")
+    p.add_argument("--env", help="t2 collect가 만든 env.yaml")
+    p.add_argument("--log", help="로그 파일 (env 없이 줄만 볼 때)")
+    p.add_argument("--pack", default=f"{_PACKS}/nvidia-gpu", help="디코드 표가 있는 팩")
+    p.add_argument("--driver", help="드라이버 버전. 안 주면 env에서 읽습니다")
+    p.set_defaults(func=cmd_decode)
+
+    p = sub.add_parser("verify", help="레코드가 원본과 맞는지 대조합니다")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
     )
-    p.add_argument("--env", required=True, help="원본 환경 YAML")
-    p.add_argument("--destination", required=True, help="예정 목적지 URL 또는 local-review")
-    p.add_argument("--output", required=True, help="반출 검토 패키지 YAML")
-    p.add_argument("--policy", help="외부 허용 정책 YAML. 없으면 local_only")
-    p.add_argument("--approve", action="store_true", help="이번 외부 반출을 명시적으로 승인")
-    p.add_argument("--audit", default=".t2/egress-audit.jsonl", help="append-only 감사 로그")
+    p.add_argument("--online", action="store_true", help="출처 URL을 열어 글자까지 대조합니다")
+    p.add_argument(
+        "--promote",
+        action="store_true",
+        help="대조를 통과한 레코드를 verified로 올립니다 (--online 필요)",
+    )
+    p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser("eval", help="고정 사례로 판정 정확도와 Known 오탐을 측정합니다")
+    p.add_argument("--cases", default="evaluations/cases", help="평가 YAML 파일 또는 디렉터리")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
+    p.add_argument("--format", choices=("text", "json"), default="text")
+    p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser(
+        "prepare-export", help="외부 반출 정책을 검사하고 마스킹된 검토본을 만듭니다"
+    )
+    p.add_argument("--env", required=True)
+    p.add_argument("--destination", required=True)
+    p.add_argument("--output", required=True)
+    p.add_argument("--policy")
+    p.add_argument("--audit", default=".t2/egress-audit.jsonl")
+    p.add_argument("--approve", action="store_true")
     p.set_defaults(func=cmd_prepare_export)
 
     p = sub.add_parser("kb", help="KB Pack 검증, manifest, 변경 비교")
     kb = p.add_subparsers(dest="kb_command", required=True)
 
-    q = kb.add_parser("validate", help="Pack과 레코드의 출처·관계·스키마를 검증합니다")
-    q.add_argument("--packs", default="packs")
+    q = kb.add_parser("validate", help="Pack과 레코드 스키마를 검증합니다")
+    q.add_argument("--packs", default=_PACKS)
     q.add_argument("--strict", action="store_true", help="경고도 실패로 처리")
     q.add_argument("--all", action="store_true", help="모든 경고 표시")
     q.set_defaults(func=cmd_kb_validate)
 
     q = kb.add_parser("manifest", help="Pack·레코드 콘텐츠 해시 manifest를 만듭니다")
-    q.add_argument("--packs", default="packs")
+    q.add_argument("--packs", default=_PACKS)
     q.add_argument("--output", default="packs/manifest.json")
     q.set_defaults(func=cmd_kb_manifest)
 
     q = kb.add_parser("diff", help="이전 manifest와 현재 KB를 비교합니다")
-    q.add_argument("--packs", default="packs")
+    q.add_argument("--packs", default=_PACKS)
     q.add_argument("--before", required=True)
     q.set_defaults(func=cmd_kb_diff)
 
+    p = sub.add_parser("serve", help="판정하는 쪽을 띄웁니다 (수집은 안 합니다)")
+    p.add_argument(
+        "--packs", default=_PACKS, help=f"팩 디렉터리 (기본: {_PACKS}, T2_PACKS 로도 줍니다)"
+    )
+    p.add_argument("--db", default=".t2/server.db", help="발생 기록 (기본: .t2/server.db)")
+    p.add_argument("--bind", default="127.0.0.1", help="기본은 안쪽만. 바깥은 일부러 적습니다")
+    p.add_argument("--port", type=int, default=8420)
+    p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("send", help="표준입력의 줄을 서버로 보냅니다")
+    p.add_argument("--server", required=True, help="http://t2:8420")
+    p.add_argument("--host", required=True, help="어느 서버의 줄인지")
+    p.add_argument("--source", default="journal", help="dmesg 또는 journal (기본: journal)")
+    p.add_argument("--batch", type=int, default=50, help="이만큼 모이면 보냅니다")
+    p.add_argument("--every", type=float, default=2.0, help="이만큼 조용하면 보냅니다 (초)")
+    p.add_argument("--timeout", type=float, default=10.0)
+    p.set_defaults(func=cmd_send)
+
     args = parser.parse_args(argv)
+    # 팩을 읽는 명령은 전부 여기서 한 번 봅니다. 명령마다 흩어 두면 하나가 빠집니다.
+    if getattr(args, "packs", None) is not None and (bad := _packs_ready(args.packs)):
+        return bad
     return args.func(args)

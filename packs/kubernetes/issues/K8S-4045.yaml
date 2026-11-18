@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4045
-title: "컨트롤러가 파드를 만들지 못함 (FailedCreate)"
+title: 컨트롤러가 파드를 만들지 못함 (FailedCreate)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [FailedCreate]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- FailedCreate
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"FailedCreate\""
-
+- source: k8s-events
+  pattern: reason="FailedCreate"
 details: |
   Event reason: FailedCreate
   분류: 컨트롤러
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/controller/controller_utils.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  컨트롤러가 파드를 못 만드는 이유(쿼터·정책)를 확인합니다.
-  kubectl -n <네임스페이스> describe <종류> <이름>   (Event 메시지 — exceeded quota, forbidden 등)
-  쿼터 초과면 쿼터를 조정하거나 요청을 줄입니다. 승인 정책(Pod Security, 웹훅) 거부면 파드 정의를 정책에 맞춥니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/controller_utils.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/controller_utils.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/controller_utils.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  컨트롤러가 파드를 못 만드는 이유(쿼터·정책)를 확인합니다.
+  kubectl -n <네임스페이스> describe <종류> <이름>   (Event 메시지 — exceeded quota, forbidden 등)
+  쿼터 초과면 쿼터를 조정하거나 요청을 줄입니다. 승인 정책(Pod Security, 웹훅) 거부면 파드 정의를 정책에 맞춥니다.

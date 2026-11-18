@@ -97,9 +97,9 @@ def samples(text: str, source: str, at: str, keep: set[str] | None = None) -> li
 
 
 def _from_millis(text: str) -> str:
-    from datetime import datetime, timezone
+    from datetime import UTC, datetime
 
-    return datetime.fromtimestamp(int(text) / 1000, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.fromtimestamp(int(text) / 1000, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def declared(raw: dict) -> dict[str, set[str]]:

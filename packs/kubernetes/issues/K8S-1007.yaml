@@ -3,7 +3,6 @@ id: K8S-1007
 title: "CVE-2026-2270 — StatefulSet and ControllerRevision write permissions allow cross-namespace pod creation"
 status: verified
 decided_by: [version]
-known_when: version
 aliases: [CVE-2026-2270]
 
 # CNA(kubernetes)가 CVE 레코드에 적은 영향 버전을 그대로 옮겼습니다. 하나라도 맞으면 해당입니다.

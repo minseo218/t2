@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4048
-title: "ingress-nginx가 nginx 설정을 다시 읽지 못함 (RELOAD 실패)"
+title: ingress-nginx가 nginx 설정을 다시 읽지 못함 (RELOAD 실패)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [IngressNginxReloadFailed]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- IngressNginxReloadFailed
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"RELOAD\" message=\"Error reloading NGINX"
-
+- source: k8s-events
+  pattern: reason="RELOAD" message="Error reloading NGINX
 details: |
   Event reason: RELOAD · 메시지가 "Error reloading NGINX"로 시작
   분류: ingress-nginx
   확인한 소스: kubernetes/ingress-nginx@controller-v1.13.0, kubernetes/ingress-nginx@controller-v1.15.1
   · internal/ingress/controller/controller.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  잘못 들어간 Ingress·ConfigMap 설정을 되돌립니다.
-  kubectl -n <ingress-nginx 네임스페이스> logs <컨트롤러 파드> | grep -i -B5 "Error reloading NGINX"   (nginx -t 오류에 문제 줄이 나옵니다)
-  로그의 nginx 오류가 가리키는 Ingress annotation(configuration-snippet 등)이나 ConfigMap 값을 고치거나 되돌립니다. 고친 뒤 RELOAD Normal Event("NGINX reload triggered")가 나오는지 확인합니다. 재발을 막으려면 admission webhook(--validating-webhook)을 켜 둡니다. 잘못된 설정을 만들 때 거부합니다.
-
 references:
-  - https://github.com/kubernetes/ingress-nginx/blob/controller-v1.15.1/internal/ingress/controller/controller.go
-
+- https://github.com/kubernetes/ingress-nginx/blob/controller-v1.15.1/internal/ingress/controller/controller.go
 provenance:
   source: kubernetes/ingress-nginx
   url: https://github.com/kubernetes/ingress-nginx/blob/controller-v1.15.1/internal/ingress/controller/controller.go
   commit: controller-v1.15.1
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  잘못 들어간 Ingress·ConfigMap 설정을 되돌립니다.
+  kubectl -n <ingress-nginx 네임스페이스> logs <컨트롤러 파드> | grep -i -B5 "Error reloading NGINX"   (nginx -t 오류에 문제 줄이 나옵니다)
+  로그의 nginx 오류가 가리키는 Ingress annotation(configuration-snippet 등)이나 ConfigMap 값을 고치거나 되돌립니다. 고친 뒤 RELOAD Normal Event("NGINX reload triggered")가 나오는지 확인합니다. 재발을 막으려면 admission webhook(--validating-webhook)을 켜 둡니다. 잘못된 설정을 만들 때 거부합니다.

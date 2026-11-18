@@ -1,33 +1,27 @@
-# 자동 생성 — tools/import/xid.py. 직접 고치지 말고 변환기를 다시 돌리세요.
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-143
-title: "Xid 143 — GPU Initialization Error"
+title: Xid 143 — GPU Initialization Error
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [GPU_INIT_ERROR]
-
-# 쉼표까지 넣어야 Xid 13이 Xid 130~139에 걸리지 않습니다.
+severity: high
+decided_by:
+- signature
+aliases:
+- GPU_INIT_ERROR
+source: NVIDIA Xid Catalog
 signatures:
-  - source: dmesg
-    pattern: "Xid (PCI:<PCI_ADDR>): 143,"
-
-details: |
-  Mnemonic: GPU_INIT_ERROR
-  적용 GPU: H100, B100, GB200
-  예전 GPU 문서(Volta 이전): GPU Initialization Failure · 원인 후보: HW Error, Driver Error, FB Corruption
-  Xid 154 연계: CUDA 12.9; GPU driver R575
-
-workaround: |
-  GPU를 리셋합니다. 서버 재부팅은 필요하지 않습니다. 리셋 가능 조건은 NVIDIA GPU Debug Guidelines를 봅니다.
-  (그 노드) journalctl -k -b | grep -i xid   (Xid 번호·PCI 주소·같은 시각의 다른 Xid. Xid 154가 함께 있으면 그 복구 안내가 우선합니다)
-  kubectl cordon <노드>로 새 작업을 막고, 그 GPU를 쓰는 파드를 옮기거나 끝냅니다(노드 전체면 kubectl drain <노드> --ignore-daemonsets --delete-emptydir-data). nvidia-smi -r -i <PCI 주소>로 GPU를 리셋합니다. 리셋 가능 조건과 제약은 NVIDIA GPU Debug Guidelines를 따릅니다.
-  리셋이 실패하면 서버를 재부팅합니다. 끝나면 nvidia-smi로 상태를 확인하고 kubectl uncordon <노드>.
-
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 143,'
+models:
+- H100
+- B100
+- GB200
+details: 'NVIDIA Xid 143. 니모닉 GPU_INIT_ERROR. 조사 조치: NVIDIA 지원에 문의합니다. Xid 154 연동: CUDA 12.9; GPU driver
+  R575. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+vendor:
+  RESET_GPU: Refer to https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities
+    & limitations RESTART_BM is not deemed necessary.
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
-  - https://docs.nvidia.com/deploy/xid-errors/analyzing-xid-catalog.html
-  - https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html
-
-provenance:
-  source: NVIDIA Xid Catalog
-  url: https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx
-  retrieved: "2026-11-08"
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-11'

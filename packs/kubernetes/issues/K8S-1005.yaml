@@ -3,7 +3,6 @@ id: K8S-1005
 title: "CVE-2025-5187 — Nodes can delete themselves by adding an OwnerReference"
 status: verified
 decided_by: [version]
-known_when: version
 aliases: [CVE-2025-5187]
 
 # CNA(kubernetes)가 CVE 레코드에 적은 영향 버전을 그대로 옮겼습니다. 하나라도 맞으면 해당입니다.

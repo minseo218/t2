@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
-from t2.collector import default_registry, load_collection_plan
 from t2.judge import judge
 from t2.loader import load_pack
 from t2.models import Environment, Observation, Verdict
@@ -36,16 +36,19 @@ def test_gpu_records_are_only_in_kube_gpu_pack() -> None:
 
 
 def test_kube_gpu_collection_plan_covers_cluster_and_gpu_evidence() -> None:
-    plan = load_collection_plan(ROOT / "packs", {"kube-gpu"})
+    plan = yaml.safe_load(
+        (ROOT / "packs" / "kube-gpu" / "components.yaml").read_text(encoding="utf-8")
+    )
 
-    assert set(plan.components) == {
+    assert {item["name"] for item in plan["components"]} == {
         "kubernetes",
         "kubelet",
         "containerd",
         "nvidia-driver",
         "cuda",
     }
-    assert set(plan.observations) == {
+    assert all(item.get("version_cmd") for item in plan["components"])
+    assert {item["source"] for item in plan["observations"]} == {
         "k8s-events",
         "dmesg",
         "nvidia-smi",
@@ -56,11 +59,10 @@ def test_kube_gpu_collection_plan_covers_cluster_and_gpu_evidence() -> None:
         "nvidia-dra-driver-logs",
         "hami-scheduler-logs",
     }
-    assert set(plan.metrics["dcgm"]) == {
-        "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL",
-        "DCGM_FI_DEV_ECC_SBE_VOL_TOTAL",
-        "DCGM_FI_DEV_GPU_TEMP",
-    }
+    assert all(item.get("cmd") for item in plan["observations"])
+    # GPU 지표는 main의 nvidia-gpu 팩이 소유합니다. 같은 이름을 여기서 다시
+    # 선언하면 서버의 수집 커버리지와 중복됩니다.
+    assert "metrics" not in plan
 
 
 CASES = {
@@ -97,9 +99,3 @@ def test_every_kube_gpu_rule_matches_and_rejects_noise(record_id: str, case: tup
 
     assert matched.verdict is Verdict.KNOWN
     assert noise.verdict is Verdict.UNKNOWN
-
-
-def test_collectors_are_code_allowlisted() -> None:
-    registry = default_registry()
-    for source in set(load_collection_plan(ROOT / "packs", {"kube-gpu"}).observations):
-        assert source in registry.observations

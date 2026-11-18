@@ -1,9 +1,8 @@
 # 자동 생성 — tools/import/alerts.py. 직접 고치지 말고 변환기를 다시 돌리세요.
 id: K8S-3012
 title: "etcdExcessiveDatabaseGrowth — etcd cluster database growing very fast."
-status: verified
+status: draft
 decided_by: [signature]
-known_when: required
 aliases: [etcdExcessiveDatabaseGrowth]
 
 # 발생 중인 경보의 라벨에 이 이름이 있으면 맞습니다. 닫는 따옴표까지 비교합니다.

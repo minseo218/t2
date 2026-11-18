@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4039
-title: "노드 축출 임계값 도달"
+title: 노드 축출 임계값 도달
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [EvictionThresholdMet]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- EvictionThresholdMet
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"EvictionThresholdMet\""
-
+- source: k8s-events
+  pattern: reason="EvictionThresholdMet"
 details: |
   Event reason: EvictionThresholdMet
   분류: 노드
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/eviction/eviction_manager.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  축출 임계값에 닿은 자원을 확보합니다.
-  kubectl describe node <노드>   (Conditions, Event 메시지의 자원)
-  Evicted·NodeHas*Pressure와 같은 절차로 자원을 확보합니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/eviction/eviction_manager.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/eviction/eviction_manager.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/eviction/eviction_manager.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  축출 임계값에 닿은 자원을 확보합니다.
+  kubectl describe node <노드>   (Conditions, Event 메시지의 자원)
+  Evicted·NodeHas*Pressure와 같은 절차로 자원을 확보합니다.

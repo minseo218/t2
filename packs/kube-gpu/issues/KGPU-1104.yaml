@@ -4,7 +4,6 @@ title: HAMi GPU time-slicing replica 고갈
 status: verified
 decided_by:
 - signature
-known_when: signature
 aliases:
 - HamiCardTimeSlicingExhausted
 all:

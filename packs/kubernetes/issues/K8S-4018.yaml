@@ -1,34 +1,29 @@
 # 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
 id: K8S-4018
-title: "노드 자원 부족으로 파드 축출 (Evicted)"
+title: 노드 자원 부족으로 파드 축출 (Evicted)
 status: verified
-decided_by: [signature]
-known_when: signature
-aliases: [Evicted]
-
-# Event 한 줄에 이 reason(과 메시지 앞부분)이 있으면 맞습니다. reason은 닫는 따옴표까지 비교합니다.
+decided_by:
+- signature
+aliases:
+- Evicted
 signatures:
-  - source: k8s-events
-    pattern: "reason=\"Evicted\""
-
+- source: k8s-events
+  pattern: reason="Evicted"
 details: |
   Event reason: Evicted
   분류: 파드
   확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
   · pkg/kubelet/eviction/helpers.go
   Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
-
-workaround: |
-  축출 원인 자원을 확인하고 파드 자원 설정을 고칩니다.
-  kubectl -n <네임스페이스> describe pod <파드>   (Message: The node was low on resource: …)
-  메모리면 파드의 memory requests·limits를 실제 사용량에 맞추고, 노드 여유를 확보합니다. ephemeral-storage면 컨테이너 로그·emptyDir 사용을 줄이고 limit을 둡니다. 남은 Evicted 파드는 kubectl -n <네임스페이스> delete pod <파드>로 정리합니다.
-
 references:
-  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/eviction/helpers.go
-
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/eviction/helpers.go
 provenance:
   source: kubernetes/kubernetes
   url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/eviction/helpers.go
   commit: v1.34.0
   license: Apache-2.0
-  retrieved: "2026-11-08"
+  retrieved: '2026-11-08'
+workaround: |
+  축출 원인 자원을 확인하고 파드 자원 설정을 고칩니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Message: The node was low on resource: …)
+  메모리면 파드의 memory requests·limits를 실제 사용량에 맞추고, 노드 여유를 확보합니다. ephemeral-storage면 컨테이너 로그·emptyDir 사용을 줄이고 limit을 둡니다. 남은 Evicted 파드는 kubectl -n <네임스페이스> delete pod <파드>로 정리합니다.

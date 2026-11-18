@@ -1,10 +1,6 @@
-# Kubernetes GPU Event에 들어가는 파드·GPU·PCI 식별자를 가립니다.
+# main의 nvidia-gpu 팩이 PCI 주소·GPU UUID·타임스탬프를 공통으로 가립니다.
+# 여기서는 Kubernetes에만 있는 파드 이름만 추가합니다. 같은 PCI 마스크를 두 번
+# 적용하면 `PCI:<PCI_ADDR>`가 남아 main의 Xid 시그니처가 깨질 수 있습니다.
 masks:
-  - name: PCI_ADDR
-    pattern: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}(?:\.[0-9a-fA-F])?(?: GPU-I:\d+)?(?: GPU-CI:\d+)?'
-  - name: GPU_UUID
-    pattern: 'GPU-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
   - name: POD
     pattern: '[a-z0-9]([-a-z0-9]*[a-z0-9])?-[a-z0-9]{8,10}-[a-z0-9]{5}'
-  - name: TIMESTAMP
-    pattern: '\d{4}-\d{2}-\d{2}[T ][\d:,.]+'
