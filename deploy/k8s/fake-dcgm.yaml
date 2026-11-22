@@ -1,0 +1,129 @@
+# **GPU 가 없는 곳에서 지표 길을 증명합니다.**
+#
+# dcgm-exporter 는 진짜 NVIDIA 드라이버에 붙습니다. mokka 처럼 NVML 을
+# 흉내만 내는 곳에서는 장치를 못 열고 죽습니다 — 설정이 틀린 게 아니라
+# 카드가 없는 겁니다. 그럴 때 이걸 대신 띄웁니다.
+#
+# 하는 일은 **정해진 글 한 장을 9400 포트로 내놓는 것**뿐입니다. 긁는 쪽도,
+# 서버도, 팩도 진짜와 똑같이 돕니다 — 바뀌는 건 글의 출처 하나입니다.
+# 그래서 여기서 화면에 뜨면 "카드만 꽂으면 된다"는 뜻이 됩니다.
+#
+#   kubectl -n t2 delete daemonset dcgm-exporter   # 9400 을 비웁니다
+#   kubectl apply -f deploy/k8s/fake-dcgm.yaml
+#
+# **고장을 넣으려면** 아래 configMap 에서 "고장" 줄들의 주석을 풀고,
+#
+#   kubectl apply -f deploy/k8s/fake-dcgm.yaml
+#   kubectl -n t2 rollout restart daemonset/fake-dcgm
+#
+# 진짜 카드가 생기면 이 파일을 지우고 exporters.yaml 로 돌아갑니다.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fake-dcgm
+  namespace: t2
+data:
+  # dcgm-exporter 가 내놓는 모양 그대로입니다. 라벨 이름도 같습니다 —
+  # gpu, UUID, modelName. 여기가 달라지면 "어느 카드인지"가 뭉개집니다.
+  metrics: |
+    # HELP DCGM_FI_DEV_GPU_TEMP GPU temperature (in C).
+    # TYPE DCGM_FI_DEV_GPU_TEMP gauge
+    DCGM_FI_DEV_GPU_TEMP{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 42
+    DCGM_FI_DEV_GPU_TEMP{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 45
+
+    # HELP DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS Distance to the nearest GPU slowdown temperature threshold (in C).
+    # TYPE DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS gauge
+    DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 41
+    # 고장 — 0 이하면 GPU-0009 (그 카드의 임계에 닿음). 사건이라 발생 기록에 쌓입니다.
+    # DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} -2
+    DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 38
+
+    # HELP DCGM_FI_DEV_ECC_DBE_VOL_TOTAL Total number of double-bit volatile ECC errors.
+    # TYPE DCGM_FI_DEV_ECC_DBE_VOL_TOTAL counter
+    DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
+    # 고장 — 0 보다 크면 GPU-0003 (정정 불가 ECC). 스스로 안 풀려서 점검 칸입니다.
+    # DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 2
+    DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
+
+    # HELP DCGM_FI_DEV_ECC_SBE_VOL_TOTAL Total number of single-bit volatile ECC errors.
+    # TYPE DCGM_FI_DEV_ECC_SBE_VOL_TOTAL counter
+    DCGM_FI_DEV_ECC_SBE_VOL_TOTAL{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
+    DCGM_FI_DEV_ECC_SBE_VOL_TOTAL{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
+
+    # HELP DCGM_FI_DEV_ROW_REMAP_FAILED Whether remapping of rows has failed.
+    # TYPE DCGM_FI_DEV_ROW_REMAP_FAILED gauge
+    DCGM_FI_DEV_ROW_REMAP_FAILED{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
+    # 고장 — 1 이면 GPU-0010 (행 재배치 실패). 리셋해야 풀려서 점검 칸입니다.
+    # DCGM_FI_DEV_ROW_REMAP_FAILED{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 1
+    DCGM_FI_DEV_ROW_REMAP_FAILED{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
+
+    # HELP DCGM_FI_DEV_ECC_MODE Current ECC mode for the device.
+    # TYPE DCGM_FI_DEV_ECC_MODE gauge
+    #
+    # **이 이름이 진짜 DCGM 필드인지 아직 못 밝혔습니다.** NVIDIA 필드 표에는
+    # ECC_CURRENT / ECC_PENDING 만 보입니다. 진짜 카드에서 확인되면 팩과
+    # counters.csv 를 같이 고쳐야 합니다. 여기서는 가짜라 그냥 나옵니다.
+    DCGM_FI_DEV_ECC_MODE{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 1
+    # 고장 — 0 이면 GPU-0015 (ECC 가 꺼져 있음).
+    # DCGM_FI_DEV_ECC_MODE{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
+    DCGM_FI_DEV_ECC_MODE{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 1
+
+    # 사람이 보는 것들. T2 는 안 봅니다.
+    # HELP DCGM_FI_DEV_GPU_UTIL GPU utilization (in %).
+    # TYPE DCGM_FI_DEV_GPU_UTIL gauge
+    DCGM_FI_DEV_GPU_UTIL{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 87
+    DCGM_FI_DEV_GPU_UTIL{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 91
+
+  # nginx 가 /metrics 를 글 한 장으로 내놓게만 합니다.
+  nginx.conf: |
+    events {}
+    http {
+      access_log off;
+      server {
+        listen 9400;
+        location = /metrics {
+          default_type text/plain;
+          alias /data/metrics;
+        }
+        location = /health { return 200 "ok\n"; }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fake-dcgm
+  namespace: t2
+spec:
+  selector:
+    matchLabels: { app: fake-dcgm }
+  template:
+    metadata:
+      labels: { app: fake-dcgm }
+    spec:
+      # 진짜 dcgm-exporter 와 **같은 포트**입니다. 둘을 같이 띄우면 안 됩니다.
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - { name: metrics, containerPort: 9400, hostPort: 9400 }
+          volumeMounts:
+            - { name: conf, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf }
+            - { name: conf, mountPath: /data/metrics, subPath: metrics }
+          readinessProbe:
+            httpGet: { path: /health, port: 9400 }
+            initialDelaySeconds: 2
+      volumes:
+        - name: conf
+          configMap: { name: fake-dcgm }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fake-dcgm
+  namespace: t2
+spec:
+  selector: { app: fake-dcgm }
+  ports:
+    - { name: metrics, port: 9400, targetPort: 9400 }
