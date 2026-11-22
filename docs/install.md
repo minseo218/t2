@@ -424,6 +424,12 @@ journalctl -k -f -o short-iso | t2 send --server http://t2:8420 --host $(hostnam
 **노드에 아무것도 안 깔고 싶으면 서버가 읽으러 갑니다.**
 
 ```bash
+sudo ./deploy/install.sh server --bind 0.0.0.0 --scrape /etc/t2/scrape-targets.yaml
+```
+
+손으로 띄울 때는 이렇습니다.
+
+```bash
 t2 serve --bind 0.0.0.0 --scrape /etc/t2/scrape-targets.yaml
 ```
 
