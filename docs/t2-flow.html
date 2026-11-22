@@ -58,11 +58,12 @@ sudo ./deploy/install.sh agent  --server http://t2:8420   # 대상 서버</pre>
     <tr><th style="width:24%">무엇을</th><th style="width:46%">어떻게</th><th>언제</th></tr>
     <tr><td><b>버전·하드웨어</b></td><td class="m">t2 collect --standing → PUT /standing/&lt;host&gt;</td><td>하루 한 번</td></tr>
     <tr><td><b>커널 로그 줄</b></td><td class="m">journalctl -k -f | t2 send</td><td>상시</td></tr>
-    <tr><td><b>지표</b></td><td class="m">exporter 글을 그대로 → POST /metrics</td><td>수집 주기마다</td></tr>
+    <tr><td><b>지표</b></td><td class="m">T2가 exporter의 /metrics를 읽거나(t2 serve --scrape), 보내 줍니다(POST /metrics)</td><td>수집 주기마다</td></tr>
   </table>
   <div class="key">
     <b>에이전트가 수집기가 아닙니다.</b> cron 한 줄 + 파이프 한 줄입니다.<br>
-    <b>exporter를 T2가 긁지 않습니다.</b> 이미 나온 글을 받습니다 — 서버가 당겨오는 pull은 없습니다.
+    <b>장비는 T2가 안 봅니다.</b> NVML도 드라이버도 우리가 안 부릅니다 — 읽는 건 언제나 exporter가 내놓은 글입니다.<br>
+    <b>지표는 노드에 아무것도 안 깔고 받을 수 있습니다.</b> 판정 서버가 표준 exporter의 /metrics를 주기적으로 읽습니다.
   </div>
 </div>
 

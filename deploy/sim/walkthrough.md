@@ -130,7 +130,7 @@ docker exec t2-gpu-07 touch /var/log/fake-kern.log
 ```
 
 ```bash
-docker exec -d t2-gpu-07 sh -c 'tail -n0 -F /var/log/fake-kern.log | /opt/t2/venv/bin/t2 send --server http://t2-server:8420 --host gpu-07 --source journal'
+docker exec -d t2-gpu-07 sh -c 'tail -n0 -F /var/log/fake-kern.log | /opt/t2/venv/bin/t2 send --server http://t2-server:8420 --host gpu-07 --source dmesg'
 ```
 
 ---

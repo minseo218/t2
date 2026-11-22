@@ -1,0 +1,32 @@
+# 커널 로그를 T2 로 보내는 프로세스. /etc/systemd/system/vector.service
+#
+# 노드에 T2 것은 안 깝니다 — 도는 건 Vector 이고, 우리 것은 설정 하나입니다.
+#
+# **deb/rpm 으로 깔았으면 이 파일이 필요 없습니다.** 패키지가 유닛과 vector
+# 사용자를 같이 넣어 줍니다. 압축본을 풀어서 쓸 때만 이걸 쓰세요.
+#
+#     useradd --system --no-create-home vector
+#     cp deploy/node/vector.toml    /etc/vector/vector.toml
+#     cp deploy/node/vector.service /etc/systemd/system/vector.service
+#     systemctl daemon-reload && systemctl enable --now vector
+
+[Unit]
+Description=Vector — 커널 로그를 T2 로
+Documentation=https://vector.dev
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# journal 을 읽어야 해서 systemd-journal 에 들어갑니다. root 는 아닙니다.
+User=vector
+Group=systemd-journal
+Environment=VECTOR_SELF_NODE_NAME=%H
+ExecStart=/usr/bin/vector --config /etc/vector/vector.toml
+ExecReload=/usr/bin/vector validate --config /etc/vector/vector.toml
+Restart=always
+RestartSec=5
+# T2 가 안 떠 있어도 노드는 멀쩡해야 합니다. 못 보내면 다시 붙을 뿐입니다.
+StateDirectory=vector
+
+[Install]
+WantedBy=multi-user.target
