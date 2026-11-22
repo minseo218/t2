@@ -215,9 +215,11 @@ sudo -E t2 collect --out /tmp/env.yaml        # 3. sudo (-E 로 T2_PACKS 유지)
 t2 collect --pack linux --pack nvidia-gpu --out /tmp/env.yaml
 ```
 
-### 지표 — 우리가 긁지 않습니다
+### 지표 — 장비를 직접 안 봅니다
 
-이미 도는 모니터링이 내놓은 글을 **받아** 읽습니다. dcgm-exporter가 있으면,
+NVML 이나 드라이버를 우리가 부르지 않습니다. 이미 도는 모니터링이 내놓은
+글을 읽습니다 — `t2 judge` 는 파일로 받고, 판정 서버는 받거나(`POST
+/metrics`) 읽으러 갑니다(`t2 serve --scrape`). dcgm-exporter가 있으면,
 
 ```bash
 curl -s localhost:9400/metrics > /tmp/dcgm.txt
@@ -390,7 +392,7 @@ t2 serve --packs /opt/t2/packs --db /var/lib/t2/server.db
 ### 줄 보내기
 
 ```bash
-journalctl -k -f -o short-iso | t2 send --server http://t2:8420 --host $(hostname) --source journal
+journalctl -k -f -o short-iso | t2 send --server http://t2:8420 --host $(hostname) --source dmesg
 ```
 
 모아서 보냅니다 — 50줄이 쌓이거나 2초 조용하면 비웁니다. 장애 때 폭주하는데
@@ -399,6 +401,12 @@ journalctl -k -f -o short-iso | t2 send --server http://t2:8420 --host $(hostnam
 **`--source` 가 레코드의 `source` 와 맞아야 합니다.** 레코드가 `dmesg` 라고 적어
 두었으면 `journal` 로 보낸 줄에는 안 걸립니다. 같은 줄이 양쪽으로 나오는 장애는
 레코드가 두 소스를 다 적어 두어야 합니다.
+
+**줄을 `journalctl -k` 로 떠도 소스 이름은 `dmesg`** 입니다. 둘은 같은 커널
+링버퍼라, 뜨는 명령이 아니라 **무엇을 읽었는지**로 이름을 붙입니다. 수집 쪽도
+같은 규칙입니다 — `dmesg` 가 막히면 `journalctl -k` 로 갈아타면서 소스 이름은
+`dmesg` 로 둡니다. 지금 레코드는 `dmesg` 가 642 건, `journal` 은 LNX-0001 한
+건뿐이라, `journal` 로 보내면 걸릴 게 거의 없습니다.
 
 받는 쪽이 하는 일은 이것뿐입니다.
 
@@ -411,7 +419,37 @@ journalctl -k -f -o short-iso | t2 send --server http://t2:8420 --host $(hostnam
 레코드의 시그니처에 걸린 것들입니다. 한 시간치 `dmesg` 를 통째로 들고 있는
 것과는 보안 심사에서 설명이 다릅니다.
 
-### 지표 보내기
+### 지표 — 두 가지 길
+
+**노드에 아무것도 안 깔고 싶으면 서버가 읽으러 갑니다.**
+
+```bash
+t2 serve --bind 0.0.0.0 --scrape /etc/t2/scrape-targets.yaml
+```
+
+```yaml
+schema: 1
+every: 60
+targets:
+  - url: http://172.31.2.37:9400/metrics
+    host: gpu-node-1
+    source: dcgm
+```
+
+프로메테우스가 긁는 것과 같은 방향입니다. 노드에는 이미 도는 표준
+exporter(dcgm-exporter, node-exporter, …)만 있으면 되고, **보내 주는 쪽을
+우리가 만들 필요가 없습니다** — 만들면 그게 곧 에이전트라, 깔아야 하고
+올려야 하고 버전이 갈립니다. 보기는 `application/openmetrics-text` 를 먼저
+달라고 하고, 안 주면 프로메테우스 텍스트로 받습니다.
+
+대신 **판정 서버에서 노드의 :9400 으로 들어갈 수 있어야** 합니다. 방화벽이
+한쪽만 열리는 망이면 아래 보내는 길을 쓰세요.
+
+표본은 [`deploy/scrape-targets.yaml`](../deploy/scrape-targets.yaml),
+수집기 쪽은 [`deploy/k8s/exporters.yaml`](../deploy/k8s/exporters.yaml) 에
+있습니다.
+
+**이미 보내 주는 게 있으면 보내도 됩니다.**
 
 ```bash
 curl -s http://node:9400/metrics \
@@ -419,6 +457,10 @@ curl -s http://node:9400/metrics \
 ```
 
 받은 글 그대로 보냅니다. 한 번 더 감싸게 하면 보내는 쪽이 일을 더 합니다.
+들어와서 하는 일은 긁어 온 것과 **같습니다** — 길만 둘입니다.
+
+못 긁은 곳은 서버 로그에 한 줄 찍고 넘어갑니다. 같은 사유가 이어지는 동안은
+한 번만 찍습니다 — 1분마다 도는 것이 하루 종일 안 되면 1440줄이 됩니다.
 
 **걸린 것을 두 자리로 갈라 놓습니다.** 레코드의 `kind` 가 정합니다.
 

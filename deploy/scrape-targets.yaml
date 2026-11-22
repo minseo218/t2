@@ -1,0 +1,39 @@
+# 판정하는 쪽이 읽으러 갈 곳들.
+#
+#     t2 serve --bind 0.0.0.0 --scrape /etc/t2/scrape-targets.yaml
+#
+# **노드에는 아무것도 안 깝니다.** 이미 돌고 있는 표준 exporter 의 /metrics 를
+# 여기 적힌 주기로 읽습니다. 프로메테우스가 긁는 것과 같은 방향이라, 수집하는
+# 쪽을 우리가 만들 필요가 없습니다.
+#
+# 고치고 나면 서버를 다시 띄워야 읽습니다:  systemctl restart t2
+
+schema: 1
+
+# 기본 주기(초). 대상마다 다르게 하려면 그 대상에 every 를 적습니다.
+#
+# **60 초는 그냥 기본이 아닙니다.** 게이지로 걸리는 레코드는 긁을 때마다
+# 사건이 한 건씩 쌓입니다. 10 초로 줄이면 같은 장애가 여섯 배로 보입니다.
+every: 60
+
+# 한 곳이 안 뜰 때 얼마나 기다릴지(초). 주기보다 짧게 두세요.
+timeout: 10
+
+targets:
+  # GPU — dcgm-exporter. hostPort 9400 이라 노드 IP 로 바로 닿습니다.
+  #
+  # host 를 적으면 화면에 그 이름으로 뜹니다. 안 적으면 URL 의 호스트가
+  # 그대로 이름이 됩니다 — IP 로 긁으면 화면에도 IP 로 뜹니다.
+  - url: http://172.31.2.158:9400/metrics
+    host: t2-node
+    source: dcgm
+
+  # 호스트 숫자 — node-exporter.
+  #
+  # **지금 팩이 선언한 지표는 전부 source: dcgm 이라, 이걸 켜도 걸리는 게
+  # 없습니다.** 긁어 봐야 "받았는데 아무것도 안 맞음"입니다. linux 팩에
+  # source: node 레코드를 넣은 뒤에 주석을 푸세요.
+  #
+  # - url: http://172.31.2.158:9100/metrics
+  #   host: t2-node
+  #   source: node

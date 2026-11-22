@@ -241,7 +241,7 @@ Description=T2 — 커널 로그를 판정 서버로
 After=network.target systemd-journald.service
 
 [Service]
-ExecStart=/bin/sh -c '/usr/bin/journalctl -k -f -o short-iso --lines=0 | $T2 send --server $SERVER --host %H --source journal'
+ExecStart=/bin/sh -c '/usr/bin/journalctl -k -f -o short-iso --lines=0 | $T2 send --server $SERVER --host %H --source dmesg'
 Restart=always
 RestartSec=5
 
@@ -252,7 +252,7 @@ WantedBy=multi-user.target
     run systemctl enable --now t2-send.service
   else
     note "직접 띄우세요:"
-    say  "    journalctl -k -f -o short-iso --lines=0 | $T2 send --server $SERVER --host \$(hostname) --source journal"
+    say  "    journalctl -k -f -o short-iso --lines=0 | $T2 send --server $SERVER --host \$(hostname) --source dmesg"
   fi
 fi
 

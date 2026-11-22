@@ -29,4 +29,4 @@ curl -sfT /tmp/standing.yaml "$SERVER/standing/$HOST" && echo "  올렸습니다
 echo
 echo "── 줄 전송 시작 (scenario.sh 로 줄을 넣으세요) ──"
 exec tail -n0 -F "$KERNLOG" \
-  | /opt/t2/venv/bin/t2 send --server "$SERVER" --host "$HOST" --source journal
+  | /opt/t2/venv/bin/t2 send --server "$SERVER" --host "$HOST" --source dmesg

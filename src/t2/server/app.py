@@ -174,6 +174,9 @@ class Handler(BaseHTTPRequestHandler):
 
         우리가 장비를 긁는 게 아니라 이미 돌고 있는 수집기가 내놓은 것을
         받아 읽습니다. 한 번 더 감싸게 하면 보내는 쪽이 일을 더 합니다.
+
+        **보내는 쪽을 아예 안 두려면** `t2 serve --scrape` 로 서버가 exporter 를
+        읽으러 가게 합니다 — 들어오는 글은 여기로 오는 것과 같습니다.
         """
         query = parse_qs(url.query)
         host = (query.get("host") or [None])[0]

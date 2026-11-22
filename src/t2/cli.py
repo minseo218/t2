@@ -918,30 +918,56 @@ def _packs_ready(where: str) -> int:
 
 
 def cmd_serve(args) -> int:
-    """판정하는 쪽을 띄웁니다. **여기서 수집하지 않습니다.**"""
+    """판정하는 쪽을 띄웁니다.
+
+    **장비에 붙는 수집은 안 합니다.** `--scrape` 를 주면 이미 돌고 있는
+    exporter 의 `/metrics` 만 주기적으로 읽습니다 — 노드에 T2 것을 깔지
+    않으려는 것이라, 장비를 직접 보는 것과는 다릅니다.
+    """
     from .server.app import serve
     from .server.core import Hub
+    from .server.scrape import Scraper, load_targets
     from .server.store import Store
+
+    targets = []
+    if args.scrape:
+        try:
+            targets = load_targets(args.scrape)
+        except (OSError, ValueError) as exc:
+            print(f"{args.scrape} 를 못 읽었습니다: {exc}", file=sys.stderr)
+            return 2
+        if not targets:
+            print(f"{args.scrape} 에 대상이 하나도 없습니다.", file=sys.stderr)
+            return 2
 
     db = Path(args.db)
     db.parent.mkdir(parents=True, exist_ok=True)
     hub = Hub(args.packs, Store(db))
     httpd = serve(hub, args.bind, args.port)
+    scraper = Scraper(hub, targets) if targets else None
 
     print(f"T2 — 레코드 {hub.record_count}건과 대조합니다")
     print(f"  화면   http://{args.bind}:{args.port}/")
     print(f"  줄     POST http://{args.bind}:{args.port}/lines")
     print(f"  상시   PUT  http://{args.bind}:{args.port}/standing/<호스트>")
     print(f"  기록   {db}")
+    if scraper:
+        print(f"  긁기   {len(targets)}곳")
+        for one in targets:
+            print(f"    {one.host} {one.source} {one.every}초 {one.url}")
     if args.bind not in {"127.0.0.1", "localhost", "::1"}:
         # 인증이 없습니다. 열어 두면 아무나 발생 기록을 넣을 수 있고,
         # 발생 기록은 장애 보고의 근거가 됩니다.
         print("  주의: 바깥에 열렸습니다. 인증이 없으니 앞에 뭔가 세우세요.", file=sys.stderr)
+    if scraper:
+        scraper.start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print()
     finally:
+        if scraper:
+            scraper.stop()
         httpd.server_close()
     return 0
 
@@ -1248,12 +1274,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--db", default=".t2/server.db", help="발생 기록 (기본: .t2/server.db)")
     p.add_argument("--bind", default="127.0.0.1", help="기본은 안쪽만. 바깥은 일부러 적습니다")
     p.add_argument("--port", type=int, default=8420)
+    p.add_argument(
+        "--scrape",
+        metavar="대상.yaml",
+        help="exporter 의 /metrics 를 주기적으로 읽습니다 (노드에 아무것도 안 깔고)",
+    )
     p.set_defaults(func=cmd_serve)
 
     p = sub.add_parser("send", help="표준입력의 줄을 서버로 보냅니다")
     p.add_argument("--server", required=True, help="http://t2:8420")
     p.add_argument("--host", required=True, help="어느 서버의 줄인지")
-    p.add_argument("--source", default="journal", help="dmesg 또는 journal (기본: journal)")
+    # 레코드는 커널 링버퍼를 **dmesg** 로 적습니다. 줄을 journalctl -k 로 떠도
+    # 같은 스트림이라 이름은 dmesg 입니다 — 팩의 observations 가 dmesg 가 막히면
+    # journalctl -k 로 갈아타면서도 소스 이름을 dmesg 로 두는 것과 같은 규칙입니다.
+    # 기본값이 journal 이던 때는 dmesg 레코드 642 건이 통째로 안 걸렸습니다 — journal 로
+    # 적힌 레코드는 LNX-0001 하나뿐입니다.
+    p.add_argument("--source", default="dmesg", help="dmesg 또는 journal (기본: dmesg)")
     p.add_argument("--batch", type=int, default=50, help="이만큼 모이면 보냅니다")
     p.add_argument("--every", type=float, default=2.0, help="이만큼 조용하면 보냅니다 (초)")
     p.add_argument("--timeout", type=float, default=10.0)
