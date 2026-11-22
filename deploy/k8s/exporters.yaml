@@ -30,14 +30,14 @@ data:
   #   ECC_DBE_VOL_TOTAL        주석 처리됨      → GPU-0003 미탐
   #   ECC_SBE_VOL_TOTAL        주석 처리됨
   #   GPU_TEMP_MARGIN_CELSIUS  주석(구판엔 없음) → GPU-0009 미탐
-  #   ROW_REMAP_FAILED         최신만 켜짐       → GPU-0010 만 잡힘
+  #   ROW_REMAP_FAILURE        4.5.3 은 켜짐     → GPU-0010 만 잡힘
   #   ECC_MODE                 어느 판에도 없음   → GPU-0015 미탐
   # 미탐은 화면이 멀쩡해 보여서 오탐보다 위험합니다. 그래서 직접 켭니다.
   counters.csv: |
     DCGM_FI_DEV_ECC_DBE_VOL_TOTAL,       counter, Total number of double-bit volatile ECC errors.
     DCGM_FI_DEV_ECC_SBE_VOL_TOTAL,       counter, Total number of single-bit volatile ECC errors.
     DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS, gauge,   Distance to the nearest GPU slowdown temperature threshold (in C).
-    DCGM_FI_DEV_ROW_REMAP_FAILED,        gauge,   Whether remapping of rows has failed
+    DCGM_FI_DEV_ROW_REMAP_FAILURE,        gauge,   Whether remapping of rows has failed
     DCGM_FI_DEV_ECC_MODE,                gauge,   Current ECC mode for the device
     # 여기부터는 사람이 보는 것들. T2 는 안 보지만 같이 둡니다.
     DCGM_FI_DEV_GPU_UTIL,                gauge,   GPU utilization (in %).

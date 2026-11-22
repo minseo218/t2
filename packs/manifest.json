@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-18T05:53:07+00:00",
+  "generated_at": "2026-11-22T15:41:45+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -314,10 +314,10 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 776,
-      "sha256": "936feef40c627cef16fc3b5c62ae2d26be997a5bc13cfeef5f6d550f057a79c6",
+      "sha256": "5ee569ab97c9c0eadda9a0d800b6c44301bbb0d3b9f26a4da6a0a41949513dc5",
       "files": {
         "nvidia-gpu/buckets.yaml": "b3070c51b8289ac4768adb7e14321175a3483a4ef85c5dbf16d3e921431e780e",
-        "nvidia-gpu/components.yaml": "4c378f0ac8d1ae315a0fa38b5b2587a1b6c7cac57c528b632d3ae495e430d878",
+        "nvidia-gpu/components.yaml": "be5e8bb6ed1d588d3dc1e3550cf658237e643755e1f4b746c8691aedf2033413",
         "nvidia-gpu/grounds.yaml": "950232397ec0ce39c7728eeeb06bb088f164af2e7ad8a9bf1267e401e48f0fdb",
         "nvidia-gpu/normalize.yaml": "db275dce73ee89947ee5cc3d62723e41e383d4bbf4639aa8adadb25fd4e53d17",
         "nvidia-gpu/nvlink5.yaml": "469a23789b74f634764658ff77591d36c78ff8ab34b20a306ac59ff1bef5b7dd",
@@ -328,7 +328,7 @@
         "nvidia-gpu/issues/GPU-0005.yaml": "8bdf55ba26759fe6c0fe755002b278770bcdea09858e1fb4d817a29970fef702",
         "nvidia-gpu/issues/GPU-0008.yaml": "8c780f91413dd65c7b00ecacd047a6bcf7237f4aeecdb3b2587fbef08c112e20",
         "nvidia-gpu/issues/GPU-0009.yaml": "18648afcdf7a903708f5bbcd988500547cc0996be05dc09fe92780962b57af1c",
-        "nvidia-gpu/issues/GPU-0010.yaml": "3446af0316571e0898f25c50801f804a7f7e2728c64bbd1463db95f05837b99d",
+        "nvidia-gpu/issues/GPU-0010.yaml": "f42d05623d2c07701ad2a8ba93f24973376859ba06b93e469c2dd9a7ce940842",
         "nvidia-gpu/issues/GPU-0011.yaml": "9abde44c5c7a1512b3e12d4f4d01324fa4b031ce2d944e61f154a48627ead0d5",
         "nvidia-gpu/issues/GPU-0014.yaml": "563f0c6b3385142b860ced6594bf0103ae82fbe87b432905cb1aeb52334b4b54",
         "nvidia-gpu/issues/GPU-0015.yaml": "1f4f9798637a06f063e56772ce793410973858e172a3c37c479a8b7e7e33bf0f",
@@ -2475,7 +2475,7 @@
     "GPU-0010": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-0010.yaml",
-      "sha256": "3446af0316571e0898f25c50801f804a7f7e2728c64bbd1463db95f05837b99d"
+      "sha256": "f42d05623d2c07701ad2a8ba93f24973376859ba06b93e469c2dd9a7ce940842"
     },
     "GPU-0011": {
       "pack": "nvidia-gpu",
@@ -6333,5 +6333,5 @@
       "sha256": "4ca44230e00e34889084a3e82b563d66356b69c1389cbea13ac70fdcd08d6c43"
     }
   },
-  "kb_sha256": "8ac1768a488c9a6114ba0c3edc758248463db87c774160c3a659f1c20fc97bfb"
+  "kb_sha256": "8c19b337e77649049173c491f97b05b2d04f598be26fa973ae031d1f1868f41d"
 }
