@@ -15,6 +15,7 @@ set -euo pipefail
 
 ROLE=""
 SERVER=""
+SCRAPE=""
 PREFIX="/opt/t2"
 STATE="/var/lib/t2"
 PORT="8420"
@@ -52,6 +53,7 @@ T2 설치
   --state 경로      발생 기록을 둘 곳 (기본 /var/lib/t2, server 만)
   --port 번호       서버 포트 (기본 8420)
   --bind 주소       서버가 들을 주소 (기본 127.0.0.1)
+  --scrape 파일     exporter 의 /metrics 를 주기적으로 읽습니다 (server 만)
   --wheel 파일      미리 만든 휠로 깝니다 (없으면 소스에서 빌드)
   --user 이름       서비스를 돌릴 계정 (기본 t2)
   --no-systemd      유닛을 안 만듭니다. 명령만 알려줍니다
@@ -80,6 +82,7 @@ while [ $# -gt 0 ]; do
     --state)      STATE="${2:?}"; shift 2 ;;
     --port)       PORT="${2:?}"; shift 2 ;;
     --bind)       BIND="${2:?}"; shift 2 ;;
+    --scrape)     SCRAPE="${2:?--scrape 에 파일이 없습니다}"; shift 2 ;;
     --wheel)      WHEEL="${2:?}"; shift 2 ;;
     --user)       SERVICE_USER="${2:?}"; shift 2 ;;
     --no-systemd) USE_SYSTEMD=0; shift ;;
@@ -90,6 +93,13 @@ while [ $# -gt 0 ]; do
 done
 
 [ "$ROLE" = agent ] && [ -z "$SERVER" ] && die "agent 는 --server 가 있어야 합니다. 줄을 어디로 보낼지 모릅니다."
+[ -n "$SCRAPE" ] && [ "$ROLE" != server ] && die "--scrape 는 server 만 씁니다. 긁는 건 판정하는 쪽입니다."
+# **없는 파일로 유닛을 쓰면 서버가 안 뜹니다.** 깔고 나서 아는 것보다 지금 아는 게 낫습니다.
+[ -n "$SCRAPE" ] && [ ! -f "$SCRAPE" ] && die "$SCRAPE 가 없습니다."
+# **절대 경로로 바꿉니다.** 유닛은 어디서 도는지 모릅니다 — 상대 경로를
+# 그대로 적으면 깔 때는 멀쩡하고 재부팅 뒤에 못 찾습니다.
+[ -n "$SCRAPE" ] && SCRAPE="$(cd "$(dirname "$SCRAPE")" && pwd)/$(basename "$SCRAPE")"
+[ -n "$SCRAPE" ] && SCRAPE_OPT=" --scrape $SCRAPE" || SCRAPE_OPT=""
 SERVER="${SERVER%/}"
 
 VENV="$PREFIX/venv"
@@ -123,6 +133,7 @@ note "엔진      $VENV"
 note "팩        $PACKS"
 [ "$ROLE" = server ] && note "발생 기록 $STATE/server.db"
 [ "$ROLE" = server ] && note "들을 곳   $BIND:$PORT"
+[ -n "$SCRAPE" ] && note "긁을 곳   $SCRAPE"
 [ "$ROLE" = agent ]  && note "보낼 곳   $SERVER"
 if [ "$USE_SYSTEMD" = 1 ] && command -v systemctl >/dev/null 2>&1; then
   note "유닛      /etc/systemd/system/"
@@ -200,7 +211,7 @@ Description=T2 — Known Issue 판정
 After=network.target
 
 [Service]
-ExecStart=$T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT
+ExecStart=$T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT$SCRAPE_OPT
 Restart=always
 RestartSec=5
 User=$SERVICE_USER
@@ -218,7 +229,7 @@ WantedBy=multi-user.target
     run systemctl enable --now t2.service
   else
     note "직접 띄우세요:"
-    say  "    $T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT"
+    say  "    $T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT$SCRAPE_OPT"
   fi
 else
   step "5. 상시 사실 — 하루 한 번"
