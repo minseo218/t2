@@ -32,20 +32,27 @@ data:
     # 오탐보다 위험합니다.
     DCGM_FI_DEV_ECC_DBE_VOL_TOTAL,        counter, Total number of double-bit volatile ECC errors
     DCGM_FI_DEV_ECC_SBE_VOL_TOTAL,        counter, Total number of single-bit volatile ECC errors
-    DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS,  gauge,   Distance to the nearest GPU slowdown temperature threshold
-    # **FAILED 입니다, FAILURE 가 아닙니다.** 정식 필드는 395 번
-    # DCGM_FI_DEV_ROW_REMAP_FAILED 이고, FAILURE 는 거기 붙은 별칭입니다.
-    # NVIDIA 가 내놓는 기본 csv 는 별칭 쪽을 적어 둬서, 기본값으로 도는
-    # exporter 는 FAILURE 라는 이름으로 내보냅니다 — 지금 이 장비가 그렇습니다.
-    # **exporter 는 csv 첫 칸을 그대로 지표 이름으로 씁니다.** 그래서 여기
-    # 정식 이름을 적으면 정식 이름으로 나옵니다. 켠 뒤에 확인하세요:
-    #   curl -s $DCGM:9400/metrics | grep ROW_REMAP
-    # FAILED 가 안 나오고 아무것도 없으면 이 줄을 FAILURE 로 바꾸고,
-    # 팩의 GPU-0010 도 같이 바꿔야 합니다.
-    DCGM_FI_DEV_ROW_REMAP_FAILED,         gauge,   Whether remapping of rows has failed
-    # 300 번. 실재하는 필드가 맞습니다 — 별칭은 ECC_CURRENT 쪽입니다.
-    # 어느 기본 csv 에도 없어서 직접 넣어야 합니다.
-    DCGM_FI_DEV_ECC_MODE,                 gauge,   Current ECC mode for the device
+    # **못 켭니다.** dcgm-exporter 4.5.3 이 거절합니다:
+    #   unknown ExporterCounter field 'DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS'
+    # DCGM 필드 표에는 153 번으로 있는데, exporter 가 내보낼 수 있는 목록은
+    # 그보다 좁습니다. 두 목록이 다릅니다 — 필드에 있다고 켜지지 않습니다.
+    # 그래서 GPU-0009 는 dcgm-exporter 로는 못 봅니다. 레코드는 그대로 두고
+    # `missing` 에 이름이 뜨게 둡니다 — 못 보는 걸 안 보는 척하지 않습니다.
+    # DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS,  gauge,   Distance to the nearest slowdown threshold
+    # **FAILURE 입니다, FAILED 가 아닙니다.** DCGM 필드 표의 정식 이름은
+    # 395 번 ..._ROW_REMAP_FAILED 이지만, exporter 가 아는 이름은 FAILURE
+    # 쪽입니다 — 기본 csv 에 그렇게 적혀 있고, 기본값으로 도는 장비가
+    # 그 이름으로 내보냅니다. 팩도 이 이름을 봅니다.
+    DCGM_FI_DEV_ROW_REMAP_FAILURE,        gauge,   Whether remapping of rows has failed
+    # 300 번. 필드 표에는 있습니다 — 별칭은 ECC_CURRENT 쪽입니다. 그런데
+    # **exporter 가 아는 이름인지는 아직 모릅니다.** 어느 기본 csv 에도
+    # 없고, TEMP_MARGIN 처럼 필드에만 있고 exporter 에는 없을 수 있습니다.
+    #
+    # 확인하려면 이 줄의 주석을 풀고 적용한 뒤 로그를 보세요.
+    #   kubectl -n gpu-operator logs -l app=nvidia-dcgm-exporter --tail=20
+    # "unknown ExporterCounter field" 가 나오면 **되돌리세요** — exporter 가
+    # 통째로 안 뜹니다. 한 줄이 나쁘면 나머지도 같이 죽습니다.
+    # DCGM_FI_DEV_ECC_MODE,                 gauge,   Current ECC mode for the device
 
     # ── 사람이 보는 것 ────────────────────────────────────────
     DCGM_FI_DEV_SM_CLOCK,                 gauge,   SM clock frequency (in MHz)
