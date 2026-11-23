@@ -1,0 +1,97 @@
+"""웹 화면 한 장. **읽기만 합니다.**
+
+끝났다고 표시하는 버튼이 없습니다. 누르는 순간 T2가 소유하는 상태가 생기기
+때문입니다. 끝났다는 선언은 담당자가 자기 시스템에서 합니다.
+
+좁혀 보기(호스트·팩·판정·기간·검색)는 상태를 만들지 않습니다 — 주소에
+적히고, 새로고침하면 그대로고, 서버에는 아무것도 안 남습니다.
+
+바깥에서 아무것도 안 받아옵니다. CSS 와 스크립트는 이 폴더의 파일을 페이지에
+**그대로 박아 넣습니다.** 폐쇄망에 올리는 게 전제라 CDN 한 줄이 섞이면 화면이
+깨집니다. 스크립트는 손잡이일 뿐이라(자동 갱신·즉시 검색·단축키) 꺼져 있어도
+화면은 다 읽힙니다.
+
+    model.py   무엇을 보여줄지 계산 (HTML 없음)
+    words.py   문구와 시각 표기
+    draw.py    HTML 조각
+    style.css  스타일
+    app.js     자동 갱신·검색·단축키
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from html import escape
+from importlib.resources import files
+
+from ..store import Episode, Finding, Moment, Scrape
+from . import draw, words
+from .model import View, build
+
+__all__ = ["View", "render"]
+
+_HERE = files(__package__)
+CSS = (_HERE / "style.css").read_text(encoding="utf-8")
+JS = (_HERE / "app.js").read_text(encoding="utf-8")
+
+
+def render(
+    episodes: list[Episode],
+    titles: dict[str, str],
+    hosts: list[tuple[str, str | None]],
+    record_count: int,
+    now: datetime | None = None,
+    findings: list[Finding] | None = None,
+    packs: list | tuple = (),
+    pack_of: dict[str, str] | None = None,
+    view: View | None = None,
+    moments: dict[tuple[str, str, str], list[Moment]] | None = None,
+    records: dict | None = None,
+    cap: int = 200,
+    scrapes: list[Scrape] | None = None,
+) -> str:
+    """화면 한 장. **받는 건 항상 전부입니다** — 좁히는 건 `model.build` 가 합니다."""
+    now = now or datetime.now().astimezone()
+    view = view or View()
+    findings = findings or []
+    scrapes = scrapes or []
+    moments = moments or {}
+    records = records or {}
+    titles = titles or {}
+
+    b = build(
+        episodes, titles, hosts, record_count, now, findings,
+        pack_of or {}, view, records, scrapes, packs,
+    )
+
+    pill, title = draw.status(
+        b,
+        all_live=sum(1 for e in episodes if words.is_live(e.last_at, now)),
+        all_total=len(episodes) + len(findings),
+        all_gaps=sum(1 for s in scrapes if s.missing),
+    )
+    if b.shown or b.found:
+        body = draw.incidents(b, titles, moments, records, cap) + draw.checks(b, titles, records)
+    else:
+        body = draw.nothing(b)
+
+    return f"""<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<noscript><meta http-equiv="refresh" content="{words.REFRESH}"></noscript>
+<title>{escape(title)}</title><style>{CSS}</style></head>
+<body data-refresh="{words.REFRESH}">
+{draw.header(pill)}
+<main class="wrap">
+{draw.summary(b)}
+{draw.filters(b, [h.name for h in b.hosts], packs)}
+<div id="board">
+{body}
+{draw.gaps(b)}
+{draw.hosts(b)}
+{draw.packs(b, packs)}
+</div>
+{draw.FOOT}
+</main>
+<script>{JS}</script>
+</body></html>"""

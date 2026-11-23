@@ -6,7 +6,7 @@
 **기본은 127.0.0.1 입니다.** 바깥에 열려면 `--bind` 로 일부러 적어야 합니다.
 인증이 없는 입구라 아무 데나 열면 아무나 발생 기록을 넣을 수 있습니다.
 
-    GET  /                 화면 (?host= &pack= &verdict= 로 좁힙니다)
+    GET  /                 화면 (?host= &pack= &verdict= &since= &q= 로 좁힙니다)
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
@@ -87,7 +87,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, self._findings(host))
         if url.path == "/":
             return self._page(parse_qs(url.query))
-        self._oops(404, "그런 길은 없습니다")
+        self._oops(404, f"없는 주소입니다: {url.path} — 화면은 / 에 있습니다")
 
     def _page(self, query: dict) -> None:
         """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
@@ -99,7 +99,8 @@ class Handler(BaseHTTPRequestHandler):
         def one(key: str) -> str | None:
             return (query.get(key) or [None])[0] or None
 
-        view = View(host=one("host"), pack=one("pack"), verdict=one("verdict"))
+        view = View(host=one("host"), pack=one("pack"), verdict=one("verdict"),
+                    since=one("since"), q=one("q"))
         page = render(
             self.hub.store.episodes(),
             self.hub.titles(),
@@ -122,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/metrics":
             return self._metrics(url)
         if url.path != "/lines":
-            return self._oops(404, "그런 길은 없습니다")
+            return self._oops(404, "없는 주소입니다")
         body = self._body()
         if body is None:
             return
@@ -207,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if not path.startswith("/standing/"):
-            return self._oops(404, "그런 길은 없습니다")
+            return self._oops(404, "없는 주소입니다")
         host = unquote(path[len("/standing/"):]).strip("/")
         if not host:
             return self._oops(400, "호스트 이름이 있어야 합니다")
