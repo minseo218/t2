@@ -69,11 +69,11 @@ def status(b: Board, all_live: int, all_total: int, all_gaps: int) -> tuple[str,
 def header(pill: str) -> str:
     return (
         '<header class="top"><div class="wrap">'
-        '<a class="brand" href="./"><b>T2</b><span>알려진 장애 대조</span></a>'
+        '<a class="brand" href="./"><b>T2</b></a>'
         f"{pill}"
         '<div id="sync" class="sync" aria-live="polite">'
         '<span class="dot"></span><span id="sync-text" class="txt">'
-        f"{words.REFRESH}초마다 자동 갱신</span>"
+        f"{words.REFRESH}초마다 갱신</span>"
         '<button id="sync-toggle" class="btn js-only" type="button" hidden>일시정지</button>'
         '<button id="sync-now" class="btn js-only" type="button" hidden '
         'title="지금 갱신 (r)">↻</button>'
@@ -81,46 +81,30 @@ def header(pill: str) -> str:
     )
 
 
-def summary(b: Board) -> str:
-    """숫자 다섯 개 한 줄. **누르면 그 조건으로 좁혀집니다.**"""
+def tabs(b: Board, packs) -> str:
+    """화면을 네 칸으로 나눕니다. 숫자는 탭 옆에만 둡니다."""
     v = b.view
-    quiet = len(b.shown) - b.live
-
-    def cell(label: str, value: int, unit: str, tone: str, href: str | None, hint: str) -> str:
-        tone = tone if value else "zero"
-        inner = (
-            f'<span class="k">{_e(label)}</span>'
-            f'<span class="v">{value}<small>{_e(unit)}</small></span>'
-        )
-        if href:
-            return f'<a class="stat {tone}" href="{_e(href)}" title="{_e(hint)}">{inner}</a>'
-        return f'<div class="stat {tone}" title="{_e(hint)}">{inner}</div>'
-
-    hosts = len(b.hosts)
-    cells = [
-        cell("진행중", b.live, "건", "crit", v.link(since="live"),
-             "최근 10분 안에 로그가 계속 들어온 장애"),
-        cell("조용한 장애", quiet, "건", "warn", None,
-             "10분 넘게 새 로그가 없는 장애. 끝났다는 뜻은 아닙니다"),
-        cell("점검 필요", len(b.found), "건", "warn", "#checks",
-             "설정·상태 문제. 조치하기 전까지 계속 표시됩니다"),
-        f'<a class="stat {"warn" if b.hurt_hosts else "zero"}" href="#hosts" '
-        f'title="문제가 걸린 호스트 / 전체 호스트">'
-        f'<span class="k">문제 호스트</span><span class="v">{b.hurt_hosts}'
-        f"<small>/ {hosts}대</small></span></a>",
-        cell("수집 경고", len(b.gaps), "건", "warn", "#collect" if b.gaps else None,
-             "필요한 지표가 안 들어와서 감지할 수 없는 레코드가 있습니다"),
-    ]
-    return f'<section id="summary" class="summary" aria-label="요약">{"".join(cells)}</section>'
+    count = {
+        None: (b.total, "crit" if b.live else "warn" if b.total else ""),
+        "hosts": (len(b.hosts), "warn" if b.hurt_hosts else ""),
+        "collect": (len(b.gaps), "warn" if b.gaps else ""),
+        "packs": (len(packs), ""),
+    }
+    items = []
+    for key, label in words.TABS:
+        n, tone = count[key]
+        on = ' aria-current="page" class="on"' if v.tab == key else ""
+        badge = f'<span class="n {tone}">{n}</span>' if (n or key is None) else ""
+        items.append(f'<a href="{_e(v.link(tab=key))}"{on}>{_e(label)}{badge}</a>')
+    return f'<nav id="tabs" class="tabs">{"".join(items)}</nav>'
 
 
 def filters(b: Board, hosts: list[str], packs) -> str:
-    """고르는 칸. **form GET 입니다** — 주소에 그대로 적혀서 복사해 넘기면
-    같은 화면입니다. 자바스크립트가 있으면 고르는 즉시 적용합니다."""
+    """고르는 칸. form GET 이라 주소에 그대로 적힙니다."""
     v = b.view
 
     def select(name: str, label: str, current: str | None, options: list[tuple[str, str]]) -> str:
-        opts = [f'<option value="">{_e(label)}: 전체</option>']
+        opts = [f'<option value="">{_e(label)}</option>']
         values = {value for value, _ in options}
         if current and current not in values:
             options = options + [(current, current)]
@@ -133,41 +117,73 @@ def filters(b: Board, hosts: list[str], packs) -> str:
             f'<select id="f-{name}" name="{name}"{cls}>{"".join(opts)}</select>'
         )
 
-    total = sum(b.counts.values())
     verdicts = [
-        (key, f"{words.VERDICT_LABEL[key]} ({b.counts.get(key, 0)})")
+        (key, f"{words.VERDICT_LABEL[key]} {b.counts.get(key, 0)}")
         for key in words.VERDICT_ORDER
     ]
+    keep = f'<input type="hidden" name="pack" value="{_e(v.pack)}">' if v.pack else ""
     return (
         '<div class="filters"><form id="filters" method="get" action="./" role="search">'
         '<div class="search"><label class="sr" for="q">검색</label>'
         f'<input id="q" name="q" type="search" value="{_e(v.q or "")}" autocomplete="off" '
-        'placeholder="레코드 ID, 제목, 호스트, 로그 내용으로 검색">'
+        'placeholder="ID, 제목, 호스트, 로그 검색">'
         "<kbd>/</kbd></div>"
-        + select("host", "호스트", v.host, [(h, h) for h in hosts])
-        + select("pack", "팩", v.pack, [(p.name, p.name) for p in packs])
-        + select("verdict", f"판정 {total}건", v.verdict, verdicts)
-        + select("since", "기간", v.since, [(k, t) for k, (t, _) in words.SINCE.items()])
+        + select("host", "모든 호스트", v.host, [(h, h) for h in hosts])
+        + select("verdict", "모든 판정", v.verdict, verdicts)
+        + select("since", "전체 기간", v.since, [(k, t) for k, (t, _) in words.SINCE.items()])
+        + keep
         + '<button class="btn primary js-hide" type="submit">적용</button>'
         "</form>"
+        + categories(b, packs)
         + chips(v)
         + "</div>"
     )
 
 
+def categories(b: Board, packs) -> str:
+    """분류(팩)로 나누는 줄."""
+    v = b.view
+    total = sum(b.cat_counts.values())
+    items = [
+        f'<a href="{_e(v.link(pack=None))}"{" class=on" if not v.pack else ""}>'
+        f'전체<span class="c">{total}</span></a>'
+    ]
+    for pack in packs:
+        n = b.cat_counts.get(pack.name, 0)
+        on = " class=on" if v.pack == pack.name else ""
+        hot = " hot" if n else ""
+        items.append(
+            f'<a href="{_e(v.link(pack=None if v.pack == pack.name else pack.name))}"{on} '
+            f'title="{_e(pack.description or pack.name)}">{_e(words.category(pack.name))}'
+            f'<span class="c{hot}">{n}</span></a>'
+        )
+    return f'<div id="cats" class="seg" role="tablist">{"".join(items)}</div>'
+
+
 def chips(v: View) -> str:
-    """걸려 있는 조건. **안 적으면 0건이 거짓말이 됩니다.**"""
+    """걸려 있는 조건. 안 적으면 0건이 거짓말이 됩니다."""
     bits = [
         f'<span class="chip">{_e(name)} <b>{_e(value)}</b>'
-        f'<a class="x" href="{_e(href)}" aria-label="{_e(name)} 조건 풀기">×</a></span>'
+        f'<a class="x" href="{_e(href)}" aria-label="{_e(name)} 해제">×</a></span>'
         for name, value, href in v.scope()
     ]
     if not bits:
         return '<div id="chips" class="chips" hidden></div>'
     return (
-        '<div id="chips" class="chips"><span>적용된 조건</span>'
+        '<div id="chips" class="chips">'
         + "".join(bits)
         + '<a class="reset" href="./">모두 지우기</a></div>'
+    )
+
+
+def banner(b: Board) -> str:
+    """장애 탭 위의 한 줄. 지표가 빠져 있으면 감지 못 하는 게 있습니다."""
+    if not b.gaps:
+        return ""
+    n = sum(len(s.missing) for s in b.gaps)
+    return (
+        f'<a class="banner" href="{_e(b.view.link(tab="collect"))}">'
+        f"지표 {n}개 누락 · 일부 레코드 감지 불가<span>수집 상태 →</span></a>"
     )
 
 
@@ -175,28 +191,20 @@ def chips(v: View) -> str:
 
 
 def nothing(b: Board) -> str:
-    """**감지 안됨.** 다만 "아무 일 없음"이라고는 안 적습니다 — 우리가 아는
-    레코드에 안 걸렸다는 뜻이지, 장애가 없다는 뜻이 아닙니다."""
-    scope = " · ".join(f"{name} {value}" for name, value, _ in b.view.scope())
-    lead = f"{scope} — 감지 안됨" if scope else "감지 안됨 — 걸린 장애가 없습니다"
+    """감지 안됨. 몇 건과 대조했는지는 같이 적습니다."""
+    narrow = b.view.narrowed
     if not b.record_count:
-        why = "대조할 레코드가 없습니다. 팩이 비어 있어서 아무것도 감지할 수 없습니다."
-    elif scope:
-        why = (
-            f"레코드 {b.record_count}건과 대조했습니다. "
-            "조건을 좁혀 둔 것이 있으니 전체에는 걸린 것이 있을 수 있습니다."
-        )
+        sub = "대조할 레코드 없음"
+    elif narrow:
+        sub = f'필터 적용 중 · <a href="./">전체 보기</a>'
     else:
-        why = (
-            f"레코드 {b.record_count}건과 대조했습니다. "
-            "알려진 패턴에 맞는 로그가 없다는 뜻이지, 장애가 없다는 보장은 아닙니다."
-        )
-    narrow = " narrow" if scope or not b.record_count else ""
-    mark = "–" if narrow else "✓"
+        sub = f"레코드 {b.record_count}건 대조"
+    cls = " narrow" if narrow or not b.record_count else ""
+    mark = "–" if cls else "✓"
     return (
-        f'<section class="block"><div class="card empty{narrow}">'
+        f'<section class="block"><div class="card empty{cls}">'
         f'<span class="ico" aria-hidden="true">{mark}</span>'
-        f"<div><b>{_e(lead)}</b><p>{_e(why)}</p></div></div></section>"
+        f"<div><b>감지 안됨</b><p>{sub}</p></div></div></section>"
     )
 
 
@@ -238,9 +246,8 @@ def incidents(b: Board, titles, moments, records, cap: int) -> str:
         extra = f" · 진행중 {live}" if live else ""
         blocks.append(
             f'<section class="block" id="v-{key}"><div class="head">'
-            f"<h2>{_e(words.VERDICT_LABEL[key])}</h2>"
-            f'<span class="n {tone}">{len(group)}건{extra}</span>'
-            f'<span class="say">{_e(words.VERDICT_NOTE[key])}</span></div>'
+            f'<h2 title="{_e(words.VERDICT_NOTE[key])}">{_e(words.VERDICT_LABEL[key])}</h2>'
+            f'<span class="n {tone}">{len(group)}{extra}</span></div>'
             f'<div class="card"><table>{INCIDENT_COLS}<thead><tr>'
             "<th>심각도</th><th>문제</th><th>호스트</th>"
             '<th>마지막 발생</th><th class="num">건수</th><th>상태</th>'
@@ -296,7 +303,7 @@ def _why(e: Episode, moments: list[Moment], record, cap: int, family: list[Episo
     if not inner:
         return ""
     return (
-        f'<details class="why" data-k="{_e(_key(e))}"><summary>조치와 근거 보기</summary>'
+        f'<details class="why" data-k="{_e(_key(e))}"><summary>상세</summary>'
         f'<div class="why-grid">{inner}</div></details>'
     )
 
@@ -319,11 +326,10 @@ def _when(e: Episode, moments: list[Moment], cap: int) -> str:
     tail = f'<p class="more">…외 {rest}건</p>' if rest else ""
     if e.hits > len(moments):
         tail += (
-            f'<p class="more">{e.hits}건 중 최근 {len(moments)}건만 보관합니다 '
-            f"(한 묶음당 {cap}건까지).</p>"
+            f'<p class="more">최근 {len(moments)}건만 보관 (전체 {e.hits}건)</p>'
         )
     return (
-        f'<div class="why-box"><h4>발생 기록 · {e.hits}건</h4>'
+        f'<div class="why-box"><h4>발생 {e.hits}건</h4>'
         f"{_spark([m.at for m in moments])}"
         f'<ul class="moments">{"".join(items)}</ul>{tail}</div>'
     )
@@ -343,15 +349,12 @@ def _before(e: Episode, family: list[Episode]) -> str:
     firsts = [t for t in (words.parse(x.first_at) for x in family) if t]
     bits = []
     if e.hits == 1 and not others:
-        bits.append("<p>T2 가 받은 기록 안에서는 이번이 처음입니다.</p>")
+        bits.append("<p>처음입니다 (수집 시작 이후 기준).</p>")
     else:
         first = _t(min(firsts).isoformat()) if firsts else "모름"
         bits.append(
-            f"<p>이 문제는 지금까지 <strong>{total}건</strong>, "
-            f"호스트 {len(hosts)}대에서 났습니다. 처음 본 것은 {first} 입니다.</p>"
+            f"<p><strong>{total}건</strong> · 호스트 {len(hosts)}대에서 났습니다 · 최초 {first}</p>"
         )
-        if len(hosts) > 1:
-            bits.append("<p>여러 장비에서 났다면 장비 한 대보다 드라이버·설정 쪽을 먼저 의심하십시오.</p>")
     if others:
         rows = "".join(
             f'<li><span class="t">{_e(x.host)}</span>'
@@ -360,8 +363,7 @@ def _before(e: Episode, family: list[Episode]) -> str:
             for x in sorted(others, key=lambda x: words.newest_first(x.last_at))
         )
         bits.append(f'<ul class="moments">{rows}</ul>')
-    bits.append('<p class="more">T2 가 기록을 받기 시작한 뒤만 봅니다. 그 전 일은 T2 가 모릅니다.</p>')
-    return f'<div class="why-box"><h4>전에도 났나</h4>{"".join(bits)}</div>'
+    return f'<div class="why-box"><h4 title="수집 시작 이후 기준">이전 발생</h4>{"".join(bits)}</div>'
 
 
 def _spark(times: list[str], width: int = 640, height: int = 40, buckets: int = 36) -> str:
@@ -377,8 +379,7 @@ def _spark(times: list[str], width: int = 640, height: int = 40, buckets: int = 
     span = (hi - lo).total_seconds()
     if span <= 0:
         return (
-            f'<p class="burst">{len(good)}건이 <strong>같은 시각</strong>에 '
-            "몰렸습니다. 한 번에 쏟아진 것입니다.</p>"
+            f'<p class="burst">{len(good)}건 모두 <strong>같은 시각</strong></p>'
         )
     counts = [0] * buckets
     for one in good:
@@ -411,7 +412,7 @@ def _matched(record) -> str:
     bits = []
     axes = ", ".join(a.value for a in record.decided_by)
     if axes:
-        bits.append(f"<p>판단 기준: <code>{_e(axes)}</code></p>")
+        bits.append(f"<p>기준 <code>{_e(axes)}</code></p>")
     for sig in record.every_signature:
         more = f" ×{sig.times}" if sig.times > 1 else ""
         bits.append(f"<p><code>{_e(sig.source)}</code> <code>{_e(sig.pattern)}</code>{_e(more)}</p>")
@@ -430,7 +431,7 @@ def _action(record) -> str:
     if record.workaround:
         bits.append(f"<p>{_e(record.workaround.strip())}</p>")
     if record.alone:
-        bits.append(f"<p>이것만 걸렸을 때: {_e(record.alone.strip())}</p>")
+        bits.append(f"<p>단독 발생 시: {_e(record.alone.strip())}</p>")
     if not bits:
         return ""
     return f'<div class="why-box act"><h4>조치</h4>{"".join(bits)}</div>'
@@ -463,7 +464,7 @@ def checks(b: Board, titles, records) -> str:
         record = records.get(f.record_id)
         inner = (_action(record) + _matched(record) + _sources(record)) if record else ""
         why = (
-            f'<details class="why" data-k="{_e(_key(f))}"><summary>조치와 근거 보기</summary>'
+            f'<details class="why" data-k="{_e(_key(f))}"><summary>상세</summary>'
             f'<div class="why-grid">{inner}</div></details>'
             if inner else ""
         )
@@ -487,10 +488,9 @@ def checks(b: Board, titles, records) -> str:
             "</tr>"
         )
     return (
-        '<section class="block" id="checks"><div class="head"><h2>점검 필요</h2>'
-        f'<span class="n warn">{len(b.found)}건</span>'
-        '<span class="say">설정이나 장비 상태 문제입니다. 저절로 바뀌지 않으니, '
-        "조치하기 전까지 계속 표시됩니다.</span></div>"
+        '<section class="block" id="checks"><div class="head">'
+        '<h2 title="설정·장비 상태 문제. 조치 전까지 계속 표시됩니다">점검 필요</h2>'
+        f'<span class="n warn">{len(b.found)}</span></div>'
         '<div class="card"><table><colgroup><col style="width:5.5rem"><col>'
         '<col style="width:11rem"><col style="width:7rem"><col style="width:7rem"></colgroup>'
         "<thead><tr><th>심각도</th><th>문제</th><th>호스트</th>"
@@ -504,48 +504,46 @@ def checks(b: Board, titles, records) -> str:
 
 def _fix(source: str) -> str:
     if source == "dcgm":
+        return "dcgm-exporter counters CSV 에서 활성화 (GPU Operator: deploy/k8s/gpu-operator-counters.yaml)"
+    return f"{source} exporter 설정에서 활성화"
+
+
+def collect(b: Board) -> str:
+    """수집 상태. 지표가 빠진 곳이 먼저, 그다음 정상인 곳."""
+    if not b.scrapes:
         return (
-            "dcgm-exporter 의 수집 항목(counters CSV)에서 아래 필드를 켜고 exporter 를 "
-            "다시 시작하십시오. 기본 설정은 이 필드들이 꺼져 있습니다. GPU Operator 를 "
-            "쓰면 deploy/k8s/gpu-operator-counters.yaml 을 적용하면 됩니다."
+            '<section class="block"><div class="card empty narrow">'
+            '<span class="ico" aria-hidden="true">–</span>'
+            "<div><b>받은 지표 없음</b><p>exporter 연결 전</p></div></div></section>"
         )
-    return f"{source} exporter 설정에서 아래 지표를 내보내도록 켜십시오."
-
-
-def gaps(b: Board) -> str:
-    """지표가 안 오는 곳. **무엇이 문제인지, 그래서 무엇을 못 보는지, 어떻게
-    고치는지**를 같이 적습니다.
-
-    레코드가 거는 지표가 애초에 안 오면 그 레코드는 영영 안 걸립니다. 그런데
-    발생 기록에는 아무것도 안 남으니 화면이 멀쩡해 보입니다 — 오탐이 아니라
-    미탐이고, 조용해서 더 위험합니다.
-    """
-    if not b.gaps:
-        return ""
-    items = []
-    for one in b.gaps:
-        blind = sorted({rid for name in one.missing for rid in b.needs.get(name, [])})
-        shown = ", ".join(blind[:6]) + (f" 외 {len(blind) - 6}건" if len(blind) > 6 else "")
-        impact = (
-            f"<p>이 지표로 판단하는 레코드 <b>{len(blind)}건</b>({_e(shown)})은 "
-            "지금 이 호스트에서 감지될 수 없습니다. 걸린 게 없어 보여도 못 보고 있는 것입니다.</p>"
-            if blind else
-            "<p>팩이 보겠다고 선언한 지표인데 들어오지 않습니다.</p>"
-        )
-        names = "".join(f"<code>{_e(n)}</code>" for n in one.missing)
-        items.append(
-            '<div class="gap">'
-            f'<div class="what"><span class="mono">{_e(one.host)}</span> · {_e(one.source)} — '
-            f"필요한 지표 {len(one.missing)}개가 안 옵니다"
-            f' <span class="sub" style="display:inline">({_e(words.ago(one.at, b.now))} 수신)</span></div>'
-            f"{impact}<p><b>해결:</b> {_e(_fix(one.source))}</p>"
-            f'<div class="names">{names}</div></div>'
+    rows = []
+    for one in sorted(b.scrapes, key=lambda s: (not s.missing, s.host, s.source)):
+        if one.missing:
+            blind = sorted({rid for name in one.missing for rid in b.needs.get(name, [])})
+            names = "".join(f"<code>{_e(n)}</code>" for n in one.missing)
+            detail = (
+                f'<div class="names">{names}</div>'
+                + (f'<p>감지 불가 레코드 {len(blind)}건: {_e(", ".join(blind[:8]))}'
+                   f'{" …" if len(blind) > 8 else ""}</p>' if blind else "")
+                + f'<p class="fix">해결: {_e(_fix(one.source))}</p>'
+            )
+            st = f'<span class="badge warn-t">{len(one.missing)}개 누락</span>'
+        else:
+            detail = ""
+            st = '<span class="badge ok">정상</span>'
+        rows.append(
+            f'<tr data-search="{_search(one.host, one.source)}">'
+            f'<td><a class="host-link" href="{_e(b.view.link(tab=None, host=one.host))}">{_e(one.host)}</a></td>'
+            f'<td data-label="소스">{_e(one.source)}</td>'
+            f'<td data-label="상태">{st}{detail}</td>'
+            f'<td class="when" data-label="수신">{_e(words.ago(one.at, b.now))}</td>'
+            "</tr>"
         )
     return (
-        '<section class="block" id="collect"><div class="head"><h2>수집 경고</h2>'
-        f'<span class="n warn">{len(b.gaps)}건</span>'
-        '<span class="say">들어와야 할 지표가 빠져 있어 일부 문제를 감지하지 못하는 상태입니다.</span></div>'
-        f'<div class="card">{"".join(items)}</div></section>'
+        '<section class="block"><div class="card"><table><colgroup><col style="width:14rem">'
+        '<col style="width:7rem"><col><col style="width:7rem"></colgroup>'
+        "<thead><tr><th>호스트</th><th>소스</th><th>상태</th><th>수신</th></tr></thead>"
+        f'<tbody>{"".join(rows)}</tbody></table></div></section>'
     )
 
 
@@ -553,76 +551,55 @@ def gaps(b: Board) -> str:
 
 
 def hosts(b: Board) -> str:
-    """호스트 표. **건수는 좁히기 전 전체로 셉니다.** 여기는 "어디를 봐야
-    하는가"를 답하는 자리라, 팩 하나로 좁혔다고 다른 장비가 멀쩡해 보이면
-    안 됩니다. 지표만 보낸 호스트도 여기 섭니다."""
-    head = '<div class="head"><h2>호스트</h2>'
+    """호스트 표. 건수는 필터와 관계없이 전체입니다. 지표만 보낸 호스트도 섭니다."""
     if not b.hosts:
         return (
-            f'<section class="block" id="hosts">{head}<span class="n">0대</span></div>'
-            '<div class="card empty narrow"><span class="ico" aria-hidden="true">–</span>'
-            "<div><b>아직 데이터를 보낸 호스트가 없습니다</b>"
-            "<p>호스트에서 로그나 지표를 보내기 시작하면 여기에 나타납니다. "
-            "설치 방법은 deploy/README.md 를 보십시오.</p></div></div></section>"
+            '<section class="block"><div class="card empty narrow">'
+            '<span class="ico" aria-hidden="true">–</span>'
+            "<div><b>연결된 호스트 없음</b><p>설치: deploy/README.md</p></div></div></section>"
         )
     rows = []
     for h in b.hosts:
         if h.live:
-            st = f'<span class="badge live">진행중 {h.live}건</span>'
+            st = f'<span class="badge live">진행중 {h.live}</span>'
         elif h.issues:
-            st = f'<span class="badge warn-t">문제 {h.issues}건</span>'
+            st = f'<span class="badge warn-t">문제 {h.issues}</span>'
         else:
-            st = '<span class="badge ok">감지 안됨</span>'
-        if h.issues and h.live and h.issues > h.live:
-            st += f'<span class="sub">전체 {h.issues}건</span>'
+            st = '<span class="badge ok">정상</span>'
         last = (
-            f'{_e(words.ago(h.last_event, b.now))}<span class="sub">{_t(h.last_event)}</span>'
-            if h.last_event else '<span class="quiet">—</span>'
+            f'{_e(words.ago(h.last_event, b.now))}' if h.last_event else '<span class="quiet">—</span>'
         )
         if h.standing_at:
             when = words.parse(h.standing_at)
-            # 하루 넘으면 경고합니다. 드라이버를 올린 직후가 제일 위험한데
-            # 장비 정보가 그 전 것이면 버전으로 판단하는 레코드가 어제 기준으로 답합니다.
             old = when is not None and words.since(when, b.now) > timedelta(days=1)
-            info = (
-                f'<span class="{"warn-t" if old else ""}">{_e(words.ago(h.standing_at, b.now))}</span>'
-                + ('<span class="sub">하루 넘게 갱신 안 됨</span>' if old else "")
-            )
+            info = f'<span class="{"warn-t" if old else ""}">{_e(words.ago(h.standing_at, b.now))}</span>'
         else:
             info = (
-                '<span class="warn-t">없음</span><span class="sub">드라이버·펌웨어 버전으로 '
-                "판단하는 레코드는 이 호스트에 적용되지 않습니다</span>"
+                '<span class="quiet" title="없으면 버전 기준 레코드가 적용되지 않습니다">없음</span>'
             )
         if h.scrapes:
             newest = min(h.scrapes, key=lambda s: words.newest_first(s.at))
-            srcs = ", ".join(s.source for s in h.scrapes)
             metric = (
-                f'<a class="warn-t" href="#collect">{h.missing}개 빠짐</a>'
-                if h.missing else f'<span class="ok">정상</span>'
-            ) + f'<span class="sub">{_e(srcs)} · {_e(words.ago(newest.at, b.now))}</span>'
+                f'<a class="warn-t" href="{_e(b.view.link(tab="collect"))}">{h.missing}개 누락</a>'
+                if h.missing else f'<span class="ok">{_e(words.ago(newest.at, b.now))}</span>'
+            )
         else:
-            metric = '<span class="quiet">받은 적 없음</span>'
-        on = b.view.host == h.name
-        href = b.view.link(host=None if on else h.name)
+            metric = '<span class="quiet">—</span>'
         rows.append(
             f'<tr data-search="{_search(h.name)}">'
-            f'<td><a class="host-link" href="{_e(href)}" title="{"전체 보기" if on else "이 호스트만 보기"}">'
-            f'{"<b>" if on else ""}{_e(h.name)}{"</b>" if on else ""}</a></td>'
+            f'<td><a class="host-link" href="{_e(b.view.link(tab=None, host=h.name))}">{_e(h.name)}</a></td>'
             f'<td data-label="상태">{st}</td>'
             f'<td class="when" data-label="마지막 발생">{last}</td>'
-            f'<td data-label="장비 정보">{info}</td>'
-            f'<td data-label="지표">{metric}</td>'
+            f'<td class="when" data-label="장비 정보">{info}</td>'
+            f'<td class="when" data-label="지표">{metric}</td>'
             "</tr>"
         )
-    hurt = b.hurt_hosts
     return (
-        f'<section class="block" id="hosts">{head}'
-        f'<span class="n {"warn" if hurt else ""}">{len(b.hosts)}대{f" · 문제 {hurt}대" if hurt else ""}</span>'
-        '<span class="say">이름을 누르면 그 호스트만 봅니다. 건수는 필터와 관계없이 전체 기준입니다.</span></div>'
-        '<div class="card"><table><colgroup><col style="width:14rem"><col style="width:9rem">'
-        '<col style="width:8rem"><col><col style="width:12rem"></colgroup>'
+        '<section class="block"><div class="card"><table><colgroup><col>'
+        '<col style="width:9rem"><col style="width:9rem"><col style="width:9rem">'
+        '<col style="width:9rem"></colgroup>'
         "<thead><tr><th>호스트</th><th>상태</th><th>마지막 발생</th>"
-        "<th>장비 정보(버전·하드웨어)</th><th>지표 수신</th></tr></thead>"
+        '<th title="버전·하드웨어 정보 수신 시각">장비 정보</th><th>지표</th></tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div></section>'
     )
 
@@ -631,45 +608,36 @@ def hosts(b: Board) -> str:
 
 
 def packs(b: Board, packs) -> str:
-    """들고 있는 팩. **걸린 게 없어도 늘 보여줍니다.**
-
-    이 칸이 없으면 빈 화면이 두 가지를 똑같이 그립니다 — 아무 일도 없는 것과
-    볼 줄 아는 게 없는 것. 레코드 0건인 팩을 숨기지 않는 것도 같은 이유입니다.
-    """
+    """들고 있는 팩. 레코드 0건인 팩도 숨기지 않습니다."""
     if not packs:
         return ""
     rows = []
     for pack in packs:
-        on = b.view.pack == pack.name
-        href = b.view.link(pack=None if on else pack.name)
         hit = b.pack_hits.get(pack.name, 0)
         if pack.records == 0:
-            mark = '<span class="warn-t">레코드 없음 — 아직 감지할 수 있는 것이 없습니다</span>'
+            mark = '<span class="warn-t">레코드 없음</span>'
         elif hit:
-            mark = f'<span class="badge live">걸린 것 {hit}건</span>'
+            mark = f'<span class="badge live">{hit}건</span>'
         else:
             mark = '<span class="badge ok">감지 안됨</span>'
         rows.append(
-            f'<tr><td><a class="host-link pack-name" href="{_e(href)}">'
-            f'{"<b>" if on else ""}{_e(pack.name)}{"</b>" if on else ""}</a></td>'
+            f'<tr><td><a class="host-link pack-name" href="{_e(b.view.link(tab=None, pack=pack.name))}">'
+            f"{_e(words.category(pack.name))}</a>"
+            f'<span class="sub mono">{_e(pack.name)}</span></td>'
             f'<td data-label="설명">{_e(pack.description)}</td>'
             f'<td class="num" data-label="레코드">{pack.records}</td>'
             f'<td data-label="상태">{mark}</td></tr>'
         )
     return (
-        '<section class="block" id="packs"><div class="head"><h2>감시 범위</h2>'
-        f'<span class="n">팩 {len(packs)}개 · 레코드 {b.record_count}건</span>'
-        '<span class="say">T2 가 알아보는 문제의 목록입니다. 여기 없는 문제는 감지하지 못합니다.</span></div>'
+        '<section class="block"><div class="head">'
+        f'<span class="n">레코드 {b.record_count}건</span></div>'
         '<div class="card"><table><colgroup><col style="width:12rem"><col>'
-        '<col style="width:6rem"><col style="width:16rem"></colgroup>'
-        '<thead><tr><th>팩</th><th>설명</th><th class="num">레코드</th><th>상태</th></tr></thead>'
+        '<col style="width:6rem"><col style="width:9rem"></colgroup>'
+        '<thead><tr><th>분류</th><th>설명</th><th class="num">레코드</th><th>상태</th></tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div></section>'
     )
 
 
 FOOT = (
-    '<footer class="foot">T2 는 장애가 <b>끝났다고 표시하지 않습니다.</b> 로그가 멈춘 것은 '
-    "문제가 풀린 것일 수도, 수집이 끊긴 것일 수도, journald 가 폭주를 억제하는 중일 수도 "
-    "있어서, 마지막으로 본 시각까지만 알려 드립니다. 끝났다는 판단은 담당자가 합니다."
-    '<br>단축키: <kbd>/</kbd> 검색 · <kbd>r</kbd> 지금 갱신 · <kbd>Esc</kbd> 검색 지우기</footer>'
+    '<footer class="foot"><span></span><span><kbd>/</kbd> 검색 <kbd>r</kbd> 갱신 <kbd>Esc</kbd> 지우기</span></footer>'
 )

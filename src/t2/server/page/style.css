@@ -105,27 +105,39 @@ code, .mono { font-family: var(--mono); }
 .nojs-only { display: none; }
 @keyframes pulse { 50% { opacity: .35; } }
 
-/* ── 요약 ── 한 줄입니다. 누르면 그 조건으로 좁혀집니다. */
-.summary {
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 1rem 0 .75rem;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: var(--shadow); overflow: hidden;
-}
-.stat { display: block; padding: .7rem 1rem; border-left: 1px solid var(--line-soft); }
-.stat:first-child { border-left: 0; }
-a.stat:hover { background: var(--sunken); }
-.stat .k { display: block; font-size: .74rem; color: var(--faint); }
-.stat .v { font-size: 1.4rem; font-weight: 650; letter-spacing: -.02em;
-           font-variant-numeric: tabular-nums; }
-.stat .v small { font-size: .78rem; font-weight: 500; color: var(--faint); margin-left: .15rem; }
-.stat.crit .v { color: var(--red); }
-.stat.warn .v { color: var(--amber); }
-.stat.zero .v { color: var(--faint); }
+/* ── 탭 ── */
+.tabs { display: flex; gap: .25rem; margin: .9rem 0 .2rem; border-bottom: 1px solid var(--line);
+        overflow-x: auto; scrollbar-width: none; }
+.tabs a { display: inline-flex; align-items: center; gap: .45rem; padding: .55rem .8rem;
+          margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted);
+          font-weight: 550; white-space: nowrap; }
+.tabs a:hover { color: var(--text); }
+.tabs a.on { color: var(--text); border-bottom-color: var(--text); }
+.tabs .n { font-size: .72rem; font-weight: 600; padding: 0 .45rem; border-radius: 999px;
+           background: var(--gray-soft); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tabs .n.crit { background: var(--red); color: #fff; }
+.tabs .n.warn { background: var(--amber-soft); color: var(--amber); }
+
+/* ── 분류 ── */
+.seg { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .55rem; }
+.seg a { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .7rem;
+         border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+         font-size: .8rem; color: var(--muted); }
+.seg a:hover { color: var(--text); }
+.seg a.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.seg .c { font-size: .72rem; font-variant-numeric: tabular-nums; opacity: .7; }
+.seg .c.hot { color: var(--red); opacity: 1; font-weight: 700; }
+.seg a.on .c.hot { color: inherit; }
+
+.banner { display: flex; justify-content: space-between; gap: 1rem; margin: .25rem 0 0;
+          padding: .55rem .9rem; border-radius: var(--radius-sm); font-size: .82rem;
+          font-weight: 550; color: var(--amber); background: var(--amber-soft); }
+.banner span { font-weight: 500; }
 
 /* ── 필터 ── 상단 바 밑에 같이 붙습니다. 무엇으로 좁혀 둔 상태인지 모르는
    채 0건을 보는 게 제일 위험합니다. */
 .filters {
-  position: sticky; top: var(--top); z-index: 20; padding: .6rem 0;
+  position: sticky; top: var(--top); z-index: 20; padding: .7rem 0 .5rem;
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
@@ -263,19 +275,21 @@ details.why[open] > summary { margin-bottom: .6rem; }
                    background: var(--amber-soft); color: var(--text); }
 
 .pack-name { font-weight: 600; }
-.foot { margin: 2rem 0 3rem; padding-top: 1rem; border-top: 1px solid var(--line);
-        font-size: .76rem; color: var(--faint); line-height: 1.7; max-width: 52rem; }
+.foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem;
+        margin: 2rem 0 2.5rem; padding-top: .8rem; border-top: 1px solid var(--line);
+        font-size: .74rem; color: var(--faint); }
+.gap-p, td .fix { color: var(--muted); }
+td .names { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+td .names code { font-size: .72rem; padding: .1rem .4rem; border-radius: 4px; background: var(--amber-soft); }
+td p { margin: .35rem 0 0; font-size: .8rem; color: var(--muted); }
 .foot kbd { font: .7rem var(--mono); padding: 0 .3rem; border: 1px solid var(--line); border-radius: 3px; }
 
 /* 좁으면 표를 **접습니다.** 가로로 미는 표보다 한 건씩 쌓는 쪽이 낫습니다. */
 @media (max-width: 52rem) {
   :root { --gutter: 1rem; }
-  .brand span, .sync .txt { display: none; }
-  .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .stat:nth-child(4) { border-left: 0; }
-  .stat:nth-child(n+4) { border-top: 1px solid var(--line-soft); }
+  .sync .txt { display: none; }
   .filters { position: static; }
-  select { flex: 1 1 calc(50% - .5rem); max-width: none; }
+  select { flex: 1 1 calc(33% - .5rem); max-width: none; }
   table, tbody, tr, td { display: block; width: auto; }
   thead, colgroup { display: none; }
   tbody tr { border-top: 1px solid var(--line); padding: .75rem .9rem; }

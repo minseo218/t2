@@ -71,7 +71,7 @@
       })
       .then(function (html) {
         var doc = new DOMParser().parseFromString(html, "text/html");
-        ["status", "summary", "board", "chips"].forEach(function (id) {
+        ["status", "tabs", "results", "chips", "cats"].forEach(function (id) {
           var now = document.getElementById(id), next = doc.getElementById(id);
           if (now && next) now.replaceWith(document.importNode(next, true));
         });

@@ -70,10 +70,22 @@ def render(
         all_total=len(episodes) + len(findings),
         all_gaps=sum(1 for s in scrapes if s.missing),
     )
-    if b.shown or b.found:
-        body = draw.incidents(b, titles, moments, records, cap) + draw.checks(b, titles, records)
+    # 자동 갱신이 갈아 끼우는 건 #results 뿐입니다. 검색창은 치는 중에 안 바뀝니다.
+    lead = ""
+    if view.tab == "hosts":
+        results = draw.hosts(b)
+    elif view.tab == "collect":
+        results = draw.collect(b)
+    elif view.tab == "packs":
+        results = draw.packs(b, packs)
     else:
-        body = draw.nothing(b)
+        lead = draw.filters(b, [h.name for h in b.hosts], packs)
+        results = draw.banner(b) + (
+            draw.incidents(b, titles, moments, records, cap) + draw.checks(b, titles, records)
+            if b.shown or b.found
+            else draw.nothing(b)
+        )
+    body = f'{lead}<div id="results">{results}</div>'
 
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
@@ -83,13 +95,9 @@ def render(
 <body data-refresh="{words.REFRESH}">
 {draw.header(pill)}
 <main class="wrap">
-{draw.summary(b)}
-{draw.filters(b, [h.name for h in b.hosts], packs)}
+{draw.tabs(b, packs)}
 <div id="board">
 {body}
-{draw.gaps(b)}
-{draw.hosts(b)}
-{draw.packs(b, packs)}
 </div>
 {draw.FOOT}
 </main>

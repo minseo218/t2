@@ -29,8 +29,9 @@ class View:
     verdict: str | None = None
     since: str | None = None
     q: str | None = None
+    tab: str | None = None
 
-    KEYS = ("host", "pack", "verdict", "since", "q")
+    KEYS = ("tab", "host", "pack", "verdict", "since", "q")
 
     def link(self, **changes) -> str:
         """지금 화면에서 한 가지만 바꾼 주소."""
@@ -44,7 +45,7 @@ class View:
 
     @property
     def narrowed(self) -> bool:
-        return any(getattr(self, key) for key in self.KEYS)
+        return any(getattr(self, key) for key in self.KEYS if key != "tab")
 
     def scope(self) -> list[tuple[str, str, str]]:
         """(이름, 값, 이것만 푸는 주소). 지금 걸려 있는 조건들."""
@@ -52,7 +53,7 @@ class View:
         if self.host:
             out.append(("호스트", self.host, self.link(host=None)))
         if self.pack:
-            out.append(("팩", self.pack, self.link(pack=None)))
+            out.append(("분류", words.category(self.pack), self.link(pack=None)))
         if self.verdict:
             out.append(("판정", words.VERDICT_LABEL.get(self.verdict, self.verdict),
                         self.link(verdict=None)))
@@ -103,6 +104,8 @@ class Board:
     needs: dict[str, list[str]]
     """지표 이름 → 그 지표를 보는 레코드 id."""
     pack_hits: dict[str, int]
+    cat_counts: dict[str, int]
+    """분류(팩)별 건수 — 분류만 빼고 나머지 조건으로 좁힌 것."""
     live: int
 
     @property
@@ -230,6 +233,16 @@ def build(
         for name, members in ids.items()
     }
 
+    cat_counts: dict[str, int] = {}
+    for e in episodes:
+        if in_host(e.host) and in_time(e) and in_text_e(e) and (not view.verdict or e.verdict == view.verdict):
+            name = pack_of.get(e.record_id, "")
+            cat_counts[name] = cat_counts.get(name, 0) + 1
+    for f in findings:
+        if in_host(f.host) and in_text_f(f) and (not view.verdict or finding_verdict(f) == view.verdict):
+            name = pack_of.get(f.record_id, "")
+            cat_counts[name] = cat_counts.get(name, 0) + 1
+
     return Board(
         view=view,
         now=now,
@@ -242,5 +255,6 @@ def build(
         scrapes=[s for s in scrapes if in_host(s.host)],
         needs=needs,
         pack_hits=pack_hits,
+        cat_counts=cat_counts,
         live=sum(1 for e in shown if words.is_live(e.last_at, now)),
     )

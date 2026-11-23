@@ -6,7 +6,7 @@
 **기본은 127.0.0.1 입니다.** 바깥에 열려면 `--bind` 로 일부러 적어야 합니다.
 인증이 없는 입구라 아무 데나 열면 아무나 발생 기록을 넣을 수 있습니다.
 
-    GET  /                 화면 (?host= &pack= &verdict= &since= &q= 로 좁힙니다)
+    GET  /                 화면 (?tab= &host= &pack= &verdict= &since= &q=)
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
@@ -100,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
             return (query.get(key) or [None])[0] or None
 
         view = View(host=one("host"), pack=one("pack"), verdict=one("verdict"),
-                    since=one("since"), q=one("q"))
+                    since=one("since"), q=one("q"), tab=one("tab"))
         page = render(
             self.hub.store.episodes(),
             self.hub.titles(),
