@@ -841,3 +841,96 @@ def test_each_tab_renders(tmp_path):
         text = page(h, view=View(tab=tab))
         assert expect in text
         assert 'aria-current="page"' in text
+
+
+# ── 문제별 보기 · 호스트 상세 · 알림 · 내보내기 ───────────────
+
+
+def test_the_problem_view_puts_one_record_on_one_row(tmp_path):
+    """같은 문제가 여러 대에서 나면 한 줄입니다. 장비 문제인지 설정 문제인지가
+    여기서 갈립니다."""
+    h = hub(tmp_path)
+    for host in ("web-01", "web-02", "web-03"):
+        h.take(host, "journal", OOM, at())
+    text = page(h, view=View(by="record"))
+    assert text.count('data-row="rec|LNX-0001"') == 1
+    assert "<b>3대</b>" in text
+    assert "호스트별" in text
+    # 건별 보기는 행마다 다른 장비 목록을 되풀이하지 않고 문제별 보기로 보냅니다.
+    each = page(h)
+    assert each.count('data-label="호스트"') == 3
+    assert "호스트별로 보기" in each
+    assert "?by=record&amp;q=LNX-0001" in each
+
+
+def test_a_host_page_shows_its_versions_and_history(tmp_path):
+    h = hub(tmp_path)
+    h.take("gpu-07", "journal", OOM, at())
+    h.store.put_standing(
+        "gpu-07", "components:\n  nvidia-driver: '535.129.03'\nresource:\n  k8s.node.name: gpu-07\n", at()
+    )
+    text = render(
+        h.store.episodes(), h.titles(), h.store.hosts(), h.record_count,
+        findings=h.store.findings(), packs=h.packs, pack_of=h.pack_of,
+        view=View(tab="hosts", host="gpu-07"), records=h.by_id,
+        standing=h.store.get_standing("gpu-07"),
+    )
+    assert "535.129.03" in text
+    assert "k8s.node.name" in text
+    assert "장애 이력" in text
+    assert "LNX-0001" in text
+
+
+def test_a_host_page_without_versions_says_what_that_costs(tmp_path):
+    h = hub(tmp_path)
+    h.take("gpu-07", "journal", OOM, at())
+    text = page(h, view=View(tab="hosts", host="gpu-07"))
+    assert "버전 기준 레코드가 이 호스트에 적용되지 않습니다" in text
+
+
+def test_the_page_carries_overall_counts_for_alerts(tmp_path):
+    """새 장애 알림은 **좁히기와 상관없이** 전체 수가 늘었는지로 정합니다."""
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    now = datetime(2026, 11, 16, 3, 13, tzinfo=UTC)
+    text = page(h, now=now, view=View(host="nobody"))
+    assert 'data-live="1" data-total="1"' in text
+    assert 'id="sound"' in text
+
+
+def test_export_matches_what_the_screen_shows(tmp_path):
+    from t2.server.page import export_csv
+
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    h.take("db-01", "journal", OOM, at())
+    args = dict(findings=h.store.findings(), packs=h.packs, pack_of=h.pack_of, records=h.by_id)
+    full = export_csv(h.store.episodes(), h.titles(), h.store.hosts(), h.record_count, **args)
+    assert full.startswith("﻿구분,")
+    assert full.count("LNX-0001") == 2
+    only = export_csv(h.store.episodes(), h.titles(), h.store.hosts(), h.record_count,
+                      view=View(host="db-01"), **args)
+    assert "db-01" in only and "web-01" not in only
+    assert 'href="export.csv?host=db-01"' in page(h, view=View(host="db-01"))
+
+
+def test_export_is_served_as_a_download(tmp_path):
+    import threading
+    import urllib.request
+
+    from t2.server.app import serve
+
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    server = serve(h, port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/export.csv?q=web") as res:
+            assert res.headers["Content-Type"].startswith("text/csv")
+            assert "attachment" in res.headers["Content-Disposition"]
+            assert "web-01" in res.read().decode("utf-8-sig")
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/?tab=hosts&host=web-01") as res:
+            assert "장애 이력" in res.read().decode("utf-8")
+    finally:
+        server.shutdown()

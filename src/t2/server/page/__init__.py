@@ -28,7 +28,7 @@ from ..store import Episode, Finding, Moment, Scrape
 from . import draw, words
 from .model import View, build
 
-__all__ = ["View", "render"]
+__all__ = ["View", "render", "export_csv"]
 
 _HERE = files(__package__)
 CSS = (_HERE / "style.css").read_text(encoding="utf-8")
@@ -49,8 +49,12 @@ def render(
     records: dict | None = None,
     cap: int = 200,
     scrapes: list[Scrape] | None = None,
+    standing: tuple[str, str] | None = None,
 ) -> str:
-    """화면 한 장. **받는 건 항상 전부입니다** — 좁히는 건 `model.build` 가 합니다."""
+    """화면 한 장. **받는 건 항상 전부입니다** — 좁히는 건 `model.build` 가 합니다.
+
+    `standing` 은 호스트 상세(`?tab=hosts&host=`)에서만 씁니다: (yaml, 받은 때).
+    """
     now = now or datetime.now().astimezone()
     view = view or View()
     findings = findings or []
@@ -64,15 +68,17 @@ def render(
         pack_of or {}, view, records, scrapes, packs,
     )
 
+    all_live = sum(1 for e in episodes if words.is_live(e.last_at, now))
+    all_total = len(episodes) + len(findings)
     pill, title = draw.status(
-        b,
-        all_live=sum(1 for e in episodes if words.is_live(e.last_at, now)),
-        all_total=len(episodes) + len(findings),
+        b, all_live=all_live, all_total=all_total,
         all_gaps=sum(1 for s in scrapes if s.missing),
     )
     # 자동 갱신이 갈아 끼우는 건 #results 뿐입니다. 검색창은 치는 중에 안 바뀝니다.
     lead = ""
-    if view.tab == "hosts":
+    if view.tab == "hosts" and view.host:
+        results = draw.host_detail(b, view.host, standing, titles)
+    elif view.tab == "hosts":
         results = draw.hosts(b)
     elif view.tab == "collect":
         results = draw.collect(b)
@@ -80,8 +86,12 @@ def render(
         results = draw.packs(b, packs)
     else:
         lead = draw.filters(b, [h.name for h in b.hosts], packs)
+        listing = (
+            draw.by_problem(b, titles, records) if view.by == "record"
+            else draw.incidents(b, titles, moments, records, cap)
+        )
         results = draw.banner(b) + (
-            draw.incidents(b, titles, moments, records, cap) + draw.checks(b, titles, records)
+            listing + draw.checks(b, titles, records)
             if b.shown or b.found
             else draw.nothing(b)
         )
@@ -92,7 +102,7 @@ def render(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <noscript><meta http-equiv="refresh" content="{words.REFRESH}"></noscript>
 <title>{escape(title)}</title><style>{CSS}</style></head>
-<body data-refresh="{words.REFRESH}">
+<body data-refresh="{words.REFRESH}" data-live="{all_live}" data-total="{all_total}">
 {draw.header(pill)}
 <main class="wrap">
 {draw.tabs(b, packs)}
@@ -103,3 +113,52 @@ def render(
 </main>
 <script>{JS}</script>
 </body></html>"""
+
+
+CSV_HEAD = (
+    "구분", "판정", "심각도", "레코드", "제목", "분류", "호스트", "장치",
+    "처음", "마지막", "건수", "상태", "대표 로그",
+)
+
+
+def export_csv(
+    episodes: list[Episode],
+    titles: dict[str, str],
+    hosts: list[tuple[str, str | None]],
+    record_count: int,
+    now: datetime | None = None,
+    findings: list[Finding] | None = None,
+    packs: list | tuple = (),
+    pack_of: dict[str, str] | None = None,
+    view: View | None = None,
+    records: dict | None = None,
+    scrapes: list[Scrape] | None = None,
+) -> str:
+    """지금 화면에 보이는 목록 그대로 CSV. 엑셀이 한글을 읽게 BOM 을 붙입니다."""
+    import csv
+    import io
+
+    now = now or datetime.now().astimezone()
+    pack_of = pack_of or {}
+    b = build(
+        episodes, titles or {}, hosts, record_count, now, findings or [],
+        pack_of, view or View(), records or {}, scrapes or [], packs,
+    )
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(CSV_HEAD)
+    for e in b.shown:
+        w.writerow((
+            "장애", words.VERDICT_LABEL.get(e.verdict, e.verdict), words.sev_label(e.severity),
+            e.record_id, titles.get(e.record_id, ""), words.category(pack_of.get(e.record_id)),
+            e.host, e.label if e.entity else "", e.first_at, e.last_at, e.hits,
+            words.state(e.last_at, now)[1], e.sample,
+        ))
+    for f in b.found:
+        w.writerow((
+            "점검", "초안" if f.status != "verified" else "알려진 문제", words.sev_label(f.severity),
+            f.record_id, titles.get(f.record_id, ""), words.category(pack_of.get(f.record_id)),
+            f.host, f.label if f.entity else "", f.first_at, f.last_at, "",
+            "점검 필요", f.sample,
+        ))
+    return "\ufeff" + out.getvalue()

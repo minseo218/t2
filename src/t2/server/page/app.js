@@ -55,6 +55,71 @@
     if (!paused) timer = setTimeout(refresh, PERIOD);
   }
 
+  // ── 알림 ── 새 장애가 들어오면 탭 제목을 깜빡이고, 켜 두었으면 소리를 냅니다.
+  // 브라우저 알림 권한은 https 에서만 되는데 사내 서버는 대개 http 라 쓰지 않습니다.
+  var SOUND = "t2.sound", sound = false, audio = null, flashing = null, baseTitle = document.title;
+  try { sound = localStorage.getItem(SOUND) === "1"; } catch (e) { /* 없어도 됩니다 */ }
+  function counts(body) {
+    return { live: +body.getAttribute("data-live") || 0, total: +body.getAttribute("data-total") || 0 };
+  }
+  var seenCounts = counts(document.body);
+  function beep() {
+    if (!sound) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.22].forEach(function (at) {
+        var o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = 880; o.type = "sine";
+        g.gain.setValueAtTime(0.0001, audio.currentTime + at);
+        g.gain.exponentialRampToValueAtTime(0.25, audio.currentTime + at + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + at + 0.18);
+        o.connect(g); g.connect(audio.destination);
+        o.start(audio.currentTime + at); o.stop(audio.currentTime + at + 0.2);
+      });
+    } catch (e) { /* 소리가 막혀 있어도 화면은 그대로입니다 */ }
+  }
+  function stopFlash() {
+    if (flashing) { clearInterval(flashing); flashing = null; document.title = baseTitle; }
+    root.removeAttribute("data-alert");
+  }
+  function flash(n) {
+    stopFlash();
+    root.setAttribute("data-alert", String(n));
+    var on = false;
+    flashing = setInterval(function () {
+      on = !on;
+      document.title = on ? "● 새 장애 " + n + "건" : baseTitle;
+    }, 1000);
+  }
+  function alertIfNew(nextBody) {
+    var next = counts(nextBody), grew = 0;
+    if (next.live > seenCounts.live) grew = next.live - seenCounts.live;
+    else if (next.total > seenCounts.total) grew = next.total - seenCounts.total;
+    seenCounts = next;
+    if (!grew) return;
+    beep();
+    flash(grew);
+  }
+  ["focus", "pointerdown", "keydown"].forEach(function (ev) {
+    window.addEventListener(ev, function () { if (!document.hidden) stopFlash(); });
+  });
+  function paintSound() {
+    var b = $("#sound");
+    if (!b) return;
+    b.textContent = sound ? "알림음 켜짐" : "알림음 꺼짐";
+    b.setAttribute("aria-pressed", sound ? "true" : "false");
+    b.classList.toggle("on", sound);
+  }
+  var soundBtn = $("#sound");
+  if (soundBtn) {
+    soundBtn.addEventListener("click", function () {
+      sound = !sound;
+      try { localStorage.setItem(SOUND, sound ? "1" : "0"); } catch (e) { /* 없어도 됩니다 */ }
+      paintSound();
+      if (sound) beep();  // 눌렀을 때 한 번 울려서 소리가 나는지 바로 압니다
+    });
+  }
+
   function rowKey(r) { return r.getAttribute("data-row") + "|" + r.getAttribute("data-hits"); }
 
   function refresh() {
@@ -83,7 +148,9 @@
             sel.className = next.className;
           }
         });
-        document.title = doc.title;
+        baseTitle = doc.title;
+        if (!flashing) document.title = baseTitle;
+        alertIfNew(doc.body);
         all("details[data-k]").forEach(function (d) {
           if (open[d.getAttribute("data-k")]) d.open = true;
         });
@@ -159,5 +226,6 @@
 
   localize();
   paint();
+  paintSound();
   schedule();
 })();

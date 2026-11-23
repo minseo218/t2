@@ -17,10 +17,10 @@ from html import escape
 
 from ..store import Episode, Moment
 from . import words
-from .model import Board, View, finding_verdict
+from .model import Board, Problem, View, finding_verdict, problems
 
 # 근거 칸에 찍는 건수 상한. 넘으면 **넘었다고 적습니다.**
-SHOW_MOMENTS = 50
+SHOW_MOMENTS = 20
 
 
 def _e(value) -> str:
@@ -74,6 +74,8 @@ def header(pill: str) -> str:
         '<div id="sync" class="sync" aria-live="polite">'
         '<span class="dot"></span><span id="sync-text" class="txt">'
         f"{words.REFRESH}초마다 갱신</span>"
+        '<button id="sound" class="btn js-only" type="button" hidden '
+        'title="새 장애가 들어오면 소리로 알립니다">알림음 꺼짐</button>'
         '<button id="sync-toggle" class="btn js-only" type="button" hidden>일시정지</button>'
         '<button id="sync-now" class="btn js-only" type="button" hidden '
         'title="지금 갱신 (r)">↻</button>'
@@ -132,9 +134,18 @@ def filters(b: Board, hosts: list[str], packs) -> str:
         + select("verdict", "모든 판정", v.verdict, verdicts)
         + select("since", "전체 기간", v.since, [(k, t) for k, (t, _) in words.SINCE.items()])
         + keep
+        + (f'<input type="hidden" name="by" value="{_e(v.by)}">' if v.by else "")
         + '<button class="btn primary js-hide" type="submit">적용</button>'
         "</form>"
+        + '<div class="bar2">'
         + categories(b, packs)
+        + '<div class="seg view">'
+        f'<a href="{_e(v.link(by=None))}"{" class=on" if not v.by else ""}>건별</a>'
+        f'<a href="{_e(v.link(by="record"))}"{" class=on" if v.by == "record" else ""}>문제별</a>'
+        "</div>"
+        f'<a class="btn" href="export.csv{_e(v.link(tab=None, by=None).lstrip(".").lstrip("/"))}" '
+        'download title="지금 보이는 목록을 CSV 로">CSV</a>'
+        "</div>"
         + chips(v)
         + "</div>"
     )
@@ -256,6 +267,75 @@ def incidents(b: Board, titles, moments, records, cap: int) -> str:
     return "".join(blocks)
 
 
+def by_problem(b: Board, titles, records) -> str:
+    """문제별 보기. 레코드 하나를 호스트 여러 대에 걸쳐 한 줄로 묶습니다.
+
+    한 대만 그러면 그 장비 문제고, 여러 대면 드라이버나 설정 쪽입니다 —
+    그 차이가 이 보기에서 한눈에 보입니다.
+    """
+    blocks = []
+    for key in words.VERDICT_ORDER:
+        group = [p for p in problems(b.shown, b.now) if p.verdict == key]
+        if not group:
+            continue
+        group.sort(key=lambda p: (words.severity_rank(p.severity), not p.live,
+                                  -len(p.hosts), words.newest_first(p.last_at)))
+        live = sum(1 for p in group if p.live)
+        rows = "\n".join(_problem_row(p, titles, b, records.get(p.record_id)) for p in group)
+        tone = "crit" if live else "warn" if key == "known" else ""
+        extra = f" · 진행중 {live}" if live else ""
+        blocks.append(
+            f'<section class="block" id="v-{key}"><div class="head">'
+            f'<h2 title="{_e(words.VERDICT_NOTE[key])}">{_e(words.VERDICT_LABEL[key])}</h2>'
+            f'<span class="n {tone}">{len(group)}{extra}</span></div>'
+            f'<div class="card"><table>{INCIDENT_COLS}<thead><tr>'
+            "<th>심각도</th><th>문제</th><th>호스트</th>"
+            '<th>마지막 발생</th><th class="num">건수</th><th>상태</th>'
+            f"</tr></thead><tbody>{rows}</tbody></table></div></section>"
+        )
+    return "".join(blocks)
+
+
+def _problem_row(p: Problem, titles, b: Board, record) -> str:
+    title = titles.get(p.record_id, "")
+    hosts = p.hosts
+    shown = "".join(
+        f'<a class="host-link hl" href="{_e(b.view.link(host=h, by=None))}">{_e(h)}</a>'
+        for h in hosts[:3]
+    )
+    more = f'<span class="sub">외 {len(hosts) - 3}대</span>' if len(hosts) > 3 else ""
+    each = "".join(
+        f"<tr><td>{_e(e.host)}" + (f'<span class="sub">{_e(e.label)}</span>' if e.entity else "")
+        + f'</td><td class="num">{e.hits}</td><td class="when">{_e(words.ago(e.last_at, b.now))}</td>'
+        f'<td><span class="badge {words.state(e.last_at, b.now)[0]}">'
+        f"{_e(words.state(e.last_at, b.now)[1])}</span></td></tr>"
+        for e in p.episodes
+    )
+    inner = (
+        (_action(record) if record is not None else "")
+        + '<div class="why-box"><h4>호스트별</h4><table class="mini"><tbody>'
+        + each + "</tbody></table></div>"
+        + ((_matched(record) + _sources(record)) if record is not None else "")
+    )
+    if p.live:
+        st = f'<span class="badge live">진행중 {p.live}</span>'
+    else:
+        st = f'<span class="badge quiet">{_e(words.state(p.last_at, b.now)[1])}</span>'
+    return (
+        f'<tr class="row-{_e(p.severity)}" data-row="rec|{_e(p.record_id)}" data-hits="{p.hits}" '
+        f'data-search="{_search(p.record_id, title, *hosts)}">'
+        f'<td><span class="sev sev-{_e(p.severity)}">{_e(words.sev_label(p.severity))}</span></td>'
+        f'<td><span class="id">{_e(p.record_id)}</span><span class="title">{_e(title)}</span>'
+        f'<details class="why" data-k="rec|{_e(p.record_id)}"><summary>상세</summary>'
+        f'<div class="why-grid">{inner}</div></details></td>'
+        f'<td data-label="호스트"><b>{len(hosts)}대</b><span class="sub">{shown}</span>{more}</td>'
+        f'<td class="when" data-label="마지막" title="{_e(words.stamp(p.last_at))}">'
+        f'{_e(words.ago(p.last_at, b.now))}<span class="sub">처음 {_t(p.first_at)}</span></td>'
+        f'<td class="num" data-label="건수"><b>{p.hits}</b></td>'
+        f'<td data-label="상태">{st}</td></tr>'
+    )
+
+
 def _row(e: Episode, titles, b: Board, moments: list[Moment], record, cap: int) -> str:
     cls, text = words.state(e.last_at, b.now)
     title = titles.get(e.record_id, "")
@@ -273,7 +353,7 @@ def _row(e: Episode, titles, b: Board, moments: list[Moment], record, cap: int) 
         f'<td><span class="id">{_e(e.record_id)}</span>'
         f'<span class="title">{_e(title)}</span>'
         f'<div class="line">{_e(e.sample)}</div>'
-        f"{_why(e, moments, record, cap, b.family.get(e.record_id, []))}</td>"
+        f"{_why(e, moments, record, cap, b.family.get(e.record_id, []), b.view.link(by='record', host=None, q=e.record_id))}</td>"
         f'<td data-label="호스트">{where}</td>'
         f'<td class="when" data-label="마지막" title="{_e(words.stamp(e.last_at))}">'
         f"{_e(words.ago(e.last_at, b.now))}"
@@ -287,7 +367,8 @@ def _row(e: Episode, titles, b: Board, moments: list[Moment], record, cap: int) 
 # ── 근거 ─────────────────────────────────────────────────────
 
 
-def _why(e: Episode, moments: list[Moment], record, cap: int, family: list[Episode]) -> str:
+def _why(e: Episode, moments: list[Moment], record, cap: int, family: list[Episode],
+         link: str = "") -> str:
     """한 건의 근거. **접어 둡니다.**
 
     조치하려면 왜 걸렸는지와 무엇을 하라는 건지가 같은 화면에 있어야 합니다 —
@@ -296,7 +377,7 @@ def _why(e: Episode, moments: list[Moment], record, cap: int, family: list[Episo
     parts = []
     if record is not None:
         parts.append(_action(record))
-    parts += [_when(e, moments, cap), _before(e, family)]
+    parts += [_when(e, moments, cap), _before(e, family, link)]
     if record is not None:
         parts += [_matched(record), _sources(record)]
     inner = "".join(x for x in parts if x)
@@ -335,11 +416,11 @@ def _when(e: Episode, moments: list[Moment], cap: int) -> str:
     )
 
 
-def _before(e: Episode, family: list[Episode]) -> str:
-    """전에도 났었나. **T2 가 받은 기록 안에서만** 답합니다.
+def _before(e: Episode, family: list[Episode], link: str = "") -> str:
+    """전에도 났었나. T2 가 받은 기록 안에서만 답합니다.
 
-    같은 레코드가 **다른 장비**에서도 났는지가 제일 중요합니다. 한 대만
-    그러면 그 장비 문제고, 여러 대면 드라이버나 설정 쪽입니다.
+    다른 장비 목록은 여기 펼치지 않습니다 — 행마다 같은 목록이 반복돼 화면이
+    무거워집니다. 문제별 보기로 가는 링크를 둡니다.
     """
     if not family:
         return ""
@@ -347,23 +428,14 @@ def _before(e: Episode, family: list[Episode]) -> str:
     total = sum(x.hits for x in family)
     hosts = {x.host for x in family}
     firsts = [t for t in (words.parse(x.first_at) for x in family) if t]
-    bits = []
     if e.hits == 1 and not others:
-        bits.append("<p>처음입니다 (수집 시작 이후 기준).</p>")
+        body = "<p>처음입니다 (수집 시작 이후 기준).</p>"
     else:
         first = _t(min(firsts).isoformat()) if firsts else "모름"
-        bits.append(
-            f"<p><strong>{total}건</strong> · 호스트 {len(hosts)}대에서 났습니다 · 최초 {first}</p>"
-        )
-    if others:
-        rows = "".join(
-            f'<li><span class="t">{_e(x.host)}</span>'
-            + (f'<span class="s">{_e(x.label)}</span>' if x.entity else "")
-            + f'<span class="s">{x.hits}건 · 마지막 {_t(x.last_at)}</span></li>'
-            for x in sorted(others, key=lambda x: words.newest_first(x.last_at))
-        )
-        bits.append(f'<ul class="moments">{rows}</ul>')
-    return f'<div class="why-box"><h4 title="수집 시작 이후 기준">이전 발생</h4>{"".join(bits)}</div>'
+        body = f"<p><strong>{total}건</strong> · 호스트 {len(hosts)}대에서 났습니다 · 최초 {first}</p>"
+        if others and link:
+            body += f'<p><a class="link" href="{_e(link)}">호스트별로 보기 →</a></p>'
+    return f'<div class="why-box"><h4 title="수집 시작 이후 기준">이전 발생</h4>{body}</div>'
 
 
 def _spark(times: list[str], width: int = 640, height: int = 40, buckets: int = 36) -> str:
@@ -587,7 +659,7 @@ def hosts(b: Board) -> str:
             metric = '<span class="quiet">—</span>'
         rows.append(
             f'<tr data-search="{_search(h.name)}">'
-            f'<td><a class="host-link" href="{_e(b.view.link(tab=None, host=h.name))}">{_e(h.name)}</a></td>'
+            f'<td><a class="host-link" href="{_e(b.view.link(host=h.name))}">{_e(h.name)}</a></td>'
             f'<td data-label="상태">{st}</td>'
             f'<td class="when" data-label="마지막 발생">{last}</td>'
             f'<td class="when" data-label="장비 정보">{info}</td>'
@@ -601,6 +673,97 @@ def hosts(b: Board) -> str:
         "<thead><tr><th>호스트</th><th>상태</th><th>마지막 발생</th>"
         '<th title="버전·하드웨어 정보 수신 시각">장비 정보</th><th>지표</th></tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div></section>'
+    )
+
+
+def host_detail(b: Board, name: str, standing: tuple[str, str] | None, titles) -> str:
+    """호스트 하나. 장비 정보(버전·하드웨어), 지표 수신, 걸린 것."""
+    import yaml
+
+    row = next((h for h in b.hosts if h.name == name), None)
+    back = f'<a class="link" href="{_e(b.view.link(host=None))}">← 호스트 목록</a>'
+    if row is None:
+        return (
+            f'<section class="block">{back}<div class="card empty narrow" style="margin-top:.6rem">'
+            '<span class="ico" aria-hidden="true">–</span>'
+            f"<div><b>{_e(name)}</b><p>이 호스트에서 받은 것이 없습니다</p></div></div></section>"
+        )
+    if row.live:
+        st = f'<span class="badge live">진행중 {row.live}</span>'
+    elif row.issues:
+        st = f'<span class="badge warn-t">문제 {row.issues}</span>'
+    else:
+        st = '<span class="badge ok">정상</span>'
+
+    facts = []
+    if standing:
+        try:
+            raw = yaml.safe_load(standing[0]) or {}
+        except yaml.YAMLError:
+            raw = {}
+        for section, label in (("components", "구성 요소"), ("resource", "리소스"),
+                               ("hardware", "하드웨어")):
+            items = raw.get(section) if isinstance(raw, dict) else None
+            if isinstance(items, dict) and items:
+                facts.append(
+                    f'<div class="why-box"><h4>{label}</h4><table class="mini"><tbody>'
+                    + "".join(f'<tr><td class="mono">{_e(k)}</td><td class="mono">{_e(v)}</td></tr>'
+                              for k, v in items.items())
+                    + "</tbody></table></div>"
+                )
+        when = f"{_e(words.ago(standing[1], b.now))} 수신"
+    else:
+        when = "수신 안 됨"
+    if not facts:
+        facts.append(
+            '<div class="why-box"><h4>장비 정보</h4>'
+            '<p class="quiet">없음 — 버전 기준 레코드가 이 호스트에 적용되지 않습니다</p></div>'
+        )
+    metrics = "".join(
+        f'<tr><td class="mono">{_e(sc.source)}</td><td>'
+        + (f'<span class="warn-t">{len(sc.missing)}개 누락</span>' if sc.missing
+           else '<span class="ok">정상</span>')
+        + f'</td><td class="when">{_e(words.ago(sc.at, b.now))}</td></tr>'
+        for sc in row.scrapes
+    ) or '<tr><td class="quiet">받은 지표 없음</td></tr>'
+
+    mine = [e for e in b.family_all if e.host == name]
+    found = [f for f in b.found_all if f.host == name]
+    items = sorted(
+        [(e.severity, e.record_id, words.state(e.last_at, b.now), e.hits, e.label if e.entity else "",
+          e.last_at) for e in mine]
+        + [(f.severity, f.record_id, ("quiet", "점검 필요"), 0, f.label if f.entity else "",
+            f.last_at) for f in found],
+        key=lambda x: (x[2][0] != "live", words.severity_rank(x[0]), words.newest_first(x[5])),
+    )
+    rows = "".join(
+        f'<tr class="row-{_e(sev)}"><td><span class="sev sev-{_e(sev)}">{_e(words.sev_label(sev))}</span></td>'
+        f'<td><span class="id">{_e(rid)}</span><span class="title">{_e(titles.get(rid, ""))}</span>'
+        + (f'<span class="sub">{_e(label)}</span>' if label else "")
+        + f'</td><td class="num" data-label="건수">{hits or "—"}</td>'
+        f'<td class="when" data-label="마지막">{_e(words.ago(last, b.now))}</td>'
+        f'<td data-label="상태"><span class="badge {st[0]}">{_e(st[1])}</span></td></tr>'
+        for sev, rid, st, hits, label, last in items
+    )
+    history = (
+        '<div class="card"><table><colgroup><col style="width:5.5rem"><col>'
+        '<col style="width:5rem"><col style="width:7rem"><col style="width:8rem"></colgroup>'
+        '<thead><tr><th>심각도</th><th>문제</th><th class="num">건수</th><th>마지막</th><th>상태</th>'
+        f"</tr></thead><tbody>{rows}</tbody></table></div>"
+        if rows else
+        '<div class="card empty"><span class="ico" aria-hidden="true">✓</span>'
+        "<div><b>감지 안됨</b></div></div>"
+    )
+    return (
+        f'<section class="block">{back}'
+        f'<div class="head" style="margin-top:.6rem"><h2 class="mono">{_e(name)}</h2>{st}'
+        f'<span class="sub" style="display:inline">장비 정보 {when}</span>'
+        f'<a class="link" href="{_e(b.view.link(tab=None))}">장애 탭에서 보기 →</a></div>'
+        f'<div class="why-grid">{"".join(facts)}'
+        f'<div class="why-box"><h4>지표</h4><table class="mini"><tbody>{metrics}'
+        "</tbody></table></div></div></section>"
+        f'<section class="block"><div class="head"><h2>장애 이력</h2>'
+        f'<span class="n">{len(items)}</span></div>{history}</section>'
     )
 
 

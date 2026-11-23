@@ -30,8 +30,11 @@ class View:
     since: str | None = None
     q: str | None = None
     tab: str | None = None
+    by: str | None = None
+    """None 이면 건별(호스트·장치마다 한 줄), "record" 면 문제별(레코드마다 한 줄)."""
 
-    KEYS = ("tab", "host", "pack", "verdict", "since", "q")
+    KEYS = ("tab", "by", "host", "pack", "verdict", "since", "q")
+    SHAPE = ("tab", "by")  # 무엇을 보느냐가 아니라 어떻게 보느냐
 
     def link(self, **changes) -> str:
         """지금 화면에서 한 가지만 바꾼 주소."""
@@ -45,7 +48,7 @@ class View:
 
     @property
     def narrowed(self) -> bool:
-        return any(getattr(self, key) for key in self.KEYS if key != "tab")
+        return any(getattr(self, key) for key in self.KEYS if key not in self.SHAPE)
 
     def scope(self) -> list[tuple[str, str, str]]:
         """(이름, 값, 이것만 푸는 주소). 지금 걸려 있는 조건들."""
@@ -69,6 +72,46 @@ def finding_verdict(f: Finding) -> str:
     """점검 한 건의 판정. 엔진과 **같은 규칙**입니다 — 검증된 레코드만 알려진
     문제이고, 초안은 아무리 잘 맞아도 추정까지입니다."""
     return "known" if f.status == "verified" else "possible"
+
+
+@dataclass
+class Problem:
+    """문제별 보기의 한 줄 — 레코드 하나가 여러 호스트·장치에서 난 것."""
+
+    record_id: str
+    verdict: str
+    severity: str
+    episodes: list[Episode]
+    live: int
+    hits: int
+    first_at: str
+    last_at: str
+
+    @property
+    def hosts(self) -> list[str]:
+        return sorted({e.host for e in self.episodes})
+
+
+def problems(shown: list[Episode], now: datetime) -> list[Problem]:
+    groups: dict[str, list[Episode]] = {}
+    for e in shown:
+        groups.setdefault(e.record_id, []).append(e)
+    out = []
+    for rid, eps in groups.items():
+        eps.sort(key=lambda e: words.newest_first(e.last_at))
+        firsts = sorted((e.first_at for e in eps), key=lambda t: -words.newest_first(t)[1])
+        out.append(Problem(
+            record_id=rid,
+            verdict=min((e.verdict for e in eps), key=lambda v: words.VERDICT_ORDER.index(v)
+                        if v in words.VERDICT_ORDER else 99),
+            severity=min((e.severity for e in eps), key=words.severity_rank),
+            episodes=eps,
+            live=sum(1 for e in eps if words.is_live(e.last_at, now)),
+            hits=sum(e.hits for e in eps),
+            first_at=firsts[0] if firsts else eps[-1].first_at,
+            last_at=eps[0].last_at,
+        ))
+    return out
 
 
 @dataclass
@@ -107,6 +150,8 @@ class Board:
     cat_counts: dict[str, int]
     """분류(팩)별 건수 — 분류만 빼고 나머지 조건으로 좁힌 것."""
     live: int
+    family_all: list[Episode] = field(default_factory=list)
+    found_all: list[Finding] = field(default_factory=list)
 
     @property
     def total(self) -> int:
@@ -256,5 +301,7 @@ def build(
         needs=needs,
         pack_hits=pack_hits,
         cat_counts=cat_counts,
+        family_all=list(episodes),
+        found_all=list(findings),
         live=sum(1 for e in shown if words.is_live(e.last_at, now)),
     )
