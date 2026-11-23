@@ -233,7 +233,7 @@ def test_narrowing_says_what_it_narrowed_to(tmp_path):
     text = page(h, view=View(host="db-99"))
     assert "db-99" in text
     assert "감지 안됨" in text
-    assert "좁혀 둔 것이 있으니" in text
+    assert "필터가 걸려 있어" in text
 
 
 def test_a_host_filter_leaves_the_other_hosts_out(tmp_path):
@@ -263,7 +263,8 @@ def test_each_occurrence_says_when_it_happened(tmp_path):
     h = hub(tmp_path)
     h.take("web-01", "journal", OOM, at())
     h.take("web-01", "journal", OOM, at(90))
-    text = page(h)
+    # 화면은 시각을 **화면 시계의 시간대 하나로** 찍습니다. 여기서는 UTC 로 둡니다.
+    text = page(h, now=datetime(2026, 11, 16, 9, 0, tzinfo=UTC))
     assert "11-16 03:12:00" in text
     assert "11-16 04:42:00" in text
 
@@ -311,7 +312,7 @@ def test_the_first_time_is_not_claimed_as_a_fact(tmp_path):
     h.take("web-01", "journal", OOM, at())
     text = page(h)
     assert "이번이 처음입니다" in text
-    assert "그 전 일은 T2 가 모릅니다" in text
+    assert "수신을 시작한 이후 기록 기준" in text
 
 
 def test_history_is_not_cut_down_by_the_host_filter(tmp_path):
