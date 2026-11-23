@@ -35,6 +35,27 @@ VERDICT_NOTE = {
 }
 VERDICT_ORDER = ("known", "possible", "incomplete", "unknown")
 
+# 팩 이름을 분류 이름으로. 모르는 팩은 이름 그대로 씁니다.
+CATEGORY = {
+    "nvidia-gpu": "GPU",
+    "kube-gpu": "K8s GPU",
+    "kubernetes": "Kubernetes",
+    "linux": "Linux",
+    "vllm": "vLLM",
+}
+
+TABS = (
+    (None, "장애"),
+    ("hosts", "호스트"),
+    ("collect", "수집 상태"),
+    ("packs", "감시 범위"),
+)
+
+
+def category(pack: str | None) -> str:
+    return CATEGORY.get(pack or "", pack or "기타")
+
+
 # 기간. 값은 주소에 그대로 적힙니다.
 SINCE = {
     "live": ("진행중만", LIVE),
