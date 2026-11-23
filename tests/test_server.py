@@ -121,6 +121,104 @@ def test_the_same_record_on_two_cards_is_two_episodes(tmp_path):
     assert episodes["PCI:0000:5e:00.0"].hits == 1
 
 
+def _sent(h, lines, start=0):
+    return [h.take("gpu-07", "dmesg", line, at(start + n)).matched for n, line in enumerate(lines)]
+
+
+def test_a_repeat_count_is_counted_across_lines(tmp_path):
+    """줄이 하나씩 오면 `times` 가 매번 1입니다. **최근 줄을 같이 봐야** 셉니다.
+
+    11/23 전에는 같은 디스크의 I/O 오류가 몇 번 오든 LNX-0009 가 영영 안 걸렸습니다.
+    그리고 다른 디스크에 한 번 난 것은 세지 않습니다(`per: DEVICE`).
+    """
+    h = hub(tmp_path)
+    got = _sent(h, [f"I/O error, dev sda, sector {n}" for n in range(3)])
+    assert got == [[], [], ["LNX-0009"]]
+    assert _sent(h, ["I/O error, dev sdb, sector 9"], start=3) == [[]]
+
+
+def test_old_lines_fall_out_of_the_count(tmp_path):
+    """팩의 `freshness` 보다 묵은 줄은 같이 세지 않습니다 — 엔진도 그건 "방금" 이 아닙니다."""
+    h = hub(tmp_path)
+    got = [h.take("gpu-07", "dmesg", "I/O error, dev sda, sector 1", at(n * 30)).matched for n in range(3)]
+    assert got == [[], [], []]
+
+
+def test_a_pair_on_one_card_is_seen_even_across_lines(tmp_path):
+    """Xid 48 과 63 은 **다른 줄**입니다. 같은 카드면 드레인 분기, 다른 카드면 아닙니다."""
+    h = hub(tmp_path)
+    got = _sent(h, [
+        "NVRM: Xid (PCI:0000:3b:00): 48, DBE",
+        "NVRM: Xid (PCI:0000:5e:00): 63, row remap",
+        "NVRM: Xid (PCI:0000:5e:00): 48, DBE",
+    ])
+    assert got == [["GPU-XID-048"], ["GPU-XID-063"], ["GPU-XID-048-WITH-63-64"]]
+
+
+def test_a_time_window_counts_by_the_time_each_line_came(tmp_path):
+    """vector 가 보낸 줄에는 시각이 안 찍혀 있습니다. **받은 줄의 시각**으로 셉니다."""
+    from t2.loader import record_from
+
+    h = hub(tmp_path)
+    burst = record_from({
+        "id": "CE-BURST", "title": "정정 오류가 몰립니다", "status": "verified",
+        "decided_by": ["signature"],
+        "signatures": [{"source": "dmesg", "pattern": "CE memory read error", "times": 3, "within": "2m"}],
+    })
+    h.on_symptom = [burst]
+    h._shapes = {"dmesg": {"CE memory read error"}}
+    line = "EDAC MC0: 1 CE memory read error on CPU_SrcID#0"
+    spread = [h.take("gpu-07", "dmesg", line, at(n * 3)).matched for n in range(3)]   # 3분 간격
+    assert spread == [[], [], []]
+    close = [h.take("gpu-07", "dmesg", line, at(7 + n)).matched for n in range(2)]    # 6분 줄에 이어 1분 간격
+    assert close == [[], ["CE-BURST"]]
+
+
+def test_a_restart_does_not_forget_the_count(tmp_path):
+    """최근 줄이 메모리에만 있으면 서버를 다시 띄운 직후 **덜 셉니다.** 파일에 둡니다."""
+    h = hub(tmp_path)
+    _sent(h, [f"I/O error, dev sda, sector {n}" for n in range(2)])
+    again = hub(tmp_path)  # 같은 파일로 새로 띄웁니다
+    assert _sent(again, ["I/O error, dev sda, sector 2"], start=2) == [["LNX-0009"]]
+
+
+def _recent_rows(h) -> list[str]:
+    with h.store._db() as db:
+        return [r["line"] for r in db.execute("SELECT line FROM recent ORDER BY id")]
+
+
+def test_only_lines_in_a_known_shape_are_kept_as_recent(tmp_path):
+    """최근 줄에도 **안 걸리는 줄은 안 남습니다.** 로그 수집기가 되면 안 됩니다.
+
+    시그니처에 걸리는 줄은 남깁니다 — 아직 아무 레코드도 안 걸렸어도(I/O 오류 첫 번째)
+    다음 줄의 판정을 바꾸니까요.
+    """
+    h = hub(tmp_path)
+    h.take("gpu-07", "dmesg", "systemd[1]: Started Daily apt activities.", at(0))
+    h.take("gpu-07", "dmesg", "I/O error, dev sda, sector 1", at(0))
+    assert _recent_rows(h) == ["I/O error, dev sda, sector 1"]
+    assert h.store.count() == 0          # 발생 기록에는 아직 없습니다
+
+
+def test_recent_lines_are_dropped_once_they_are_stale(tmp_path):
+    """`freshness` 가 지난 줄은 지웁니다. 쌓아 두면 그게 로그 보관소입니다."""
+    h = hub(tmp_path)
+    h.take("gpu-07", "dmesg", "I/O error, dev sda, sector 1", at(0))
+    h.take("gpu-07", "dmesg", "I/O error, dev sda, sector 2", at(60))
+    assert _recent_rows(h) == ["I/O error, dev sda, sector 2"]
+
+
+def test_a_recent_line_is_not_stored_again_under_a_new_line(tmp_path):
+    """최근 줄을 같이 본다고, 10분 전 줄의 레코드가 **새 줄의 발생으로** 또 쌓이면 안 됩니다."""
+    h = hub(tmp_path)
+    h.take("gpu-07", "dmesg", XID.format(slot="3b", pid=1), at(0))
+    h.take("gpu-07", "dmesg", "NVRM: Xid (PCI:0000:3b:00.0): 79, GPU has fallen off the bus", at(1))
+    assert sorted((e.record_id, e.hits) for e in h.store.episodes()) == [
+        ("GPU-XID-048", 1),
+        ("GPU-XID-079", 1),
+    ]
+
+
 def test_an_episode_spans_from_the_first_line_to_the_last(tmp_path):
     h = hub(tmp_path)
     for n in (0, 5, 35):

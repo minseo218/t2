@@ -409,6 +409,9 @@ def to_records(
                         all_of=[here],
                         none_of=others if n == 0 else [],
                         signatures=others if n else [],
+                        # "w/ 63 or 64" 는 **같은 카드**의 63·64 입니다. 다른 카드의
+                        # 63 때문에 이 카드가 드레인 대상이 되면 안 됩니다.
+                        per="PCI_ADDR",
                         workaround=branch.action,
                     )
                 )

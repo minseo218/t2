@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Namespace Identifier Unavailable (sct 0x
+  pattern: Namespace Identifier Unavailable (sct 0x1 / sc 0x16)
 details: NVMe 상태 코드 0x116 (NVME_SC_NS_ID_UNAVAILABLE). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

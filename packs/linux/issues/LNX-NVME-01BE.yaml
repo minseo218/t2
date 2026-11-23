@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Too Many Open Zones (sct 0x
+  pattern: Too Many Open Zones (sct 0x1 / sc 0xbe)
 details: NVMe 상태 코드 0x1BE (NVME_SC_ZONE_TOO_MANY_OPEN). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Controller Pathing Error (sct 0x
+  pattern: Controller Pathing Error (sct 0x3 / sc 0x60)
 details: NVMe 상태 코드 0x360 (NVME_SC_CTRL_PATH_ERROR). 분류 3.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

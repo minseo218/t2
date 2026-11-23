@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Invalid IO Command Set (sct 0x
+  pattern: Invalid IO Command Set (sct 0x0 / sc 0x2c)
 details: NVMe 상태 코드 0x2C (NVME_SC_INVALID_IO_CMD_SET). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

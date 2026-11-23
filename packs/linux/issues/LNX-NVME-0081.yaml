@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Capacity Exceeded (sct 0x
+  pattern: Capacity Exceeded (sct 0x0 / sc 0x81)
 details: NVMe 상태 코드 0x81 (NVME_SC_CAP_EXCEEDED). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Host Aborted Command (sct 0x
+  pattern: Host Aborted Command (sct 0x3 / sc 0x71)
 details: NVMe 상태 코드 0x371 (NVME_SC_HOST_ABORTED_CMD). 분류 3.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

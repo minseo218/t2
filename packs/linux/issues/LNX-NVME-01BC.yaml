@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Zone Invalid Write (sct 0x
+  pattern: Zone Invalid Write (sct 0x1 / sc 0xbc)
 details: NVMe 상태 코드 0x1BC (NVME_SC_ZONE_INVALID_WRITE). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

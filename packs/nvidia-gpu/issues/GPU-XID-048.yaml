@@ -16,6 +16,7 @@ none:
   pattern: 'Xid (<PCI_ADDR>): 63,'
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 64,'
+per: PCI_ADDR
 models:
 - A100
 - H100

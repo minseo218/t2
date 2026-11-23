@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Asymmetric Access Transition (sct 0x
+  pattern: Asymmetric Access Transition (sct 0x3 / sc 0x3)
 details: NVMe 상태 코드 0x303 (NVME_SC_ANA_TRANSITION). 분류 3.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Deallocated or Unwritten Logical Block (sct 0x
+  pattern: Deallocated or Unwritten Logical Block (sct 0x2 / sc 0x87)
 details: NVMe 상태 코드 0x287 (NVME_SC_UNWRITTEN_BLOCK). 분류 2 — 매체·데이터 무결성 오류입니다.
 workaround: 해당 장치의 SMART 값과 재할당 섹터 수를 봅니다. 늘고 있으면 교체입니다.
 references:

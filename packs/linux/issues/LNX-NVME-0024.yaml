@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Admin Command Media Not Ready (sct 0x
+  pattern: Admin Command Media Not Ready (sct 0x0 / sc 0x24)
 details: NVMe 상태 코드 0x24 (NVME_SC_ADMIN_COMMAND_MEDIA_NOT_READY). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

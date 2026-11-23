@@ -1,0 +1,35 @@
+about: per 를 적으면 같은 카드의 줄끼리만 봅니다. 다른 카드의 63 은 이 카드의 48 을 바꾸지 않습니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}(?:\.[0-9a-fA-F])?(?: GPU-I:\d+)?(?: GPU-CI:\d+)?'
+    entity: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+
+records:
+  - id: XID-48-SOLO
+    title: Xid 48 (63 없이)
+    status: verified
+    decided_by: [signature]
+    all: [{source: dmesg, pattern: 'Xid (<PCI_ADDR>): 48,'}]
+    none: [{source: dmesg, pattern: 'Xid (<PCI_ADDR>): 63,'}]
+    per: PCI_ADDR
+  - id: XID-48-WITH-63
+    title: Xid 48 (63과 같이)
+    status: verified
+    decided_by: [signature]
+    all: [{source: dmesg, pattern: 'Xid (<PCI_ADDR>): 48,'}]
+    signatures: [{source: dmesg, pattern: 'Xid (<PCI_ADDR>): 63,'}]
+    per: PCI_ADDR
+
+env:
+  collected_at: "2026-11-23T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      # 3b 카드: 48 만 (MIG 꼬리를 달고). 5e 카드: 63 만.
+      text: |
+        NVRM: Xid (PCI:0000:3b:00.0 GPU-I:3 GPU-CI:1): 48, DBE
+        NVRM: Xid (PCI:0000:5e:00): 63, row remap pending
+
+expect:
+  verdict: known
+  evidence: [XID-48-SOLO]

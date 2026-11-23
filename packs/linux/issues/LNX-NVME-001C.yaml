@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Sanitize Failed (sct 0x
+  pattern: Sanitize Failed (sct 0x0 / sc 0x1c)
 details: NVMe 상태 코드 0x1C (NVME_SC_SANITIZE_FAILED). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

@@ -1,0 +1,23 @@
+about: 줄에 시각이 없어 "몇 분 안에" 를 못 세면 아니라고 하지 않습니다. 시각을 요구합니다.
+
+records:
+  - id: CE-BURST
+    title: 정정 오류가 몰려서 납니다
+    status: verified
+    decided_by: [signature]
+    signatures:
+      - {source: dmesg, pattern: "CE memory read error", times: 3, within: 10m}
+
+env:
+  collected_at: "2026-11-23T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      text: |
+        EDAC MC0: 1 CE memory read error
+        EDAC MC0: 1 CE memory read error
+        EDAC MC0: 1 CE memory read error
+
+expect:
+  verdict: incomplete
+  evidence: [CE-BURST]
+  needs: ["시각이 없어"]

@@ -11,14 +11,25 @@ masks:
   #   MIG 장비:   NVRM: Xid (PCI:0000:65:00.0 GPU-I:3 GPU-CI:1): 94, Contained
   # 접두어 'PCI:'와 MIG 꼬리까지 같이 가려야 셋이 같은 모양이 됩니다.
   # 꼬리를 안 가리면 MIG 장비에서 같은 레코드가 안 걸립니다.
+  # `entity` 는 **같은 카드인지** 가를 부분입니다(도메인:버스:슬롯). 접두어 PCI:, 기능
+  # 번호 .0, MIG 꼬리는 같은 카드를 다르게 적은 것일 뿐입니다. 레코드가 `per: PCI_ADDR`
+  # 로 "같은 카드끼리만 보라" 고 할 때 엔진이 이것으로 줄을 가릅니다.
   - name: PCI_ADDR
     pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F](?: GPU-I:\d+)?(?: GPU-CI:\d+)?'
+    entity: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+    example: 'PCI:0000:65:00.0 GPU-I:3 GPU-CI:1'
   - name: PCI_ADDR
     pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}(?: GPU-I:\d+)?(?: GPU-CI:\d+)?'
+    entity: '[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+    example: 'PCI:0000:65:00'
   - name: UUID
     pattern: 'GPU-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+  # `time: true` — 가린 값이 **그 줄이 찍힌 시각**입니다. dmesg 는 부팅 이후 전부를
+  # 주므로 수집은 방금이어도 걸린 줄은 사흘 전일 수 있습니다. 엔진이 이걸로 가립니다.
+  # 11/23: 시간대(+09:00, +0900)까지 가립니다. 빼면 시각을 읽어도 견줄 수가 없습니다.
   - name: TIMESTAMP
-    pattern: '\d{4}-\d{2}-\d{2}T[\d:,.]+'
+    pattern: '\d{4}-\d{2}-\d{2}T[\d:,.]+(?:Z|[+-]\d{2}:?\d{2})?'
+    time: true
   - name: KTIME
     pattern: '\[\s*\d+\.\d+\]'
 
@@ -27,3 +38,4 @@ masks:
   - name: NUM
     pattern: '\d+(?:\.\d+)?'
     source: dcgm
+    example: '12'

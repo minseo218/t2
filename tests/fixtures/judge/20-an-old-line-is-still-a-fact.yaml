@@ -1,0 +1,31 @@
+about: 줄에 찍힌 시각이 오래전이어도 판정은 그대로입니다. 일어난 일이니까요. 근거가 "방금이 아니다" 를 말합니다.
+
+masks:
+  - name: TIMESTAMP
+    pattern: '\d{4}-\d{2}-\d{2}T[\d:,.]+(?:Z|[+-]\d{2}:?\d{2})?'
+    time: true
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+
+freshness:
+  dmesg: 10m
+
+records:
+  - id: XID-79
+    title: GPU 가 버스에서 떨어짐
+    status: verified
+    decided_by: [signature]
+    signatures: [{source: dmesg, pattern: 'Xid (<PCI_ADDR>): 79,'}]
+
+env:
+  collected_at: "2026-11-23T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      at: "2026-11-23T09:00:00+09:00"      # 수집은 방금입니다
+      text: |
+        2026-11-20T03:00:00,123456+09:00 NVRM: Xid (PCI:0000:3b:00): 79, GPU has fallen off the bus
+
+expect:
+  verdict: known
+  evidence: [XID-79]
+  stale: []        # 수집은 멎지 않았습니다. 줄이 오래된 것과 수집이 멎은 것은 다른 말입니다

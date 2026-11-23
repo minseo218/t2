@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Feature Identifier Not Saveable (sct 0x
+  pattern: Feature Identifier Not Saveable (sct 0x1 / sc 0xd)
 details: NVMe 상태 코드 0x10D (NVME_SC_FEATURE_NOT_SAVEABLE). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

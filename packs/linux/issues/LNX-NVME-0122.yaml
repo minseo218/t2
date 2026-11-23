@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Invalid Resource Identifier (sct 0x
+  pattern: Invalid Resource Identifier (sct 0x1 / sc 0x22)
 details: NVMe 상태 코드 0x122 (NVME_SC_RES_ID_INVALID). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
