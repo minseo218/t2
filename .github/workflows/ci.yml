@@ -71,7 +71,7 @@ jobs:
           # pytest 는 파이썬 안에서 출력을 가로챕니다. 사람 글이 한 줄이라도
           # 섞이는지는 진짜 파이프로 한 번 더 봅니다.
           t2 judge --env examples/demo/known.yaml --json \
-            | python -c "import json,sys; d=json.load(sys.stdin); assert d['schema']==1, d['schema']; assert d['verdict']=='known', d['verdict']; assert d['evidence'][0]['title'], '제목이 비었습니다'"
+            | python -c "import json,sys; d=json.load(sys.stdin); assert d['schema']==2, d['schema']; assert d['verdict']=='known', d['verdict']; assert d['evidence'][0]['title'], '제목이 비었습니다'"
           # 출력 방식이 종료 코드를 바꾸면 CI 가 본 결과와 사람이 본 결과가 갈립니다.
           t2 judge --env examples/demo/known.yaml        > /dev/null && a=0 || a=$?
           t2 judge --env examples/demo/known.yaml --json > /dev/null && b=0 || b=$?

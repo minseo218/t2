@@ -1,0 +1,25 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XPA-53
+title: Xid 규칙 53 — GSP · GSP Timeout
+status: verified
+severity: high
+decided_by:
+- signature
+source: NVIDIA Xid Catalog
+all:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 119,'
+per: PCI_ADDR
+policy: NVIDIA XID Parsing Policy
+order: 53
+details: 'NVIDIA XID Parsing Policy 규칙 53 — GSP / GSP Timeout. 작업 중단 여부: Yes. 설명: GSP Timeout 조사 조치: NVIDIA
+  지원에 문의합니다. 규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
+workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+vendor:
+  RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
+    For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
+    reset; CONTACT_SUPPORT to coordinate this.
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

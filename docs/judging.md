@@ -525,6 +525,78 @@ workaround: 작업을 내리고 GPU를 리셋합니다.
 > 갔습니다. 그래서 `GPU-XID-048-WITH-63-64` 는 철회했습니다. 규칙 시트(61개)를 레코드로
 > 들이는 건 아직 안 했습니다.
 
+### 같은 줄의 칸까지 — `where`
+
+Xid 144~150 은 번호만으로는 무슨 일인지 모릅니다. 서브코드, 레지스터 값, 링크 번호까지
+봐야 합니다. 부분 문자열 대조로는 "링크가 0~35 번" 이나 "첫 레지스터의 20~25번 비트가
+000100" 을 못 적습니다. 그래서 시그니처가 **같은 줄의 칸**을 조건으로 겁니다.
+
+```yaml
+signatures:
+  - source: dmesg
+    pattern: 'Xid (<PCI_ADDR>): 149,'
+    where:
+      subcode: [NETIR_LINK_EVT, NETIR_LINK_DOWN]     # 이 중 하나
+      link: ["[0:35]"]                               # 정수 범위(양 끝 포함)
+      intrinfo: ["------000100--------------------"] # 32비트 마스크, - 는 아무거나
+      errorstatus: ["0x00000004"]                    # 16진수로 같은가
+      line: ["internal pointer error"]               # 줄 어딘가에 이 글자
+```
+
+- 값의 **모양**으로 비교법이 정해집니다. 엔진은 칸의 뜻을 모릅니다.
+- 칸은 팩이 뽑습니다. `normalize.yaml` 에 `fields: true` 인 규칙을 두고 이름 붙은 묶음
+  (`(?P<link>-?\d+)`)으로 적습니다. 가리는 데는 안 씁니다.
+- 칸을 못 뽑은 줄은 **안 맞습니다.** 칸을 못 본 줄을 맞았다고 하지 않습니다.
+- `line` 은 뽑지 않고 줄 전체에서 찾습니다(카탈로그의 `{"context": ...}`).
+
+CI 가 `where` 의 칸 이름이 팩이 실제로 뽑는 칸인지 봅니다 — 아니면 영영 안 맞습니다.
+사례: `tests/fixtures/judge/23-*`.
+
+### 규칙표 — `policy` 와 `order`
+
+NVIDIA 카탈로그의 **XID Parsing Policy** 는 "같이 찍힌 Xid 조합 → 할 일" 규칙 61개입니다.
+*Once a match is found, additional processing will not occur* — 위에서부터 보고 **먼저
+맞은 규칙 하나만** 씁니다.
+
+```yaml
+# GPU-XPA-07  (48 과 63, 그리고 94·95 중 하나, 나머지 Xid 는 없음)
+policy: NVIDIA XID Parsing Policy
+order: 7
+all:        [{source: dmesg, pattern: 'Xid (<PCI_ADDR>): 48,'}, {… 63 …}]
+signatures: [{… 94 …}, {… 95 …}]
+none:       [{… 1 …}, {… 2 …}, …]     # 카탈로그의 `*` — 위에 안 적힌 Xid 전부
+per: PCI_ADDR
+```
+
+| 표의 칸 | 레코드 |
+|---|---|
+| XIDs Present | `all` — 전부 있어야 |
+| XIDs Partially Present | `signatures` — 하나라도 |
+| XIDs Optionally Present | 안 봄 — 있어도 되고 없어도 됨 |
+| XIDs Absent | `none`. `*` 는 위에 안 적힌 Xid 전부로 펼칩니다 |
+| `{"subcode": …}` 같은 조건 | `where` |
+
+판정은 이렇게 다룹니다.
+
+- 같은 `policy` 의 레코드 중 **다 맞은 것만** 봅니다. 반쯤 걸린 규칙은 답에 안 올립니다 —
+  48 하나만 와도 "48·63 규칙" 수십 개가 늘 반쯤 걸립니다.
+- **장치마다** `order` 가 가장 작은 규칙 하나가 답입니다. 3b 카드의 48 과 5e 카드의 63 은
+  각자 자기 규칙이 있습니다.
+- 진 규칙은 버리지 않고 이긴 규칙의 `folded` 와 근거에 이름을 남깁니다 —
+  `같은 규칙표에서 뒤라서 접은 규칙: GPU-XPA-57`.
+- 규칙은 같은 줄을 **해석**하는 것이라 `alone` 의 "혼자" 를 셀 때 빼고 셉니다.
+
+```
+Known — 알려진 문제입니다
+  [높음] GPU-XID-048   Xid 48 — Double Bit ECC Error
+  [높음] GPU-XPA-07    Xid 규칙 7 — DRAM(HBM) · Row Remapping Pass
+    조치: 같이 난 것이 94면 작업을 다시 시작하고, 95면 GPU를 리셋합니다.
+    같은 규칙표에서 뒤라서 접은 규칙: GPU-XPA-24, GPU-XPA-57
+```
+
+어댑터는 모르는 조건 이름이 나오면 **멈춥니다** — 모르는 조건을 빼고 만들면 더 넓게
+걸리는 규칙이 조용히 생깁니다. 사례: `tests/fixtures/judge/24-*`.
+
 ### 혼자 걸렸는가 — `alone`
 
 "다른 Xid 아무거나"는 **시그니처로 못 적습니다.** `none`에 쓸 글자가 없습니다 —
@@ -1143,6 +1215,7 @@ Known — 알려진 문제입니다
 | 〃 | 조건이 글자까지 같은 레코드 쌍 (NVMe `Reserved` 두 건이 그랬습니다) |
 | 〃 | `per` 가 시그니처에 없는 자리표시자를 가리키는 것, 마스크 `example` 이 그 마스크에 안 가려지는 것 |
 | 〃 | 어떤 값으로도 못 맞추는 지표 조건, 어떤 버전도 안 드는 범위 |
+| 〃 | `where` 가 팩이 안 뽑는 칸을 보는 것, 규칙표 안에서 순서가 겹치는 것 |
 | `test_refresh.py` | 배치가 같은 id 를 두 번 쓰는 것 (하나가 조용히 사라집니다) |
 | 〃 | 받다 실패한 소스의 레코드를 철회하는 것 |
 

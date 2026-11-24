@@ -1,0 +1,36 @@
+about: where 는 같은 줄에서 뽑은 칸까지 봅니다. 번호가 같아도 링크·서브코드·비트가 다르면 아닙니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+  - name: NVLINK5
+    fields: true
+    source: dmesg
+    pattern: 'Xid \((?:PCI:)?[^)]*\):\s*(?:14[4-9]|150),\s+(?P<subcode>.+?)\s+(?P<severity>\S+)\s+XC\d+\s+i\d+\s+Link\s+(?P<link>-?\d+)\s+\((?P<intrinfo>0x[0-9a-fA-F]+)\s+(?P<errorstatus>0x[0-9a-fA-F]+)'
+
+records:
+  - id: LINK-SI
+    title: 링크 신호 품질
+    status: verified
+    decided_by: [signature]
+    signatures:
+      - source: dmesg
+        pattern: 'Xid (<PCI_ADDR>): 149,'
+        where:
+          subcode: [NETIR_LINK_EVT, NETIR_LINK_DOWN]
+          link: ["[0:35]"]
+          intrinfo: ["------000100--------------------"]
+
+env:
+  collected_at: "2026-11-24T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      # 첫 줄은 서브코드가, 둘째 줄은 링크가(-1), 셋째 줄은 비트가 안 맞습니다
+      text: |
+        NVRM: Xid (PCI:0000:3b:00): 149, NETIR_INT Fatal XC0 i0 Link 05 (0x00400000 0x00000000 0x0 0x0 0x0 0x0)
+        NVRM: Xid (PCI:0000:3b:00): 149, NETIR_LINK_EVT Fatal XC0 i0 Link -1 (0x00400000 0x00000000 0x0 0x0 0x0 0x0)
+        NVRM: Xid (PCI:0000:3b:00): 149, NETIR_LINK_EVT Fatal XC0 i0 Link 05 (0x00100000 0x00000000 0x0 0x0 0x0 0x0)
+
+expect:
+  verdict: unknown
+  evidence: []

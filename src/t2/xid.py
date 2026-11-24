@@ -89,6 +89,18 @@ ACTIONS = {
     "WORKFLOW_XID_109": "Xid 154가 같이 있으면 그 안내를, 없으면 작업을 다시 시작합니다. 같은 GPU에서 되풀이되면 지원 쪽에 문의합니다.",
     "WORKFLOW_XID_168": "GPU 부팅 복구와 ECC·펌웨어 설정 변경이 필요해 지원 쪽에 문의합니다.",
     "WORKFLOW_XID_171": "혼자 났으면 GPU를 리셋합니다. 63·64와 같이 났으면 작업을 내리고 GPU를 리셋합니다. 공급사와 맞춰야 하면 지원 쪽에 문의합니다.",
+    # XID Parsing Policy 규칙이 쓰는 것 (11/24)
+    "WORKFLOW_ECC_CONTAINMENT": "같이 난 것이 94면 작업을 다시 시작하고, 95면 GPU를 리셋합니다.",
+    "WORKFLOW_INVESTIGATE_POISON_SOURCE": (
+        "오염(poison) 데이터가 어디서 왔는지 찾습니다. 다른 노드 GPU 의 Xid 48·171·172, 시스템 "
+        "메모리의 EDAC 정정 불가(UE)·CPER 기록을 보고, 없으면 GPU 의 Xid 140 을 봅니다."
+    ),
+    "WORKFLOW_NVLINK_RESTART_APP_IF_FABRIC_HEALTHY": (
+        "nvidia-smi -q 로 패브릭 상태를 봅니다. 정상이면 작업을 다시 시작하고, 아니면 상대 장치를 조사합니다."
+    ),
+    "WORKFLOW_NVLINK_RESTART_APP_IF_ROUTE_HEALTHY": (
+        "nvidia-smi -q 의 Route Unhealthy 를 봅니다. 정상이면 작업을 다시 시작하고, 아니면 조사 조치를 따릅니다."
+    ),
     "WORKFLOW_XID_172": "SYSLTC 면 무시합니다. 혼자 났으면 리셋은 선택입니다(일시 결함이 풀립니다). 156·160과 같이 났으면 작업을 내리고 GPU를 리셋합니다.",
 }
 
@@ -128,6 +140,9 @@ SEVERITY = {
     "WORKFLOW_XID_168": Severity.HIGH,
     "WORKFLOW_XID_171": Severity.HIGH,
     "WORKFLOW_XID_172": Severity.MEDIUM,    # 혼자면 리셋이 선택입니다
+    "WORKFLOW_ECC_CONTAINMENT": Severity.HIGH,   # 95 면 리셋입니다. 나쁜 쪽에 맞춥니다
+    "WORKFLOW_NVLINK_RESTART_APP_IF_FABRIC_HEALTHY": Severity.MEDIUM,
+    "WORKFLOW_NVLINK_RESTART_APP_IF_ROUTE_HEALTHY": Severity.MEDIUM,
 }
 
 # 혼자 났을 때와 다른 Xid와 같이 났을 때 **조치가 갈리는** 분류입니다.
@@ -609,3 +624,185 @@ CLAIMS = (
         why="번호 뒤 쉼표까지가 형식입니다. 안 넣으면 `): 8` 이 `): 80` 에 걸립니다",
     ),
 )
+
+
+# --- XID Parsing Policy ---------------------------------------------------------
+
+POLICY_SHEET = ("XID Parsing Policy",)
+POLICY = "NVIDIA XID Parsing Policy"
+"""레코드의 `policy` 칸. 같은 값끼리는 **먼저 맞은 규칙 하나만** 답이 됩니다."""
+
+POLICY_COLUMNS = {
+    "order": ("Priority Order",),
+    "category": ("Category",),
+    "subcategory": ("Sub-Category",),
+    "disruption": ("Job Disruption",),
+    "present": ("XIDs Present",),
+    "partial": ("XIDs Partially Present",),
+    "optional": ("XIDs Optionally Present",),
+    "absent": ("XIDs Absent",),
+    "comments": ("Comments",),
+    "action": ("Tenant In-Operation Action",),
+    "investigatory": ("Tenant Investigatory Action",),
+}
+
+QUALIFIERS = {
+    "context": "line",          # 줄 어딘가에 그 글자 — 엔진의 `line` 칸
+    "subcode": "subcode",
+    "errorstatus": "errorstatus",
+    "intrinfo": "intrinfo",
+    "link": "link",
+}
+"""카탈로그의 조건 이름 → 시그니처 `where` 의 칸 이름. 칸 값은 팩의 `fields` 규칙이 뽑습니다.
+**여기 없는 조건이 나오면 멈춥니다** — 모르는 조건을 빼고 규칙을 만들면 더 넓게 걸리는
+규칙이 조용히 생깁니다."""
+
+
+def _tokens(cell: str) -> list[tuple[str, dict[str, list[str]]]]:
+    """`48, 160{"context":"Channel"}, 145{"subcode":"A;B"}` → [(코드, {조건: [값]})].
+
+    쉼표는 중괄호 **밖**에서만 나눕니다. 끝에 붙은 쉼표, 값 안의 공백, 값 끝의 `;`
+    은 표에 실제로 있는 모양입니다.
+    """
+    import json
+
+    out: list[tuple[str, dict[str, list[str]]]] = []
+    depth, part = 0, ""
+    for ch in (cell or "") + ",":
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            item = " ".join(part.split())
+            part = ""
+            if not item or item == "*":
+                continue
+            m = re.fullmatch(r"(\d+)\s*(\{.*\})?", item)
+            if not m:
+                raise ValueError(f"XID Parsing Policy 칸을 못 읽었습니다: {item!r}")
+            raw = json.loads(m.group(2)) if m.group(2) else {}
+            where: dict[str, list[str]] = {}
+            for key, value in raw.items():
+                if key not in QUALIFIERS:
+                    raise ValueError(
+                        f"XID Parsing Policy 에 모르는 조건이 있습니다: {key!r} ({item}). "
+                        "엔진이 볼 수 있게 한 뒤에 들입니다."
+                    )
+                where[QUALIFIERS[key]] = [v.strip() for v in str(value).split(";") if v.strip()]
+            out.append((m.group(1), where))
+            continue
+        part += ch
+    return out
+
+
+def _sig(code: str, where: dict[str, list[str]] | None = None) -> Signature:
+    return Signature(
+        source="dmesg",
+        pattern=f"Xid (<PCI_ADDR>): {code},",
+        where=tuple(sorted((k, tuple(v)) for k, v in (where or {}).items())),
+    )
+
+
+def policy_records(
+    rules: list[list[str]],
+    codes: list[str],
+    reference: str = PAGE,
+    definitions: dict[str, str] | None = None,
+) -> list[IssueRecord]:
+    """규칙 한 줄을 레코드 한 건으로. `codes` 는 Xid 표에 있는 코드 전부 — `*` 에 씁니다.
+
+        XIDs Present            → all         전부 있어야
+        XIDs Partially Present  → signatures  하나라도 있어야
+        XIDs Optionally Present → (안 봄)     있어도 되고 없어도 됨
+        XIDs Absent             → none        있으면 아님. `*` 는 위에 안 적힌 Xid 전부
+
+    같은 카드끼리만 봅니다(`per: PCI_ADDR`). 규칙은 카드 하나의 Xid 들을 놓고 읽는 것입니다.
+    """
+    defs = definitions or {}
+    columns = {}
+    flat = [" ".join(str(h).split()) for h in (rules[0] if rules else [])]
+    for key, names in POLICY_COLUMNS.items():
+        for name in names:
+            at = next((i for i, h in enumerate(flat) if h.lower().startswith(name.lower())), None)
+            if at is not None:
+                columns[key] = at
+                break
+    missing = [k for k in ("order", "present", "partial", "absent", "action") if k not in columns]
+    if missing:
+        raise ValueError(
+            f"XID Parsing Policy 표에서 칸을 못 찾았습니다: {', '.join(missing)} (머리글: {flat[:12]}). "
+            "표 모양이 바뀌었을 수 있습니다 — 묵은 모양으로 읽지 않고 멈춥니다."
+        )
+
+    out: list[IssueRecord] = []
+    for row in rules[1:]:
+        def cell(key: str) -> str:
+            at = columns.get(key)
+            return " ".join(str(row[at]).split()) if at is not None and at < len(row) else ""
+
+        if not cell("order").isdigit():
+            continue
+        order = int(cell("order"))
+        present, partial = _tokens(cell("present")), _tokens(cell("partial"))
+        optional = _tokens(cell("optional"))
+        if not present and not partial:
+            continue  # 아무것도 집어내지 못하는 규칙입니다
+        mentioned = {code for code, _ in present + partial + optional}
+        absent = cell("absent")
+        if absent.strip() == "*":
+            # **위에 안 적힌 Xid 전부**가 없어야 합니다. 표에 있는 코드로 펼칩니다.
+            none = [_sig(code) for code in codes if code not in mentioned]
+        else:
+            none = [_sig(code, where) for code, where in _tokens(absent)]
+
+        action, looks_into = cell("action"), cell("investigatory")
+        said = {b: defs[b] for b in (action, looks_into) if b and b in defs}
+        investigatory = _said(looks_into)
+        details = (
+            f"NVIDIA XID Parsing Policy 규칙 {order} — {cell('category')} / {cell('subcategory')}. "
+            f"작업 중단 여부: {cell('disruption') or '적혀 있지 않음'}."
+        )
+        if cell("comments"):
+            details += f" 설명: {cell('comments')}"
+        if investigatory and investigatory != _said(action):
+            details += f" 조사 조치: {investigatory}"
+        details += " 규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다."
+
+        out.append(
+            IssueRecord(
+                id=f"GPU-XPA-{order:02d}",
+                title=f"Xid 규칙 {order} — {cell('category')} · {cell('subcategory')}",
+                status=Status.VERIFIED,  # 표의 칸을 그대로 옮겼습니다. 추론이 없습니다
+                severity=SEVERITY.get(action, Severity.MEDIUM),
+                decided_by=(Axis.SIGNATURE,),
+                all_of=[_sig(c, w) for c, w in present],
+                signatures=[_sig(c, w) for c, w in partial],
+                none_of=none,
+                per="PCI_ADDR",
+                policy=POLICY,
+                order=order,
+                workaround=_said(action),
+                details=details,
+                vendor=said,
+                references=[Reference(url=reference, type="ADVISORY")],
+                source="NVIDIA Xid Catalog",
+            )
+        )
+    return out
+
+
+def records_from_book(book, reference: str = PAGE, definitions: dict[str, str] | None = None) -> list[IssueRecord]:
+    """엑셀 한 권에서 Xid 레코드와 규칙 레코드를 같이. 같은 출처라 **같이 받아야** 합니다 —
+    따로 받으면 한쪽만 받은 날 다른 쪽이 "표에서 빠졌다" 며 철회됩니다."""
+    rows = _rows(book, _sheet_number(book, *XIDS_SHEET))
+    made = to_records(rows, reference, definitions)
+    columns = _columns(rows[0])
+    codes = []
+    for row in rows[1:]:
+        code = " ".join(row[columns["code"]].split()) if columns["code"] < len(row) else ""
+        kind = row[columns["type"]].strip().upper() if "type" in columns and columns["type"] < len(row) else "XID"
+        if code.isdigit() and kind in ("", "XID") and code not in codes:
+            codes.append(code)
+    rules = _rows(book, _sheet_number(book, *POLICY_SHEET))
+    return made + policy_records(rules, codes, reference, definitions)

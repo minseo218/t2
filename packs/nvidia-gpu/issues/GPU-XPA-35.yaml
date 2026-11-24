@@ -1,0 +1,56 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XPA-35
+title: Xid 규칙 35 — NVLink · Misc NETIR Disruption
+status: verified
+severity: high
+decided_by:
+- signature
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 45,'
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 145,'
+  where:
+    errorstatus:
+    - '0x00000004'
+    - '0x00000008'
+    subcode:
+    - RLW_SRC_TRACK
+all:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 149,'
+  where:
+    intrinfo:
+    - '------000000--------------------'
+    - '------000001--------------------'
+    - '------010101--------------------'
+    - '------100110--------------------'
+    - '------101010--------------------'
+    - '------101011--------------------'
+    - '------101100--------------------'
+    - '------101101--------------------'
+    link:
+    - '[0:35]'
+    subcode:
+    - NETIR
+    - NETIR_INT
+    - NETIR_LINK_EVT
+    - NETIR_LINK_DOWN
+per: PCI_ADDR
+policy: NVIDIA XID Parsing Policy
+order: 35
+details: 'NVIDIA XID Parsing Policy 규칙 35 — NVLink / Misc NETIR Disruption. 작업 중단 여부: Yes. 설명: Misc NETIR
+  issues that have caused job interruption (app crash or pkt loss). ------000000--------------------;
+  # 149.0/No_link_down_indication ------000001--------------------; # 149.1/Unknown_reason ------010101--------------------;
+  # 149.15/Received_TS1 ------100110--------------------; # 149.26/Reset_no_power_cycle ------101010--------------------;
+  # 149.2A/L1_Failure ------101011--------------------; # 149.2B/Too_many_link_error_recoveries ------101100--------------------;
+  # 149.2C/Down_due_to_contain_mode ------101101-------------------- # 149.2D/BW_loss_threshold_exceeded
+  149 with link=-1 considered side-effects here and ignored. only valid link numbers cosidered in core
+  part of rule. 규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
+workaround: NVIDIA 지원에 문의합니다.
+vendor:
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'
