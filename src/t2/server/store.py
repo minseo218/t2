@@ -10,6 +10,13 @@ dmesg를 통째로 들고 있는 것과는 보안 심사에서 설명이 달라�
     finding     스스로 안 풀리는 수치 조건. **쌓지 않고 덮습니다**
     scrape      지표 한 번 받은 요약. **무엇이 안 왔는지**를 들고 있습니다
     standing    호스트별 상시 사실(버전·하드웨어). 덮어씁니다
+    recent      최근 줄. **어느 레코드든 시그니처에 걸리는 줄만**, 팩의 `freshness`
+                동안만 들고 있다가 지웁니다
+
+`recent` 가 있는 이유: 서버는 줄을 하나씩 받는데, `times`·`all`·`none` 은 줄 여럿을
+같이 봐야 합니다. 메모리에만 두면 서버를 다시 띄운 직후 그 규칙들이 덜 셉니다.
+**안 걸린 줄은 여기에도 안 들어옵니다** — 시그니처에 안 걸리는 줄은 어떤 판정도
+바꾸지 않으니 들고 있을 이유가 없습니다. 그래서 "모양을 아는 줄만 남긴다" 가 그대로입니다.
 
 `finding` 을 쌓지 않는 이유는 그게 사건이 아니라 **상태**이기 때문입니다.
 ECC 가 꺼져 있는 걸 15초마다 쌓으면 하루에 5760건이 되는데, 그건 5760번
@@ -68,6 +75,16 @@ CREATE TABLE IF NOT EXISTS scrape (
     missing TEXT NOT NULL,
     PRIMARY KEY (host, source)
 );
+
+CREATE TABLE IF NOT EXISTS recent (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    host   TEXT NOT NULL,
+    source TEXT NOT NULL,
+    epoch  REAL NOT NULL,
+    at     TEXT NOT NULL,
+    line   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS recent_window ON recent (host, source, epoch);
 
 CREATE TABLE IF NOT EXISTS standing (
     host TEXT PRIMARY KEY,
@@ -253,6 +270,37 @@ class Store:
                 ") GROUP BY host ORDER BY host"
             ).fetchall()
         return [(r["host"], r["at"]) for r in rows]
+
+    # ── 최근 줄 ───────────────────────────────────────────────
+
+    def remember(
+        self, *, host: str, source: str, at: str, epoch: float, line: str, keep_after: float
+    ) -> None:
+        """줄 하나를 넣고, 그 호스트·소스에서 `keep_after` 보다 오래된 줄을 지웁니다."""
+        with self._db() as db:
+            db.execute(
+                "INSERT INTO recent (host, source, epoch, at, line) VALUES (?, ?, ?, ?, ?)",
+                (host, source, epoch, at, line),
+            )
+            db.execute(
+                "DELETE FROM recent WHERE host = ? AND source = ? AND epoch < ?",
+                (host, source, keep_after),
+            )
+
+    def recent(self, host: str, source: str, since: float, cap: int) -> list[tuple[str, str]]:
+        """`since` 이후의 (받은 시각, 줄), 들어온 순서대로. 많으면 **최근 것** `cap` 줄.
+
+        시각을 같이 돌려줍니다 — `within`("10분 안에 세 번")은 줄마다 시각이 있어야 셉니다.
+        """
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT at, line FROM ("
+                "  SELECT id, at, line FROM recent WHERE host = ? AND source = ? AND epoch >= ?"
+                "  ORDER BY id DESC LIMIT ?"
+                ") ORDER BY id",
+                (host, source, since, cap),
+            ).fetchall()
+        return [(r["at"], r["line"]) for r in rows]
 
     # ── 발생 기록 ─────────────────────────────────────────────
 

@@ -18,10 +18,18 @@ from pathlib import Path
 
 import yaml
 
-from ..judge import _all_met, judge, match, stale_sources
+from ..freshness import _moment, parse_duration
+from ..judge import _all_met, _blocked_only_by_missing_info, _identity, masked, match, stale_sources
 from ..loader import environment_from, load_pack
-from ..models import Environment, MetricSample, Observation, Status, Verdict
-from ..normalize import captured
+from ..models import AxisState, Environment, MetricSample, Observation, Status, Verdict
+from ..normalize import captured, normalize
+
+WINDOW_LINES = 2000
+"""호스트·소스 하나에 들고 있는 최근 줄의 상한. 폭주할 때 메모리를 지킵니다.
+
+이걸 넘으면 오래된 줄부터 빠집니다 — 10분에 2000줄이 넘게 오는 소스라면
+`times` 가 그만큼 덜 셉니다. 그 정도면 이미 레코드 하나가 아니라 장비가 넘어간 것입니다.
+"""
 from ..prom import declared as prom_declared
 from ..prom import samples as prom_samples
 from .store import Store
@@ -92,6 +100,7 @@ class Hub:
         self.pack_of = {rid: pack.name for pack in self.packs for rid in pack.record_ids}
         self.by_id = {r.id: r for r in self.records}
         self.store = store
+
         # 줄을 볼 때는 **사건 축을 가진 레코드만** 봅니다. 버전만 보는 레코드는
         # 상시 사실만으로 걸려서 판정의 `context` 로 가는데, 서버는 그걸
         # 안 남깁니다(줄마다 수백 건이 쌓입니다). 안 쓸 것을 줄마다 계산하면
@@ -108,9 +117,21 @@ class Hub:
             ).items():
                 self.wants.setdefault(source, set()).update(names)
 
+        # **철회된 레코드는 뺍니다.** `judge()` 는 스스로 거르지만, 줄을 받을 때는
+        # 레코드마다 `match()` 를 부르므로 여기서 걸러야 합니다. 11/24 에 Xid 카탈로그가
+        # 개편되면서 48 분기를 철회했는데 서버에서는 계속 걸리고 있었습니다.
         self.on_symptom = [
-            r for r in self.records if any(a.symptom for a in r.decided_by)
+            r for r in self.records
+            if not r.withdrawn and any(a.symptom for a in r.decided_by)
         ]
+        # 어느 레코드든 시그니처에 들어 있는 글자. 이 중 하나라도 걸리는 줄만 최근
+        # 줄로 둡니다(`none` 도 넣습니다 — 제외 조건도 다른 줄의 판정을 바꿉니다).
+        self._shapes: dict[str, set[str]] = {}
+        for r in self.on_symptom:
+            if r.withdrawn:
+                continue
+            for s in r.every_signature:
+                self._shapes.setdefault(s.source, set()).add(s.pattern)
 
     @property
     def record_count(self) -> int:
@@ -134,20 +155,89 @@ class Hub:
         # 다시 발생한 것으로 쌓입니다.
         return replace(env, observations=[], metrics=[])
 
+    def _recent(self, host: str, source: str, line: str, at: str, here: str) -> list[tuple[str, str]]:
+        """이 호스트·소스의 **최근 줄**에 방금 온 줄을 더해 돌려줍니다.
+
+        줄을 하나씩만 보면 줄 여럿을 같이 봐야 하는 규칙이 **영영 안 걸립니다.**
+        11/23 에 레코드마다 넣어 보다가 나왔습니다.
+
+          - `times: 3` — 같은 디스크의 I/O 오류 세 번이 한 줄씩 오면 매번 1번입니다
+          - `all` + `signatures` — Xid 48 과 63 은 다른 줄입니다
+          - `none` — 63 이 1초 전에 왔어도 48 줄 혼자 보면 "63 없음" 입니다
+
+        얼마나 거슬러 볼지는 팩의 `freshness` 입니다 — 그보다 묵은 줄은 엔진이
+        이미 "방금 일" 로 안 봅니다. 허용치가 없는 소스는 예전처럼 줄 하나만 봅니다.
+
+        **발생 기록 파일에 둡니다.** 메모리에만 두면 서버를 다시 띄운 직후 한동안
+        덜 셉니다. 대신 **어느 레코드든 시그니처에 걸리는 줄만** 둡니다 — 안 걸리는
+        줄은 어떤 판정도 바꾸지 않으니 들고 있을 이유가 없고, "모양을 아는 줄만
+        남긴다" 는 약속도 그대로입니다.
+        """
+        limit = parse_duration(self.freshness.get(source))
+        if not limit:
+            return [(at, line)]
+        if not any(p in here for p in self._shapes.get(source, ())):
+            return [(at, line)]
+        now = _epoch(at)
+        self.store.remember(
+            host=host, source=source, at=at, epoch=now, line=line, keep_after=now - limit
+        )
+        return self.store.recent(host, source, since=now - limit, cap=WINDOW_LINES) or [(at, line)]
+
     def take(self, host: str, source: str, line: str, at: str) -> Taken:
-        """줄 하나를 받습니다. 안 걸리면 **아무것도 안 남깁니다.**"""
+        """줄 하나를 받습니다. 안 걸리면 **아무것도 안 남깁니다.**
+
+        **이 줄이 걸린 레코드만** 봅니다. 시그니처(`signatures`·`all`)가 이 줄에
+        없는 레코드는 최근 줄 때문에 걸려도 이번 줄의 발생이 아닙니다 — 이미 그
+        줄이 왔을 때 남았습니다. 그리고 900건을 줄마다 다 돌리지 않으니 빨라집니다.
+        """
+        here = normalize(line, self.masks, source)
+        recent = self._recent(host, source, line, at, here)
+        candidates = [
+            r
+            for r in self.on_symptom
+            if any(s.source == source and s.pattern in here for s in (*r.signatures, *r.all_of))
+        ]
+        entity = captured(line, self.masks, source)
         env = replace(
             self.standing_env(host),
-            observations=[Observation(source=source, text=line, at=at)],
+            # 줄마다 관측 하나로 넘깁니다. 한 줄짜리 관측의 `at` 은 엔진이 **그 줄의
+            # 시각**으로 씁니다 — vector 가 보낸 줄에는 시각이 안 찍혀 있습니다.
+            observations=[Observation(source=source, text=text, at=when) for when, text in recent],
             collected_at=at,
         )
-        result = judge(self.on_symptom, env, self.masks, self.freshness)
+        stale = stale_sources(env, self.freshness)
+        if not candidates:
+            return Taken(verdict=Verdict.UNKNOWN, entity=entity, stale=stale)
+
+        cleaned = masked(env, self.masks)
+        kept: list[tuple] = []
+        for record in candidates:
+            mine, view = env, cleaned
+            if record.per:
+                # 장치마다 따로 보는 레코드는 **이번 줄의 장치**에서 맞아야 합니다.
+                # 다른 카드가 맞았다고 이번 줄을 그 레코드로 남기면, 3b 의 "혼자 난
+                # 48" 이 63 이 같이 난 5e 의 줄에 붙습니다.
+                one = _identity(line, source, record.per, self.masks)
+                if one is not None:
+                    mine = replace(env, observations=[
+                        Observation(source=source, text=text, at=when)
+                        for when, text in recent
+                        if _identity(text, source, record.per, self.masks) in (one, None)
+                    ])
+                    view = masked(mine, self.masks)
+            evidence, _ = match(record, mine, self.masks, self.freshness, view)
+            if evidence is None or AxisState.SATISFIED not in evidence.states.values():
+                continue
+            if any(e.record_id == record.id for e, _ in kept):
+                continue
+            kept.append((evidence, _line_verdict(record, evidence)))
 
         # `context` 는 안 남깁니다. 버전만 보는 레코드는 상시 사실만으로 걸려서
         # **줄이 뭐든 매번 걸립니다.** 남기면 한 줄에 수백 건이 쌓입니다.
         # 그건 발생이 아니라 그 호스트의 성질이라 점검(`t2 scan`)이 할 일입니다.
-        entity = captured(line, self.masks, source)
-        for e in result.evidence:
+        kept.sort(key=lambda pair: (pair[0].severity.rank, pair[0].record_id))
+        for e, verdict in kept:
             self.store.add(
                 host=host,
                 record_id=e.record_id,
@@ -156,14 +246,15 @@ class Hub:
                 source=source,
                 line=line,
                 severity=e.severity.value,
-                verdict=result.verdict.value,
+                verdict=verdict.value,
             )
+        best = min((v for _, v in kept), key=_VERDICT_ORDER.index, default=Verdict.UNKNOWN)
         return Taken(
-            verdict=result.verdict,
-            matched=[e.record_id for e in result.evidence],
+            verdict=best,
+            matched=[e.record_id for e, _ in kept],
             entity=entity,
-            stale=list(result.stale),
-            stored=len(result.evidence),
+            stale=stale,
+            stored=len(kept),
         )
 
     def take_metrics(self, host: str, text: str, source: str, at: str) -> Taken:
@@ -271,6 +362,35 @@ def _shown(evidence) -> str:
     if evidence.notes:
         return evidence.notes[0]
     return evidence.record_id
+
+
+_VERDICT_ORDER = [Verdict.KNOWN, Verdict.POSSIBLE, Verdict.INCOMPLETE, Verdict.UNKNOWN]
+
+
+def _epoch(at: str) -> float:
+    """정렬·지우기용 숫자 시각. 못 읽으면 **받은 때**입니다 — 시각 없는 줄을 버리지 않습니다."""
+    moment = _moment(at)
+    if moment is None:
+        import time
+
+        return time.time()
+    return moment.timestamp()
+
+
+def _line_verdict(record, evidence) -> Verdict:
+    """레코드 한 건의 판정. `judge()` 와 같은 규칙을 레코드 하나에 겁니다.
+
+    예전에는 줄 하나의 **전체 판정**을 걸린 레코드마다 똑같이 붙였습니다. 최근
+    줄을 같이 보면 그러면 안 됩니다 — 10분 전의 Known 하나가 방금 온 줄의 초안
+    레코드까지 Known 으로 적게 됩니다.
+    """
+    if record.status is not Status.VERIFIED:
+        return Verdict.POSSIBLE
+    if _all_met(evidence):
+        return Verdict.KNOWN
+    if _blocked_only_by_missing_info(evidence):
+        return Verdict.INCOMPLETE
+    return Verdict.POSSIBLE
 
 
 def _verdict_of(record) -> Verdict:

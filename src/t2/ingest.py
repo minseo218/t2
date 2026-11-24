@@ -215,11 +215,11 @@ def _masked(record: IssueRecord, masks: list) -> IssueRecord:
 def _decode_table(source: dict, pack_dir: Path) -> list[Skipped]:
     """Xid 144-150 디코드 시트를 받아 팩에 둡니다. 실패해도 나머지는 돕니다."""
     from . import nvlink5
-    from .xid import _rows, catalog_url
+    from .xid import _rows, _sheet_number, catalog_url
 
     try:
         book = fetch_xid_book(source.get("url") or catalog_url())
-        table = nvlink5.to_rows(_rows(book, nvlink5.DECODE_SHEET))
+        table = nvlink5.to_rows(_rows(book, _sheet_number(book, *nvlink5.DECODE_SHEET)))
         if not table:
             return [Skipped("xid_catalog", "144-150 디코드 시트가 비어 있습니다")]
         (pack_dir / nvlink5.FILE).write_text(nvlink5.dump(table), encoding="utf-8")

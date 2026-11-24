@@ -1,6 +1,6 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-136
-title: Xid 136 — Link Training Failed
+title: Xid 136 — ALI_TRAINING_FAIL
 status: verified
 severity: high
 decided_by:
@@ -12,15 +12,15 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 136,'
 models:
-- H100
-details: 'NVIDIA Xid 136. 니모닉 ALI_TRAINING_FAIL. 조사 조치: 링크 텔레메트리로 신호 품질을 봅니다. GB200은 복원력 서비스 흐름을 따릅니다.
-  Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+- H?00
+details: 'NVIDIA Xid 136. 니모닉 ALI_TRAINING_FAIL. 조사 조치: 링크 신호 품질 조사가 필요해 지원 쪽에 문의합니다. Xid 154 연동: CUDA
+  12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 vendor:
-  RESET_GPU: Refer to https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities
-    & limitations RESTART_BM is not deemed necessary.
-  INVESTIGATE_LINK_SI: Refer to GB200 Resiliency Service Flow for appropriate Access or Trunk link telemetry
-    and investigation methods.
+  RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
+    For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
+    reset; CONTACT_SUPPORT to coordinate this.
+  INVESTIGATE_LINK_SI: CONTACT_SUPPORT for NVLink signal-integrity investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

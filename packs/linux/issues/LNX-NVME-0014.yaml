@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Atomic Write Unit Exceeded (sct 0x
+  pattern: Atomic Write Unit Exceeded (sct 0x0 / sc 0x14)
 details: NVMe 상태 코드 0x14 (NVME_SC_ATOMIC_WU_EXCEEDED). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

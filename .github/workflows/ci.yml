@@ -36,9 +36,14 @@ jobs:
           # fabric-manager 는 드라이버와 **같은 번호**를 줍니다. 다르게 주면
           # GPU-FM-VERSION-MISMATCH 가 걸려서 1 이 나옵니다 — 그건 이 검사가
           # 보려는 게 아닙니다.
+          # 11/24: kubernetes 팩이 들어오면서 kube-apiserver·kubelet·kubernetes 가
+          # 늘었는데 여기를 안 고쳐서 11/18 부터 main 이 2(수집부터)로 떨어지고 있었습니다.
+          # 팩이 구성 요소를 늘리면 여기도 늘려야 합니다.
           t2 scan --target nvidia-driver=99999.0 --target nvidia-driver-rtx=99999.0 \
                   --target cuda=99999.0 --target dcgm=99999.0 \
                   --target fabric-manager=99999.0 \
+                  --target kube-apiserver=99999.0 --target kubelet=99999.0 \
+                  --target kubernetes=99999.0 \
                   --target kernel=99.0.0-0-generic && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
 

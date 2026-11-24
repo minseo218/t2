@@ -1,5 +1,8 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+# 2026-11-24: 원본 표에서 빠졌습니다. 지우지 않습니다 —
+# 과거에 왜 그렇게 판정했는지 설명해야 합니다.
 id: GPU-XID-152
+withdrawn: '2026-11-24'
 title: Xid 152 — DLA SMMU Error
 status: verified
 severity: info

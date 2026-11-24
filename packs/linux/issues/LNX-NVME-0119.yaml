@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Namespace Is Private (sct 0x
+  pattern: Namespace Is Private (sct 0x1 / sc 0x19)
 details: NVMe 상태 코드 0x119 (NVME_SC_NS_IS_PRIVATE). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

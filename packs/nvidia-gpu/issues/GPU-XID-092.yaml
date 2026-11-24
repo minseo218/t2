@@ -13,9 +13,10 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 92,'
 models:
 - A100
-- H100
-- B100
-- GB200
+- H?00
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 92. 니모닉 EXCESSIVE_SBE_INTERRUPTS. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를
   보세요.'
 workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
@@ -24,4 +25,4 @@ vendor:
   CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

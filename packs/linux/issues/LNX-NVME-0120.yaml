@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Invalid Secondary Controller State (sct 0x
+  pattern: Invalid Secondary Controller State (sct 0x1 / sc 0x20)
 details: NVMe 상태 코드 0x120 (NVME_SC_SEC_CTRL_STATE_INVALID). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

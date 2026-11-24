@@ -12,10 +12,16 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 170,'
 models:
-- B100
-- GB200
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 170. 니모닉 NVLINK_SECURE_OTHER. 발생 조건: Applicable to CC (confidential computing) mode
-  only. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+  only. 조사 조치: 플랫폼 담당이나 지원 쪽에 알립니다. 필요하면 NVIDIA까지 올라갑니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+vendor:
+  RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
+  REPORT_ISSUE: Report the issue to your platform owner or support provider for investigation and escalation
+    to NVIDIA as needed. For guidance on reporting a GPU issue to NVIDIA, see https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html#reporting-gpu-issue
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

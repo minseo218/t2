@@ -1,0 +1,29 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-178
+title: Xid 178 — MMU poison translation error.
+status: verified
+severity: medium
+decided_by:
+- signature
+aliases:
+- REMOTE_TRANSLATION_POISON_ERROR
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 178,'
+models:
+- A100
+- H?00
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 178. 니모닉 REMOTE_TRANSLATION_POISON_ERROR. 발생 조건: Indicates that the source of an
+  MMU translation error is likely due to HW. Is always seen with an XID 137 on another GPU. Xid 154 연동:
+  no. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 플랫폼 담당이나 지원 쪽에 알립니다. 필요하면 NVIDIA까지 올라갑니다.
+vendor:
+  REPORT_ISSUE: Report the issue to your platform owner or support provider for investigation and escalation
+    to NVIDIA as needed. For guidance on reporting a GPU issue to NVIDIA, see https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html#reporting-gpu-issue
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

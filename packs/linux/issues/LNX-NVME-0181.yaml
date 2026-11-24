@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Invalid Protection Information (sct 0x
+  pattern: Invalid Protection Information (sct 0x1 / sc 0x81)
 details: NVMe 상태 코드 0x181 (NVME_SC_INVALID_PI). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

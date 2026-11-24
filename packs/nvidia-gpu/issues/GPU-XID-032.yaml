@@ -13,9 +13,10 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 32,'
 models:
 - A100
-- H100
-- B100
-- GB200
+- H?00
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 32. 니모닉 ROBUST_CHANNEL_PBDMA_ERROR. 발생 조건: This event is logged when a fault is reported
   by the DMA controller which manages the communication stream between the NVIDIA driver and the GPU over
   the PCI-E bus. These failures primarily involve quality issues on PCI, and are generally not caused
@@ -28,4 +29,4 @@ vendor:
     problem. If determined to be a driver issue then REPORT_ISSUE
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

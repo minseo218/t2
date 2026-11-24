@@ -77,6 +77,13 @@ class Row:
     """표의 원문입니다 — `Fatal`, `Link Fatal`, `Non-fatal`. 우리가 고쳐 쓰지 않습니다."""
     hw_sw: str = ""
     impact: str = ""
+    reported: str = ""
+    """메시지에 찍힌 심각도가 이것일 때만 이 줄입니다. 비면 가리지 않습니다.
+
+    11/24 개편 때 생긴 칸(`Reported Severity`)입니다. 같은 서브코드·같은 마스크라도
+    메시지가 `Fatal` 이냐 `Nonfatal` 이냐로 조치가 갈리는 줄이 있어서, 카탈로그가
+    그걸 따로 적기 시작했습니다. 표는 가리지 않는 줄을 `-` 로 적습니다.
+    """
 
 
 @dataclass(frozen=True)
@@ -89,6 +96,8 @@ class Event:
     err_status: int
     link: str = ""
     raw: str = ""
+    reported: str = ""
+    """메시지에 찍힌 심각도 낱말 그대로 — `Fatal`, `Nonfatal`, `Link-Fatal`."""
 
 
 @dataclass(frozen=True)
@@ -141,7 +150,7 @@ class Decoded:
 MESSAGE = re.compile(
     r"Xid\s+\((?:PCI:)?[^)]*\):\s*(\d+),\s+"  # Xid (PCI:0000:3b:00): 145,
     r"(?P<subcode>.+?)\s+"  # RLW_REMAP  /  MSE degraded (공백이 들어갑니다)
-    r"\S+\s+XC\d+\s+i\d+\s+Link\s+(?P<link>\d+)\s+"  # Fatal XC0 i0 Link 05
+    r"(?P<sev>\S+)\s+XC\d+\s+i\d+\s+Link\s+(?P<link>\d+)\s+"  # Fatal XC0 i0 Link 05
     r"\((?P<regs>0x[0-9a-fA-F]+(?:\s+0x[0-9a-fA-F]+)+)\)"  # (0x.. 0x.. ...)
 )
 """서브코드 자리를 `.+?`로 둔 이유가 있습니다 — **공백이 들어갑니다.**
@@ -170,6 +179,7 @@ def parse(line: str) -> Event | None:
         err_status=regs[1],
         link=hit.group("link"),
         raw=line.strip(),
+        reported=hit.group("sev"),
     )
 
 
@@ -197,6 +207,10 @@ def _hits(row: Row, event: Event, v2: bool) -> Match | None:
     # 글자 그대로 맞춰 두면 이 한 줄이 아무 말 없이 안 걸립니다.
     if event.subcode.lower() not in {s.lower() for s in row.subcodes}:
         return None
+    # 표가 심각도로 가르는 줄이면 메시지의 심각도와 맞아야 합니다. 글자 모양은
+    # 표(`Link-Fatal`)와 소스가 다를 수 있어 낱말만 견줍니다.
+    if row.reported and event.reported and _word(row.reported) != _word(event.reported):
+        return None
     if row.err_status and event.err_status not in row.err_status:
         return None
     if fits(row.mask_v2 if v2 else row.mask_v1, event.intr_info):
@@ -218,6 +232,17 @@ def is_v2(driver: str | None) -> bool | None:
     return int(hit.group(1)) >= V2_FROM if hit else None
 
 
+def _specific(found: list[Match]) -> list[Match]:
+    """메시지 심각도까지 맞춘 줄이 있으면 **그 줄만** 남깁니다.
+
+    11/24 판 표는 같은 값에 "심각도를 안 가리는 줄(`-`)" 과 "Fatal 일 때만인 줄" 을
+    같이 둡니다. 메시지가 Fatal 이면 둘 다 걸리는데, 표가 Fatal 을 따로 적은 건 그때는
+    그 줄이라는 뜻입니다. 안 고르면 "두 줄이 걸려 조치를 못 정합니다" 가 됩니다.
+    """
+    sharp = [m for m in found if m.row.reported]
+    return sharp or found
+
+
 def decode(event: Event, table: list[Row], driver: str | None = None) -> Decoded:
     """표에서 이 사건에 맞는 줄을 찾습니다.
 
@@ -227,11 +252,11 @@ def decode(event: Event, table: list[Row], driver: str | None = None) -> Decoded
     v2 = is_v2(driver)
     if v2 is not None:
         label = "v2" if v2 else "v1"
-        found = [m for m in (_hits(r, event, v2) for r in table) if m]
+        found = _specific([m for m in (_hits(r, event, v2) for r in table) if m])
         return Decoded(event, found, label, _why(found))
 
-    by_v1 = [m for m in (_hits(r, event, False) for r in table) if m]
-    by_v2 = [m for m in (_hits(r, event, True) for r in table) if m]
+    by_v1 = _specific([m for m in (_hits(r, event, False) for r in table) if m])
+    by_v2 = _specific([m for m in (_hits(r, event, True) for r in table) if m])
     if by_v1 and by_v2 and _answer(by_v1) != _answer(by_v2):
         return Decoded(
             event,
@@ -271,10 +296,37 @@ def _answer(rows: list[Match]) -> str:
 # 표는 Xid 카탈로그 엑셀의 두 번째 시트입니다. 장애가 났을 때 네트워크가
 # 있으리라는 보장이 없으므로, 받아서 **팩 안에 두고** 그걸 읽습니다.
 
-DECODE_SHEET = 2
+DECODE_SHEET = ("XID 144-150 Decode",)
+"""시트 **이름**. 11/24 에 순서가 바뀌어 2번에서 3번으로 밀렸습니다 — 번호로 읽으면
+Xid 표를 디코드 표로 읽습니다."""
 FILE = "nvlink5.yaml"
 
-_COLUMNS = 13
+
+def _word(text: str) -> str:
+    """`Link-Fatal` 과 `Link Fatal` 과 `link fatal` 을 같은 것으로."""
+    return re.sub(r"[^a-z]", "", text.lower())
+
+
+DECODE_COLUMNS = {
+    "xid": ("Xid",),
+    "subcodes": ("Subcode",),
+    "mask_v1": ("(V1(<R575)) IntrInfo",),
+    "mask_v2": ("(V2(>=R575)) IntrInfo",),
+    "err_status": ("Error Status",),
+    "immediate": ("Tenant In-Operation Action", "Data Center Recovery Action"),
+    "action2_v1": ("(V1(<R575)) Decode for action 2",),
+    "action2_v2": ("(V2(>=R575)) Decode for action 2",),
+    "action2": ("Action 2",),
+    "investigatory": ("Tenant Investigatory Action", "Investigatory"),
+    "severity": ("Severity",),
+    "reported": ("Reported Severity",),
+    "hw_sw": ("HW/SW",),
+    "impact": ("Local/Remote",),
+}
+"""칸 이름 → 머리글이 이렇게 시작하면 그 칸. 번호로 읽지 않습니다 — 11/24 에
+`Reported Severity` 가 끼면서 HW/SW·Local/Remote 가 한 칸씩 밀렸습니다."""
+
+DECODE_REQUIRED = ("xid", "subcodes", "mask_v1", "mask_v2", "immediate")
 
 
 def _statuses(cell: str) -> tuple[int, ...]:
@@ -283,27 +335,53 @@ def _statuses(cell: str) -> tuple[int, ...]:
 
 
 def to_rows(sheet: list[list[str]]) -> list[Row]:
-    """디코드 시트를 표 줄들로. 머리글과 빈 줄은 건너뜁니다."""
+    """디코드 시트를 표 줄들로. 머리글로 칸을 찾고, 빈 줄은 건너뜁니다.
+
+    필수 칸을 못 찾으면 **멈춥니다.** 빈 칸으로 넘어가면 마스크 없는 줄이 생기고,
+    그 줄은 아무것도 안 맞아서 "표에 맞는 줄이 없습니다" 가 조용히 나옵니다.
+    """
+    if not sheet:
+        return []
+    flat = [" ".join(str(h).split()) for h in sheet[0]]
+    at: dict[str, int] = {}
+    for key, names in DECODE_COLUMNS.items():
+        for name in names:
+            hit = next((i for i, h in enumerate(flat) if h.lower().startswith(name.lower())), None)
+            if hit is not None and hit not in at.values():
+                at[key] = hit
+                break
+    missing = [k for k in DECODE_REQUIRED if k not in at]
+    if missing:
+        raise ValueError(
+            f"144-150 디코드 표에서 칸을 못 찾았습니다: {', '.join(missing)} (머리글: {flat[:14]}). "
+            "표 모양이 바뀌었을 수 있습니다 — 묵은 모양으로 읽지 않고 멈춥니다."
+        )
+
     out: list[Row] = []
     for raw in sheet[1:]:
-        cell = [" ".join(str(c).split()) for c in (list(raw) + [""] * _COLUMNS)[:_COLUMNS]]
-        if not cell[0].isdigit():
+        def cell(key: str) -> str:
+            i = at.get(key)
+            return " ".join(str(raw[i]).split()) if i is not None and i < len(raw) else ""
+
+        if not cell("xid").isdigit():
             continue
+        reported = cell("reported")
         out.append(
             Row(
-                xid=int(cell[0]),
-                subcodes=tuple(s for s in cell[1].split("/") if s),
-                mask_v1=cell[2],
-                mask_v2=cell[3],
-                err_status=_statuses(cell[4]),
-                immediate=cell[5],
-                investigatory=cell[9],
-                action2=cell[8],
-                action2_v1=cell[6],
-                action2_v2=cell[7],
-                severity=cell[10],
-                hw_sw=cell[11],
-                impact=cell[12],
+                xid=int(cell("xid")),
+                subcodes=tuple(s for s in cell("subcodes").split("/") if s),
+                mask_v1=cell("mask_v1"),
+                mask_v2=cell("mask_v2"),
+                err_status=_statuses(cell("err_status")),
+                immediate=cell("immediate"),
+                investigatory=cell("investigatory"),
+                action2=cell("action2"),
+                action2_v1=cell("action2_v1"),
+                action2_v2=cell("action2_v2"),
+                severity=cell("severity"),
+                hw_sw=cell("hw_sw"),
+                impact=cell("impact"),
+                reported="" if reported in ("", "-") else reported,
             )
         )
     return out
@@ -330,6 +408,7 @@ def dump(table: list[Row]) -> str:
                 "severity": r.severity,
                 "hw_sw": r.hw_sw,
                 "impact": r.impact,
+                **({"reported": r.reported} if r.reported else {}),
             }
             for r in table
         ],
@@ -360,6 +439,7 @@ def load(path) -> list[Row]:
             severity=r.get("severity", ""),
             hw_sw=r.get("hw_sw", ""),
             impact=r.get("impact", ""),
+            reported=r.get("reported", ""),
         )
         for r in raw.get("rows", [])
     ]

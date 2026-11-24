@@ -46,6 +46,21 @@ ANCHOR = " (sct 0x"
 **NVMe 줄에서만** 걸리게 합니다.
 """
 
+
+def anchored(text: str, code: int) -> str:
+    """시그니처 한 줄. **상태 번호까지** 넣습니다.
+
+        Reserved (sct 0x0 / sc 0x17)
+
+    11/23: 전에는 `Reserved (sct 0x` 에서 끊었습니다. 그런데 커널 표에는 **이름이
+    같은 상태가 여럿** 있습니다(`Reserved` 가 0x17 과 0x104). 이름에서 끊으면 둘이
+    글자까지 같아서 같은 줄에 **둘 다** 걸리고, 어느 코드인지 아무도 모릅니다.
+    번호는 커널이 그 괄호 안에 찍어 줍니다 — `NVME_SCT(status)` 와
+    `status & NVME_SC_MASK`. 닫는 괄호까지 넣어야 `sc 0x1` 이 `sc 0x17` 에
+    안 걸립니다.
+    """
+    return f"{text}{ANCHOR}{code >> 8 & 0x7:x} / sc 0x{code & 0xFF:x})"
+
 _STATUS = re.compile(r"\[(NVME_SC_\w+)\]\s*=\s*\"((?:[^\"\\]|\\.)*)\"")
 _VALUE = re.compile(r"(NVME_SC_\w+)\s*=\s*(0x[0-9a-fA-F]+)")
 
@@ -88,7 +103,7 @@ def to_records(constants: str, header: str) -> list[IssueRecord]:
                 status=Status.VERIFIED,  # 문자열도 형식도 커널 소스에서 왔습니다
                 severity=Severity.HIGH if media else Severity.MEDIUM,
                 decided_by=(Axis.SIGNATURE,),
-                signatures=[Signature(source="dmesg", pattern=f"{text}{ANCHOR}")],
+                signatures=[Signature(source="dmesg", pattern=anchored(text, code))],
                 details=(
                     f"NVMe 상태 코드 0x{code:X} ({name}). "
                     + (

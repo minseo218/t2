@@ -12,8 +12,9 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 159,'
 models:
-- B100
-- GB200
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 159. 니모닉 ROBUST_CHANNEL_CHI_NON_DATA_ERROR. 발생 조건: May be seen on any C2C link-connected
   GPU. 조사 조치: 다른 문제에 딸려 나오는 것입니다. 혼자 났을 때만 신고합니다. Xid 154 연동: yes; support with Xid introduction. 자세한
   내용은 참조의 NVIDIA 카탈로그를 보세요.'
@@ -22,7 +23,7 @@ vendor:
   CHECK_UVM: If UVM/vGPU is being utilized, RESET_GPU; otherwise IGNORE
   SYMPATHETIC_REPORT_SOLO: This is a sympathetic error that is expected to be seen with other conditions.
     Resolution for the other errors should be undertaken first. If this error was seen independently or
-    all other resolutions aren't suffficient then REPORT_ISSUE.
+    all other resolutions aren't sufficient then REPORT_ISSUE.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

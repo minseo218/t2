@@ -14,9 +14,10 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 13,'
 models:
 - A100
-- H100
-- B100
-- GB200
+- H?00
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 13. 니모닉 ROBUST_CHANNEL_GR_EXCEPTION / ROBUST_CHANNEL_GR_ERROR_SW_NOTIFY. 발생 조건: This
   event is logged for general user application faults. Typically this is an out-of-bounds error where
   the user has walked past the end of an array, but could also be an illegal instruction, illegal register,
@@ -30,10 +31,10 @@ details: 'NVIDIA Xid 13. 니모닉 ROBUST_CHANNEL_GR_EXCEPTION / ROBUST_CHANNEL_
 workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
 vendor:
   RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
-  WORKFLOW_XID_13: 'Repeat TPC and GPC, diff SMs: RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS
-    Repeat TPC and GPC, single SM: RUN_DCGMEUD (possible HW issue); if pass RUN_FIELDDIAGS Solo, no burst:
+  WORKFLOW_XID_13: 'Repeat TPC and GPC, diff SMs: RUN_DCGMEUD (possible HW issue); if pass CONTACT_SUPPORT
+    Repeat TPC and GPC, single SM: RUN_DCGMEUD (possible HW issue); if pass CONTACT_SUPPORT Solo, no burst:
     CHECK_APP/CUDA Not Repeat TPC and GPC: CHECK_APP/CUDA Non-prod environment: CHECK_APP/CUDA If known
     good APP and Solo: REPORT_ISSUE'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

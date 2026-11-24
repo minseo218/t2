@@ -13,21 +13,23 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 64,'
 models:
 - A100
-- H100
-- B100
-- GB200
+- H?00
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 64. 니모닉 INFOROM_DRAM_RETIREMENT_FAILURE. 발생 조건: These events are logged when the
-  GPU handles ECC memory errors on the GPU. On GPUs that support row remapping, starting with NVIDIA®
-  Ampere archtecture GPUs, these events provide details on row remapper activity. For more information
-  row remapper Xids, refer to https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping.
+  GPU handles ECC memory errors on the GPU. Only Xid 63 or 64 should be seen for a given ECC event. On
+  GPUs that support row remapping, starting with NVIDIA® Ampere architecture GPUs, these events provide
+  details on row remapper activity. For more information on row remapper Xids, refer to https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping.
   On earlier GPUs that support dynamic page retirement, these events provide details on dynamic page retirement
   activity. For more information on dynamic page retirement Xids, refer to https://docs.nvidia.com/deploy/dynamic-page-retirement/index.html.
   조사 조치: NVIDIA 지원에 문의합니다. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 vendor:
-  RESET_GPU: Refer to https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities
-    & limitations RESTART_BM is not deemed necessary.
+  RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
+    For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
+    reset; CONTACT_SUPPORT to coordinate this.
   CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

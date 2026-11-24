@@ -2,7 +2,7 @@
 id: GPU-XID-167
 title: Xid 167 — PCIE_FATAL_TIMEOUT
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 aliases:
@@ -12,10 +12,17 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 167,'
 models:
-- H100
-- B100
-- GB200
-details: NVIDIA Xid 167. 니모닉 PCIE_FATAL_TIMEOUT. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+- H?00
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 167. 니모닉 PCIE_FATAL_TIMEOUT. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+vendor:
+  RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
+    For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
+    reset; CONTACT_SUPPORT to coordinate this.
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

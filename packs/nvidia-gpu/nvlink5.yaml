@@ -10,7 +10,7 @@ rows:
   err_status:
   - '0x00000001'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -25,7 +25,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -55,7 +55,7 @@ rows:
   err_status:
   - '0x00000008'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -70,7 +70,7 @@ rows:
   err_status:
   - '0x00000010'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -100,7 +100,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -115,7 +115,7 @@ rows:
   err_status:
   - '0x00000001'
   immediate: XID_154_EVAL
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -130,7 +130,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: XID_154_EVAL
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -203,9 +203,105 @@ rows:
   mask_v1: '------000000----------0010000010'
   mask_v2: '------000000-------------0000100'
   err_status:
+  - '0x00000001'
+  immediate: XID_154_EVAL
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
+  hw_sw: SW
+  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+  reported: Fatal
+- xid: 145
+  subcodes:
+  - RLW_REMAP
+  mask_v1: '------000000----------0010000010'
+  mask_v2: '------000000-------------0000100'
+  err_status:
+  - '0x00000002'
+  immediate: XID_154_EVAL
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
+  hw_sw: SW
+  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+  reported: Fatal
+- xid: 145
+  subcodes:
+  - RLW_REMAP
+  mask_v1: '------000000----------0010000010'
+  mask_v2: '------000000-------------0000100'
+  err_status:
+  - '0x00000004'
+  immediate: XID_154_EVAL
+  investigatory: CHECK_NVLINK_FAILURE_FLOW
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
+  hw_sw: SW
+  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+  reported: Fatal
+- xid: 145
+  subcodes:
+  - RLW_REMAP
+  mask_v1: '------000000----------0010000010'
+  mask_v2: '------000000-------------0000100'
+  err_status:
+  - '0x00000008'
+  immediate: XID_154_EVAL
+  investigatory: CHECK_NVLINK_FAILURE_FLOW
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
+  hw_sw: SW
+  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+  reported: Fatal
+- xid: 145
+  subcodes:
+  - RLW_REMAP
+  mask_v1: '------000000----------0010000010'
+  mask_v2: '------000000-------------0000100'
+  err_status:
+  - '0x00000010'
+  immediate: XID_154_EVAL
+  investigatory: CHECK_NVLINK_FAILURE_FLOW
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
+  hw_sw: SW
+  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+  reported: Fatal
+- xid: 145
+  subcodes:
+  - RLW_REMAP
+  mask_v1: '------000000----------0010000010'
+  mask_v2: '------000000-------------0000100'
+  err_status:
+  - '0x00000020'
+  immediate: XID_154_EVAL
+  investigatory: CHECK_NVLINK_FAILURE_FLOW
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
+  hw_sw: SW
+  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+  reported: Fatal
+- xid: 145
+  subcodes:
+  - RLW_REMAP
+  mask_v1: '------000000----------0010000010'
+  mask_v2: '------000000-------------0000100'
+  err_status:
   - '0x00000040'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -220,7 +316,7 @@ rows:
   err_status:
   - '0x00000080'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -265,13 +361,44 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
   severity: Non-fatal
   hw_sw: SW
   impact: 'Local: none; Remote: none'
+- xid: 145
+  subcodes:
+  - RLW_REMAP
+  mask_v1: '------000000----------0010000010'
+  mask_v2: '------000000-------------0000100'
+  err_status:
+  - '0x00000400'
+  immediate: XID_154_EVAL
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: SW
+  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+- xid: 145
+  subcodes:
+  - RLW_REMAP
+  mask_v1: '------000000----------0010000010'
+  mask_v2: '------000000-------------0000100'
+  err_status:
+  - '0x00000400'
+  immediate: XID_154_EVAL
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
+  hw_sw: SW
+  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+  reported: Fatal
 - xid: 145
   subcodes:
   - RLW_RSPCOL
@@ -295,7 +422,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -310,7 +437,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -324,12 +451,27 @@ rows:
   mask_v2: '------000000------------00000110'
   err_status:
   - '0x00000001'
-  immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
-  action2: RESET_GPU
-  action2_v1: '------000000---------10011000010'
-  action2_v2: '------000000------------10000110'
-  severity: Non-fatal*
+  immediate: REPORT_ISSUE
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: SW
+  impact: 'Local: none; Remote: PacketLoss***'
+- xid: 145
+  subcodes:
+  - RLW_RXPIPE
+  mask_v1: '------000000---------10011000010'
+  mask_v2: '------000000------------10000110'
+  err_status:
+  - '0x00000001'
+  immediate: RESET_GPU
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
   hw_sw: SW
   impact: 'Local: none; Remote: PacketLoss***'
 - xid: 145
@@ -339,12 +481,27 @@ rows:
   mask_v2: '------000000------------00000110'
   err_status:
   - '0x00000002'
-  immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
-  action2: RESET_GPU
-  action2_v1: '------000000---------10011000010'
-  action2_v2: '------000000------------10000110'
-  severity: Non-fatal*
+  immediate: REPORT_ISSUE
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: SW
+  impact: 'Local: none; Remote: PacketLoss***'
+- xid: 145
+  subcodes:
+  - RLW_RXPIPE
+  mask_v1: '------000000---------10011000010'
+  mask_v2: '------000000------------10000110'
+  err_status:
+  - '0x00000002'
+  immediate: RESET_GPU
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
   hw_sw: SW
   impact: 'Local: none; Remote: PacketLoss***'
 - xid: 145
@@ -354,12 +511,27 @@ rows:
   mask_v2: '------000000------------00000110'
   err_status:
   - '0x00000004'
-  immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
-  action2: RESET_GPU
-  action2_v1: '------000000---------10011000010'
-  action2_v2: '------000000------------10000110'
-  severity: Non-fatal*
+  immediate: REPORT_ISSUE
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: SW
+  impact: 'Local: PacketLoss***; Remote: none'
+- xid: 145
+  subcodes:
+  - RLW_RXPIPE
+  mask_v1: '------000000---------10011000010'
+  mask_v2: '------000000------------10000110'
+  err_status:
+  - '0x00000004'
+  immediate: RESET_GPU
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Fatal
   hw_sw: SW
   impact: 'Local: PacketLoss***; Remote: none'
 - xid: 145
@@ -370,7 +542,7 @@ rows:
   err_status:
   - '0x00000008'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -385,7 +557,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -400,7 +572,7 @@ rows:
   err_status:
   - '0x00000001'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -436,7 +608,7 @@ rows:
   action2_v2: ''
   severity: Non-fatal
   hw_sw: HW/SW
-  impact: 'Local: XC/AppCrash (Xid 45); Remote: none'
+  impact: 'Local: AppCrash and Xid94; Remote: none'
 - xid: 145
   subcodes:
   - RLW_SRC_TRACK
@@ -460,7 +632,7 @@ rows:
   err_status:
   - '0x00000010'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -475,7 +647,7 @@ rows:
   err_status:
   - '0x00000020'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -490,7 +662,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -520,7 +692,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -550,7 +722,7 @@ rows:
   err_status:
   - '0x00020000'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -565,7 +737,7 @@ rows:
   err_status:
   - '0x00100000'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -580,7 +752,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -610,7 +782,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -625,7 +797,7 @@ rows:
   err_status:
   - '0x00000004'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -640,7 +812,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -672,7 +844,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -688,7 +860,7 @@ rows:
   err_status:
   - '0x00000004'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -702,9 +874,25 @@ rows:
   mask_v1: '------000000----------0101000011'
   mask_v2: '------000000-------------0001010'
   err_status:
+  - '0x00000008'
+  immediate: IGNORE
+  investigatory: GPU_PSN_RCVD
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: HW
+  impact: 'Local: Xid 94 (possible) Remote: None'
+- xid: 146
+  subcodes:
+  - TLW_RX
+  - TLW_RX_PIPE0
+  mask_v1: '------000000----------0101000011'
+  mask_v2: '------000000-------------0001010'
+  err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -736,7 +924,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -752,7 +940,7 @@ rows:
   err_status:
   - '0x00000004'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -766,9 +954,25 @@ rows:
   mask_v1: '------000000----------0101000011'
   mask_v2: '------000000-------------0001011'
   err_status:
+  - '0x00000008'
+  immediate: IGNORE
+  investigatory: GPU_PSN_RCVD
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: HW
+  impact: 'Local: Xid 94 (possible) Remote: None'
+- xid: 146
+  subcodes:
+  - TLW_RX
+  - TLW_RX_PIPE1
+  mask_v1: '------000000----------0101000011'
+  mask_v2: '------000000-------------0001011'
+  err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -800,7 +1004,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -816,7 +1020,7 @@ rows:
   err_status:
   - '0x00000004'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -832,7 +1036,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -864,7 +1068,7 @@ rows:
   err_status:
   - '0x00000002'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -880,7 +1084,7 @@ rows:
   err_status:
   - '0x00000004'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: WORKFLOW_XID_DBE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -896,7 +1100,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -911,7 +1115,7 @@ rows:
   err_status:
   - '0x00000001'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -926,7 +1130,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -942,7 +1146,7 @@ rows:
   err_status:
   - '0x80000000'
   immediate: IGNORE
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -971,7 +1175,7 @@ rows:
   mask_v1: '------000000----------0111000110'
   mask_v2: '------000000-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: SYMPATHETIC_REPORT_SOLO
   action2: ''
   action2_v1: ''
@@ -986,8 +1190,8 @@ rows:
   mask_v1: '------000001----------0111000110'
   mask_v2: '------000001-------------0010001'
   err_status: []
-  immediate: RESET_GPU
-  investigatory: REPORT_ISSUE (if seen >1 per day)
+  immediate: XID_154_EVAL
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -1001,7 +1205,7 @@ rows:
   mask_v1: '------000010----------0111000110'
   mask_v2: '------000010-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_LINK_SI
   action2: ''
   action2_v1: ''
@@ -1016,7 +1220,7 @@ rows:
   mask_v1: '------000100----------0111000110'
   mask_v2: '------000100-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_LINK_SI
   action2: ''
   action2_v1: ''
@@ -1031,7 +1235,7 @@ rows:
   mask_v1: '------001010----------0111000110'
   mask_v2: '------001010-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_LINK_SI
   action2: ''
   action2_v1: ''
@@ -1046,7 +1250,7 @@ rows:
   mask_v1: '------001111----------0111000110'
   mask_v2: '------001111-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_SW_USER
   action2: ''
   action2_v1: ''
@@ -1061,7 +1265,7 @@ rows:
   mask_v1: '------010000----------0111000110'
   mask_v2: '------010000-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_SW_USER_LINK_SI
   action2: ''
   action2_v1: ''
@@ -1076,7 +1280,7 @@ rows:
   mask_v1: '------010001----------0111000110'
   mask_v2: '------010001-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_SW_USER
   action2: ''
   action2_v1: ''
@@ -1091,7 +1295,7 @@ rows:
   mask_v1: '------010010----------0111000110'
   mask_v2: '------010010-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_SW_USER_LINK_SI
   action2: ''
   action2_v1: ''
@@ -1106,7 +1310,7 @@ rows:
   mask_v1: '------010101----------0111000110'
   mask_v2: '------010101-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
   action2_v1: ''
@@ -1121,7 +1325,7 @@ rows:
   mask_v1: '------010110----------0111000110'
   mask_v2: '------010110-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_SW_USER
   action2: ''
   action2_v1: ''
@@ -1136,7 +1340,7 @@ rows:
   mask_v1: '------100000----------0111000110'
   mask_v2: '------100000-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
   action2_v1: ''
@@ -1152,7 +1356,7 @@ rows:
   mask_v1: '------100001----------0111000110'
   mask_v2: '------100001-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
   action2_v1: ''
@@ -1168,7 +1372,7 @@ rows:
   mask_v1: '------100010----------0111000110'
   mask_v2: '------100010-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
   action2_v1: ''
@@ -1184,7 +1388,7 @@ rows:
   mask_v1: '------100011----------0111000110'
   mask_v2: '------100011-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
   action2_v1: ''
@@ -1200,7 +1404,7 @@ rows:
   mask_v1: '------100100----------0111000110'
   mask_v2: '------100100-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
   action2_v1: ''
@@ -1216,7 +1420,7 @@ rows:
   mask_v1: '------100101----------0111000110'
   mask_v2: '------100101-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_PEER_DEVICE
   action2: ''
   action2_v1: ''
@@ -1233,7 +1437,7 @@ rows:
   mask_v2: '------100110-------------0010001'
   err_status: []
   immediate: IGNORE
-  investigatory: INVESTIGATE_SW/USER
+  investigatory: INVESTIGATE_SW
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -1247,13 +1451,13 @@ rows:
   mask_v1: '------101000----------0111000110'
   mask_v2: '------101000-------------0010001'
   err_status: []
-  immediate: IGNORE
-  investigatory: INVESTIGATE_HOST
+  immediate: RESET_GPU
+  investigatory: CONTACT_SUPPORT
   action2: ''
   action2_v1: ''
   action2_v2: ''
   severity: Fatal
-  hw_sw: SW
+  hw_sw: HW
   impact: 'Local: fatal; Remote: PacketLoss***(possible/delayed)'
 - xid: 149
   subcodes:
@@ -1262,12 +1466,12 @@ rows:
   mask_v1: '------101010----------0111000110'
   mask_v2: '------101010-------------0010001'
   err_status: []
-  immediate: RESET_GPU
-  investigatory: INVESTIGATE_LINK_SI_AND_CABLES
+  immediate: XID_154_EVAL
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
-  severity: Link Fatal?
+  severity: Link Fatal
   hw_sw: HW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
 - xid: 149
@@ -1277,14 +1481,44 @@ rows:
   mask_v1: '------101011----------0111000110'
   mask_v2: '------101011-------------0010001'
   err_status: []
-  immediate: RESET_GPU
+  immediate: XID_154_EVAL
   investigatory: INVESTIGATE_LINK_SI_AND_CABLES
   action2: ''
   action2_v1: ''
   action2_v2: ''
-  severity: Link Fatal?
+  severity: Link Fatal
   hw_sw: HW
   impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------101100----------0111000110'
+  mask_v2: '------101100-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: ''
+  impact: ''
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------101101----------0111000110'
+  mask_v2: '------101101-------------0010001'
+  err_status: []
+  immediate: XID_154_EVAL
+  investigatory: INVESTIGATE_LINK_SI_AND_CABLES
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: ''
+  impact: ''
 - xid: 149
   subcodes:
   - NETIR_BER_EVENT
@@ -1353,7 +1587,7 @@ rows:
   err_status:
   - '0x00000001'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -1383,7 +1617,7 @@ rows:
   err_status:
   - '0x00000004'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -1398,7 +1632,7 @@ rows:
   err_status:
   - '0x00000005'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
@@ -1413,13 +1647,419 @@ rows:
   err_status:
   - '0x00000007'
   immediate: RESET_GPU
-  investigatory: CONTACT_SUPPORT
+  investigatory: REPORT_ISSUE
   action2: ''
   action2_v1: ''
   action2_v2: ''
   severity: Fatal**
   hw_sw: HW/SW
   impact: 'Local: fatal; Remote: PacketLoss***(possible/delayed)'
+- xid: 149
+  subcodes:
+  - NETIR
+  - NETIR_INT
+  mask_v1: '------000000----------0000000110'
+  mask_v2: '------000000-------------0011000'
+  err_status: []
+  immediate: IGNORE
+  investigatory: SYMPATHETIC_REPORT_SOLO
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------000000----------0111000110'
+  mask_v2: '------000000-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: SYMPATHETIC_REPORT_SOLO
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------000001----------0111000110'
+  mask_v2: '------000001-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------000010----------0111000110'
+  mask_v2: '------000010-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_LINK_SI
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------000100----------0111000110'
+  mask_v2: '------000100-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_LINK_SI
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------001010----------0111000110'
+  mask_v2: '------001010-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_LINK_SI
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------001111----------0111000110'
+  mask_v2: '------001111-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_SW_USER
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------010000----------0111000110'
+  mask_v2: '------010000-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_SW_USER_LINK_SI
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------010001----------0111000110'
+  mask_v2: '------010001-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_SW_USER
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------010010----------0111000110'
+  mask_v2: '------010010-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_SW_USER_LINK_SI
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------010101----------0111000110'
+  mask_v2: '------010101-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_PEER_DEVICE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------010110----------0111000110'
+  mask_v2: '------010110-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_SW_USER
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------100000----------0111000110'
+  mask_v2: '------100000-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_PEER_DEVICE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
+    fatal'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------100001----------0111000110'
+  mask_v2: '------100001-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_PEER_DEVICE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
+    fatal'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------100010----------0111000110'
+  mask_v2: '------100010-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_PEER_DEVICE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
+    fatal'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------100011----------0111000110'
+  mask_v2: '------100011-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_PEER_DEVICE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW
+  impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
+    fatal'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------100100----------0111000110'
+  mask_v2: '------100100-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_PEER_DEVICE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
+    fatal'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------100101----------0111000110'
+  mask_v2: '------100101-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_PEER_DEVICE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(posible/delayed); Remote: PacketLoss*** (possible/delayed) Other end of link: source of link
+    fatal'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------100110----------0111000110'
+  mask_v2: '------100110-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_SW
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW/SW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------101000----------0111000110'
+  mask_v2: '------101000-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: CONTACT_SUPPORT
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW
+  impact: 'Local: fatal; Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------101010----------0111000110'
+  mask_v2: '------101010-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------101011----------0111000110'
+  mask_v2: '------101011-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: INVESTIGATE_LINK_SI_AND_CABLES
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: HW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------101100----------0111000110'
+  mask_v2: '------101100-------------0010001'
+  err_status: []
+  immediate: IGNORE
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Link Fatal
+  hw_sw: ''
+  impact: ''
+  reported: Link-Fatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------000100----------0111000110'
+  mask_v2: '------000100-------------0010001'
+  err_status: []
+  immediate: WORKFLOW_XID_149_NONFATAL
+  investigatory: INVESTIGATE_LINK_SI
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: HW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Nonfatal
+- xid: 149
+  subcodes:
+  - NETIR_LINK_EVT
+  - NETIR_LINK_DOWN
+  mask_v1: '------101010----------0111000110'
+  mask_v2: '------101010-------------0010001'
+  err_status: []
+  immediate: WORKFLOW_XID_149_NONFATAL
+  investigatory: REPORT_ISSUE
+  action2: ''
+  action2_v1: ''
+  action2_v2: ''
+  severity: Non-fatal
+  hw_sw: HW
+  impact: 'Local: PacketLoss***(possible/delayed); Remote: PacketLoss***(possible/delayed)'
+  reported: Nonfatal
 - xid: 150
   subcodes:
   - MSE Degraded

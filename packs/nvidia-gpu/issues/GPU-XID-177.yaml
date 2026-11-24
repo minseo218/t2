@@ -1,0 +1,29 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-177
+title: Xid 177 — Bank remapping requested.
+status: verified
+severity: medium
+decided_by:
+- signature
+aliases:
+- BANK_REMAPPING_EVENT
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 177,'
+models:
+- Rubin
+details: 'NVIDIA Xid 177. 니모닉 BANK_REMAPPING_EVENT. 발생 조건: These events are logged when the GPU handles
+  ECC memory errors on the GPU. Only Xid 63, 64, or 177 should be seen for a given ECC event. Indicates
+  that a bank has been successfully marked for remapping. Immediate GPU reset is required for remapping
+  to take effect. New in Rubin 조사 조치: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요. Xid 154 연동: yes. 자세한 내용은 참조의
+  NVIDIA 카탈로그를 보세요.'
+workaround: 다음에 틈이 날 때 GPU를 리셋합니다. 지금 돌고 있는 작업을 끊을 필요는 없습니다.
+vendor:
+  RESET_GPU_DEFERRED: Reset the GPU at the next available opportunity. The GPU reset is not required immediately
+    and can be deferred until the current workload completes or the node is otherwise available for maintenance.
+    No active job termination is needed.
+  IGNORE: No Action required
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

@@ -1,0 +1,28 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-174
+title: Xid 174 — Indicates process was killed by the user
+status: verified
+severity: info
+decided_by:
+- signature
+aliases:
+- ROBUST_CHANNEL_RESETCHANNEL_KILL_PROCESS_SILENT
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 174,'
+models:
+- A100
+- H?00
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 174. 니모닉 ROBUST_CHANNEL_RESETCHANNEL_KILL_PROCESS_SILENT. 발생 조건: This is an informational
+  XID generated when a user kills a process. Not enabled yet. Xid 154 연동: no. 자세한 내용은 참조의 NVIDIA 카탈로그를
+  보세요.'
+workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+vendor:
+  IGNORE: No Action required
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

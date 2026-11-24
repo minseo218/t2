@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: ANA Attach Failed (sct 0x
+  pattern: ANA Attach Failed (sct 0x1 / sc 0x25)
 details: NVMe 상태 코드 0x125 (NVME_SC_ANA_ATTACH_FAILED). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

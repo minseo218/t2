@@ -1,0 +1,35 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-183
+title: Xid 183 — GSP Firmware Out of Memory
+status: verified
+severity: medium
+decided_by:
+- signature
+aliases:
+- GSP_OOM_ERROR
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 183,'
+models:
+- A100
+- H?00
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 183. 니모닉 GSP_OOM_ERROR. 발생 조건: Indicates GSP firmware cannot satisfy an internal
+  memory allocation. This reports internal GSP firmware memory pressure, not exhaustion of GPU framebuffer/VRAM
+  by an application. The triggering operation may fail, but Xid 183 is diagnostic and does not by itself
+  require a GPU reset. 조사 조치: 사용자 또는 NVIDIA 소프트웨어 쪽을 더 봐야 합니다. Xid 154 연동: No. 자세한 내용은 참조의 NVIDIA 카탈로그를
+  보세요.'
+workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+vendor:
+  RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
+  INVESTIGATE_SW: There is a problem with either user or NVIDIA software that needs to be investigated
+    further. In many cases the user software may be making calls to illegal areas, poorly structured commands
+    or other issues. This may also be a problem with NVIDIA software in which case an issue should be
+    reported. In many cases there may be a PID that could be tracked back to the offending, originating
+    entity.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

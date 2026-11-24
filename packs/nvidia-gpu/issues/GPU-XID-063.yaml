@@ -2,7 +2,7 @@
 id: GPU-XID-063
 title: Xid 63 — GPU memory remapping event
 status: verified
-severity: info
+severity: medium
 decided_by:
 - signature
 aliases:
@@ -13,19 +13,22 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 63,'
 models:
 - A100
-- H100
-- B100
-- GB200
+- H?00
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 63. 니모닉 INFOROM_DRAM_RETIREMENT_EVENT. 발생 조건: These events are logged when the GPU
-  handles ECC memory errors on the GPU. On GPUs that support row remapping, starting with NVIDIA® Ampere
-  archtecture GPUs, these events provide details on row remapper activity. For more information row remapper
-  Xids, refer to https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping. On earlier
-  GPUs that support dynamic page retirement, these events provide details on dynamic page retirement activity.
-  For more information on dynamic page retirement Xids, refer to https://docs.nvidia.com/deploy/dynamic-page-retirement/index.html.
+  handles ECC memory errors on the GPU. Only Xid 63, 64, or 177 should be seen for a given ECC event.
+  On GPUs that support row remapping, starting with NVIDIA® Ampere architecture GPUs, these events provide
+  details on row remapper activity. For more information on row remapper Xids, refer to https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping.
+  On earlier GPUs that support dynamic page retirement, these events provide details on dynamic page retirement
+  activity. For more information on dynamic page retirement Xids, refer to https://docs.nvidia.com/deploy/dynamic-page-retirement/index.html.
   Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+workaround: 다음에 틈이 날 때 GPU를 리셋합니다. 지금 돌고 있는 작업을 끊을 필요는 없습니다.
 vendor:
-  IGNORE: No Action required
+  RESET_GPU_DEFERRED: Reset the GPU at the next available opportunity. The GPU reset is not required immediately
+    and can be deferred until the current workload completes or the node is otherwise available for maintenance.
+    No active job termination is needed.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

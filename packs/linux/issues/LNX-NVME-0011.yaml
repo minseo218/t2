@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: SGL Descriptor Type Invalid (sct 0x
+  pattern: SGL Descriptor Type Invalid (sct 0x0 / sc 0x11)
 details: NVMe 상태 코드 0x11 (NVME_SC_SGL_INVALID_TYPE). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

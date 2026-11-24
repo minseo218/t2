@@ -30,8 +30,8 @@ from .models import (
     Verdict,
     VersionMatch,
 )
-from .normalize import normalize
-from .versions import SCHEMES, spec_is_readable, version_state
+from .normalize import captured, for_source, normalize
+from .versions import SCHEMES, build_note, spec_is_readable, version_state
 
 
 def _unreadable_spec(spec: str | None, scheme: str) -> bool:
@@ -47,13 +47,68 @@ def _matches(sig: Signature, cleaned: dict) -> list[str] | None:
     """
     if sig.source not in cleaned:
         return None
-    return [raw for masked, raw in cleaned[sig.source][0] if sig.pattern in masked]
+    return [raw for masked, raw, _ in cleaned[sig.source][0] if sig.pattern in masked]
+
+
+def _densest(sig: Signature, cleaned: dict) -> tuple[int, int]:
+    """`within` 안에 가장 많이 몰린 횟수와, 시각을 못 읽어 못 센 줄 수.
+
+    걸린 줄을 시각 순으로 늘어놓고 폭 `within` 짜리 창을 밀어 가며 셉니다.
+    """
+    window = fresh.parse_duration(sig.within) or 0
+    moments, unread = [], 0
+    for masked_line, _, when in cleaned[sig.source][0]:
+        if sig.pattern not in masked_line:
+            continue
+        moment = fresh._moment(when)
+        if moment is None or moment.tzinfo is None:
+            unread += 1
+        else:
+            moments.append(moment.timestamp())
+    moments.sort()
+    best, left = 0, 0
+    for right, now in enumerate(moments):
+        while now - moments[left] > window:
+            left += 1
+        best = max(best, right - left + 1)
+    return best, unread
 
 
 def _hit(sig: Signature, cleaned: dict) -> bool | None:
-    """맞았나. `times`가 2 이상이면 그만큼 나와야 맞은 것입니다."""
+    """맞았나. `times`가 2 이상이면 그만큼 나와야 맞은 것입니다.
+
+    `within` 이 있으면 **그 시간 안에** 그만큼 몰려야 합니다. 줄에 시각이 없어서
+    못 센 줄이 모자란 만큼을 채울 수 있으면 "모른다"(None)입니다 — 못 센 것을
+    안 맞았다고 하지 않습니다.
+    """
     found = _matches(sig, cleaned)
-    return None if found is None else len(found) >= sig.times
+    if found is None:
+        return None
+    if not sig.within:
+        return len(found) >= sig.times
+    best, unread = _densest(sig, cleaned)
+    if best >= sig.times:
+        return True
+    return None if best + unread >= sig.times else False
+
+
+def _counted(sig: Signature, cleaned: dict) -> str:
+    """근거에 적을 횟수. `within` 이면 그 시간 안에 가장 많이 몰린 횟수입니다."""
+    if sig.within:
+        best, unread = _densest(sig, cleaned)
+        told = f"{sig.within} 안에 최대 {best}번, {sig.times}번 이상 필요"
+        return told + (f", 시각 없는 줄 {unread}개는 못 셈" if unread else "")
+    return f"{len(_matches(sig, cleaned) or [])}번, {sig.times}번 이상 필요"
+
+
+def _unseen(sig: Signature, cleaned: dict) -> str:
+    """"못 봤다" 의 이유. 로그가 없는 것과, 줄은 있는데 시각이 없어 못 센 것은 다릅니다."""
+    if sig.source not in cleaned:
+        return f"{sig.source} 로그가 수집되지 않았습니다"
+    return (
+        f"{sig.source} 줄에 시각이 없어 '{sig.within} 안에 {sig.times}번' 을 셀 수 없습니다"
+        f" — 시각이 찍히게 뜨세요(dmesg --time-format iso)"
+    )
 
 
 def _when(sig: Signature, cleaned: dict, env: Environment, freshness: dict | None = None) -> str:
@@ -66,23 +121,66 @@ def _when(sig: Signature, cleaned: dict, env: Environment, freshness: dict | Non
     버리지는 않되 **눈에 띄게** 합니다. 그리고 그만큼 **그 뒤에 난 일은 못 본
     것**이라는 뜻이기도 합니다.
     """
-    when = cleaned[sig.source][1] or env.collected_at
+    limit = (freshness or {}).get(sig.source)
+    taken = cleaned[sig.source][1] or env.collected_at
+    # 줄에 시각이 찍혀 있으면 **그 줄의 시각**을 씁니다. dmesg 는 부팅 이후 전부를
+    # 주므로, 수집은 방금이어도 걸린 줄은 사흘 전일 수 있습니다.
+    printed = _newest(_matches(sig, cleaned) or [], cleaned[sig.source][2], env.collected_at)
+    when = printed or taken
     seen = f" ({sig.source} {fresh.label(when)} 기준)" if when else f" ({sig.source})"
-    if when and fresh.stale(when, env.collected_at, (freshness or {}).get(sig.source)):
-        seconds = fresh.age_seconds(when, env.collected_at)
+    if taken and fresh.stale(taken, env.collected_at, limit):
+        seconds = fresh.age_seconds(taken, env.collected_at)
         ago = fresh.describe(seconds) if seconds is not None else "오래"
         seen += f" ⚠ 묵었습니다 ({ago}). 그 뒤에 난 일은 못 봤습니다"
+    elif printed and fresh.stale(printed, env.collected_at, limit):
+        seconds = fresh.age_seconds(printed, env.collected_at)
+        ago = fresh.describe(seconds) if seconds is not None else "오래 전"
+        seen += f" ⚠ 이 줄은 {ago}에 찍혔습니다 — 방금 난 일이 아닙니다"
     if sig.times > 1:
-        n = len(_matches(sig, cleaned) or [])
-        seen = f" ({n}번, {sig.times}번 이상 필요)" + seen
+        seen = f" ({_counted(sig, cleaned)})" + seen
     return seen
 
 
-Masked = dict[str, tuple[list[tuple[str, str]], "str | None"]]
+def _newest(raws: list[str], stamps: dict[str, str], reference: str | None) -> str | None:
+    """줄들에 찍힌 시각 중 가장 최근 것. 찍힌 게 없으면 None."""
+    best: tuple[int, str] | None = None
+    for raw in raws:
+        when = stamps.get(raw)
+        age = fresh.age_seconds(when, reference) if when else None
+        if age is not None and (best is None or age < best[0]):
+            best = (age, when)
+    return best[1] if best else None
+
+
+def line_time(raw: str, masks: list[Mask], source: str) -> str | None:
+    """줄 **안에 찍힌** 시각. 팩이 `time: true` 로 표시한 마스크가 가린 값입니다.
+
+    엔진은 시각이 줄 어디에 어떤 모양으로 있는지 모릅니다. dmesg `--time-format iso`
+    와 `journalctl -o short-iso` 는 줄 앞에 ISO 시각을 찍는데, 그걸 가리는 마스크가
+    이미 팩에 있습니다. 그 마스크에 "이건 그 줄의 시각입니다" 라고 적게 했습니다.
+    읽을 수 없는 값이면 None — 모르는 시각을 지어내지 않습니다.
+    """
+    timed = [m for m in for_source(masks, source) if m.time]
+    if not timed:
+        return None
+    got = captured(raw, timed, source)
+    for mask in timed:
+        value = got.get(mask.name)
+        if value and fresh.age_seconds(value, value) is not None:
+            return value
+    return None
+
+
+Masked = dict[str, tuple[list[tuple[str, str, "str | None"]], "str | None", dict[str, str]]]
+"""{소스: (줄들, 떠온 시각, {원본: 찍힌 시각})}. 줄마다 (가린 것, 원본, 찍힌 시각).
+
+찍힌 시각을 **줄마다** 들고 있는 이유: 같은 글자의 줄이 여러 번 옵니다(EDAC 정정
+오류는 글자까지 같습니다). 원본을 열쇠로 한 사전으로는 "10분 안에 몇 번" 을 못 셉니다.
+"""
 
 
 def masked(env: Environment, masks: list[Mask]) -> Masked:
-    """관측한 글을 **가린 모양으로** 한 번 만들어 둡니다. {소스: (줄들, 시각)}
+    """관측한 글을 **가린 모양으로** 한 번 만들어 둡니다. {소스: (줄들, 시각, 줄에 찍힌 시각)}
 
     줄마다 (가린 것, 원본) 짝입니다. 대조는 가린 것으로 하고 보고는 원본으로
     합니다.
@@ -96,12 +194,20 @@ def masked(env: Environment, masks: list[Mask]) -> Masked:
     """
     out: Masked = {}
     for obs in env.observations:
-        lines = [
-            (normalize(line, masks, obs.source), line.strip())
-            for line in obs.text.splitlines()
-        ]
-        before, at = out.get(obs.source, ([], None))
-        out[obs.source] = (before + lines, obs.at or at)  # 가장 최근 시각을 씁니다
+        texts = obs.text.splitlines()
+        lines = []
+        for line in texts:
+            raw = line.strip()
+            # 줄 안에 시각이 찍혀 있으면 그것. 아니면, **한 줄짜리 관측**의 `at` 은
+            # 그 줄의 시각입니다 — 판정 서버가 줄마다 받은 시각을 그렇게 넘깁니다.
+            when = line_time(raw, masks, obs.source) or (obs.at if len(texts) == 1 else None)
+            lines.append((normalize(line, masks, obs.source), raw, when))
+        before, at, stamps = out.get(obs.source, ([], None, {}))
+        stamps = dict(stamps)
+        for _, raw, when in lines:
+            if when:
+                stamps[raw] = when
+        out[obs.source] = (before + lines, obs.at or at, stamps)  # 가장 최근 시각을 씁니다
     return out
 
 
@@ -126,6 +232,92 @@ def _signature_axis(
     if cleaned is None:
         cleaned = masked(env, masks)
 
+    if record.per:
+        return _per_entity(record, env, masks, freshness, cleaned)
+    return _signature_core(record, env, freshness, cleaned)
+
+
+def _identity(raw: str, source: str, name: str, masks: list[Mask]) -> str | None:
+    """이 줄이 **어느 장치** 것인지. 그 자리표시자를 못 뽑으면 None.
+
+    가린 값 전체가 아니라 팩이 `entity` 로 말한 부분만 씁니다 — 같은 카드가
+    `PCI:0000:3b:00` 으로도 `0000:3b:00.0 GPU-I:3 GPU-CI:1` 로도 찍힙니다.
+    """
+    value = captured(raw, masks, source).get(name)
+    if value is None:
+        return None
+    for mask in for_source(masks, source):
+        if mask.name == name and mask.entity:
+            hit = re.search(mask.entity, value)
+            if hit:
+                return hit.group(0)
+    return value
+
+
+def _per_entity(
+    record: IssueRecord,
+    env: Environment,
+    masks: list[Mask],
+    freshness: dict | None,
+    cleaned: Masked,
+) -> tuple[AxisState, list[str], list[str], list[str], list[str], list[str]]:
+    """`per` 를 적은 레코드는 **장치마다 따로** 봅니다. 한 장치라도 맞으면 맞음입니다.
+
+    판정 규칙은 그대로이고 보는 줄만 좁힙니다 — 장치 하나의 줄과, 어느 장치 것인지
+    모르는 줄. 모르는 줄을 빼면 그 줄에 걸린 제외 조건이 사라져서 확정이 헐거워집니다.
+    """
+    name = record.per
+    sigs = record.every_signature
+    ident: dict[str, str | None] = {}
+    seen: list[str] = []
+    for source, (lines, _, _) in cleaned.items():
+        for masked_line, raw, _ in lines:
+            if raw in ident:
+                continue
+            if any(s.source == source and s.pattern in masked_line for s in sigs):
+                ident[raw] = _identity(raw, source, name, masks)
+                if ident[raw] is not None and ident[raw] not in seen:
+                    seen.append(ident[raw])
+
+    if not seen:
+        # 걸린 줄이 없거나 어느 장치인지 뽑을 수 없습니다. 전체를 그대로 봅니다 —
+        # "못 봤다" 와 "안 맞았다" 를 가르는 말은 원래 규칙이 합니다.
+        return _signature_core(record, env, freshness, cleaned)
+
+    results = []
+    for one in seen:
+        view: Masked = {
+            source: ([(m, r, w) for m, r, w in lines if ident.get(r) in (one, None)], at, stamps)
+            for source, (lines, at, stamps) in cleaned.items()
+        }
+        results.append((one, _signature_core(record, env, freshness, view)))
+
+    met = [(one, got) for one, got in results if got[0] is AxisState.SATISFIED]
+    if met:
+        hits: list[str] = []
+        notes: list[str] = []
+        observed: list[str] = []
+        for one, (_, h, n, _, _, o) in met:
+            hits += [x for x in h if x not in hits]
+            notes += [f"[{name} {one}] {line}" for line in n]
+            observed += [x for x in o if x not in observed]
+        return AxisState.SATISFIED, hits, notes, [], [], observed
+
+    # 맞은 장치가 없습니다. 못 본 게 있으면 그걸, 아니면 첫 장치의 "안 맞음" 을 냅니다.
+    for state in (AxisState.UNKNOWN, AxisState.UNSATISFIED):
+        for one, got in results:
+            if got[0] is state:
+                return (got[0], got[1], [f"[{name} {one}] {line}" for line in got[2]], *got[3:])
+    return results[0][1]
+
+
+def _signature_core(
+    record: IssueRecord,
+    env: Environment,
+    freshness: dict | None,
+    cleaned: Masked,
+) -> tuple[AxisState, list[str], list[str], list[str], list[str], list[str]]:
+    """세 묶음을 주어진 줄들에 대해 봅니다. 줄을 고르는 건 부르는 쪽입니다."""
     if not (record.signatures or record.all_of):
         why = f"{record.id}: 시그니처를 판정 축으로 쓰는데 맞춰볼 시그니처가 없습니다"
         return AxisState.UNKNOWN, [], [why], [], [why], []
@@ -139,7 +331,7 @@ def _signature_axis(
     def missed(sig: Signature, why: str) -> None:
         nonlocal unseen
         notes.append(why)
-        need = f"{sig.source} 로그가 수집되지 않았습니다"
+        need = _unseen(sig, cleaned)
         if need not in needs:
             needs.append(need)
         unseen = True
@@ -161,7 +353,12 @@ def _signature_axis(
             keep(sig)
             return AxisState.UNSATISFIED, [], notes, [], [], observed
         if seen is None:
-            missed(sig, f"{sig.source} 로그가 없어 제외 조건을 확인하지 못했습니다")
+            missed(
+                sig,
+                f"{sig.source} 로그가 없어 제외 조건을 확인하지 못했습니다"
+                if sig.source not in cleaned
+                else _unseen(sig, cleaned),
+            )
 
     # all. 하나라도 "봤는데 없으면" 그걸로 끝입니다.
     for sig in record.all_of:
@@ -171,14 +368,21 @@ def _signature_axis(
             notes.append(f"시그니처 일치(필수): {sig.pattern}{_when(sig, cleaned, env, freshness)}")
             keep(sig)
         elif seen is None:
-            missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
+            if sig.source in cleaned:
+                hits.append(sig.pattern)
+                keep(sig)
+            missed(sig, _unseen(sig, cleaned))
         else:
             notes.append(f"시그니처 없음(필수): {sig.pattern}")
             return AxisState.UNSATISFIED, hits, notes, [], [], observed
 
     # signatures. 하나라도 보이면 됩니다.
     if record.signatures:
-        found = [sig for sig in record.signatures if _hit(sig, cleaned)]
+        said = {id(sig): _hit(sig, cleaned) for sig in record.signatures}
+        found = [sig for sig in record.signatures if said[id(sig)]]
+        uncounted = [
+            sig for sig in record.signatures if said[id(sig)] is None and sig.source in cleaned
+        ]
         if found:
             for sig in found:
                 hits.append(sig.pattern)
@@ -190,10 +394,17 @@ def _signature_axis(
             if len(absent) == len(sources):
                 for sig in record.signatures:
                     missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
+            elif uncounted:
+                # 줄은 있는데 시각이 없어 "몇 분 안에" 를 못 셌습니다. 안 맞은 게 아닙니다.
+                # 줄 자체는 걸렸으니 **관련 있는 레코드**입니다. 후보에서 빼면 "걸리는
+                # 레코드가 없습니다" 가 나오는데, 실제로는 시각만 있으면 답이 나옵니다.
+                for sig in uncounted:
+                    hits.append(sig.pattern)
+                    keep(sig)
+                    missed(sig, f"{sig.pattern} — {_unseen(sig, cleaned)}")
             else:
                 short = [
-                    f"{sig.pattern} — {len(_matches(sig, cleaned) or [])}번"
-                    f" ({sig.times}번 이상 필요)"
+                    f"{sig.pattern} — {_counted(sig, cleaned)}"
                     for sig in record.signatures
                     if sig.times > 1 and sig.source in cleaned
                 ]
@@ -280,7 +491,7 @@ def _version_axis(
             notes.append(why)
             # 하나라도 못 보면 **나머지가 맞아도** 모르는 것입니다.
             return AxisState.UNKNOWN, VersionMatch.UNKNOWN, notes, needs, problems
-        notes.append(f"{shown} — 영향 범위 안 (필수)")
+        notes.append(f"{shown} — 영향 범위 안 (필수){build_note(installed, aff.scheme)}")
 
     if record.affected_all and not record.affected:
         return AxisState.SATISFIED, VersionMatch.AFFECTED, notes, [], []
@@ -291,7 +502,7 @@ def _version_axis(
         shown = f"{aff.component} {installed} ({aff.versions})"
 
         if state is VersionMatch.AFFECTED:
-            notes.append(f"{shown} — 영향 범위 안")
+            notes.append(f"{shown} — 영향 범위 안{build_note(installed, aff.scheme)}")
             return AxisState.SATISFIED, VersionMatch.AFFECTED, notes, [], []
 
         if state is VersionMatch.UNKNOWN:
@@ -421,7 +632,10 @@ def _names(model: str, text: str) -> bool:
     `H200`이 `GH200`(Grace Hopper)에 걸립니다 — 다른 칩입니다. 앞뒤가 영숫자면
     다른 이름의 일부이므로 아닙니다.
     """
-    return re.search(rf"(?<![0-9A-Za-z]){re.escape(model)}(?![0-9A-Za-z])", text, re.I) is not None
+    # `?` 는 **숫자 하나**입니다. 카탈로그가 세대를 `H-x00` 으로 묶어 적어서
+    # (H100·H200), 어댑터가 `H?00` 으로 옮겨 둡니다. 엔진은 H 가 무엇인지 모릅니다.
+    shape = re.escape(model).replace(r"\?", "[0-9]")
+    return re.search(rf"(?<![0-9A-Za-z]){shape}(?![0-9A-Za-z])", text, re.I) is not None
 
 
 def model_note(record: IssueRecord, env: Environment) -> str | None:
@@ -467,6 +681,8 @@ def match(
     version = VersionMatch.AFFECTED
 
     if Axis.SIGNATURE in record.decided_by:
+        if cleaned is None:
+            cleaned = masked(env, masks)
         state, hits, lines, missing, broken, seen = _signature_axis(
             record, env, masks, freshness, cleaned
         )
@@ -505,6 +721,7 @@ def match(
         notes.append(mismatch)
 
     return Evidence(
+        old=_all_old(observed, cleaned, env, freshness or {}),
         record_id=record.id,
         severity=record.severity,
         axes=record.decided_by,
@@ -516,6 +733,24 @@ def match(
         needs=needs,
         problems=problems,
     ), problems
+
+
+def _all_old(observed: list[str], cleaned: Masked | None, env: Environment, freshness: dict) -> bool:
+    """걸린 줄이 **전부** 허용치보다 오래전에 찍혔나. 시각을 못 읽은 줄이 있으면 아니라고 봅니다."""
+    if not observed or not cleaned:
+        return False
+    found = 0
+    for raw in observed:
+        for source, (_, _, stamps) in cleaned.items():
+            if raw in stamps:
+                if not fresh.stale(stamps[raw], env.collected_at, freshness.get(source)):
+                    return False
+                found += 1
+                break
+        else:
+            if not raw.startswith("… "):  # "같은 시그니처 n줄 더" 표시는 줄이 아닙니다
+                return False
+    return found > 0
 
 
 def stale_sources(env: Environment, freshness: dict[str, str]) -> list[str]:

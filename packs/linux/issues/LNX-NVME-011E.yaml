@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Boot Partition Write Prohibited (sct 0x
+  pattern: Boot Partition Write Prohibited (sct 0x1 / sc 0x1e)
 details: NVMe 상태 코드 0x11E (NVME_SC_BP_WRITE_PROHIBITED). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

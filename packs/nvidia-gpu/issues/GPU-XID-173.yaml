@@ -1,0 +1,25 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-173
+title: Xid 173 — C2C Link Error
+status: verified
+severity: high
+decided_by:
+- signature
+aliases:
+- C2C_FATAL_LINK_FAILURE
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 173,'
+models:
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 173. 니모닉 C2C_FATAL_LINK_FAILURE. 발생 조건: This event may occur when the GPU driver
+  has observed a high number of corrected errors in a small time window on the C2C NVLink connection to
+  a Grace CPU which may point to board/link instability. Xid 154 연동: no. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: NVIDIA 지원에 문의합니다.
+vendor:
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'
