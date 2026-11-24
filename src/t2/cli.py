@@ -91,7 +91,9 @@ def _decoded(raw: str, table: list, driver: str | None) -> list[str]:
     return out
 
 
-JUDGE_SCHEMA = 1
+JUDGE_SCHEMA = 2
+"""11/24: 2 로 올렸습니다 — 조합 규칙(`rules`)을 위쪽에 더했습니다. 근거마다 `old`·`folded` 도
+붙었습니다. 1 을 읽던 쪽은 `rules` 가 없다고 깨지지 않지만, 규칙의 답을 못 봅니다."""
 """`--json` 이 내놓는 모양의 판. 모양을 바꾸면 올립니다.
 
 에이전트가 떠서 보내고 다른 쪽이 받아 읽습니다. 둘의 판올림이 어긋나는 건
@@ -124,6 +126,8 @@ def _evidence_json(e, titles: dict[str, str], table, driver) -> dict:
         "version": e.version.value,
         # 걸린 줄이 전부 오래전에 찍혔습니다. 판정은 같고, "방금" 이 아닐 뿐입니다.
         "old": e.old,
+        # 같은 규칙표에서 이 규칙보다 뒤라서 접은 것. 버린 게 아닙니다.
+        "folded": e.folded,
         "signature_hits": e.signature_hits,
         "observed": observed,
         "notes": e.notes,
@@ -153,10 +157,16 @@ def _judgement_json(result, records, env, where: str, table, driver) -> dict:
         # **판정이 무엇이든** 같이 나갑니다.
         "stale": result.stale,
         "evidence": [_evidence_json(e, titles, table, driver) for e in result.evidence],
+        # 조합 규칙(NVIDIA XID Parsing Policy 같은 규칙표). 같은 줄을 해석한 것이라 따로 둡니다.
+        "rules": [_evidence_json(e, titles, table, driver) for e in result.rules],
         "context": [_evidence_json(e, titles, table, driver) for e in result.context],
         "needs": result.needs,
         "problems": result.problems,
     }
+
+
+def titles_of(records) -> dict[str, str]:
+    return {r.id: r.title for r in records}
 
 
 def cmd_judge(args: argparse.Namespace) -> int:
@@ -201,6 +211,16 @@ def cmd_judge(args: argparse.Namespace) -> int:
             print(f"      → {raw[:150]}")
             for line in _decoded(raw, table, driver):
                 print(f"          {line}")
+
+    if result.rules:
+        # "무엇이 났나" 아래에 "같이 난 것까지 보면 무엇을 하라" 를 따로 둡니다.
+        print("\n같이 난 것까지 보면 — 조합 규칙")
+        for e in result.rules:
+            print(f"\n  [{SEVERITY_LABEL[e.severity]}] {e.record_id}   {titles_of(records).get(e.record_id, '')}")
+            if e.action:
+                print(f"    조치: {e.action}")
+            for note in e.notes:
+                print(f"    {note}")
 
     if result.context:
         # 버전만 보는 레코드는 "방금 난 일"의 답이 아닙니다. 그래도 원인일 수는
@@ -477,11 +497,15 @@ def _draft_yaml(record) -> str:
                     "pattern": x.pattern,
                     **({"times": x.times} if x.times > 1 else {}),
                     **({"within": x.within} if x.within else {}),
+                    **({"where": {k: list(v) for k, v in x.where}} if x.where else {}),
                 }
                 for x in sigs
             ]
     if record.per:
         body["per"] = record.per
+    if record.policy:
+        body["policy"] = record.policy
+        body["order"] = record.order
     if record.metrics:
         # `kind` 를 빼고 적으면 `t2 verify` 가 막습니다 — 받아 온 지표 레코드가
         # 생기는 날 쓴 그대로 CI 가 빨개집니다.
@@ -632,13 +656,14 @@ def cmd_verify(args: argparse.Namespace) -> int:
         from .sxid import fetch as fetch_sxid_src
         from .sxid import fetch_guide as fetch_sxid_guide
         from .sxid import to_records as sxid_records
-        from .xid import fetch as fetch_xid_src
-        from .xid import to_records as xid_records
+        from .xid import fetch_book as fetch_xid_book
+        from .xid import records_from_book as xid_book_records
 
         problems += drifted(
             records,
             masks,
-            fetch_xid=lambda: xid_records(fetch_xid_src()),
+            # Xid 표와 XID Parsing Policy 규칙을 같이 만듭니다 — 수입과 같은 길입니다.
+            fetch_xid=lambda: xid_book_records(fetch_xid_book()),
             fetch_dcgm=lambda: dcgm_records(*fetch_dcgm_src()),
             fetch_sxid=lambda: sxid_records(fetch_sxid_src(), fetch_sxid_guide()),
             fetch_nvme=lambda: nvme_records(*fetch_nvme_src()),

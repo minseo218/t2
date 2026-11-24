@@ -70,6 +70,35 @@ def _examples() -> dict[tuple[str, str | None], str]:
 EXAMPLES = _examples()
 
 
+FIELD_TEMPLATES = {m.source: m.example for m in MASKS if m.fields and m.example}
+"""칸 뽑기 규칙(`fields: true`)의 `example` 은 줄 뒤에 붙일 **틀**입니다 — `{link}` 처럼."""
+
+
+def _value(want: str) -> str:
+    """`where` 의 허용 값 하나를, 그 값에 맞는 실제 칸 값으로."""
+    if re.fullmatch(r"[01-]{32}", want):
+        return f"0x{int(want.replace('-', '0'), 2):08x}"
+    span = re.fullmatch(r"\[\s*(-?\d+)\s*:\s*(-?\d+)\s*\]", want)
+    if span:
+        return f"{int(span.group(1)):02d}"
+    return want
+
+
+def _tail(sig) -> str:
+    """`where` 를 만족하는 줄 꼬리. 칸은 팩의 틀로, `line` 은 글자 그대로 붙입니다."""
+    if not sig.where:
+        return ""
+    values = {name: _value(allowed[0]) for name, allowed in sig.where}
+    text = values.pop("line", "")
+    template = FIELD_TEMPLATES.get(sig.source)
+    if values:
+        if template is None:
+            pytest.fail(f"{sig.source} 의 칸 뽑기 규칙에 `example` 틀이 없습니다 — {sorted(values)}")
+        defaults = {"subcode": "X", "link": "00", "intrinfo": "0x00000000", "errorstatus": "0x00000000"}
+        text = template.format(**{**defaults, **values}) + (f" {text}" if text else "")
+    return text
+
+
 def _fill(pattern: str, source: str) -> str:
     def one(m: re.Match) -> str:
         name = m.group(1)
@@ -106,7 +135,10 @@ def _inputs(record):
                         around[0].format(n, _fill(sig.pattern, sig.source)) for n in range(sig.times)
                     )
                     continue
-                text = around[shape % len(around)].format(_fill(sig.pattern, sig.source))
+                body = _fill(sig.pattern, sig.source)
+                tail = _tail(sig)
+                body = f"{body} {tail}" if tail else body
+                text = around[shape % len(around)].format(body)
                 lines.setdefault(sig.source, []).extend([text] * sig.times)
             yield group, lines
 
@@ -126,6 +158,10 @@ def test_a_record_catches_its_own_line(record) -> None:
     for _, lines in _inputs(record):
         got = judge(RECORDS, _env(lines), MASKS, FRESH)
         ids = [e.record_id for e in got.evidence]
+        # 규칙표 안에서는 **더 앞 규칙이 먼저 이기는 게 정상**입니다(벤더가 정한 순서).
+        # 그때 이 규칙은 이긴 규칙의 `folded` 에 이름이 남습니다 — 사라진 게 아닙니다.
+        ids += [e.record_id for e in got.rules]
+        ids += [rid for e in got.evidence + got.rules for rid in e.folded]
         assert record.id in ids, (
             f"{record.id} 가 자기 줄에 안 걸립니다.\n  줄: {lines}\n"
             f"  가린 모양: { {s: [normalize(x, MASKS, s) for x in ls] for s, ls in lines.items()} }"
@@ -151,7 +187,14 @@ def test_a_records_line_does_not_wake_another(record) -> None:
         if len(group) != 1:
             continue
         got = judge(RECORDS, _env(lines), MASKS, FRESH)
-        others = sorted({e.record_id for e in got.evidence + got.context} - {record.id})
+        # 규칙표 레코드(`policy`)는 같은 줄을 **해석**합니다 — Xid 79 줄에 "Xid 79" 와
+        # "규칙 46(버스에서 떨어짐 → VM 재시작)" 이 같이 나오는 게 맞습니다. 그 관계는
+        # 견주지 않습니다. 규칙끼리는 순서가 하나만 남깁니다.
+        by_id = {r.id: r for r in RECORDS}
+        others = sorted(
+            rid for rid in {e.record_id for e in got.evidence + got.context} - {record.id}
+            if not (by_id[rid].policy or record.policy)
+        )
         assert not others, (
             f"{record.id} 의 줄 하나에 {others} 도 걸립니다. 시그니처를 더 구체적으로 쓰거나 "
             f"짧은 쪽이 `none` 으로 긴 쪽을 빼세요.\n  줄: {lines}"
@@ -195,6 +238,8 @@ def test_no_two_records_say_the_same_thing() -> None:
     for record in LIVE:
         if not any(a.symptom for a in record.decided_by):
             continue
+        if record.policy:
+            continue  # 규칙표 안에서는 순서가 하나를 고릅니다. 같은 조건이어도 갈립니다
         said = _says(record)
         if said in seen:
             twins.append(f"{seen[said]} = {record.id}")
@@ -246,8 +291,8 @@ def test_a_mask_example_is_what_the_mask_hides(pack: Path) -> None:
     """
     masks = load_masks(pack)
     for mask in masks:
-        if not mask.example or re.search(r"\(\?<?[=!]", mask.pattern):
-            continue
+        if not mask.example or mask.fields or re.search(r"\(\?<?[=!]", mask.pattern):
+            continue  # 칸 뽑기 규칙의 example 은 가릴 값이 아니라 줄 꼬리 틀입니다
         got = normalize(mask.example, [mask], mask.source)
         assert got == mask.placeholder, f"{pack.name}/{mask.name}: 예시 {mask.example!r} 가 {got!r} 로 가려집니다"
 
@@ -328,3 +373,30 @@ def test_the_same_kernel_line_reads_the_same_under_both_names() -> None:
             if source == "journal" and ("dmesg", pattern) not in sigs:
                 lonely.append(f"{record.id}: {pattern!r}")
     assert not lonely, "journal 에만 있는 커널 시그니처: " + ", ".join(lonely)
+
+
+def test_a_rule_table_has_one_order_per_rule() -> None:
+    """같은 규칙표에서 순서가 겹치면 "먼저 맞은 하나" 를 못 고릅니다. 빠진 순서도 잡습니다."""
+    tables: dict[str, list] = {}
+    for record in LIVE:
+        if record.policy:
+            assert record.order is not None, f"{record.id}: policy 가 있는데 order 가 없습니다"
+            tables.setdefault(record.policy, []).append(record.order)
+    for name, orders in tables.items():
+        assert len(orders) == len(set(orders)), f"{name}: 순서가 겹칩니다"
+
+
+def test_a_field_condition_names_a_field_the_pack_extracts() -> None:
+    """`where` 가 팩이 뽑지 않는 칸을 보면 **영영 안 맞습니다.** 오류 없이요."""
+    from t2.normalize import field_rules
+
+    wrong = []
+    for record in LIVE:
+        for sig in record.every_signature:
+            names = {n for n, _ in sig.where if n != "line"}
+            if not names:
+                continue
+            extracted = {g for rule in field_rules(MASKS, sig.source) for g in re.compile(rule.pattern).groupindex}
+            if names - extracted:
+                wrong.append(f"{record.id}: {sorted(names - extracted)} 를 {sig.source} 에서 뽑지 않습니다")
+    assert not wrong, "\n".join(wrong[:8])

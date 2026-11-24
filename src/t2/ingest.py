@@ -336,8 +336,12 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list, pack_dir: P
             # 틀렸을 때 사람이 보고 압니다.
             from .xid import BUCKETS_FILE, load_buckets
 
-            taken += xid_records(
-                fetch_xid(source.get("url")),
+            from .xid import catalog_url, records_from_book
+
+            # Xid 표와 XID Parsing Policy 규칙을 **한 권에서 같이** 받습니다. 따로 받으면
+            # 한쪽만 받은 날 다른 쪽이 "표에서 빠졌다" 며 철회됩니다.
+            taken += records_from_book(
+                fetch_xid_book(source.get("url") or catalog_url()),
                 source.get("page", PAGE_XID),
                 definitions=load_buckets(pack_dir / BUCKETS_FILE),
             )

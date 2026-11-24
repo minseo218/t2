@@ -155,7 +155,8 @@ def test_a_pair_on_one_card_is_seen_even_across_lines(tmp_path):
         "NVRM: Xid (PCI:0000:5e:00): 63, row remap",
         "NVRM: Xid (PCI:0000:5e:00): 171, DRAM",
     ])
-    assert got == [["GPU-XID-171"], ["GPU-XID-063"], ["GPU-XID-171-WITH-63-64"]]
+    # 63 만 있는 5e 카드에는 조합 규칙 6(행 리매핑 성공)도 같이 남습니다.
+    assert got == [["GPU-XID-171"], ["GPU-XID-063", "GPU-XPA-06"], ["GPU-XID-171-WITH-63-64"]]
 
 
 def test_a_withdrawn_record_is_not_stored(tmp_path):
@@ -178,6 +179,7 @@ def test_a_time_window_counts_by_the_time_each_line_came(tmp_path):
         "signatures": [{"source": "dmesg", "pattern": "CE memory read error", "times": 3, "within": "2m"}],
     })
     h.on_symptom = [burst]
+    h.by_id = {**h.by_id, burst.id: burst}
     h._shapes = {"dmesg": {"CE memory read error"}}
     line = "EDAC MC0: 1 CE memory read error on CPU_SrcID#0"
     spread = [h.take("gpu-07", "dmesg", line, at(n * 3)).matched for n in range(3)]   # 3분 간격
@@ -225,9 +227,12 @@ def test_a_recent_line_is_not_stored_again_under_a_new_line(tmp_path):
     h = hub(tmp_path)
     h.take("gpu-07", "dmesg", XID.format(slot="3b", pid=1), at(0))
     h.take("gpu-07", "dmesg", "NVRM: Xid (PCI:0000:3b:00.0): 79, GPU has fallen off the bus", at(1))
+    # 조합 규칙(XPA)도 줄마다 한 번씩만 — 48 줄에 규칙 20, 79 줄에 규칙 46.
     assert sorted((e.record_id, e.hits) for e in h.store.episodes()) == [
         ("GPU-XID-048", 1),
         ("GPU-XID-079", 1),
+        ("GPU-XPA-20", 1),
+        ("GPU-XPA-46", 1),
     ]
 
 
@@ -1044,3 +1049,14 @@ def test_export_is_served_as_a_download(tmp_path):
             assert "장애 이력" in res.read().decode("utf-8")
     finally:
         server.shutdown()
+
+
+def test_a_rule_table_stores_one_rule_per_card(tmp_path):
+    """규칙표는 서버에서도 **카드마다 먼저 맞은 하나만** 남깁니다.
+
+    안 그러면 48 한 줄에 "규칙 20(공급사 반납)" 과 "규칙 57(지원 문의)" 이 둘 다 쌓여
+    무엇을 할지 두 번, 다르게 말합니다.
+    """
+    h = hub(tmp_path)
+    (got,) = _sent(h, ["NVRM: Xid (PCI:0000:3b:00): 48, DBE"])
+    assert sorted(got) == ["GPU-XID-048", "GPU-XPA-20"]   # 57 은 접혀서 안 남습니다

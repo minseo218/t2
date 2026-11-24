@@ -30,6 +30,7 @@ TOP = {
     "resource",
     "stale",
     "evidence",
+    "rules",
     "context",
     "needs",
     "problems",
@@ -50,7 +51,7 @@ def test_one_json_object_and_nothing_else(demo, capsys) -> None:
     code, got = run(capsys, ["judge", "--env", f"examples/demo/{demo}.yaml", "--json"])
     assert code == 0
     assert set(got) == TOP, "위쪽 칸을 늘리거나 줄이면 schema 를 올리세요"
-    assert got["schema"] == 1
+    assert got["schema"] == 2   # 11/24: 조합 규칙 `rules` 를 위쪽에 더했습니다
     assert got["verdict"] == demo
 
 

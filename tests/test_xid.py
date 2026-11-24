@@ -317,3 +317,71 @@ def test_two_mnemonics_in_one_cell_become_two_aliases() -> None:
     """
     (thirteen,) = [r for r in to_records(ROWS) if r.id == "GPU-XID-013"]
     assert thirteen.aliases == ["GR_EXCEPTION", "GR_ERROR"]
+
+
+# --- XID Parsing Policy -------------------------------------------------------------
+
+POLICY_HEADER = [
+    "Priority Order", "Category", "Sub-Category", "Job Disruption due to Platform Issues ?",
+    "XIDs Present", "XIDs Partially Present", "XIDs Optionally Present", "XIDs Absent",
+    "Comments", "Tenant In-Operation Action", "Tenant Investigatory Action",
+]
+
+
+def rule(order, present, partial="", optional="", absent="*", action="RESTART_APP"):
+    return [str(order), "Cat", "Sub", "Yes", present, partial, optional, absent, "note", action, "CONTACT_SUPPORT"]
+
+
+def test_a_rule_reads_present_partial_and_absent() -> None:
+    """Present → all, Partially → signatures(하나라도), Absent `*` → 위에 안 적힌 Xid 전부."""
+    from t2.xid import POLICY, policy_records
+
+    (r,) = policy_records([POLICY_HEADER, rule(7, "48, 63", "94, 95", "154")], ["48", "63", "79", "94", "95", "154"])
+    assert r.id == "GPU-XPA-07" and r.policy == POLICY and r.order == 7
+    assert [s.pattern for s in r.all_of] == ["Xid (<PCI_ADDR>): 48,", "Xid (<PCI_ADDR>): 63,"]
+    assert [s.pattern for s in r.signatures] == ["Xid (<PCI_ADDR>): 94,", "Xid (<PCI_ADDR>): 95,"]
+    assert [s.pattern for s in r.none_of] == ["Xid (<PCI_ADDR>): 79,"]   # 154 는 있어도 됩니다
+    assert r.per == "PCI_ADDR"
+
+
+def test_a_rule_reads_the_conditions_inside_braces() -> None:
+    """표에 실제로 있는 모양 — 값 목록은 `;`, 끝의 쉼표, 따옴표 안 공백."""
+    from t2.xid import policy_records
+
+    present = '149{"link":"[0:35]", "subcode":"NETIR_LINK_EVT;NETIR_LINK_DOWN", "intrinfo":"------000100--------------------;"},'
+    (r,) = policy_records([POLICY_HEADER, rule(30, present, absent="")], ["149"])
+    (sig,) = r.all_of
+    assert dict(sig.where) == {
+        "intrinfo": ("------000100--------------------",),
+        "link": ("[0:35]",),
+        "subcode": ("NETIR_LINK_EVT", "NETIR_LINK_DOWN"),
+    }
+    (ctx,) = policy_records([POLICY_HEADER, rule(1, '64{"context":"internal pointer error"}')], ["64"])
+    assert dict(ctx.all_of[0].where) == {"line": ("internal pointer error",)}
+
+
+def test_an_unknown_condition_stops_the_import() -> None:
+    """모르는 조건을 빼고 만들면 **더 넓게 걸리는 규칙**이 조용히 생깁니다."""
+    from t2.xid import policy_records
+
+    with pytest.raises(ValueError, match="모르는 조건"):
+        policy_records([POLICY_HEADER, rule(1, '64{"thermal":"hot"}')], ["64"])
+
+
+def test_the_rule_table_answers_once_per_card() -> None:
+    """같은 표에서는 **카드마다 먼저 맞은 규칙 하나**만 답입니다. 뒤 규칙은 접어 둡니다."""
+    from t2.judge import judge
+    from t2.models import Environment, Mask, Observation
+    from t2.xid import policy_records
+
+    records = policy_records(
+        [POLICY_HEADER, rule(6, "63"), rule(20, "48"), rule(57, "48", absent="")],
+        ["48", "63"],
+    )
+    masks = [Mask(name="PCI_ADDR", pattern=r"(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}")]
+    text = "NVRM: Xid (PCI:0000:3b:00): 48, x\nNVRM: Xid (PCI:0000:5e:00): 63, x"
+    got = judge(records, Environment(observations=[Observation("dmesg", text)]), masks)
+    by_id = {e.record_id: e for e in got.rules}
+    assert got.evidence == []                                # 규칙은 따로 나갑니다
+    assert sorted(by_id) == ["GPU-XPA-06", "GPU-XPA-20"]      # 5e 는 규칙 6, 3b 는 규칙 20
+    assert by_id["GPU-XPA-20"].folded == ["GPU-XPA-57"]

@@ -251,7 +251,7 @@ t2 judge --env /tmp/env.yaml --json
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "verdict": "known",
   "records": 131,
   "collected_at": "2026-11-16T10:00:30Z",
@@ -268,11 +268,16 @@ t2 judge --env /tmp/env.yaml --json
       "observed": [{ "line": "... Memory cgroup out of memory: Killed process 4821 (tail) ..." }]
     }
   ],
+  "rules": [],
   "context": [],
   "needs": [],
   "problems": []
 }
 ```
+
+`rules` 는 **조합 규칙**의 답입니다(NVIDIA XID Parsing Policy — 같이 찍힌 Xid 조합으로
+정하는 조치). `evidence` 가 "무엇이 났나" 라면 `rules` 는 "같이 난 것까지 보면 무엇을
+하라" 입니다. 11/24 에 이 칸을 더하면서 `schema` 를 2 로 올렸습니다.
 
 **판정도 종료 코드도 사람 출력과 같습니다.** 출력 방식이 게이트를 바꾸면 CI가 본
 결과와 사람이 본 결과가 갈립니다.
