@@ -402,6 +402,31 @@ journalctl -k -f -o short-iso | t2 send --server http://t2:8420 --host $(hostnam
 두었으면 `journal` 로 보낸 줄에는 안 걸립니다. 같은 줄이 양쪽으로 나오는 장애는
 레코드가 두 소스를 다 적어 두어야 합니다.
 
+#### 이미 도는 수집기로 보내기
+
+`t2 send` 를 안 깔고 Fluent Bit, Fluentd, Filebeat, Promtail, Vector 로 보내도
+됩니다. **표준 수집기는 레코드 배열만 던지므로**, `host` 와 `source` 를 주소에
+적습니다.
+
+```
+POST /lines?host=t2-node&source=dmesg
+[{"MESSAGE": "...", "date": 1767225600.0}, ...]
+```
+
+- 본문은 **배열이어도, 객체여도** 됩니다. 객체에 적힌 `host`/`source` 가 주소보다
+  이깁니다 — 한 수집기가 여러 호스트의 줄을 모아 보낼 수 있어서입니다.
+- 줄은 `line`, `message`, `MESSAGE`, `msg`, `log` 중 **먼저 나오는 이름**으로
+  찾습니다. 시각은 `at`, `date`, `time`, `timestamp`, `@timestamp`,
+  `__REALTIME_TIMESTAMP` 입니다. 이름을 맞추라고 하면 수집기마다 변환 규칙을
+  하나씩 더 쓰게 되고, 그 규칙이 틀리면 줄이 **조용히** 버려집니다.
+- 시각이 숫자로 오면 자릿수로 단위를 가립니다 — 초, 밀리초, 마이크로초.
+  journald 는 마이크로초, Fluent Bit 은 초로 적습니다.
+
+표본은 [`deploy/node/fluent-bit.conf`](../deploy/node/fluent-bit.conf) 와
+[`deploy/node/vector.toml`](../deploy/node/vector.toml) 에 있습니다. **둘 중
+하나만** 띄우세요. 어떤 수집기가 붙는지는 [붙는 수집기](collectors.md) 에
+모아 두었습니다.
+
 **줄을 `journalctl -k` 로 떠도 소스 이름은 `dmesg`** 입니다. 둘은 같은 커널
 링버퍼라, 뜨는 명령이 아니라 **무엇을 읽었는지**로 이름을 붙입니다. 수집 쪽도
 같은 규칙입니다 — `dmesg` 가 막히면 `journalctl -k` 로 갈아타면서 소스 이름은

@@ -11,7 +11,7 @@
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
-    POST /lines            줄을 받습니다
+    POST /lines            줄을 받습니다 (?host=&source= 로도, 본문은 배열도)
     POST /metrics          지표 글을 받습니다 (?host=&source=)
     PUT  /standing/<host>  상시 사실을 올립니다 (env.yaml 글 그대로)
 """
@@ -34,6 +34,55 @@ MAX_BODY = 4 * 1024 * 1024
 
 def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# 줄과 시각을 **어느 이름으로 보내든** 받습니다. 수집기마다 다릅니다 —
+# journald 를 읽으면 MESSAGE, Fluent Bit 의 http 출력은 date, Elastic 쪽은
+# @timestamp 입니다. 이름을 맞추라고 하면 수집기마다 변환 규칙을 하나씩 더
+# 쓰게 되고, 그 규칙이 틀리면 줄이 통째로 버려집니다. 조용히요.
+_LINE_KEYS = ("line", "message", "MESSAGE", "msg", "log")
+_AT_KEYS = ("at", "date", "time", "timestamp", "@timestamp", "__REALTIME_TIMESTAMP")
+
+
+def _pick(one: dict, keys: tuple[str, ...]):
+    """적힌 이름 중 **먼저 나오는 것**을 씁니다. 빈 값은 없는 것으로 봅니다."""
+    for key in keys:
+        value = one.get(key)
+        if isinstance(value, str) and value.strip():
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return value
+    return None
+
+
+def _at(value) -> str | None:
+    """숫자로 온 시각을 글자로. 글자면 그대로 둡니다.
+
+    **단위가 안 적혀 옵니다.** 초, 밀리초, 마이크로초가 다 돌아다닙니다 —
+    journald 는 마이크로초(`__REALTIME_TIMESTAMP`), Fluent Bit 은 초입니다.
+    자릿수로 가릅니다. 지금은 이만큼 떨어져 있어서 섞일 일이 없습니다.
+
+        초        1.77e9
+        밀리초     1.77e12
+        마이크로초  1.77e15
+
+    틀리면 1970년이나 먼 미래로 찍히는데, 묵은 데이터를 가리는 판단이 여기
+    걸려 있어 **조용히** 어긋납니다. 그래서 테스트로 묶어 두었습니다.
+    """
+    if value is None or isinstance(value, str):
+        return value or None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if abs(number) >= 1e14:
+        number /= 1e6
+    elif abs(number) >= 1e11:
+        number /= 1e3
+    try:
+        return datetime.fromtimestamp(number, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def _view(query: dict) -> View:
@@ -165,16 +214,30 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError as exc:
             return self._oops(400, f"JSON 을 못 읽었습니다: {exc}")
 
-        host = payload.get("host")
-        source = payload.get("source")
+        # **본문이 배열이어도 받습니다.** 표준 수집기는 레코드 배열만 던집니다 —
+        # Fluent Bit, Fluentd, Filebeat, Promtail 어느 것도 바깥에
+        # {host, source, lines} 껍데기를 씌워 주지 못합니다. Vector 만
+        # payload_prefix 로 할 수 있는데, 그것 하나를 쓰자고 나머지를 못 쓰게
+        # 하면 "이미 도는 수집기를 그대로 쓴다"가 말뿐이 됩니다.
+        if isinstance(payload, list):
+            payload = {"lines": payload}
+        if not isinstance(payload, dict):
+            return self._oops(400, "본문은 객체나 배열이어야 합니다")
+
+        # 그래서 host 와 source 를 **주소에서도 받습니다.** /metrics 가 이미
+        # 그렇게 받습니다. 본문에 적힌 것이 있으면 그쪽이 이깁니다 — 한
+        # 수집기가 여러 호스트의 줄을 모아 보낼 수 있어서입니다.
+        query = parse_qs(url.query)
+        host = payload.get("host") or (query.get("host") or [None])[0]
+        source = payload.get("source") or (query.get("source") or [None])[0]
         if not host or not source:
-            return self._oops(400, "host 와 source 가 있어야 합니다")
+            return self._oops(400, "host 와 source 가 있어야 합니다 (본문이나 주소에)")
 
         items = payload.get("lines")
         if items is None:
-            if "line" not in payload:
+            if _pick(payload, _LINE_KEYS) is None:
                 return self._oops(400, "line 또는 lines 가 있어야 합니다")
-            items = [{"line": payload["line"], "at": payload.get("at")}]
+            items = [payload]
         if not isinstance(items, list):
             return self._oops(400, "lines 는 배열이어야 합니다")
 
@@ -182,11 +245,14 @@ class Handler(BaseHTTPRequestHandler):
         for one in items:
             if isinstance(one, str):
                 one = {"line": one}
-            if not isinstance(one, dict) or "line" not in one:
+            line = _pick(one, _LINE_KEYS) if isinstance(one, dict) else None
+            if line is None:
                 return self._oops(400, "lines 의 각 항목에 line 이 있어야 합니다")
             # 시각을 안 주면 **받은 때**입니다. 찍힌 때가 아니라서 파이프라인이
             # 밀리면 그만큼 어긋납니다. 보내는 쪽이 주는 게 낫습니다.
-            result = self.hub.take(host, source, one["line"], one.get("at") or _now())
+            result = self.hub.take(
+                host, source, str(line), _at(_pick(one, _AT_KEYS)) or _now()
+            )
             stored += result.stored
             if result.matched:
                 taken.append({"matched": result.matched,

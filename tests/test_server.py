@@ -1044,3 +1044,109 @@ def test_export_is_served_as_a_download(tmp_path):
             assert "장애 이력" in res.read().decode("utf-8")
     finally:
         server.shutdown()
+
+
+# ── 아무 수집기나 꽂히는가 ────────────────────────────────────
+#
+# Vector 만 바깥에 {host, source, lines} 껍데기를 씌울 수 있습니다. 나머지
+# 표준 수집기는 레코드 배열만 던집니다. 그걸 못 받으면 "이미 도는 수집기를
+# 그대로 쓴다"가 말뿐이 됩니다.
+
+
+def _hits(body):
+    return [x["matched"] for x in json.loads(body)["hits"]]
+
+
+def test_a_bare_array_with_host_in_the_url(live):
+    """배열 본문 + 주소의 host·source. 이게 표준 수집기들의 모양입니다."""
+    status, body = live(
+        "POST", "/lines?host=gpu-07&source=dmesg",
+        json.dumps([{"line": OOM}]).encode(),
+    )
+    assert status == 200
+    assert json.loads(body)["stored"] == 1
+    assert _hits(body) == [["LNX-0001"]]
+
+
+def test_the_body_wins_over_the_url(live):
+    """한 수집기가 여러 호스트의 줄을 모아 보낼 수 있습니다."""
+    live("POST", "/lines?host=wrong&source=dmesg",
+         json.dumps({"host": "gpu-07", "source": "dmesg",
+                     "lines": [{"line": OOM}]}).encode())
+    status, body = live("GET", "/episodes")
+    assert {e["host"] for e in json.loads(body)["episodes"]} == {"gpu-07"}
+
+
+def test_other_names_for_the_line_and_the_time(live):
+    """journald 는 MESSAGE, Fluent Bit 의 http 출력은 date 로 보냅니다."""
+    status, body = live(
+        "POST", "/lines?host=gpu-07&source=dmesg",
+        json.dumps([{"MESSAGE": OOM, "date": 1767225600.0}]).encode(),
+    )
+    assert status == 200
+    assert _hits(body) == [["LNX-0001"]]
+    _, found = live("GET", "/episodes")
+    assert json.loads(found)["episodes"][0]["first_at"].startswith("2026-01-01")
+
+
+def test_microseconds_are_not_read_as_seconds(live):
+    """journald 는 마이크로초로 적습니다. 초로 읽으면 수만 년 뒤가 됩니다."""
+    live("POST", "/lines?host=gpu-07&source=dmesg",
+         json.dumps([{"MESSAGE": OOM,
+                      "__REALTIME_TIMESTAMP": 1767225600000000}]).encode())
+    _, body = live("GET", "/episodes")
+    assert json.loads(body)["episodes"][0]["first_at"].startswith("2026-01-01")
+
+
+def test_no_host_anywhere_is_still_refused(live):
+    """주소에서도 받게 됐다고 아무거나 받지는 않습니다."""
+    status, _ = live("POST", "/lines?source=dmesg",
+                     json.dumps([{"line": OOM}]).encode())
+    assert status == 400
+
+
+# ── 수집기가 실제로 보내는 모양 ───────────────────────────────
+#
+# 문서에 "붙는다"고 적어 놓고 안 돌려 보면, 나중에 누가 믿고 갔다가 헤맵니다.
+# 각 수집기가 **실제로 내보내는 본문**을 그대로 먹여 봅니다. 설정 파일이
+# 맞는지는 이걸로 못 밝히지만, T2 쪽이 받는지는 밝힙니다.
+
+
+@pytest.mark.parametrize(
+    "what, body",
+    [
+        # Fluent Bit — [OUTPUT] Name http, Format json, json_date_format epoch
+        ("fluent-bit", [{"date": 1767225600.0, "MESSAGE": OOM}]),
+        # Fluentd — out_http, json_array true, time_type unixtime
+        ("fluentd", [{"time": 1767225600, "message": OOM}]),
+        # Vector — 껍데기 없이 그냥 보낼 때. journald 소스는 message 와
+        # timestamp 로 적습니다. 이게 되니 payload_prefix 가 필요 없습니다.
+        ("vector", [{"timestamp": "2026-01-01T00:00:00Z", "message": OOM}]),
+        # Vector — payload_prefix 로 껍데기까지 씌울 때 (옛 설정)
+        ("vector-wrapped", {"host": "gpu-07", "source": "dmesg",
+                            "lines": [{"line": OOM, "at": "2026-01-01T00:00:00Z"}]}),
+        # 줄만 달랑 오는 경우 (스크립트, curl)
+        ("plain", [OOM]),
+    ],
+)
+def test_what_each_collector_actually_sends(live, what, body):
+    status, answer = live(
+        "POST", "/lines?host=gpu-07&source=dmesg", json.dumps(body).encode()
+    )
+    assert status == 200, f"{what}: {answer!r}"
+    got = json.loads(answer)
+    assert got["stored"] == 1, f"{what}: {got}"
+    assert [x["matched"] for x in got["hits"]] == [["LNX-0001"]], f"{what}: {got}"
+
+
+def test_loki_push_is_refused_loudly(live):
+    """Promtail·Alloy 는 **Loki 모양**으로 보냅니다. 아직 못 읽습니다.
+
+    못 읽는 건 괜찮습니다. **조용히 200 을 돌려주는 게 문제**입니다 — 보내는
+    쪽은 잘 가고 있다고 믿는데 화면에는 아무것도 안 뜹니다.
+    """
+    body = {"streams": [{"stream": {"host": "gpu-07"},
+                         "values": [["1767225600000000000", OOM]]}]}
+    status, _ = live("POST", "/lines?host=gpu-07&source=dmesg",
+                     json.dumps(body).encode())
+    assert status == 400
