@@ -145,14 +145,26 @@ def test_old_lines_fall_out_of_the_count(tmp_path):
 
 
 def test_a_pair_on_one_card_is_seen_even_across_lines(tmp_path):
-    """Xid 48 과 63 은 **다른 줄**입니다. 같은 카드면 드레인 분기, 다른 카드면 아닙니다."""
+    """Xid 171 과 63 은 **다른 줄**입니다. 같은 카드면 드레인 분기, 다른 카드면 아닙니다.
+
+    (11/24 카탈로그 개편 전에는 이 분기가 48 에 있었습니다.)
+    """
     h = hub(tmp_path)
     got = _sent(h, [
-        "NVRM: Xid (PCI:0000:3b:00): 48, DBE",
+        "NVRM: Xid (PCI:0000:3b:00): 171, DRAM",
         "NVRM: Xid (PCI:0000:5e:00): 63, row remap",
-        "NVRM: Xid (PCI:0000:5e:00): 48, DBE",
+        "NVRM: Xid (PCI:0000:5e:00): 171, DRAM",
     ])
-    assert got == [["GPU-XID-048"], ["GPU-XID-063"], ["GPU-XID-048-WITH-63-64"]]
+    assert got == [["GPU-XID-171"], ["GPU-XID-063"], ["GPU-XID-171-WITH-63-64"]]
+
+
+def test_a_withdrawn_record_is_not_stored(tmp_path):
+    """철회된 레코드로 "알려진 문제입니다" 를 남기면 **없는 문제를 보고**하는 것입니다."""
+    h = hub(tmp_path)
+    withdrawn = {r.id for r in h.records if r.withdrawn}
+    assert "GPU-XID-048-WITH-63-64" in withdrawn
+    got = _sent(h, ["NVRM: Xid (PCI:0000:3b:00): 63, x", "NVRM: Xid (PCI:0000:3b:00): 48, DBE"])
+    assert not withdrawn & {rid for one in got for rid in one}
 
 
 def test_a_time_window_counts_by_the_time_each_line_came(tmp_path):

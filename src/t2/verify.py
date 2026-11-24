@@ -457,6 +457,10 @@ def drifted(
     for record in records:
         if record.source not in tables:
             continue
+        # **철회된 레코드는 표에 없는 게 정상입니다.** 표에서 빠져서 철회한 것입니다.
+        # 이걸 "표에서 사라짐" 으로 세면 철회할 때마다 CI 가 빨개집니다(11/24 Xid 152·153).
+        if record.withdrawn:
+            continue
         for claim in sorted(mark(record)):
             if claim not in tables[record.source]:
                 out.append(

@@ -325,3 +325,20 @@ def test_a_redirect_loop_is_not_a_dead_url() -> None:
 
     got = unconfirmed([record], get=lambda _: None, asking=lambda _: False)
     assert [p.kind for p in got] == [UNREACHED]
+
+
+def test_a_withdrawn_record_is_not_reported_as_gone() -> None:
+    """표에서 빠져서 철회한 레코드입니다. 그걸 또 "표에서 사라짐" 으로 세면 철회할
+    때마다 CI 가 빨개집니다 — 11/24 에 Xid 152·153 을 철회하고 그랬습니다."""
+    from dataclasses import replace
+
+    from t2.models import Axis, Signature
+    from t2.verify import drifted
+
+    gone = IssueRecord(
+        id="GPU-XID-152", title="x", status=Status.VERIFIED, decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="dmesg", pattern="Xid (<PCI_ADDR>): 152,")],
+        source="NVIDIA Xid Catalog",
+    )
+    assert [p.kind for p in drifted([gone], [], fetch_xid=lambda: [])] == ["표에서 사라짐"]
+    assert drifted([replace(gone, withdrawn="2026-11-24")], [], fetch_xid=lambda: []) == []

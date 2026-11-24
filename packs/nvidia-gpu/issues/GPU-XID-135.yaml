@@ -12,14 +12,16 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 135,'
 models:
-- B100
-- GB200
-details: 'NVIDIA Xid 135. 니모닉 ROBUST_CHANNEL_CE19_ERROR. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를
-  보세요.'
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 135. 니모닉 ROBUST_CHANNEL_CE19_ERROR. 조사 조치: 나면 안 되는 오류입니다. NVIDIA에 알립니다. 자세한 내용은 참조의
+  NVIDIA 카탈로그를 보세요.'
 workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
 vendor:
   RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
-  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+  UNEXPECTED_ERR_REPORT_ISSUE: This error is never expected to be seen and should be reported to NVIDIA
+    if seen.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

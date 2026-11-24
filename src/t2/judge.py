@@ -632,7 +632,10 @@ def _names(model: str, text: str) -> bool:
     `H200`이 `GH200`(Grace Hopper)에 걸립니다 — 다른 칩입니다. 앞뒤가 영숫자면
     다른 이름의 일부이므로 아닙니다.
     """
-    return re.search(rf"(?<![0-9A-Za-z]){re.escape(model)}(?![0-9A-Za-z])", text, re.I) is not None
+    # `?` 는 **숫자 하나**입니다. 카탈로그가 세대를 `H-x00` 으로 묶어 적어서
+    # (H100·H200), 어댑터가 `H?00` 으로 옮겨 둡니다. 엔진은 H 가 무엇인지 모릅니다.
+    shape = re.escape(model).replace(r"\?", "[0-9]")
+    return re.search(rf"(?<![0-9A-Za-z]){shape}(?![0-9A-Za-z])", text, re.I) is not None
 
 
 def model_note(record: IssueRecord, env: Environment) -> str | None:

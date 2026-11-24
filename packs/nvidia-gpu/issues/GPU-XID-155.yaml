@@ -12,16 +12,18 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 155,'
 models:
-- B100
-- GB200
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 155. 니모닉 NVLINK_SW_DEFINED_ERROR. 발생 조건: Link down events which are flagged as “intentional”
   (including transitions to SLEEP) will trigger this Xid 조사 조치: 의도한 동작이 아니면 소프트웨어나 사용자 조작 쪽을 봅니다. Xid
   154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
 vendor:
-  RESET_GPU: Refer to https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html for GPU Reset capabilities
-    & limitations RESTART_BM is not deemed necessary.
+  RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
+    For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
+    reset; CONTACT_SUPPORT to coordinate this.
   INVESTIGATE_SW_USER: Investigate SW or user initiated if unexpected
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

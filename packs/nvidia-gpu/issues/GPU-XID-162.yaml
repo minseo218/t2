@@ -2,7 +2,7 @@
 id: GPU-XID-162
 title: Xid 162 — Power Smoothing HW Circuitry capability reengaged
 status: verified
-severity: medium
+severity: info
 decided_by:
 - signature
 aliases:
@@ -12,9 +12,14 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 162,'
 models:
-- B100
-- GB200
-details: NVIDIA Xid 162. 니모닉 PSHC_REENGAGED. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 162. 니모닉 PSHC_REENGAGED. 발생 조건: If thermal event (power or thermal throttling) condition
+  is cleared then this Xid would be seen. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+vendor:
+  IGNORE: No Action required
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

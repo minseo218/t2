@@ -1,6 +1,6 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-074
-title: Xid 74 — NVLINK Error
+title: Xid 74 — NVLINK_ERROR
 status: verified
 severity: high
 decided_by:
@@ -13,43 +13,38 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 74,'
 models:
 - A100
-- H100
+- H?00
 details: 'NVIDIA Xid 74. 니모닉 NVLINK_ERROR. 발생 조건: This event is logged when the GPU detects that a problem
-  with a connection from the GPU to another GPU or NVSwitch over NVLink. A GPU reset or node reboot is
-  needed to clear this error. This event may indicate a hardware failure with the link itself, or may
-  indicate a problem with the device at the remote end of the link. For example, if a GPU fails, another
-  GPU connected to it over NVLink may report an Xid 74 simply because the link went down as a result.
-  The nvidia-smi nvlink command can provide additional details on NVLink errors, and connection information
-  on the links. If this error is seen repeatedly and GPU reset or node reboot fails to clear the condition,
-  contact your hardware vendor for support. 조사 조치: NVIDIA 지원에 문의합니다. Xid 154 연동: CUDA 12.7; GPU driver
-  R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+  with a connection from the GPU to another GPU or NVSwitch over NVLink. This event may indicate a hardware
+  failure with the link itself, or may indicate a problem with the device at the remote end of the link.
+  For example, if a GPU fails, another GPU connected to it over NVLink may report an Xid 74 simply because
+  the link went down as a result. The nvidia-smi nvlink command can provide additional details on NVLink
+  errors, and connection information on the links. If this condition persists or recurs, CONTACT_SUPPORT.
+  조사 조치: 플랫폼 담당이나 지원 쪽에 알립니다. 필요하면 NVIDIA까지 올라갑니다. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의
+  NVIDIA 카탈로그를 보세요.'
 workaround: Xid 메시지의 레지스터를 비트별로 봐야 합니다. 카탈로그의 안내를 보세요 (Hopper 이전이라 t2 decode 범위 밖입니다).
 vendor:
-  WORKFLOW_NVLINK_ERR: 'Extract the hex strings from the Xid error message. Note that there should be
-    seven fields in the Xid. Unused fields would expect to be 0x0 rather than a full DWORD of 0’s. The
-    first, third, fourth and fifth registers are valid for Hopper-based products. Evaluate the populate(d)
-    registers. If bits other than those specifically outlined below are seen, please report a bug. First
-    register: Bit 0, 23, 30: Can be safely ignored. Bits 1, 20: These are generally sympathetic or secondary
-    errors. If seen with other bits set or other Xid/SXid, please follow the resolution for those. If
-    seen solo, please report a bug. Bits 4 or 5: Likely HW issue with ECC/Parity --> If seen more than
-    2 times on the same link, report a bug. Bits 8, 9, 12, 16, 17, 24, 28: Could possibly be a HW issue:
-    Check link mechanical connections and re-seat if a field resolution is required. Run diags if issue
-    persists. If the issue persist, and diagnostics has passed please report a bug. Bits 21 or 22: Marginal
-    channel SI issue. If other errors accompany this Xid, follow the resolution for those first. Otherwise,
-    check link mechanical connections. Run Field Diags and report a bug. Bits 27, 29: If seen repeatedly,
-    please report a bug. Third register: Bits 0, 1, 2, 6: Likely HW issue with ECC/Parity --> If seen
-    more than 2 times on the same link, report a bug. Bit 13: Not expected to be seen in production. If
-    seen, please report a bug. Bits 16, 19: If seen repeatedly, please run Field Diags and report a bug
-    Bits 17, 18: If seen repeatedly, please report a bug. Fourth register: Bits 16, 17: These are generally
-    sympathetic or secondary errors. If seen with other bits set or other Xid/SXid, please follow the
-    resolution for those. If seen solo, please report a bug. Bit 18: These are generally sympathetic or
-    secondary errors, though a reset of the fabric is required. If seen with other bits set or other Xid/SXid,
-    please follow the resolution for those. If seen solo, please report a bug. Fifth register: Bits 18,
-    19, 21, 22, 24, 25, 27, 28: Likely HW issue with ECC/Parity --> If seen more than 2 times on the same
-    link, report a bug. Bits 20, 23, 26, 29: These errors represent a threshold of ECC errors being exceeded.
-    There was no uncorrectable error at this time. Continue operation. If desired, Field Diags can be
-    run to check for link integrity.'
-  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+  WORKFLOW_NVLINK_ERR: 'Extract the 7 hexadecimal fields from the XID message. Unused fields normally
+    appear as 0x0 rather than a full DWORD of zeros. Registers 1, 3, 4 and 5 are valid for Hopper-based
+    products. Evaluate the populated registers. Set bits not covered below: REPORT_ISSUE. Register 1:
+    • Bits 0, 23, 30: IGNORE. • Bits 1, 20: Sympathetic/secondary errors. If accompanied by other set
+    bits or XIDs/SXIDs, follow their guidance. If solo: REPORT_ISSUE. • Bits 4, 5: Likely HW ECC/parity
+    issue. More than 2 occurrences on the same link: REPORT_ISSUE. • Bits 8, 9, 12, 16, 17, 24, 28: Possible
+    HW issue. CONTACT_SUPPORT; coordinate re-seating with hardware support if required for field resolution.
+    If persistent: CONTACT_SUPPORT. If diagnostics pass but the issue persists: REPORT_ISSUE. • Bits 21,
+    22: Marginal channel signal integrity. Follow accompanying-error guidance first; otherwise CONTACT_SUPPORT.
+    CONTACT_SUPPORT and REPORT_ISSUE. • Bits 27, 29: If repeated: REPORT_ISSUE. Register 3: • Bits 0,
+    1, 2, 6: Likely HW ECC/parity issue. More than 2 occurrences on the same link: REPORT_ISSUE. • Bit
+    13: Not expected in production. REPORT_ISSUE. • Bits 16, 19: If repeated: CONTACT_SUPPORT and REPORT_ISSUE.
+    • Bits 17, 18: If repeated: REPORT_ISSUE. Register 4: • Bits 16, 17: Sympathetic/secondary errors.
+    If accompanied by other set bits or XIDs/SXIDs, follow their guidance. If solo: REPORT_ISSUE. • Bit
+    18: Sympathetic/secondary error; CONTACT_SUPPORT is required. If accompanied by other set bits or
+    XIDs/SXIDs, also follow their guidance. If solo: REPORT_ISSUE. Register 5: • Bits 18, 19, 21, 22,
+    24, 25, 27, 28: Likely HW ECC/parity issue. More than 2 occurrences on the same link: REPORT_ISSUE.
+    • Bits 20, 23, 26, 29: ECC-error threshold exceeded; no uncorrectable error occurred at this time.
+    Continue operation. Optional: CONTACT_SUPPORT to check link integrity.'
+  REPORT_ISSUE: Report the issue to your platform owner or support provider for investigation and escalation
+    to NVIDIA as needed. For guidance on reporting a GPU issue to NVIDIA, see https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html#reporting-gpu-issue
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

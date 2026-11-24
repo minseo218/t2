@@ -117,8 +117,12 @@ class Hub:
             ).items():
                 self.wants.setdefault(source, set()).update(names)
 
+        # **철회된 레코드는 뺍니다.** `judge()` 는 스스로 거르지만, 줄을 받을 때는
+        # 레코드마다 `match()` 를 부르므로 여기서 걸러야 합니다. 11/24 에 Xid 카탈로그가
+        # 개편되면서 48 분기를 철회했는데 서버에서는 계속 걸리고 있었습니다.
         self.on_symptom = [
-            r for r in self.records if any(a.symptom for a in r.decided_by)
+            r for r in self.records
+            if not r.withdrawn and any(a.symptom for a in r.decided_by)
         ]
         # 어느 레코드든 시그니처에 들어 있는 글자. 이 중 하나라도 걸리는 줄만 최근
         # 줄로 둡니다(`none` 도 넣습니다 — 제외 조건도 다른 줄의 판정을 바꿉니다).

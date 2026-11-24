@@ -2,7 +2,7 @@
 id: GPU-XID-142
 title: Xid 142 — NVENC3 Error
 status: verified
-severity: high
+severity: medium
 decided_by:
 - signature
 aliases:
@@ -12,11 +12,13 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 142,'
 models:
-- GB200
+- GB?00
+- Rubin
 details: NVIDIA Xid 142. 니모닉 ROBUST_CHANNEL_NVENC3_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
-workaround: NVIDIA 지원에 문의합니다.
+workaround: 나면 안 되는 오류입니다. NVIDIA에 알립니다.
 vendor:
-  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+  UNEXPECTED_ERR_REPORT_ISSUE: This error is never expected to be seen and should be reported to NVIDIA
+    if seen.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

@@ -13,9 +13,10 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 94,'
 models:
 - A100
-- H100
-- B100
-- GB200
+- H?00
+- B?00
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 94. 니모닉 ROBUST_CHANNEL_CONTAINED_ERROR. 발생 조건: These events (94/95) are logged when
   GPU drivers handle errors in GPUs that support error containment, starting with NVIDIA A100 GPUs. For
   Xid 94, these errors are contained to one application, and the application that encountered this error
@@ -24,14 +25,12 @@ details: 'NVIDIA Xid 94. 니모닉 ROBUST_CHANNEL_CONTAINED_ERROR. 발생 조건
   One possible cause of containment errors is the handling of ECC memory errors. Review the NVIDIA GPU
   Memory Error Management manual: https://docs.nvidia.com/deploy/a100-gpu-mem-error-mgmt/index.html#row-remapping
   for coverage of ECC-triggered containment errors. Xid 45 will be seen in relation to this error. 조사
-  조치: 다른 문제에 딸려 나오는 것입니다. 원래 문제를 찾으세요. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를
-  보세요.'
+  조치: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA
+  카탈로그를 보세요.'
 workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
 vendor:
   RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
-  IGNORE (sympathetic): This is a sympathetic error that is expected to be seen with other conditions.
-    Resolution for the other errors should be undertaken first. If this error was seen independently or
-    all other resolutions aren't suffficient then REPORT_ISSUE.
+  IGNORE: No Action required
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

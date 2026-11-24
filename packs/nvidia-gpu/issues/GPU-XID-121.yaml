@@ -12,16 +12,21 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 121,'
 models:
-- GB200
+- GB?00
+- Rubin
 details: 'NVIDIA Xid 121. 니모닉 C2C_ERROR. 발생 조건: This event may occur when the GPU driver has observed
   corrected errors on the C2C NVLink connection to a Grace CPU. These errors are corrected by the system
   and have no operational impact. Resetting the GPU at an available service window will allow the GPU
-  to retrain the link. NOTE: repeat errors may be reported; VBIOS 97.00.90.00.00 may provide some relief
-  from that condition 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+  to retrain the link. The STATUS_REG reported in this error are related to one of two bits being set:
+  • Bit 0: CRC threshold reached • Bit 2: REPLAY threshold reached Bit 1 is undefined and Bit 3 would
+  not trigger a fault. These align with similar bits on the C2C CPER, though the triggers are different.
+  NOTE: repeat errors may be reported; VBIOS 97.00.90.00.00 may provide some relief from that condition
+  NOTE: R590 (CUDA 13/1) and later will deprecate this Xid in place of Xid 173 for GB200 and later. 조사
+  조치: NVIDIA 지원에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
 vendor:
   IGNORE: No Action required
   CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

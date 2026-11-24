@@ -2,7 +2,7 @@
 id: GPU-XID-161
 title: Xid 161 — Channel Retirement Failure
 status: verified
-severity: info
+severity: critical
 decided_by:
 - signature
 aliases:
@@ -12,18 +12,14 @@ signatures:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 161,'
 models:
-- B100
-- GB200
-details: 'NVIDIA Xid 161. 니모닉 CHANNEL_RETIREMENT_FAILURE. 조사 조치: 사용자 또는 NVIDIA 소프트웨어 쪽을 더 봐야 합니다. Xid
-  154 연동: CUDA 12.9; GPU driver R575. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 161. 니모닉 CHANNEL_RETIREMENT_FAILURE. Xid 154 연동: CUDA 12.9; GPU driver R575. 자세한
+  내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: 장비를 공급사에 돌려보내 점검받습니다.
 vendor:
-  IGNORE: No Action required
-  INVESTIGATE_SW: There is a problem with either user or NVIDIA software that needs to be investigated
-    further. In many cases the user software may be making calls to illegal areas, poorly structured commands
-    or other issues. This may also be a problem with NVIDIA software in which case an issue should be
-    reported. In many cases there may be a PID that could be tracked back to the offending, originating
-    entity.
+  RETURN_TO_PROVIDER: Return the system to the provider for troubleshooting
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'
