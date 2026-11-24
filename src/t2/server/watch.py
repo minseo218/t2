@@ -350,7 +350,7 @@ def _metric(hub, host, source, scrape, target, now) -> Metric:
         m.missing, m.also = list(scrape.missing), dict(scrape.also)
     if target and target.get("error"):
         m.state = "down"
-        m.why = f"긁기 실패: {plain_error(target['error'])}"
+        m.why = f"수집 실패: {plain_error(target['error'], raw=False)}"
         return m
     if scrape is None:
         m.state = "never"
@@ -369,14 +369,14 @@ def _metric(hub, host, source, scrape, target, now) -> Metric:
     fixed = [n for n in scrape.missing if (names_guide.get(n) or {}).get("why") == "unsupported"]
     if len(scrape.missing) > len(fixed):
         m.state = "partial"
-        m.why = f"팩 지표 {len(scrape.missing)}개 미수신"
+        m.why = f"팩 지표 {len(scrape.missing)}개 미수집"
         return m
     m.state = "ok"
     m.why = "팩 지표 모두 수신" + (f" (미지원 {len(fixed)}개 제외)" if fixed else "")
     return m
 
 
-def plain_error(text: str) -> str:
+def plain_error(text: str, raw: bool = True) -> str:
     """긁기 실패 사유를 사람 말로. 원문은 괄호에 남깁니다 — 검색할 때 씁니다."""
     low = (text or "").lower()
     if "refused" in low or "errno 61" in low or "errno 111" in low:
@@ -393,7 +393,7 @@ def plain_error(text: str) -> str:
         said = "경로 없음: 네트워크·방화벽 확인 필요"
     else:
         return text
-    return f"{said} ({text})"
+    return f"{said} ({text})" if raw else said
 
 
 def _history(cells: dict[int, tuple[int, int, int]], now_slot: int, now: datetime):

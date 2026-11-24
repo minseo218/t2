@@ -158,11 +158,12 @@ def seed(hub: Hub, reviewer: Reviewer, now: datetime) -> None:
     reviewer.run(iso(yesterday + timedelta(minutes=10)))
     rows = {r["key"]: r for r in hub.store.reviews()}
     keys = sorted(rows)
-    cuda = [k for k in keys if k.split("|")[1] == "cuda"][:6]
+    # 판 단위로 정합니다. 사람이 움직이는 단위가 판이라서입니다.
+    cuda = [k for k in keys if k.split("|")[1:] == ["cuda", "12.2"]]
     if cuda:
-        reviewer.decide(cuda, "not_needed", "당직 A", "학습 노드는 CUDA 를 컨테이너로 씁니다 — 호스트 툴킷 미사용",
+        reviewer.decide(cuda, "not_needed", "당직 A", "학습 노드는 CUDA 를 컨테이너로 사용, 호스트 툴킷 미사용",
                         at=iso(yesterday + timedelta(hours=2)))
-    drv = [k for k in keys if k.split("|")[1] == "nvidia-driver" and "2025" in k][:4]
+    drv = [k for k in keys if k.split("|")[1:] == ["nvidia-driver", "535.129.03"]]
     if drv:
         reviewer.decide(drv, "needed", "당직 A", "12월 정기 점검 때 535.309.01 로", at=iso(yesterday + timedelta(hours=2, minutes=5)))
 

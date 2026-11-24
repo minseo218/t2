@@ -70,7 +70,7 @@ class Ctx:
 
     def is_new(self, row: dict) -> bool:
         """처음 점검 **뒤에** 걸린 것. 처음 점검에서 본 것은 새것이 아닙니다 —
-        첫날 수백 건이 전부 "새로 걸림" 이면 그 말이 아무 뜻이 없어집니다."""
+        첫날 수백 건이 전부 "신규" 이면 그 말이 아무 뜻이 없어집니다."""
         first = kit.parse(self.first_run)
         mine = kit.parse(row["first_at"])
         return bool(first and mine and mine > first)
@@ -92,7 +92,7 @@ class Ctx:
             collect_warn=w.warn,
             detect_hot=self.hot,
             detect_all=len(self.episodes) + len(self.findings),
-            review_open=sum(1 for r in self.active if r["state"] == "open"),
+            review_open=len({(r["component"], r["installed"]) for r in self.active if r["state"] == "open"}),
         )
 
     def severity_of(self, record_id: str) -> str:

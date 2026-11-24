@@ -41,10 +41,10 @@ SEVERITY_SAYS = {
 # 얼마나 급한지고, 판정은 얼마나 믿을 수 있는지입니다. 급한데 못 믿는 것과
 # 안 급한데 확실한 것은 전혀 다르게 다뤄야 합니다.
 VERDICT_LABEL = {
-    "known": "아는 문제",
-    "possible": "가능성",
-    "incomplete": "정보 부족",
-    "unknown": "모름",
+    "known": "Known",
+    "possible": "Possible",
+    "incomplete": "Incomplete",
+    "unknown": "Unknown",
 }
 VERDICT_NOTE = {
     "known": "검증된 레코드와 일치",
@@ -54,20 +54,21 @@ VERDICT_NOTE = {
 }
 VERDICT_ORDER = ("known", "possible", "incomplete", "unknown")
 
-# 들어오는 길의 상태. 심각도와 **모양이 다릅니다** — 심각도는 네모 딱지,
+# 수집 현황의 상태. 심각도와 **모양이 다릅니다** — 심각도는 네모 딱지,
 # 상태는 점입니다. 같은 빨강이 한 화면에서 두 가지 뜻으로 읽히면 안 됩니다.
 FEED_LABEL = {
     "ok": "정상",
-    "partial": "일부 누락",
-    "late": "묵음",
-    "down": "끊김",
-    "never": "온 적 없음",
-    "quiet": "받는 중",
-    "idle": "조용함",
+    "partial": "누락",
+    "late": "지연",
+    "down": "중단",
+    "never": "미수집",
+    "quiet": "수신",
+    "idle": "유휴",
 }
 
 PAGES = (
-    ("home", "./", "개요", ""),
+    ("home", "./", "요약", ""),
+    ("hosts", "hosts", "호스트", ""),
     ("collect", "collect", "수집", "1"),
     ("detect", "detect", "감지", "2"),
     ("review", "review", "버전 검토", "3"),
@@ -243,7 +244,7 @@ def verdict_chip(value: str) -> str:
 
 
 def feed_dot(state: str, text: str | None = None) -> str:
-    """들어오는 길의 상태. **점**입니다 — 심각도 딱지와 모양으로 갈립니다."""
+    """수집 현황의 상태. **점**입니다 — 심각도 딱지와 모양으로 갈립니다."""
     label = text if text is not None else FEED_LABEL.get(state, state)
     return f'<span class="st st-{escape(state)}"><i></i>{escape(label)}</span>'
 
@@ -284,6 +285,8 @@ class Part:
     label: str
     value: int
     href: str | None = None
+    detail: tuple[str, ...] = ()
+    """마우스를 올리면 보여줄 줄들. 대상과 오류를 짧게."""
 
 
 def segbar(parts: list[Part], *, tall: bool = False, name: str = "") -> str:
@@ -306,15 +309,18 @@ def segbar(parts: list[Part], *, tall: bool = False, name: str = "") -> str:
         )
     summary = ", ".join(f"{p.label} {p.value}" for p in parts if p.value)
     cells = []
-    for p in parts:
-        if p.value <= 0:
-            continue
+    shown = [p for p in parts if p.value > 0]
+    for i, p in enumerate(shown):
         share = p.value / total
         text = ""
         if tall and share >= 0.07:
             text = f"<b>{n(p.value)}</b>"
         title = f"{p.label} {n(p.value)}건 · {share:.0%}"
-        inner = f'{text}<span class="tip">{escape(title)}</span>'
+        side = " left" if i == 0 and len(shown) > 1 else (" right" if i == len(shown) - 1 and len(shown) > 1 else "")
+        rows = "".join(f'<span class="row">{escape(x)}</span>' for x in p.detail[:8])
+        more = f'<span class="row dim">외 {len(p.detail) - 8}건</span>' if len(p.detail) > 8 else ""
+        inner = (f'{text}<span class="tip{side}"><b class="h">{escape(title)}</b>{rows}{more}</span>'
+                 if p.detail else f'{text}<span class="tip">{escape(title)}</span>')
         style = f"flex:{p.value} 1 0"
         if p.href:
             cells.append(
@@ -473,8 +479,9 @@ def nothing(big: str, why: str = "", *, extra: str = "") -> str:
 def section(title: str, say: str = "", body: str = "", *, anchor: str = "", aside: str = "") -> str:
     """구역 하나. 머리에 **무엇을 답하는 자리인지** 한 줄을 붙입니다."""
     ident = f' id="{escape(anchor)}"' if anchor else ""
-    told = f'<span class="say">{say}</span>' if say else ""
-    right = f'<span class="aside">{aside}</span>' if aside else ""
+    # 부제·보조 설명은 그리지 않습니다. 제목과 내용만 둡니다.
+    told = right = ""
+    del say, aside
     return (
         f'<section class="block"{ident}><div class="sect"><h2>{escape(title)}</h2>'
         f"{told}{right}</div>{body}</section>"
@@ -483,15 +490,62 @@ def section(title: str, say: str = "", body: str = "", *, anchor: str = "", asid
 
 def card(body: str, *, title: str = "", say: str = "", cls: str = "") -> str:
     head = ""
+    del say
     if title:
-        told = f'<span class="say">{say}</span>' if say else ""
-        head = f'<div class="card-head"><h3>{escape(title)}</h3>{told}</div>'
+        head = f'<div class="card-head"><h3>{escape(title)}</h3></div>'
     return f'<div class="panel{" " + cls if cls else ""}">{head}{body}</div>'
 
 
 def code(text: str) -> str:
     """붙여 넣을 글. 한 번 누르면 통째로 잡힙니다(`user-select: all`)."""
     return f'<pre class="code">{escape(text)}</pre>'
+
+
+def dropdown(lead: str, items: list[tuple[str, str, bool, int | None]]) -> str:
+    """고르는 칸 하나. 펼치면 목록이 나옵니다(자바스크립트 없이 <details>).
+
+    항목이 많은 필터(호스트 등)를 칩으로 늘어놓으면 줄이 넘칩니다.
+    """
+    current = next((label for label, _h, on, _c in items if on), items[0][0] if items else "")
+    links = "".join(
+        f'<a class="{"on" if on else ""}" href="{escape(href)}">{escape(label)}'
+        + (f'<span class="num">{n(count)}</span>' if count is not None else "")
+        + "</a>"
+        for label, href, on, count in items
+    )
+    return (
+        f'<details class="dd"><summary><span class="lead">{escape(lead)}</span>'
+        f'<b>{escape(current)}</b></summary><div class="menu">{links}</div></details>'
+    )
+
+
+def modal(ident: str, title: str, body: str) -> str:
+    """창 하나. `#ident` 로 열리고 닫기(×)나 바깥을 누르면 닫힙니다(:target).
+
+    자바스크립트 없이 띄웁니다. 여는 쪽은 `<a href="#ident">` 입니다.
+    """
+    return (
+        f'<div class="modal" id="{escape(ident)}" role="dialog" aria-label="{escape(title)}">'
+        '<a class="modal-bg" href="#_" aria-label="닫기"></a>'
+        f'<div class="modal-box"><div class="modal-head"><h3>{escape(title)}</h3>'
+        '<a class="modal-x" href="#_" aria-label="닫기">×</a></div>'
+        f'<div class="modal-body">{body}</div></div></div>'
+    )
+
+
+def tabs(name: str, panes: list[tuple[str, str]]) -> str:
+    """탭. 라디오 단추와 CSS 로 바꿉니다. (제목, 내용)."""
+    if not panes:
+        return ""
+    heads, bodies = [], []
+    for i, (label, body) in enumerate(panes):
+        ident = f"{name}-{i}"
+        heads.append(
+            f'<input type="radio" name="{escape(name)}" id="{escape(ident)}"{" checked" if i == 0 else ""}>'
+            f'<label for="{escape(ident)}">{escape(label)}</label>'
+        )
+        bodies.append(f'<div class="tab-pane">{body}</div>')
+    return f'<div class="tabs">{"".join(heads)}<div class="tab-panes">{"".join(bodies)}</div></div>'
 
 
 def chips(lead: str, items: list[tuple[str, str, bool, int | None]]) -> str:
@@ -555,7 +609,7 @@ def shell(
     items = []
     for name, href, text, step in PAGES:
         on = ' class="on" aria-current="page"' if name == active else ""
-        num = f'<span class="n">{step}</span>' if step else '<span class="n dot"></span>'
+        num = '<span class="n dot"></span>'
         if name == "report":
             items.append('<span class="rule"></span>')
         items.append(
@@ -579,13 +633,13 @@ def shell(
 <div class="frame">
 <aside class="side">
 <a class="brand" href="./"><span class="logo">T2</span>
-<span class="tagline">Known Issue<br>대조</span></a>
+<span class="tagline">Known Issue<br>Tracker</span></a>
 <nav aria-label="화면">{"".join(items)}</nav>
 <div class="foot">레코드 {n(nav.records)}건<br>팩 {n(nav.packs)}개 · 호스트 {n(nav.hosts)}대</div>
 </aside>
 <div class="main">
 <header class="top">
-<div class="what"><h1>{escape(title)}</h1><p class="lede">{lede}</p></div>
+<div class="what"><h1>{escape(title)}</h1></div>
 <div class="tools">{tools}<span class="clock" title="화면 시각 기준">{escape(clock)} · {escape(zone(now))}</span>{toggle}</div>
 </header>
 <main>
@@ -641,7 +695,7 @@ CSS = """
   --medium: #fab219;
   --low: #8e8e93;
   --info: #c7c7cc;
-  /* 들어오는 길의 상태 */
+  /* 수집 현황의 상태 */
   --ok: #0ca30c;
   --warn: #fab219;
   --bad: #d03b3b;
@@ -940,6 +994,7 @@ i.sw { flex: none; display: inline-block; width: .62rem; height: .62rem; border-
 .tip .h { display: block; font-weight: 600; margin-bottom: .15rem; }
 .tip .row { display: flex; align-items: center; gap: .4rem; }
 .tip .row b { margin-left: auto; padding-left: .9rem; font-variant-numeric: tabular-nums; }
+.tip .row.dim { opacity: .7; }
 .tip .row.sum { margin-top: .2rem; padding-top: .2rem;
                 border-top: 1px solid color-mix(in srgb, var(--bg) 25%, transparent); }
 
@@ -1143,6 +1198,13 @@ ol.todo strong { display: block; font-size: .9rem; font-weight: 650; }
 ol.todo .sub { display: block; margin-top: .1rem; }
 ol.todo .go { flex: none; font-size: .8rem; color: var(--accent); white-space: nowrap; }
 
+.sevrows { margin-top: .8rem; }
+.sevrow { display: flex; align-items: center; gap: .7rem; padding: .4rem 0;
+          border-top: 1px solid var(--hairline); }
+.sevrow:first-child { border-top: 0; }
+.sevrow .n { min-width: 2rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sevrow .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sevrow:hover .n { color: var(--accent); }
 ul.recent { list-style: none; margin: 0; padding: 0; }
 ul.recent li + li { border-top: 1px solid var(--hairline); }
 ul.recent a { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; }
@@ -1154,6 +1216,7 @@ ul.recent .r-side { flex: none; display: flex; flex-direction: column; align-ite
 
 /* ── 호스트 상태판 ───────────────────────────────────────── */
 table.board td { vertical-align: middle; }
+table.board td:first-child { white-space: nowrap; }
 table.board .mini { margin-top: .3rem; }
 table.board .mini .strip { min-width: 6rem; max-width: 9rem; height: 10px; }
 table.board td.chips a { display: inline-flex; align-items: center; gap: .2rem; margin: .1rem .3rem .1rem 0; }
@@ -1205,6 +1268,11 @@ form.mini input { width: 5.5rem; font-size: .74rem; padding: .22rem .4rem; }
 .rv.rv-needed { background: var(--text); color: var(--bg); }
 .rv.rv-not_needed { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--muted); }
 details.items { margin-top: .8rem; }
+.why-line { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .7rem 0 0; }
+.why-line .sub { margin-right: .2rem; }
+.impact { padding: .14rem .55rem; border-radius: var(--pill); font-size: .76rem;
+          background: color-mix(in srgb, var(--critical) 12%, transparent); }
+.impact b { font-variant-numeric: tabular-nums; }
 .inv-row { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: .8rem; align-items: center;
            margin-bottom: .55rem; }
 .inv-name { font-size: .84rem; font-weight: 600; }
@@ -1220,6 +1288,61 @@ a.inv-hit:hover { background: color-mix(in srgb, var(--accent) 32%, var(--surfac
 .inv-clean, i.inv-clean { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--muted); }
 .report-head { margin: 0 0 1rem; }
 .report-head h2 { font-size: 1.3rem; font-weight: 650; }
+
+/* ── 드롭다운 ──────────────────────────────────────────── */
+details.dd { position: relative; display: inline-block; }
+details.dd > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: .45rem;
+                       padding: .34rem .75rem; border-radius: var(--pill); font-size: .84rem;
+                       background: color-mix(in srgb, var(--text) 7%, transparent); }
+details.dd > summary::-webkit-details-marker { display: none; }
+details.dd > summary::after { content: "⌄"; font-size: .85em; color: var(--muted); transform: translateY(-2px); }
+details.dd > summary .lead { color: var(--faint); font-size: .76rem; }
+details.dd[open] > summary { background: color-mix(in srgb, var(--text) 12%, transparent); }
+details.dd .menu { position: absolute; z-index: 50; top: calc(100% + 6px); left: 0; min-width: 12rem;
+                   max-height: 22rem; overflow-y: auto; padding: .35rem; border-radius: var(--radius-sm);
+                   background: var(--surface); box-shadow: var(--shadow-up); border: 1px solid var(--hairline); }
+details.dd .menu a { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem .6rem;
+                     border-radius: 8px; font-size: .84rem; color: var(--muted); white-space: nowrap; }
+details.dd .menu a:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+details.dd .menu a.on { color: var(--text); font-weight: 600; }
+details.dd .menu .num { opacity: .55; font-variant-numeric: tabular-nums; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.2rem; }
+
+/* ── 창 ───────────────────────────────────────────────── */
+.modal { display: none; position: fixed; inset: 0; z-index: 100; }
+.modal:target { display: grid; place-items: center; }
+.modal-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, .45); }
+.modal-box { position: relative; width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 3rem);
+             overflow-y: auto; border-radius: var(--radius); background: var(--surface);
+             box-shadow: var(--shadow-up); padding: 1.1rem 1.3rem 1.3rem; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
+.modal-head h3 { font-size: 1rem; font-weight: 650; font-family: var(--mono); }
+.modal-x { font-size: 1.4rem; line-height: 1; color: var(--muted); padding: .1rem .4rem; border-radius: 8px; }
+.modal-x:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.modal-body h4 { margin: 1rem 0 .4rem; font-size: .78rem; color: var(--faint); font-weight: 600; }
+.modal-body ul { margin: 0; padding: 0; list-style: none; }
+.modal-body li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .3rem 0;
+                 border-top: 1px solid var(--hairline); }
+.modal-body li:first-child { border-top: 0; }
+
+/* ── 탭 ──────────────────────────────────────────────── */
+.tabs > input { position: absolute; opacity: 0; pointer-events: none; }
+.tabs > label { display: inline-block; padding: .3rem .8rem; margin: 0 .2rem .5rem 0; border-radius: var(--pill);
+                font-size: .8rem; color: var(--muted); cursor: pointer;
+                background: color-mix(in srgb, var(--text) 6%, transparent); }
+.tabs > input:checked + label { background: var(--text); color: var(--bg); font-weight: 600; }
+.tabs > input:focus-visible + label { outline: 2px solid var(--accent); }
+.tab-pane { display: none; }
+.tabs > input:nth-of-type(1):checked ~ .tab-panes > .tab-pane:nth-child(1),
+.tabs > input:nth-of-type(2):checked ~ .tab-panes > .tab-pane:nth-child(2),
+.tabs > input:nth-of-type(3):checked ~ .tab-panes > .tab-pane:nth-child(3),
+.tabs > input:nth-of-type(4):checked ~ .tab-panes > .tab-pane:nth-child(4) { display: block; }
+
+.miss-block { margin-bottom: 1.2rem; }
+.miss-h { font-size: .86rem; font-weight: 650; color: var(--muted); margin: 0 0 .5rem; }
+/* ── 행렬 칸 링크 ───────────────────────────────────── */
+td.mx a { display: block; color: inherit; border-radius: 6px; }
+td.mx a:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 /* ── 좁은 화면 ────────────────────────────────────────────
    내비가 위로 올라가고 표가 **접힙니다.** 가로로 미는 표보다 한 건씩 쌓는

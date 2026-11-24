@@ -104,7 +104,7 @@ jobs:
           grep -q "조용함" "$RUNNER_TEMP/page.html"
           # 폐쇄망에 올라갑니다. 화면마다 **바깥을 가리키는 태그**가 없어야 합니다.
           # 레코드 출처 주소는 글로 찍히므로 "http" 글자가 아니라 태그를 봅니다.
-          for path in / /collect /detect /review /settings /report; do
+          for path in / /hosts /collect /detect /review /settings /report; do
             curl -sf "http://127.0.0.1:8420$path" > "$RUNNER_TEMP/p.html"
             ! grep -qE '<script|<link|@import|src=|href="https?:|url\(https?:' "$RUNNER_TEMP/p.html"
           done

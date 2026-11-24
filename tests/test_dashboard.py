@@ -202,7 +202,7 @@ def live(tmp_path):
         httpd.server_close()
 
 
-PAGES = ["/", "/collect", "/detect", "/review", "/settings", "/settings?tab=records",
+PAGES = ["/", "/hosts", "/collect", "/detect", "/review", "/settings", "/settings?tab=records",
          "/settings?tab=packs", "/settings?tab=targets", "/settings?tab=server", "/report"]
 
 

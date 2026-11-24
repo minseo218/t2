@@ -254,7 +254,7 @@ def test_episodes_are_split_by_what_the_engine_concluded(tmp_path):
     h = hub(tmp_path)
     h.take("web-01", "journal", OOM, at())
     text = page(h)
-    assert "아는 문제" in text
+    assert "Known" in text
 
 
 def test_each_occurrence_says_when_it_happened(tmp_path):
@@ -680,7 +680,7 @@ def test_the_page_says_which_metrics_never_arrive(tmp_path):
     text = render(
         [], h.titles(), [], h.record_count, scrapes=h.store.scrapes()
     )
-    assert "안 옵니다" in text
+    assert "지표 미수집" in text
     assert "DCGM_FI_DEV_ECC_MODE" in text
 
 
@@ -693,7 +693,7 @@ def test_a_scrape_that_has_everything_says_nothing_alarming(tmp_path):
     taken = h.take_metrics("gpu-07", full, "dcgm", at())
     assert taken.missing == []
     text = render([], h.titles(), [], h.record_count, scrapes=h.store.scrapes())
-    assert "안 옵니다" not in text
+    assert "지표 미수집" not in text
 
 
 def test_the_scrape_summary_is_overwritten_not_piled_up(tmp_path):

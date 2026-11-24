@@ -31,7 +31,7 @@ from ..scan import scan, upgrade_options
 from ..versions import upper_bounds
 
 STATES = ("open", "needed", "not_needed")
-STATE_LABEL = {"open": "미확인", "needed": "패치 필요", "not_needed": "패치 불필요"}
+STATE_LABEL = {"open": "미검토", "needed": "패치 필요", "not_needed": "불필요"}
 
 
 def _now() -> str:

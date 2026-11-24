@@ -35,6 +35,7 @@ from .core import Hub
 from .page import View, render
 from .web import collect as collect_page
 from .web import home as home_page
+from .web import hosts as hosts_page
 from .web import report as report_page
 from .web import review as review_page
 from .web import settings as settings_page
@@ -150,11 +151,15 @@ class Handler(BaseHTTPRequestHandler):
             # 예전 주소(/?host=…) 는 감지 화면입니다. 북마크가 안 깨지게 넘깁니다.
             return self._see_other("detect?" + url.query)
         if url.path == "/":
-            return self._html(home_page.render(self._ctx(), span=one("span") or "24h", auto=auto, here=here))
+            return self._html(home_page.render(self._ctx(), span=one("span") or "24h", auto=auto, here=here,
+                                               verdict=one("v")))
+        if url.path == "/hosts":
+            return self._html(hosts_page.render(self._ctx(), auto=auto, here=here))
         if url.path == "/detect":
             return self._page(query, auto=auto, here=here)
         if url.path == "/collect":
-            return self._html(collect_page.render(self._ctx(), auto=auto, here=here))
+            return self._html(collect_page.render(self._ctx(), auto=auto, here=here,
+                                                  view=one("view"), kind=one("kind")))
         if url.path == "/review":
             saved = one("saved")
             return self._html(review_page.render(

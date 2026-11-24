@@ -52,7 +52,7 @@ def render(
         label = STATE_LABEL.get(saved_as or "", "")
         what = f"{saved}건을 ‘{label}’ 으로 저장했습니다" if label else f"{saved}건을 저장했습니다"
         body.append(kit.callout(
-            "ok", what, "결정 이력에 기록했습니다. 잘못 선택했다면 해당 목록에서 ‘미확인으로’ 를 누르세요.",
+            "ok", what, "결정 이력에 기록했습니다. 잘못 선택했다면 해당 목록에서 ‘미검토로’ 를 누르세요.",
             href=_link(saved_as, None, None) if label else "#log", go=f"{label} 목록 보기" if label else "결정 기록"))
     if reviewer.error:
         body.append(kit.callout("bad", "점검 실패", escape(reviewer.error)))
@@ -60,7 +60,7 @@ def render(
     standings = hub.store.standings()
     if not standings:
         body.append(kit.nothing(
-            "상시 사실이 있는 호스트 없음",
+            "버전 정보가 있는 호스트 없음",
             "버전 검토에는 호스트별 구성 요소 버전이 필요합니다. 아래 cron 을 등록하세요.",
             extra=kit.code("17 7 * * * /opt/t2/venv/bin/t2 collect --standing --out /tmp/standing.yaml && "
                            "curl -sfT /tmp/standing.yaml http://t2:8420/standing/$(hostname)")))
@@ -92,62 +92,75 @@ def render(
         ))
     if ctx.first_run and run and run["at"] == ctx.first_run:
         body.append(kit.callout("info", "첫 점검",
-                                "이번 결과가 기준선이 됩니다. \"새로 걸림\" 은 다음 점검부터 집계합니다."))
+                                "이번 결과가 기준선이 됩니다. \"신규\" 은 다음 점검부터 집계합니다."))
 
     opened = [r for r in active if r["state"] == "open"]
     new = [r for r in active if ctx.is_new(r)]
     gone7 = [r for r in ctx.reviews if r["gone_at"] and (kit.since(r["gone_at"], ctx.now) or kit.timedelta(days=99)).days < 7]
     unchecked = run["unchecked"] if run else []
+    gkey = lambda r: (r["component"], r["installed"])  # noqa: E731
+    g_state: dict[tuple[str, str], str] = {}
+    for r in active:
+        k = gkey(r)
+        if r["state"] == "open":
+            g_state[k] = "open"
+        elif g_state.get(k) != "open":
+            g_state[k] = "needed" if "needed" in (r["state"], g_state.get(k)) else r["state"]
+    g_open = [k for k, v in g_state.items() if v == "open"]
+    g_need = [k for k, v in g_state.items() if v == "needed"]
+    g_skip = [k for k, v in g_state.items() if v == "not_needed"]
     body.append(kit.tiles(
-        kit.tile("미확인", kit.n(len(opened)), "결정 필요", unit="건", tone="accent" if opened else "",
-                 href="review?state=open"),
-        kit.tile("새로 걸림", kit.n(len(new)), "기준선 이후 신규", unit="건", tone="accent" if new else ""),
-        kit.tile("패치 필요", kit.n(sum(1 for r in active if r["state"] == "needed")), "결정됨", unit="건",
-                 href="review?state=needed"),
-        kit.tile("패치 불필요", kit.n(sum(1 for r in active if r["state"] == "not_needed")), "결정됨", unit="건",
-                 href="review?state=not_needed"),
-        kit.tile("범위 밖으로 나감", kit.n(len(gone7)), "최근 7일", unit="건", href="#gone"),
-        kit.tile("버전 안 올라옴", kit.n(len({n for u in unchecked for n in (u.get('needs') or [])})),
-                 f"버전 없음 · 호스트 {len({u['host'] for u in unchecked})}대", unit="종", href="#unchecked"),
+        kit.tile("미검토", kit.n(len(g_open)), f"CVE·결함 {kit.n(len(opened))}건", unit="개 판",
+                 tone="accent" if g_open else "", href="review?state=open"),
+        kit.tile("패치 필요", kit.n(len(g_need)), unit="개 판", href="review?state=needed"),
+        kit.tile("불필요", kit.n(len(g_skip)), unit="개 판", href="review?state=not_needed"),
+        kit.tile("신규", kit.n(len(new)), "기준선 이후", unit="건", tone="accent" if new else ""),
+        kit.tile("범위 이탈", kit.n(len(gone7)), "최근 7일", unit="건", href="#gone"),
+        kit.tile("버전 정보 없음", kit.n(len({n for u in unchecked for n in (u.get('needs') or [])})),
+                 f"호스트 {len({u['host'] for u in unchecked})}대", unit="종", href="#unchecked"),
     ))
 
+    def gnames(keys):
+        return tuple(f"{c} {v}" for c, v in sorted(keys))
+
     parts = [
-        kit.Part("rv-open", "미확인", len(opened), "review?state=open"),
-        kit.Part("rv-needed", "패치 필요", sum(1 for r in active if r["state"] == "needed"), "review?state=needed"),
-        kit.Part("rv-not_needed", "패치 불필요", sum(1 for r in active if r["state"] == "not_needed"), "review?state=not_needed"),
+        kit.Part("rv-open", "미검토", len(g_open), "review?state=open", gnames(g_open)),
+        kit.Part("rv-needed", "패치 필요", len(g_need), "review?state=needed", gnames(g_need)),
+        kit.Part("rv-not_needed", "불필요", len(g_skip), "review?state=not_needed", gnames(g_skip)),
     ]
+    sev_detail = {s: [] for s in SEVERITIES}
+    for r in opened:
+        sev = ctx.severity_of(r["record_id"])
+        if sev in sev_detail:
+            sev_detail[sev].append(f"{r['component']} {r['installed']} · {r['record_id']}")
     sev_parts = [
-        kit.Part(f"sev-{s}", kit.sev_label(s), sum(1 for r in opened if ctx.severity_of(r["record_id"]) == s),
-                 _link(state, s, host))
+        kit.Part(f"sev-{s}", kit.sev_label(s), len(sev_detail[s]), _link(state, s, host), tuple(sev_detail[s]))
         for s in SEVERITIES
     ]
     body.append(
         '<div class="grid2" style="margin-bottom:1.2rem">'
-        + kit.card(kit.segbar(parts, tall=True, name="검토 진행") + kit.legend(parts), title="검토 진행")
-        + kit.card(kit.segbar(sev_parts, tall=True, name="미확인의 심각도") + kit.legend(sev_parts),
-                   title="미확인 — 심각도", say="누르면 그 심각도만")
+        + kit.card(kit.segbar(parts, tall=True, name="검토 진행") + kit.legend(parts), title="검토 진행 (판 단위)")
+        + kit.card(kit.segbar(sev_parts, tall=True, name="미검토 심각도") + kit.legend(sev_parts),
+                   title="미검토 CVE·결함 심각도")
         + "</div>"
     )
     body.append(_inventory(ctx))
 
-    # 좁히기
-    states = [("미확인", _link("open", severity, host), state == "open", len(opened)),
-              ("패치 필요", _link("needed", severity, host), state == "needed", None),
-              ("패치 불필요", _link("not_needed", severity, host), state == "not_needed", None),
-              ("전체", _link("all", severity, host), state in (None, "all"), len(active))]
+    # 좁히기 — 상태는 칩, 심각도·호스트는 드롭다운
+    states = [("미검토", _link("open", severity, host), state == "open", len(g_open)),
+              ("패치 필요", _link("needed", severity, host), state == "needed", len(g_need)),
+              ("불필요", _link("not_needed", severity, host), state == "not_needed", len(g_skip)),
+              ("전체", _link("all", severity, host), state in (None, "all"), len(g_state))]
     hosts = sorted({h for r in active for h in r["hosts"]})
-    host_chips = [("전체", _link(state, severity, None), not host, None)] + [
-        (h, _link(state, severity, h), host == h, None) for h in hosts[:10]
+    host_items = [("전체", _link(state, severity, None), not host, None)] + [
+        (h, _link(state, severity, h), host == h, None) for h in hosts
     ]
-    sev_chips = [("전체", _link(state, None, host), not severity, None)] + [
+    sev_items = [("전체", _link(state, None, host), not severity, None)] + [
         (kit.sev_label(s), _link(state, s, host), severity == s, None) for s in SEVERITIES
     ]
     body.append(
-        '<div class="toolbar">'
-        + kit.chips("상태", states) + kit.chips("심각도", sev_chips) + kit.chips("호스트", host_chips)
-        + '<span class="pick exports no-print"><a class="tool" href="review.md">티켓용 글(.md)</a>'
-        '<a class="tool" href="review.json">JSON</a><a class="tool" href="report">보고서</a></span>'
-        "</div>"
+        '<div class="filters">' + kit.chips("", states)
+        + kit.dropdown("심각도", sev_items) + kit.dropdown("호스트", host_items) + "</div>"
     )
 
     shown = [
@@ -158,7 +171,7 @@ def render(
     ]
     if not shown:
         body.append(kit.nothing("해당 항목 없음",
-                                "미확인 0건이면 오늘 검토 완료. 필터가 걸려 있다면 전체에는 남아 있을 수 있습니다."))
+                                "미검토 0건이면 오늘 검토 완료. 필터가 걸려 있다면 전체에는 남아 있을 수 있습니다."))
     else:
         cards = []
         all_groups = groups(shown, hub.by_id)
@@ -167,7 +180,7 @@ def render(
             -len(g["items"]), g["component"]))
         for g in all_groups:
             cards.append(_group(ctx, g, here_link=_link(state, severity, host)))
-        body.append(kit.section("조치로 묶기", "구성 요소·설치 버전별 · 묶음 또는 항목 단위로 결정",
+        body.append(kit.section("판별 검토", "구성 요소·설치 버전별 · 묶음 또는 항목 단위로 결정",
                                 f'<div class="stack-gap">{"".join(cards)}</div>'))
 
     body.append(_gone(ctx))
@@ -216,21 +229,57 @@ def _group(ctx: Ctx, g: dict, here_link: str) -> str:
     keys = [r["key"] for r in items]
     rows = "".join(_item(ctx, r, anchor) for r in items)
     open_n = sum(1 for r in items if r["state"] == "open")
+    why = _why(ctx, items)
     return (
         f'<div class="panel group" id="{anchor}">'
         f'<div class="g-head"><div><h3><span class="mono">{escape(g["component"])}</span> {escape(g["installed"])}</h3>'
         f'<div class="sub">호스트 {len(g["hosts"])}대 · <span class="mono">{escape(", ".join(g["hosts"]))}</span></div></div>'
-        f'<div class="g-count"><b>{len(items)}</b>건 · 미확인 {open_n}</div></div>'
+        f'<div class="g-count"><b>{len(items)}</b>건 · 미검토 {open_n}</div></div>'
         f'{kit.segbar(parts, name=g["component"] + " 심각도")}{kit.legend(parts, zeros=False)}'
-        f'<p class="plan">{plan}</p>'
+        f'{why}<p class="plan">조치 · {plan}</p>'
         f'{_decide_form(keys, anchor, "묶음 전체", here_link, ctx.who)}'
         f'{_ticket(ctx, g, items)}'
         f'<details class="more items"{" open" if len(items) <= 6 else ""}><summary>항목 {len(items)}건 · 개별 결정</summary>'
         '<div class="panel flush" style="box-shadow:none;border:1px solid var(--hairline)">'
         '<table class="fold"><thead><tr><th>상태</th><th>레코드</th><th>영향 범위</th><th>이 판 이상</th>'
-        f'<th>처음 걸림</th><th class="no-print">정하기</th></tr></thead><tbody>{rows}</tbody></table></div>'
+        f'<th>최초 감지</th><th class="no-print">정하기</th></tr></thead><tbody>{rows}</tbody></table></div>'
         "</details></div>"
     )
+
+
+IMPACTS = (
+    ("code execution", "코드 실행"),
+    ("escalation of privileges", "권한 상승"),
+    ("privilege escalation", "권한 상승"),
+    ("denial of service", "서비스 거부"),
+    ("information disclosure", "정보 노출"),
+    ("data tampering", "데이터 변조"),
+)
+
+
+def impacts(record) -> list[str]:
+    """공지가 적은 영향. 레코드 details 의 영문 문구를 그대로 찾아 옮깁니다."""
+    text = (record.details or "").lower() if record else ""
+    out: list[str] = []
+    for needle, word in IMPACTS:
+        if needle in text and word not in out:
+            out.append(word)
+    return out
+
+
+def _why(ctx: Ctx, items: list[dict]) -> str:
+    """패치가 왜 필요한가. 영향별 건수와 가장 급한 항목."""
+    count: dict[str, int] = {}
+    for r in items:
+        for word in impacts(ctx.hub.by_id.get(r["record_id"])):
+            count[word] = count.get(word, 0) + 1
+    if not count:
+        return ""
+    chips = "".join(
+        f'<span class="impact">{escape(w)} <b>{c}</b></span>'
+        for w, c in sorted(count.items(), key=lambda kv: -kv[1])
+    )
+    return f'<div class="why-line"><span class="sub">영향</span>{chips}</div>'
 
 
 def _item(ctx: Ctx, r: dict, anchor: str) -> str:
@@ -246,7 +295,7 @@ def _item(ctx: Ctx, r: dict, anchor: str) -> str:
     bounds = fixed_in(record, r["component"], r["installed"]) if record else []
     tags = ""
     if ctx.is_new(r):
-        tags += '<span class="tag new">새로 걸림</span> '
+        tags += '<span class="tag new">신규</span> '
     if r.get("flag"):
         tags += f'<span class="tag flag">{escape(r["flag"])}</span> '
     if record and record.status.value != "verified":
@@ -258,8 +307,9 @@ def _item(ctx: Ctx, r: dict, anchor: str) -> str:
     if r.get("note"):
         decided += f'<div class="sub">메모 · {escape(r["note"])}</div>'
     action = ""
-    if record and record.workaround:
-        action = f'<div class="sub" style="margin-top:.3rem">조치 · {escape(record.workaround.strip().splitlines()[0])}</div>'
+    hits = impacts(record)
+    if hits:
+        action = f'<div class="sub" style="margin-top:.3rem">영향 · {escape(", ".join(hits))}</div>'
     return (
         "<tr>"
         f'<td data-label="상태"><span class="rv {STATE_TONE[r["state"]]}">{escape(STATE_LABEL[r["state"]])}</span>{decided}</td>'
@@ -267,9 +317,9 @@ def _item(ctx: Ctx, r: dict, anchor: str) -> str:
         f'<span class="title">{escape(title)}</span>'
         + (f'<span class="sub mono">{escape(", ".join(cves))}</span>' if cves and cves[0] not in r["record_id"] else "")
         + f"{action}</td>"
-        f'<td data-label="영향 범위" class="mono sub">{escape(" | ".join(ranges) or "—")}</td>'
-        f'<td data-label="이 판 이상" class="mono">{escape(", ".join(bounds) or "—")}</td>'
-        f'<td data-label="처음 걸림" class="when">{escape(kit.short(r["first_at"], ctx.now))}</td>'
+        f'<td data-label="영향 범위" class="mono sub">{escape(" | ".join(ranges) or "-")}</td>'
+        f'<td data-label="이 판 이상" class="mono">{escape(", ".join(bounds) or "-")}</td>'
+        f'<td data-label="최초 감지" class="when">{escape(kit.short(r["first_at"], ctx.now))}</td>'
         f'<td class="no-print">{_mini_form(r["key"], r["state"], anchor, ctx.who)}</td>'
         "</tr>"
     )
@@ -312,7 +362,7 @@ def _inventory(ctx: Ctx) -> str:
             n_hosts = len(per[comp][v])
             n_hit = hits.get((comp, v), 0)
             tone = "inv-hit" if n_hit else "inv-clean"
-            tip = f"{comp} {v} — {n_hosts}대 · 걸린 것 {n_hit}건 · 미확인 {opened.get((comp, v), 0)}건"
+            tip = f"{comp} {v} · {n_hosts}대 · 해당 {n_hit}건 · 미검토 {opened.get((comp, v), 0)}건"
             href = "#" + _anchor(comp, v) if n_hit else ""
             inner = (f'<b class="mono">{escape(v)}</b><span>{n_hosts}대 · {n_hit}건</span>'
                      f'<span class="tip">{escape(tip)}</span>')
@@ -324,8 +374,8 @@ def _inventory(ctx: Ctx) -> str:
             f'<div class="inv-bar">{"".join(segs)}</div></div>'
         )
     return kit.card(
-        "".join(rows) + '<div class="legend"><span class="lg"><i class="sw inv-hit"></i>걸린 것이 있는 판</span>'
-        '<span class="lg"><i class="sw inv-clean"></i>걸린 것 없는 판</span></div>',
+        "".join(rows) + '<div class="legend"><span class="lg"><i class="sw inv-hit"></i>해당 있음</span>'
+        '<span class="lg"><i class="sw inv-clean"></i>해당 없음</span></div>',
         title="판 분포", say="구성 요소별 설치 버전 분포 · 누르면 해당 묶음으로 이동",
         cls="inventory",
     ) + "<div style='height:1.2rem'></div>"
@@ -347,14 +397,14 @@ def _decide_form(keys: list[str], anchor: str, what: str, back: str, who: str = 
         '<input type="text" name="note" placeholder="메모 (선택) 예: 다음 정기 점검 때" maxlength="200">'
         '<button class="btn primary" name="state" value="needed" type="submit">패치 필요</button>'
         '<button class="btn" name="state" value="not_needed" type="submit">패치 불필요</button>'
-        '<button class="btn quiet" name="state" value="open" type="submit">미확인으로</button>'
+        '<button class="btn quiet" name="state" value="open" type="submit">미검토로</button>'
         "</form>"
     )
 
 
 def _mini_form(key: str, state: str, anchor: str, who: str = "") -> str:
     buttons = []
-    for value, label in (("needed", "필요"), ("not_needed", "불필요"), ("open", "미확인")):
+    for value, label in (("needed", "필요"), ("not_needed", "불필요"), ("open", "미검토")):
         if value == state:
             continue
         cls = "btn primary" if value == "needed" else ("btn quiet" if value == "open" else "btn")
@@ -385,8 +435,8 @@ def ticket_text(ctx: Ctx, g: dict, items: list[dict]) -> str:
         cves = ", ".join(a for a in (record.aliases if record else []) if a.startswith("CVE-"))
         bounds = ", ".join(fixed_in(record, r["component"], r["installed"])) if record else ""
         lines.append(
-            f"| {kit.sev_label(ctx.severity_of(r['record_id']))} | {r['record_id']} | {cves or '—'} | "
-            f"{bounds or '—'} | {STATE_LABEL[r['state']]} |"
+            f"| {kit.sev_label(ctx.severity_of(r['record_id']))} | {r['record_id']} | {cves or '-'} | "
+            f"{bounds or '-'} | {STATE_LABEL[r['state']]} |"
         )
         for ref in (record.references if record else [])[:1]:
             if ref.url not in refs:
@@ -417,7 +467,7 @@ def _gone(ctx: Ctx) -> str:
         for r in gone[:50]
     )
     return kit.section(
-        "범위 밖으로 나간 것", "버전 변경 또는 호스트 제외로 더 이상 해당하지 않는 항목 · 다시 해당되면 미확인으로 복귀",
+        "범위 이탈", "버전 변경 또는 호스트 제외로 더 이상 해당하지 않는 항목 · 다시 해당되면 미검토로 복귀",
         '<details class="more"><summary>펼치기 · ' + str(len(gone)) + "건</summary>"
         '<div class="panel flush"><table><thead><tr><th>레코드</th><th>판</th><th>마지막 결정</th><th>나간 때</th></tr></thead>'
         f"<tbody>{rows}</tbody></table></div></details>",
@@ -430,7 +480,7 @@ def _unchecked(ctx: Ctx, unchecked: list[dict]) -> str:
         return ""
     grouped: dict[str, set] = {}
     for u in unchecked:
-        for need in u.get("needs") or ["수집되지 않은 것이 있습니다"]:
+        for need in u.get("needs") or ["수집 누락"]:
             grouped.setdefault(need, set()).add((u["host"], u["record_id"]))
     rows = "".join(
         f"<tr><td>{escape(need)}</td><td class='num'>{len(v)}</td>"
@@ -449,9 +499,9 @@ def _log(ctx: Ctx) -> str:
     if not logs:
         return ""
     rows = "".join(
-        f"<tr><td class='when'>{escape(kit.short(x['at'], ctx.now))}</td><td>{escape(x['who'] or '—')}</td>"
+        f"<tr><td class='when'>{escape(kit.short(x['at'], ctx.now))}</td><td>{escape(x['who'] or '-')}</td>"
         f"<td class='mono sub'>{escape(x['key'])}</td>"
-        f"<td>{escape(STATE_LABEL.get(x['before'] or '', x['before'] or '—'))} → <b>{escape(STATE_LABEL.get(x['after'], x['after']))}</b></td>"
+        f"<td>{escape(STATE_LABEL.get(x['before'] or '', x['before'] or '-'))} → <b>{escape(STATE_LABEL.get(x['after'], x['after']))}</b></td>"
         f"<td class='sub'>{escape(x['note'] or '')}</td></tr>"
         for x in logs
     )

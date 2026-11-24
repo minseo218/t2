@@ -13,11 +13,12 @@ from html import escape
 import yaml
 
 from ...models import Axis
+from ..watch import plain_error
 from . import kit
 from .context import Ctx
 from .kit import SEVERITIES
 
-TABS = (("hosts", "호스트"), ("targets", "긁는 대상"), ("packs", "팩"), ("records", "레코드"), ("server", "서버"))
+TABS = (("hosts", "호스트"), ("targets", "수집 대상"), ("packs", "팩"), ("records", "레코드"), ("server", "서버"))
 PAGE = 50
 
 
@@ -53,7 +54,7 @@ def _hosts(ctx: Ctx, query: dict) -> str:
             per_review[h] = per_review.get(h, 0) + 1
     if not w.hosts:
         return kit.nothing("등록된 호스트가 없습니다",
-                           "호스트는 따로 등록하지 않습니다. 줄·지표·상시 사실 중 하나가 들어오면 그 이름으로 생깁니다.")
+                           "호스트는 따로 등록하지 않습니다. 로그·지표·버전 정보 중 하나가 들어오면 그 이름으로 생깁니다.")
     rows = []
     for h in w.hosts:
         raw = standings.get(h.name)
@@ -71,16 +72,16 @@ def _hosts(ctx: Ctx, query: dict) -> str:
         rows.append(
             "<tr>"
             f'<td data-label="호스트"><a class="host-link" href="detect?host={escape(h.name)}">{escape(h.name)}</a></td>'
-            f'<td data-label="상시 사실">{kit.feed_dot(h.standing, "올라온 적 없음" if h.standing == "never" else kit.ago(h.standing_at, ctx.now))}</td>'
+            f'<td data-label="버전 정보">{kit.feed_dot(h.standing, "올라온 적 없음" if h.standing == "never" else kit.ago(h.standing_at, ctx.now))}</td>'
             f'<td data-label="구성 요소">{comp_txt}{("<div class=sub>" + hw_txt + "</div>") if hw_txt else ""}</td>'
-            f'<td data-label="받는 소스" class="mono sub">{escape(", ".join(sources) or "—")}</td>'
+            f'<td data-label="받는 소스" class="mono sub">{escape(", ".join(sources) or "-")}</td>'
             f'<td data-label="걸린 것" class="num"><a href="detect?host={escape(h.name)}">{per_hits.get(h.name, 0)}</a></td>'
             f'<td data-label="버전 항목" class="num"><a href="review?state=all&host={escape(h.name)}">{per_review.get(h.name, 0)}</a></td>'
             "</tr>"
         )
     return (
-        '<div class="panel flush"><table class="fold"><thead><tr><th>호스트</th><th>상시 사실</th>'
-        '<th>구성 요소 · 하드웨어</th><th>받는 소스</th><th class="num">걸린 것</th><th class="num">버전 항목</th>'
+        '<div class="panel flush"><table class="fold"><thead><tr><th>호스트</th><th>버전 정보</th>'
+        '<th>구성 요소 · 하드웨어</th><th>수신 소스</th><th class="num">감지</th><th class="num">버전 항목</th>'
         f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
     )
 
@@ -92,7 +93,7 @@ def _targets(ctx: Ctx, query: dict) -> str:
     urls = [t.url for t in configured] + [u for u in stored if u not in {t.url for t in configured}]
     if not urls:
         return kit.nothing(
-            "긁는 대상이 없습니다",
+            "수집 대상 없음",
             "T2 서버가 exporter 를 수집하려면 대상 파일을 지정해 실행합니다. 푸시 수신(POST /metrics)만 써도 됩니다.",
             extra=kit.code("t2 serve --bind 0.0.0.0 --scrape /etc/t2/scrape-targets.yaml\n\n"
                            "# /etc/t2/scrape-targets.yaml\nschema: 1\nevery: 60\ntargets:\n"
@@ -111,8 +112,10 @@ def _targets(ctx: Ctx, query: dict) -> str:
             f'<td data-label="호스트" class="mono">{escape(str(host))}</td>'
             f'<td data-label="소스" class="mono">{escape(str(source))}</td>'
             f'<td data-label="주기" class="num">{escape(str(every))}초</td>'
-            f'<td data-label="상태">{kit.feed_dot(state, "끊김 · " + str(t.get("error")) if state == "down" else None)}'
-            f'<div class="sub">마지막 성공 {escape(kit.ago(t.get("last_ok"), ctx.now) or "없음")}'
+            f'<td data-label="상태">{kit.feed_dot(state)}'
+            + (f'<div class="sub" title="{escape(str(t.get("error")))}">{escape(plain_error(str(t.get("error")), raw=False))}</div>'
+               if state == "down" else "")
+            + f'<div class="sub">마지막 성공 {escape(kit.ago(t.get("last_ok"), ctx.now) or "없음")}'
             + (f' · 연속 실패 {t.get("fails")}회' if t.get("fails") else "") + "</div></td>"
             "</tr>"
         )
@@ -141,12 +144,12 @@ def _packs(ctx: Ctx, query: dict) -> str:
             + '<table class="plain" style="margin-top:.8rem"><tbody>'
             f"<tr><th>판정 축</th><td>로그 {axes['signature']} · 지표 {axes['metric']} · 버전 {axes['version']}</td></tr>"
             f"<tr><th>검증</th><td>검증됨 {len(records) - drafts} · 초안 {drafts}</td></tr>"
-            f"<tr><th>보는 줄</th><td class='mono'>{escape(', '.join(sources) or '—')}</td></tr>"
-            f"<tr><th>보는 지표</th><td class='mono'>{escape(', '.join(metrics) or '—')}</td></tr>"
-            f"<tr><th>묵음 기준</th><td class='mono'>{escape(', '.join(f'{k} {v}' for k, v in fresh.items()) or '—')}</td></tr>"
+            f"<tr><th>보는 줄</th><td class='mono'>{escape(', '.join(sources) or '-')}</td></tr>"
+            f"<tr><th>보는 지표</th><td class='mono'>{escape(', '.join(metrics) or '-')}</td></tr>"
+            f"<tr><th>지연 기준</th><td class='mono'>{escape(', '.join(f'{k} {v}' for k, v in fresh.items()) or '-')}</td></tr>"
             "</tbody></table>"
             f'<p class="more-note"><a class="host-link" href="settings?tab=records&pack={escape(pack.name)}">레코드 보기</a> · '
-            f'<a class="host-link" href="detect?pack={escape(pack.name)}">걸린 것 보기</a></p>'
+            f'<a class="host-link" href="detect?pack={escape(pack.name)}">감지 보기</a></p>'
         )
         cards.append(kit.card(body, title=f"{pack.name} · {pack.records}건"))
     return f'<div class="grid2">{"".join(cards)}</div>'
@@ -202,7 +205,7 @@ def _records(ctx: Ctx, query: dict) -> str:
     rows = []
     for r in shown:
         on = live.get(r.id)
-        hit = (f'<a class="tag flag" href="{escape(kit.link("detect", pack=hub.pack_of.get(r.id)))}">지금 걸림 · {len(on)}대</a>'
+        hit = (f'<a class="tag flag" href="{escape(kit.link("detect", pack=hub.pack_of.get(r.id)))}">감지 중 · {len(on)}대</a>'
                if on else "")
         axes = ", ".join({"signature": "로그", "metric": "지표", "version": "버전"}[a.value] for a in r.decided_by)
         looks = [f"{s.source}: {s.pattern}" for s in r.every_signature][:2] + [f"{m.name} {m.condition}" for m in r.metrics]
@@ -251,12 +254,12 @@ def _server(ctx: Ctx, query: dict) -> str:
     rows = [
         ("팩 경로", str(hub.packs_dir)),
         ("발생 기록", f"{path} · {size}"),
-        ("시작한 때", kit.short(hub.started_at, ctx.now) if hub.started_at else "—"),
+        ("시작한 때", kit.short(hub.started_at, ctx.now) if hub.started_at else "-"),
         ("레코드", f"{kit.n(hub.record_count)}건 · 팩 {len(hub.packs)}개 · 마스크 {len(hub.masks)}개"),
         ("버전 점검 주기", f"{reviewer.every / 3600:g}시간"),
-        ("긁는 대상", f"{len(getattr(hub, 'targets', []) or [])}곳"),
-        ("받는 길", "POST /lines · POST /metrics · PUT /standing/<호스트>"),
-        ("읽는 길", "GET /episodes · /findings · /intake · /review.json · /review.md · /health"),
+        ("수집 대상", f"{len(getattr(hub, 'targets', []) or [])}곳"),
+        ("수신 API", "POST /lines · POST /metrics · PUT /standing/<호스트>"),
+        ("조회 API", "GET /episodes · /findings · /intake · /review.json · /review.md · /health"),
     ]
     table = "".join(f"<tr><th>{escape(k)}</th><td class='mono'>{escape(v)}</td></tr>" for k, v in rows)
     return (

@@ -44,17 +44,17 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
         f'{escape(since.strftime("%Y-%m-%d %H:%M"))} ~ {escape(now.strftime("%Y-%m-%d %H:%M"))} ({escape(kit.zone(now))}) · '
         f'레코드 {kit.n(ctx.hub.record_count)}건 · 팩 {len(ctx.hub.packs)}개 · 호스트 {len(ctx.hosts)}대</p></div>',
         kit.tiles(
-            kit.tile("걸린 것", kit.n(len(items)), f"심각 {count['critical']} · 높음 {count['high']}", unit="건"),
-            kit.tile("못 보는 레코드", kit.n(len(w.blind_records)), "지표가 안 옴", unit="건"),
-            kit.tile("끊긴 지표 길", kit.n(w.bad), f"전체 {len(w.metric_feeds)}길", unit="길"),
-            kit.tile("버전 미확인", kit.n(len(opened)), f"전체 {len(active)}건", unit="건"),
+            kit.tile("감지", kit.n(len(items)), f"심각 {count['critical']} · 높음 {count['high']}", unit="건"),
+            kit.tile("감지 불가", kit.n(len(w.blind_records)), "지표가 안 옴", unit="건"),
+            kit.tile("수집 중단", kit.n(w.bad), f"전체 {len(w.metric_feeds)}길", unit="개"),
+            kit.tile("패치 미검토", kit.n(len(opened)), f"전체 {len(active)}건", unit="건"),
         ),
     ]
 
     from .collect import _matrix
-    from .home import _board
+    from .hosts import board
 
-    body.append(_board(ctx).replace("<h2>호스트 상태판</h2>", "<h2>0. 호스트 상태</h2>", 1))
+    body.append(kit.section("0. 호스트", "", board(ctx)))
 
     # 1. 감지
     rows = []
@@ -80,7 +80,7 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
     gap_rows = "".join(
         f"<tr><td class='mono'>{escape(g.name)}</td><td>{escape(g.kind)} · {escape(g.headline)}</td>"
         f"<td class='mono'>{escape(', '.join(g.hosts))}</td>"
-        f"<td>{escape(', '.join(r.id for r in g.records) or '—')}</td></tr>"
+        f"<td>{escape(', '.join(r.id for r in g.records) or '-')}</td></tr>"
         for g in w.gaps
     )
     feed_rows = "".join(
@@ -89,8 +89,8 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
         for m in w.metric_feeds
     )
     body.append(kit.section(
-        "2. 수집 누락", "미수신 지표, 감지 불가 레코드, 지표 수집 상태",
-        _matrix(ctx) + ('<div class="panel flush"><table><thead><tr><th>안 오는 지표</th><th>원인</th><th>호스트</th><th>못 보는 레코드</th></tr></thead>'
+        "2. 수집 누락", "미수집 지표, 감지 불가 레코드, 지표 수집 상태",
+        _matrix(ctx) + ('<div class="panel flush"><table><thead><tr><th>미수집 지표</th><th>원인</th><th>호스트</th><th>감지 불가 레코드</th></tr></thead>'
          f"<tbody>{gap_rows}</tbody></table></div>" if gap_rows else kit.callout("ok", "팩 지표 모두 수신" if w.metric_feeds else "지표 수집 없음"))
         + ('<div class="panel flush" style="margin-top:.8rem"><table><thead><tr><th>호스트</th><th>소스</th><th>상태</th><th>설명</th></tr></thead>'
            f"<tbody>{feed_rows}</tbody></table></div>" if feed_rows else "")))
@@ -100,21 +100,21 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
     for g in sorted(groups(active, ctx.hub.by_id), key=lambda g: (g["component"], g["installed"])):
         lines = "".join(
             f"<tr><td>{kit.sev_chip(ctx.severity_of(r['record_id']))}</td><td class='id'>{escape(r['record_id'])}</td>"
-            f"<td class='mono'>{escape(', '.join(fixed_in(ctx.hub.by_id[r['record_id']], r['component'], r['installed'])) if r['record_id'] in ctx.hub.by_id else '—')}</td>"
+            f"<td class='mono'>{escape(', '.join(fixed_in(ctx.hub.by_id[r['record_id']], r['component'], r['installed'])) if r['record_id'] in ctx.hub.by_id else '-')}</td>"
             f"<td>{escape(STATE_LABEL[r['state']])}</td><td class='sub'>{escape((r['decided_by'] or '') + (' · ' + kit.short(r['decided_at']) if r['decided_at'] else ''))}</td></tr>"
             for r in sorted(g["items"], key=lambda r: (kit.sev_rank(ctx.severity_of(r["record_id"])), r["record_id"]))
         )
         up = g["upgrade"]
         plan = f" · {up.to} 이상이면 {up.of}건 중 {up.resolves}건 범위 밖" if up else ""
         sections.append(
-            f"<h3 style='margin:1rem 0 .4rem;font-size:.95rem'>{escape(g['component'])} {escape(g['installed'])} — "
+            f"<h3 style='margin:1rem 0 .4rem;font-size:.95rem'>{escape(g['component'])} {escape(g['installed'])} · "
             f"{len(g['items'])}건 · 호스트 {escape(', '.join(g['hosts']))}{escape(plan)}</h3>"
             '<div class="panel flush"><table><thead><tr><th>심각도</th><th>레코드</th><th>이 판 이상</th><th>상태</th><th>결정</th></tr></thead>'
             f"<tbody>{lines}</tbody></table></div>"
         )
     logs = [x for x in ctx.hub.store.review_logs(200) if recent(x["at"])]
     log_rows = "".join(
-        f"<tr><td class='when'>{escape(kit.short(x['at'], now))}</td><td>{escape(x['who'] or '—')}</td>"
+        f"<tr><td class='when'>{escape(kit.short(x['at'], now))}</td><td>{escape(x['who'] or '-')}</td>"
         f"<td class='mono sub'>{escape(x['key'])}</td><td>{escape(STATE_LABEL.get(x['after'], x['after']))}</td>"
         f"<td class='sub'>{escape(x['note'] or '')}</td></tr>"
         for x in logs

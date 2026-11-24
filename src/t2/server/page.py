@@ -207,8 +207,8 @@ def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of
         _metrics_note(scrapes or [], blind),
         _kpis(shown, found, hosts, hurt, live, hot),
         _overview(at_pack, found_at_pack, view, by_verdict, moments, now),
-        f'<div class="toolbar">{_scope(view)}{_verdicts(at_pack, found_at_pack, view)}'
-        f'{_severities(by_verdict, found_by_verdict, view)}{_host_chips(episodes, findings, view)}</div>',
+        _filters(view, at_pack, found_at_pack, by_verdict, found_by_verdict, episodes, findings,
+                 packs, pack_of),
     ]
     if shown or found:
         parts.append(_levels(shown, found, titles, now, view, moments, records, cap, family))
@@ -250,12 +250,12 @@ def _metrics_note(scrapes: list[Scrape], blind: int) -> str:
     where = sorted({s.host for s in lacking})
     more = f" 이 화면에서 감지할 수 없는 레코드 {kit.n(blind)}건." if blind else ""
     body = (
-        f"미수신 호스트: {escape(', '.join(where))}.{more}"
+        f"미수집 호스트: {escape(', '.join(where))}.{more}"
         f'<div class="line">{escape(", ".join(names))}</div>'
     )
     return kit.callout(
-        "warn", f"선언한 지표 {len(names)}개가 안 옵니다", body,
-        href="collect#gaps", go="왜 안 오는지 · 켜는 법",
+        "warn", f"지표 미수집 {len(names)}개", body,
+        href="collect#gaps", go="원인·설정 보기",
     )
 
 
@@ -263,13 +263,13 @@ def _kpis(shown, found, hosts, hurt, live, hot) -> str:
     """맨 위 숫자 몇 개. **표를 읽기 전에 끝나야 하는 질문들입니다.**"""
     total = len(shown) + len(found)
     return kit.tiles(
-        kit.tile("걸린 것", kit.n(total) if total else "감지 안됨", "묶음 + 상태",
+        kit.tile("감지", kit.n(total) if total else "감지 안됨", "묶음 + 상태",
                  unit="건" if total else "", tone="bad" if hot else ("warn" if total else "calm")),
         kit.tile("심각 · 높음", kit.n(hot), "우선 확인", unit="건", tone="bad" if hot else ""),
         kit.tile("진행중", kit.n(live), "최근 10분 내 수신", unit="건", tone="bad" if live else ""),
         kit.tile("풀리지 않는 상태", kit.n(len(found)), "조치 전까지 유지", unit="건",
                  tone="warn" if found else ""),
-        kit.tile("이상 있는 호스트", kit.n(len(hurt)), f"전체 {kit.n(len(hosts))}대", unit="대"),
+        kit.tile("이상 호스트", kit.n(len(hurt)), f"전체 {kit.n(len(hosts))}대", unit="대"),
     )
 
 
@@ -295,8 +295,29 @@ def _day(episodes: list[Episode], moments, now: datetime) -> str:
                    [kit.Part(f"sev-{s}", _sev_label(s), c[s]) for s in SEVERITIES])
         for i, (start, c) in enumerate(zip(starts, counts, strict=True))
     ]
-    return ('<div class="day"><div class="sub" style="margin:.9rem 0 .3rem">지난 24시간 · 걸린 줄</div>'
-            + kit.columns(cols, name="지난 24시간 걸린 줄") + "</div>")
+    return ('<div class="day"><div class="sub" style="margin:.9rem 0 .3rem">최근 24시간</div>'
+            + kit.columns(cols, name="최근 24시간 감지") + "</div>")
+
+
+def _filters(view, at_pack, found_at_pack, by_verdict, found_by_verdict, episodes, findings,
+             packs, pack_of) -> str:
+    """필터 한 줄. 판정은 칩, 심각도·호스트·팩은 드롭다운, 좁혔으면 초기화."""
+    bits = [_verdicts(at_pack, found_at_pack, view),
+            _severities(by_verdict, found_by_verdict, view),
+            _host_chips(episodes, findings, view)]
+    names = [p.name for p in packs if p.records]
+    if names:
+        count: dict[str, int] = {}
+        for x in [*episodes, *findings]:
+            name = pack_of.get(x.record_id)
+            if name:
+                count[name] = count.get(name, 0) + 1
+        bits.append(kit.dropdown("팩", [("전체", view.link(pack=None), not view.pack, None)] + [
+            (n, view.link(pack=n), view.pack == n, count.get(n, 0)) for n in names
+        ]))
+    if view.narrowed:
+        bits.append('<a class="tool" href="detect">초기화</a>')
+    return f'<div class="filters">{"".join(b for b in bits if b)}</div>'
 
 
 def _severities(episodes: list[Episode], findings: list[Finding], view: View) -> str:
@@ -305,10 +326,10 @@ def _severities(episodes: list[Episode], findings: list[Finding], view: View) ->
         counts[x.severity] = counts.get(x.severity, 0) + 1
     if not any(counts.values()):
         return ""
-    items = [("전체", view.link(severity=None), not view.severity, None)]
-    items += [(_sev_label(s), view.link(severity=None if view.severity == s else s), view.severity == s, c)
-              for s, c in counts.items() if c]
-    return kit.chips("심각도", items)
+    items = [("전체", view.link(severity=None), not view.severity, sum(counts.values()))]
+    items += [(_sev_label(s), view.link(severity=s), view.severity == s, c)
+              for s, c in counts.items() if c or view.severity == s]
+    return kit.dropdown("심각도", items)
 
 
 def _host_chips(episodes: list[Episode], findings: list[Finding], view: View) -> str:
@@ -316,14 +337,14 @@ def _host_chips(episodes: list[Episode], findings: list[Finding], view: View) ->
     count: dict[str, int] = {}
     for x in [*episodes, *findings]:
         count[x.host] = count.get(x.host, 0) + 1
-    if len(count) < 2 and not view.host:
+    if not count and not view.host:
         return ""
-    top = sorted(count, key=lambda h: (-count[h], h))[:8]
+    top = sorted(count, key=lambda h: (-count[h], h))
     if view.host and view.host not in top:
         top.append(view.host)
     items = [("전체", view.link(host=None), not view.host, None)]
-    items += [(h, view.link(host=None if view.host == h else h), view.host == h, count.get(h, 0)) for h in top]
-    return kit.chips("호스트", items)
+    items += [(h, view.link(host=h), view.host == h, count.get(h, 0)) for h in top]
+    return kit.dropdown("호스트", items)
 
 
 def _overview(episodes: list[Episode], findings: list[Finding], view: View,
@@ -337,12 +358,16 @@ def _overview(episodes: list[Episode], findings: list[Finding], view: View,
     count = {s: 0 for s in SEVERITIES}
     for sev, _ in items:
         count[sev] = count.get(sev, 0) + 1
+    detail: dict[str, list[str]] = {s: [] for s in SEVERITIES}
+    for x in sorted([*episodes, *findings], key=lambda x: x.host):
+        if x.severity in detail:
+            detail[x.severity].append(f"{x.host} · {x.record_id}")
     parts = [
         kit.Part(f"sev-{kit.sev_class(s)}", _sev_label(s), count.get(s, 0),
-                 view.link(severity=None if view.severity == s else s))
+                 view.link(severity=None if view.severity == s else s), tuple(detail[s]))
         for s in SEVERITIES
     ]
-    bar = kit.segbar(parts, tall=True, name="걸린 것의 심각도")
+    bar = kit.segbar(parts, tall=True, name="심각도")
     verdicts = [v for v in VERDICT_ORDER if any(x[1] == v for x in items)]
     head = "".join(f'<th class="num">{escape(VERDICT_LABEL[v])}</th>' for v in verdicts)
     rows = []
@@ -363,7 +388,7 @@ def _overview(episodes: list[Episode], findings: list[Finding], view: View,
     day = _day(shown or [], moments or {}, now) if now else ""
     left = kit.card(
         bar + kit.legend(parts) + day,
-        title="걸린 것 — 심각도",
+        title="심각도",
         say="누르면 해당 심각도만 표시",
     )
     right = kit.card(
@@ -408,7 +433,7 @@ def _verdicts(episodes: list[Episode], findings: list[Finding], view: View) -> s
         if key in counts:
             items.append((VERDICT_LABEL[key], view.link(verdict=None if view.verdict == key else key),
                           view.verdict == key, counts[key]))
-    return kit.chips("판정", items)
+    return kit.chips("", items)
 
 
 def _levels(
@@ -455,7 +480,7 @@ def _levels(
         )
     if empty and not view.severity:
         names = " · ".join(_sev_label(s) for s in empty)
-        blocks.append(f'<div class="folded">{escape(names)} — 걸린 것 없음</div>')
+        blocks.append(f'<div class="folded">{escape(names)} · 감지 없음</div>')
     return "".join(blocks)
 
 
@@ -549,7 +574,7 @@ def _nothing(record_count: int, view: View) -> str:
     if view.severity:
         where.append(f"심각도 {_sev_label(view.severity)}")
     scope = " · ".join(where)
-    lead = f"{scope} — 감지 안됨" if scope else "감지 안됨"
+    lead = f"{scope} · 감지 안됨" if scope else "감지 안됨"
     if not record_count:
         why = "대조할 레코드가 없습니다. 팩이 비어 있습니다."
     elif scope:
@@ -617,14 +642,18 @@ def _hosts(
     view = view or View()
     if not hosts:
         return kit.section("호스트", "", kit.nothing(
-            "올라온 것이 없습니다",
-            "수신된 로그와 상시 사실이 없습니다."))
+            "수신 데이터 없음",
+            "수신된 로그와 버전 정보가 없습니다."))
     bad: dict[str, list] = {}
     worst: dict[str, int] = {}
     for item in list(episodes or []) + list(findings or []):
         bad.setdefault(item.host, []).append(item)
         worst[item.host] = min(worst.get(item.host, 99), _severity_rank(item.severity))
 
+    # 감지된 호스트만 둡니다. 서버가 많아지면 감지 안된 호스트가 목록을 덮습니다.
+    hosts = [h for h in hosts if h[0] in bad]
+    if not hosts:
+        return ""
     cards = []
     for host, at in sorted(hosts, key=lambda h: (worst.get(h[0], 99), h[0])):
         on = " on" if view.host == host else ""
@@ -644,12 +673,12 @@ def _hosts(
             state = '<span class="mark-none">감지 안됨</span>'
         when = _parse(at) if at else None
         if when is None:
-            seen = '<span class="seen warn">상시 사실 올라온 적 없음</span>'
+            seen = '<span class="seen warn">버전 정보 없음</span>'
         else:
             ref = now.astimezone(when.tzinfo) if when.tzinfo else now
             gap = ref - when
             mark = " warn" if gap > timedelta(days=1) else ""
-            seen = f'<span class="seen{mark}">상시 사실 {_gap(gap)} 전</span>'
+            seen = f'<span class="seen{mark}">버전 정보 {_gap(gap)} 전</span>'
         cards.append(
             f'<a class="tile host{on}{danger}" href="{escape(href)}">'
             f'<span class="nm">{escape(host)}</span><span class="row-of">{state}</span>{seen}</a>'
@@ -839,7 +868,7 @@ def _action(record) -> str:
     if record.workaround:
         bits.append(f"<p>{escape(record.workaround.strip())}</p>")
     if record.alone:
-        bits.append(f"<p>이것만 걸렸을 때: {escape(record.alone.strip())}</p>")
+        bits.append(f"<p>단독 발생 시: {escape(record.alone.strip())}</p>")
     if not bits:
         return ""
     return f'<div class="why-box"><h4>조치</h4>{"".join(bits)}</div>'
