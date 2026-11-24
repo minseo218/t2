@@ -104,9 +104,9 @@ def targets_from(raw: dict) -> list[Target]:
 
 
 def load_targets(path) -> list[Target]:
-    import yaml
-
     from pathlib import Path
+
+    import yaml
 
     text = Path(path).read_text(encoding="utf-8")
     return targets_from(yaml.safe_load(text) or {})
@@ -114,10 +114,10 @@ def load_targets(path) -> list[Target]:
 
 def fetch(target: Target) -> str:
     """한 번 긁습니다. 못 긁으면 올립니다 — 부르는 쪽이 정합니다."""
-    request = urllib.request.Request(  # noqa: S310 — 위에서 스킴을 확인했습니다
+    request = urllib.request.Request(
         target.url, headers={"Accept": ACCEPT, "User-Agent": "t2"}
     )
-    with urllib.request.urlopen(request, timeout=target.timeout) as response:  # noqa: S310
+    with urllib.request.urlopen(request, timeout=target.timeout) as response:
         body = response.read(MAX_BYTES + 1)
     if len(body) > MAX_BYTES:
         raise ValueError(f"글이 {MAX_BYTES} 바이트를 넘습니다")
@@ -170,7 +170,26 @@ class Scraper:
             self._stop.wait(target.every)
 
     def once(self, target: Target) -> str | None:
-        """한 번 긁어서 넣습니다. 된 것은 None, 안 된 것은 사유."""
+        """한 번 긁어서 넣습니다. 된 것은 None, 안 된 것은 사유.
+
+        **결과를 저장소에도 남깁니다.** 로그에만 찍으면 화면은 끊긴 줄 모르고,
+        그러면 "감지 안됨" 이 "아무 일 없음" 처럼 읽힙니다.
+        """
+        why = self._once(target)
+        try:
+            self.hub.store.tried(
+                url=target.url,
+                host=target.host,
+                source=target.source,
+                every=target.every,
+                at=_now(),
+                error=why,
+            )
+        except Exception:  # noqa: BLE001 — 남기기가 실패해도 긁기는 계속합니다
+            pass
+        return why
+
+    def _once(self, target: Target) -> str | None:
         try:
             text = fetch(target)
         except urllib.error.HTTPError as exc:

@@ -37,7 +37,7 @@ import json
 import sqlite3
 import threading
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 SCHEMA = """
@@ -91,7 +91,94 @@ CREATE TABLE IF NOT EXISTS standing (
     yaml TEXT NOT NULL,
     at   TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS occurrence_at ON occurrence (at);
+
+-- 줄이 **들어오긴 하는지.** 내용은 안 남기고 건수와 시각만 셉니다.
+CREATE TABLE IF NOT EXISTS heard (
+    host     TEXT NOT NULL,
+    source   TEXT NOT NULL,
+    first_at TEXT NOT NULL,
+    last_at  TEXT NOT NULL,
+    lines    INTEGER NOT NULL DEFAULT 0,
+    hits     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (host, source)
+);
+
+-- 긁으러 간 곳. 못 긁은 것도 남깁니다 — 화면이 "끊김" 을 말하려면 필요합니다.
+CREATE TABLE IF NOT EXISTS target (
+    url      TEXT PRIMARY KEY,
+    host     TEXT NOT NULL,
+    source   TEXT NOT NULL,
+    every    INTEGER NOT NULL,
+    last_try TEXT,
+    last_ok  TEXT,
+    error    TEXT,
+    fails    INTEGER NOT NULL DEFAULT 0
+);
+
+-- 버전 검토 체크리스트. **사람이 정하는 것**이라 T2 가 들고 있습니다.
+CREATE TABLE IF NOT EXISTS review (
+    key          TEXT PRIMARY KEY,
+    record_id    TEXT NOT NULL,
+    component    TEXT NOT NULL,
+    installed    TEXT NOT NULL,
+    hosts        TEXT NOT NULL,
+    first_at     TEXT NOT NULL,
+    last_at      TEXT NOT NULL,
+    gone_at      TEXT,
+    state        TEXT NOT NULL DEFAULT 'open',
+    decided_at   TEXT,
+    decided_by   TEXT,
+    note         TEXT,
+    decided_hash TEXT,
+    flag         TEXT
+);
+CREATE TABLE IF NOT EXISTS review_log (
+    id     INTEGER PRIMARY KEY AUTOINCREMENT,
+    at     TEXT NOT NULL,
+    key    TEXT NOT NULL,
+    who    TEXT,
+    before TEXT,
+    after  TEXT NOT NULL,
+    note   TEXT
+);
+CREATE TABLE IF NOT EXISTS review_run (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    at        TEXT NOT NULL,
+    hosts     INTEGER NOT NULL,
+    items     INTEGER NOT NULL,
+    appeared  INTEGER NOT NULL,
+    gone      INTEGER NOT NULL,
+    added     TEXT NOT NULL,
+    changed   TEXT NOT NULL,
+    unchecked TEXT NOT NULL
+);
+-- 지표를 **언제 받았는지** 10분 칸으로. 마지막 한 번만 들고 있으면 "새벽 세 시에
+-- 한 시간 끊겼다" 를 아무도 모릅니다. 값은 안 남기고 받았는지·빠졌는지만 셉니다.
+CREATE TABLE IF NOT EXISTS pulse (
+    host    TEXT NOT NULL,
+    source  TEXT NOT NULL,
+    slot    INTEGER NOT NULL,
+    ok      INTEGER NOT NULL DEFAULT 0,
+    partial INTEGER NOT NULL DEFAULT 0,
+    failed  INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (host, source, slot)
+);
+
+CREATE TABLE IF NOT EXISTS record_seen (
+    record_id  TEXT PRIMARY KEY,
+    sha        TEXT NOT NULL,
+    first_at   TEXT NOT NULL,
+    changed_at TEXT
+);
 """
+
+# 예전 파일에 없던 칸. 있으면 건너뜁니다 — 이미 쌓인 기록을 건드리지 않습니다.
+COLUMNS = (
+    ("scrape", "names", "INTEGER NOT NULL DEFAULT 0"),
+    ("scrape", "also", "TEXT NOT NULL DEFAULT '{}'"),
+)
 
 
 # 장치 이름으로 **보여줄** 라벨. 앞에 있는 것부터 씁니다.
@@ -191,6 +278,11 @@ class Scrape:
     at: str
     seen: int
     missing: list[str]
+    names: int = 0
+    """글에 있던 이름 수(우리가 안 보는 것까지). 0 이면 exporter 가 빈 글을 냈습니다."""
+    also: dict[str, str] = field(default_factory=dict)
+    """안 온 이름 대신 **다른 이름으로** 온 것. {팩이 보는 이름: 실제로 온 이름}.
+    exporter 판이 바뀌면 이름이 통째로 바뀝니다 — 설정이 아니라 판 차이입니다."""
 
 
 class Store:
@@ -209,6 +301,10 @@ class Store:
             # 걸면 줄마다 문장이 하나씩 더 나갑니다.
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
+            for table, column, kind in COLUMNS:
+                have = {r["name"] for r in db.execute(f"PRAGMA table_info({table})")}
+                if column not in have:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
     def _connect(self) -> sqlite3.Connection:
         """스레드마다 **연결 하나**를 들고 돌려씁니다.
@@ -267,6 +363,12 @@ class Store:
                 "  SELECT host, at FROM standing"
                 "  UNION ALL"
                 "  SELECT DISTINCT host, NULL AS at FROM occurrence"
+                "  UNION ALL"
+                "  SELECT DISTINCT host, NULL AS at FROM heard"
+                "  UNION ALL"
+                "  SELECT DISTINCT host, NULL AS at FROM scrape"
+                "  UNION ALL"
+                "  SELECT DISTINCT host, NULL AS at FROM target"
                 ") GROUP BY host ORDER BY host"
             ).fetchall()
         return [(r["host"], r["at"]) for r in rows]
@@ -452,8 +554,42 @@ class Store:
 
     # ── 지표가 들어오긴 하는가 ───────────────────────────────
 
+    def pulse(self, *, host: str, source: str, at: str, kind: str) -> None:
+        """10분 칸 하나에 한 번 더. kind 는 ok · partial · failed."""
+        slot = _slot(at)
+        if slot is None or kind not in {"ok", "partial", "failed"}:
+            return
+        with self._db() as db:
+            db.execute(
+                f"INSERT INTO pulse (host, source, slot, {kind}) VALUES (?, ?, ?, 1) "
+                f"ON CONFLICT(host, source, slot) DO UPDATE SET {kind}={kind} + 1",
+                (host, source, slot),
+            )
+            # 8일 넘은 칸은 지웁니다. 화면은 7일까지만 그립니다.
+            db.execute("DELETE FROM pulse WHERE slot < ?", (slot - 8 * 144,))
+
+    def pulses(self, since_slot: int) -> dict[tuple[str, str], dict[int, tuple[int, int, int]]]:
+        """(호스트, 소스) → {칸: (ok, partial, failed)}."""
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT * FROM pulse WHERE slot >= ? ORDER BY slot", (since_slot,)
+            ).fetchall()
+        out: dict[tuple[str, str], dict[int, tuple[int, int, int]]] = {}
+        for r in rows:
+            out.setdefault((r["host"], r["source"]), {})[r["slot"]] = (r["ok"], r["partial"], r["failed"])
+        return out
+
     def saw_metrics(
-        self, *, host: str, source: str, at: str, seen: int, missing: list[str]
+        self,
+        *,
+        host: str,
+        source: str,
+        at: str,
+        seen: int,
+        missing: list[str],
+        names: int = 0,
+        also: dict[str, str] | None = None,
+        complete: bool | None = None,
     ) -> None:
         """한 번 받은 결과를 덮어씁니다. **안 온 이름을 들고 있는 게 본론입니다.**
 
@@ -463,12 +599,23 @@ class Store:
         """
         with self._db() as db:
             db.execute(
-                "INSERT INTO scrape (host, source, at, seen, missing) "
-                "VALUES (?, ?, ?, ?, ?) "
+                "INSERT INTO scrape (host, source, at, seen, missing, names, also) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(host, source) DO UPDATE SET "
-                "  at=excluded.at, seen=excluded.seen, missing=excluded.missing",
-                (host, source, at, seen, json.dumps(missing, ensure_ascii=False)),
+                "  at=excluded.at, seen=excluded.seen, missing=excluded.missing, "
+                "  names=excluded.names, also=excluded.also",
+                (
+                    host,
+                    source,
+                    at,
+                    seen,
+                    json.dumps(missing, ensure_ascii=False),
+                    names,
+                    json.dumps(also or {}, ensure_ascii=False),
+                ),
             )
+        whole = (not missing) if complete is None else complete
+        self.pulse(host=host, source=source, at=at, kind="ok" if whole else "partial")
 
     def scrapes(self) -> list[Scrape]:
         with self._db() as db:
@@ -479,6 +626,10 @@ class Store:
                 missing = json.loads(r["missing"])
             except json.JSONDecodeError:
                 missing = []
+            try:
+                also = json.loads(r["also"] or "{}")
+            except json.JSONDecodeError:
+                also = {}
             out.append(
                 Scrape(
                     host=r["host"],
@@ -486,9 +637,176 @@ class Store:
                     at=r["at"],
                     seen=r["seen"],
                     missing=missing,
+                    names=r["names"] or 0,
+                    also=also,
                 )
             )
         return out
+
+    def standings(self) -> dict[str, tuple[str, str]]:
+        """호스트마다 (yaml, 올라온 때). 화면이 호스트 수만큼 따로 묻지 않게."""
+        with self._db() as db:
+            rows = db.execute("SELECT host, yaml, at FROM standing").fetchall()
+        return {r["host"]: (r["yaml"], r["at"]) for r in rows}
+
+    # ── 줄이 들어오긴 하는가 ─────────────────────────────────
+
+    def heard(self, *, host: str, source: str, at: str, lines: int, hits: int) -> None:
+        """요청 하나에 한 번. **줄 내용은 안 남깁니다** — 건수와 시각뿐입니다.
+
+        안 걸린 줄은 안 남긴다는 약속이 있습니다. 여기는 "몇 줄이 언제 왔다"
+        까지라 그 약속 안입니다. 이게 없으면 화면이 "조용함" 과 "줄이 아예 안
+        온다" 를 가르지 못합니다.
+        """
+        with self._db() as db:
+            db.execute(
+                "INSERT INTO heard (host, source, first_at, last_at, lines, hits) "
+                "VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(host, source) DO UPDATE SET last_at=excluded.last_at, "
+                "  lines=heard.lines + excluded.lines, hits=heard.hits + excluded.hits",
+                (host, source, at, at, lines, hits),
+            )
+
+    def heards(self) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM heard ORDER BY host, source").fetchall()
+        return [dict(r) for r in rows]
+
+    # ── 긁으러 간 곳 ─────────────────────────────────────────
+
+    def tried(
+        self, *, url: str, host: str, source: str, every: int, at: str, error: str | None
+    ) -> None:
+        """한 번 긁어 본 결과. 된 것은 error 가 None 입니다."""
+        with self._db() as db:
+            if error is None:
+                db.execute(
+                    "INSERT INTO target (url, host, source, every, last_try, last_ok, error, fails) "
+                    "VALUES (?, ?, ?, ?, ?, ?, NULL, 0) "
+                    "ON CONFLICT(url) DO UPDATE SET host=excluded.host, source=excluded.source, "
+                    "  every=excluded.every, last_try=excluded.last_try, "
+                    "  last_ok=excluded.last_ok, error=NULL, fails=0",
+                    (url, host, source, every, at, at),
+                )
+            else:
+                db.execute(
+                    "INSERT INTO target (url, host, source, every, last_try, last_ok, error, fails) "
+                    "VALUES (?, ?, ?, ?, ?, NULL, ?, 1) "
+                    "ON CONFLICT(url) DO UPDATE SET host=excluded.host, source=excluded.source, "
+                    "  every=excluded.every, last_try=excluded.last_try, "
+                    "  error=excluded.error, fails=target.fails + 1",
+                    (url, host, source, every, at, error),
+                )
+        if error is not None:
+            self.pulse(host=host, source=source, at=at, kind="failed")
+
+    def targets(self) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM target ORDER BY host, url").fetchall()
+        return [dict(r) for r in rows]
+
+    # ── 시간에 따른 건수 ─────────────────────────────────────
+
+    def hits_over_time(self, cap: int = 200_000) -> list[tuple[str, str, str]]:
+        """(시각, 심각도, 호스트). 최신 것부터 `cap` 건. 시간 막대가 씁니다.
+
+        시각이 글이라 SQL 로 자르지 않습니다 — 보내는 쪽마다 `Z` 와 `+09:00` 을
+        섞어 적어서 글자 비교가 시간 비교가 아닙니다. 읽어서 파이썬이 셉니다.
+        """
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT at, severity, host FROM occurrence ORDER BY id DESC LIMIT ?", (cap,)
+            ).fetchall()
+        return [(r["at"], r["severity"], r["host"]) for r in rows]
+
+    # ── 버전 검토 ────────────────────────────────────────────
+
+    def reviews(self) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM review ORDER BY key").fetchall()
+        out = []
+        for r in rows:
+            one = dict(r)
+            one["hosts"] = _json_list(one["hosts"])
+            out.append(one)
+        return out
+
+    def review_put(self, row: dict) -> None:
+        """한 줄을 통째로 씁니다. 수명 규칙은 review.py 가 정합니다."""
+        data = dict(row)
+        data["hosts"] = json.dumps(sorted(data.get("hosts") or []), ensure_ascii=False)
+        cols = (
+            "key", "record_id", "component", "installed", "hosts", "first_at", "last_at",
+            "gone_at", "state", "decided_at", "decided_by", "note", "decided_hash", "flag",
+        )
+        values = [data.get(c) for c in cols]
+        with self._db() as db:
+            db.execute(
+                f"INSERT OR REPLACE INTO review ({', '.join(cols)}) "
+                f"VALUES ({', '.join('?' for _ in cols)})",
+                values,
+            )
+
+    def review_log_add(
+        self, *, at: str, key: str, who: str | None, before: str | None, after: str, note: str | None
+    ) -> None:
+        with self._db() as db:
+            db.execute(
+                "INSERT INTO review_log (at, key, who, before, after, note) VALUES (?, ?, ?, ?, ?, ?)",
+                (at, key, who, before, after, note),
+            )
+
+    def review_logs(self, limit: int = 50) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT * FROM review_log ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def review_run_add(self, **row) -> None:
+        with self._db() as db:
+            db.execute(
+                "INSERT INTO review_run (at, hosts, items, appeared, gone, added, changed, unchecked) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    row["at"], row["hosts"], row["items"], row["appeared"], row["gone"],
+                    json.dumps(row.get("added") or [], ensure_ascii=False),
+                    json.dumps(row.get("changed") or [], ensure_ascii=False),
+                    json.dumps(row.get("unchecked") or [], ensure_ascii=False),
+                ),
+            )
+
+    def review_runs(self, limit: int = 30) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT * FROM review_run ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        out = []
+        for r in rows:
+            one = dict(r)
+            for key in ("added", "changed", "unchecked"):
+                one[key] = _json_list(one[key])
+            out.append(one)
+        return out
+
+    def first_review_at(self) -> str | None:
+        with self._db() as db:
+            row = db.execute("SELECT at FROM review_run ORDER BY id ASC LIMIT 1").fetchone()
+        return row["at"] if row else None
+
+    def seen_records(self) -> dict[str, dict]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM record_seen").fetchall()
+        return {r["record_id"]: dict(r) for r in rows}
+
+    def see_records(self, rows: list[tuple[str, str, str, str | None]]) -> None:
+        """(id, sha, 처음 본 때, 바뀐 때)."""
+        with self._db() as db:
+            db.executemany(
+                "INSERT INTO record_seen (record_id, sha, first_at, changed_at) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(record_id) DO UPDATE SET sha=excluded.sha, changed_at=excluded.changed_at",
+                rows,
+            )
 
     def count(self) -> int:
         with self._db() as db:
@@ -498,6 +816,32 @@ class Store:
 def _entity_key(entity: dict[str, str]) -> str:
     """묶음 키로 쓰는 글. **키 순서를 고정**해야 같은 장비가 두 줄로 안 갈립니다."""
     return json.dumps(entity, sort_keys=True, ensure_ascii=False) if entity else ""
+
+
+SLOT = 600
+"""pulse 칸 하나의 길이(초)."""
+
+
+def _slot(at: str | None) -> int | None:
+    from datetime import UTC, datetime
+
+    if not at:
+        return None
+    try:
+        when = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return int(when.timestamp() // SLOT)
+
+
+def _json_list(text: str | None) -> list:
+    try:
+        value = json.loads(text or "[]")
+    except json.JSONDecodeError:
+        return []
+    return value if isinstance(value, list) else []
 
 
 def _entity_read(text: str) -> dict[str, str]:

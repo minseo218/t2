@@ -112,3 +112,65 @@ freshness:
   dmesg: 10m
   systemd: 10m
   nvidia-smi: 10m
+
+# **지표가 안 올 때 사람이 할 일.** 서버 화면(수집)이 그대로 띄웁니다.
+#
+# 위 주석에 적힌 사실을 화면이 읽을 수 있게 옮긴 것입니다 — 새 주장이 아닙니다.
+# 엔진은 분야를 모르므로 "왜 안 오는지" 와 "어떻게 켜는지" 는 팩이 말합니다.
+#
+#   why   default-off   기본 목록에 있는데 주석 처리됨 → 설정으로 켭니다
+#         not-listed    기본 목록에 아예 없음 → 줄을 넣어야 합니다
+#         unsupported   이 exporter 판이 모르는 이름 → 설정으로 못 켭니다
+#         renamed       판마다 이름이 다름 → also 의 이름으로 오면 판 차이입니다
+#         unverified    exporter 가 아는 이름인지 아직 확인 못 함
+when_missing:
+  dcgm:
+    exporter: dcgm-exporter
+    enable:
+      - where: dcgm-exporter 를 직접 띄운 곳
+        text: |
+          # counters csv(-f 로 주는 파일)에 아래 "넣을 줄" 을 더하고 exporter 를 다시 띄웁니다.
+          # 기본 파일: etc/default-counters.csv
+          # 한 줄이라도 exporter 가 모르는 이름이면 exporter 가 통째로 안 뜹니다.
+      - where: gpu-operator 가 관리하는 곳
+        text: |
+          kubectl apply -f deploy/k8s/gpu-operator-counters.yaml
+          kubectl patch clusterpolicy/cluster-policy --type=merge \
+            -p '{"spec":{"dcgmExporter":{"config":{"name":"t2-dcgm-metrics"}}}}'
+          kubectl -n gpu-operator rollout status ds/nvidia-dcgm-exporter
+    names:
+      DCGM_FI_DEV_ECC_DBE_VOL_TOTAL:
+        why: default-off
+        says: >-
+          dcgm-exporter 기본 설정(etc/default-counters.csv)에서 주석 처리돼 있습니다.
+          대신 들어오는 ECC_DBE_AGG_TOTAL 은 카드 평생을 세는 다른 값이라 대신 쓰지
+          않습니다(docs/decisions.md 2026-11-17).
+        line: "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL, counter, Total number of double-bit volatile ECC errors."
+        ref: https://github.com/NVIDIA/dcgm-exporter/blob/main/etc/default-counters.csv
+      DCGM_FI_DEV_ECC_SBE_VOL_TOTAL:
+        why: default-off
+        says: dcgm-exporter 기본 설정에서 주석 처리돼 있습니다.
+        line: "DCGM_FI_DEV_ECC_SBE_VOL_TOTAL, counter, Total number of single-bit volatile ECC errors."
+        ref: https://github.com/NVIDIA/dcgm-exporter/blob/main/etc/default-counters.csv
+      DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS:
+        why: unsupported
+        says: >-
+          DCGM 필드 표에는 153 번으로 있는데 dcgm-exporter 4.5.3 이 모릅니다
+          ("unknown ExporterCounter field"). 이 판에서는 켤 수 없어서 이 레코드는
+          dcgm-exporter 로는 못 봅니다.
+        ref: https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_fields.h
+      DCGM_FI_DEV_ROW_REMAP_FAILURE:
+        why: renamed
+        also: [DCGM_FI_DEV_ROW_REMAP_FAILED]
+        says: >-
+          dcgm-exporter 4.5.3 기본 목록에는 켜져 있습니다. 최신 판은 같은 값을
+          ROW_REMAP_FAILED 로 내보냅니다. 팩은 돌고 있는 판(4.5.3)의 이름을 봅니다.
+        line: "DCGM_FI_DEV_ROW_REMAP_FAILURE, gauge, Whether remapping of rows has failed"
+        ref: https://github.com/NVIDIA/dcgm-exporter/blob/main/etc/default-counters.csv
+      DCGM_FI_DEV_ECC_MODE:
+        why: unverified
+        says: >-
+          어느 판의 기본 목록에도 없습니다. exporter 가 아는 이름인지 아직 확인하지
+          못했습니다 — 넣은 뒤 exporter 로그에 "unknown ExporterCounter field" 가
+          나오면 되돌립니다.
+        line: "DCGM_FI_DEV_ECC_MODE, gauge, Current ECC mode for the device"

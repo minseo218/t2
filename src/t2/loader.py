@@ -203,7 +203,8 @@ def load_packs(packs_dir: Path) -> tuple[list[IssueRecord], list[Mask], dict[str
 def environment_from(raw: dict) -> Environment:
     """읽어 둔 YAML 한 덩어리를 환경으로. `record_from` 과 같은 이유입니다."""
     return Environment(
-        components=raw.get("components", {}),
+        # 따옴표 없는 `570.86` 은 YAML 이 숫자로 읽습니다. 버전은 늘 글자입니다.
+        components={k: v if v is None else str(v) for k, v in (raw.get("components") or {}).items()},
         hardware=raw.get("hardware", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
         metrics=[MetricSample(**m) for m in raw.get("metrics", [])],

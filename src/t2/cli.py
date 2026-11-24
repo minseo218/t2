@@ -972,8 +972,11 @@ def cmd_serve(args) -> int:
     exporter 의 `/metrics` 만 주기적으로 읽습니다 — 노드에 T2 것을 깔지
     않으려는 것이라, 장비를 직접 보는 것과는 다릅니다.
     """
+    from datetime import UTC, datetime
+
     from .server.app import serve
     from .server.core import Hub
+    from .server.review import Reviewer
     from .server.scrape import Scraper, load_targets
     from .server.store import Store
 
@@ -991,6 +994,10 @@ def cmd_serve(args) -> int:
     db = Path(args.db)
     db.parent.mkdir(parents=True, exist_ok=True)
     hub = Hub(args.packs, Store(db))
+    hub.targets = targets
+    hub.started_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # 버전 검토는 **서버가 매일** 돌립니다. 상시 사실이 올라오면 그때도 한 번.
+    hub.reviewer = Reviewer(hub, every_hours=args.review_every)
     httpd = serve(hub, args.bind, args.port)
     scraper = Scraper(hub, targets) if targets else None
 
@@ -1007,8 +1014,10 @@ def cmd_serve(args) -> int:
         # 인증이 없습니다. 열어 두면 아무나 발생 기록을 넣을 수 있고,
         # 발생 기록은 장애 보고의 근거가 됩니다.
         print("  주의: 바깥에 열렸습니다. 인증이 없으니 앞에 뭔가 세우세요.", file=sys.stderr)
+    print(f"  검토   {args.review_every:g}시간마다 버전 점검")
     if scraper:
         scraper.start()
+    hub.reviewer.start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
@@ -1016,6 +1025,7 @@ def cmd_serve(args) -> int:
     finally:
         if scraper:
             scraper.stop()
+        hub.reviewer.stop()
         httpd.server_close()
     return 0
 
@@ -1326,6 +1336,13 @@ def main(argv: list[str] | None = None) -> int:
         "--scrape",
         metavar="대상.yaml",
         help="exporter 의 /metrics 를 주기적으로 읽습니다 (노드에 아무것도 안 깔고)",
+    )
+    p.add_argument(
+        "--review-every",
+        type=float,
+        default=24.0,
+        metavar="시간",
+        help="버전 검토 주기 (기본 24). 상시 사실이 올라올 때도 한 번 돕니다",
     )
     p.set_defaults(func=cmd_serve)
 

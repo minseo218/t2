@@ -116,14 +116,27 @@ class Hub:
         # 보는 레코드는 애초에 답이 되지 않습니다.
         # 팩이 **어떤 지표를 보겠다고 했는지.** 들어온 것과 대 보려고 들고 있습니다.
         self.wants: dict[str, set[str]] = {}
+        # 지표가 안 올 때 사람이 할 일. **팩이 말합니다**(components.yaml 의
+        # when_missing). 엔진은 무엇이 왜 꺼져 있는지 모릅니다.
+        self.guides: dict[str, dict] = {}
+        self.declared: dict[str, dict] = {}
+        """팩마다 components.yaml 을 읽은 것. 설정 화면이 그대로 보여줍니다."""
         for pack in sorted(d for d in self.packs_dir.iterdir() if d.is_dir()):
             raw = pack / "components.yaml"
             if not raw.is_file():
                 continue
-            for source, names in prom_declared(
-                yaml.safe_load(raw.read_text(encoding="utf-8")) or {}
-            ).items():
+            loaded = yaml.safe_load(raw.read_text(encoding="utf-8")) or {}
+            self.declared[pack.name] = loaded
+            for source, names in prom_declared(loaded).items():
                 self.wants.setdefault(source, set()).update(names)
+            for source, guide in (loaded.get("when_missing") or {}).items():
+                if isinstance(guide, dict):
+                    self.guides.setdefault(source, {}).update(guide)
+
+        self.targets: list = []
+        """`t2 serve --scrape` 로 받은 긁을 곳. 화면이 "어디를 긁고 있는지" 를 답합니다."""
+        self.started_at: str | None = None
+        self.db_path: str = str(getattr(store, "path", ""))
 
         # **철회된 레코드는 뺍니다.** `judge()` 는 스스로 거르지만, 줄을 받을 때는
         # 레코드마다 `match()` 를 부르므로 여기서 걸러야 합니다. 11/24 에 Xid 카탈로그가
@@ -303,8 +316,28 @@ class Hub:
         # 미탐이라 더 위험합니다. 조용히 넘기지 않습니다.
         here = {s.name for s in prom_samples(text, source, at)}
         missing = sorted(self.wants.get(source, set()) - here)
+        # 안 온 이름이 **다른 이름으로** 와 있으면 적어 둡니다. exporter 판이
+        # 바뀌면 이름이 통째로 바뀝니다 — 설정을 고칠 일이 아니라 판 차이입니다.
+        names_guide = (self.guides.get(source) or {}).get("names") or {}
+        also = {
+            want: other
+            for want in missing
+            for other in (names_guide.get(want) or {}).get("also") or []
+            if other in here
+        }
+        # 이 exporter 판에서 **켤 수 없는** 이름만 빠졌으면 수신 칸은 정상으로 칩니다.
+        # 그것까지 노랑으로 칠하면 모든 길이 늘 노랑이라 경고가 배경음이 됩니다.
+        # 이름은 여전히 missing 에 남고, 못 보는 레코드로도 셉니다.
+        actionable = [n for n in missing if (names_guide.get(n) or {}).get("why") != "unsupported"]
         self.store.saw_metrics(
-            host=host, source=source, at=at, seen=len(raw), missing=missing
+            host=host,
+            source=source,
+            at=at,
+            seen=len(raw),
+            missing=missing,
+            names=len(here),
+            also=also,
+            complete=not actionable,
         )
         if not raw:
             return Taken(verdict=Verdict.UNKNOWN, missing=missing)
