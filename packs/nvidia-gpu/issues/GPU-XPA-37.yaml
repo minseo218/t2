@@ -1,0 +1,35 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XPA-37
+title: Xid 규칙 37 — NVLink · Page Table Lookup Error
+status: verified
+severity: high
+decided_by:
+- signature
+source: NVIDIA Xid Catalog
+all:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 145,'
+  where:
+    errorstatus:
+    - '0x00000001'
+    - '0x00000002'
+    - '0x00000004'
+    - '0x00000008'
+    - '0x00000010'
+    - '0x00000020'
+    - '0x00000400'
+    subcode:
+    - RLW_REMAP
+per: PCI_ADDR
+policy: NVIDIA XID Parsing Policy
+order: 37
+details: 'NVIDIA XID Parsing Policy 규칙 37 — NVLink / Page Table Lookup Error. 작업 중단 여부: Yes. 설명: App crashes/errors
+  due to page tables look up. Note: no corresponding caution rule for this becuase an Page table lookup
+  error implies there was a memory access that failed. Includes RLW_REMAP status 0x400. 규칙표는 위에서부터 보고,
+  먼저 맞은 규칙 하나만 씁니다.'
+workaround: NVIDIA 지원에 문의합니다.
+vendor:
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

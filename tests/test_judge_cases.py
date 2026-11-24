@@ -20,6 +20,7 @@
       verdict:  known | possible | unknown | incomplete
       evidence: 답으로 나와야 하는 레코드 id (순서까지)
       context:  답은 아니지만 같이 보여야 하는 id
+      rules:    조합 규칙(규칙표)의 답 id — 장치마다 먼저 맞은 규칙 하나
       needs:    INCOMPLETE 일 때 요구해야 하는 말 (부분 일치)
       problems: 수집으로는 안 풀리는 문제 (부분 일치)
       stale:    수집이 멎었다고 말해야 하는 소스 (부분 일치). 빈 목록이면 "말하면 안 됨"
@@ -62,6 +63,8 @@ def test_case(path: Path) -> None:
         assert _ids(got.evidence) == want["evidence"], f"답으로 나온 레코드가 다릅니다{why}"
     if "context" in want:
         assert _ids(got.context) == want["context"], f"같이 보여준 레코드가 다릅니다{why}"
+    if "rules" in want:
+        assert _ids(got.rules) == want["rules"], f"조합 규칙의 답이 다릅니다{why}"
     for need in want.get("needs", []):
         assert any(need in n for n in got.needs), f"{need!r} 를 요구하지 않았습니다 — 받은 것: {got.needs}{why}"
     if "needs" in want and not want["needs"]:

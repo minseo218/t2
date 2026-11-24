@@ -1,0 +1,23 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XPA-57
+title: Xid 규칙 57 — SRAM/DRAM · ECC Uncorrectable
+status: verified
+severity: high
+decided_by:
+- signature
+source: NVIDIA Xid Catalog
+all:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 48,'
+per: PCI_ADDR
+policy: NVIDIA XID Parsing Policy
+order: 57
+details: 'NVIDIA XID Parsing Policy 규칙 57 — SRAM/DRAM / ECC Uncorrectable. 작업 중단 여부: Yes. 설명: An ECC uncorrectable
+  error on SRAM/DRAM not captured by defined flows above. Eg. XID 13 caused by HW issue rather than user
+  app 규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
+workaround: NVIDIA 지원에 문의합니다.
+vendor:
+  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

@@ -167,6 +167,14 @@ class Mask:
     **같은 카드**입니다. Xid 48 은 MIG 꼬리를 달고 63 은 안 달면, 전체 글자로 견주면
     다른 카드가 되어 버립니다. 무엇이 같은 장치인지는 팩이 압니다 — 엔진은 모릅니다.
     """
+    fields: bool = False
+    """이건 가리는 규칙이 아니라 **줄에서 칸을 뽑는 규칙**입니다. 이름 붙은 묶음
+    (`(?P<link>-?\\d+)`)이 칸 이름이 됩니다. 가리는 데는 안 씁니다.
+
+    시그니처의 `where` 가 이 칸들을 봅니다. Xid 144~150 은 번호만으로 무슨 일인지
+    모르고 서브코드·레지스터·링크 번호까지 봐야 합니다(카탈로그의 XID Parsing Policy).
+    그 값들이 줄 **어디에** 있는지는 팩이 압니다 — 엔진은 모릅니다.
+    """
     time: bool = False
     """이 마스크가 가리는 값이 **그 줄이 찍힌 시각**인가.
 
@@ -208,6 +216,24 @@ class Signature:
 
     **수집된 로그 안에서 셉니다.** 수집 범위를 좁게 잡으면 덜 세집니다.
     "몇 분 안에" 는 `within` 으로 적습니다.
+    """
+    where: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    """같은 줄에서 **칸 값까지** 맞아야 합니다. `((칸 이름, (허용 값, ...)), ...)`.
+
+    YAML 로는 `where: {subcode: [NETIR_LINK_EVT], link: ["[0:35]"]}`. 칸은 팩의
+    `fields` 규칙이 줄에서 뽑습니다. 값 모양으로 비교법이 정해집니다 — 엔진은 칸의
+    뜻을 모릅니다.
+
+        0x00000004            16진수로 같은가
+        [0:35]                정수 범위 안인가(양 끝 포함)
+        ------000100--------  32비트 마스크에 맞는가(`-` 는 아무거나)
+        그 밖                  글자가 같은가(대소문자 무시)
+
+    칸 이름 `line` 은 뽑지 않고 **줄 전체에 그 글자가 있는가**입니다
+    (카탈로그의 `{"context":"Channel"}` 이 이것입니다).
+
+    값을 하나라도 못 뽑으면 그 줄은 이 시그니처에 **안 맞습니다** — 칸을 못 본
+    줄을 맞았다고 하지 않습니다.
     """
     within: str | None = None
     """`times` 번이 **이 시간 안에** 몰려야 합니다. "10m", "1h" — 팩 `freshness` 와 같은 모양.
@@ -353,6 +379,17 @@ class IssueRecord:
     """**전부** 보여야 만족 (AND). YAML 키는 `all`. 복합 조건에 씁니다."""
     none_of: list[Signature] = field(default_factory=list)
     """**하나라도 보이면 이 레코드가 아님** (NOT). YAML 키는 `none`. 오탐을 거릅니다."""
+    policy: str | None = None
+    """이 레코드가 속한 **규칙표** 이름. 같은 표의 규칙은 `order` 순서로 **먼저 맞은
+    하나만** 답이 됩니다. 비우면 다른 레코드처럼 다 나옵니다.
+
+    NVIDIA 카탈로그의 XID Parsing Policy 가 이렇게 생겼습니다 — *Once a match is
+    found, additional processing will not occur.* 48·63 이 같이 났을 때 "94 가 있으면
+    작업 재시작" 과 "아무것도 없으면 나중에 리셋" 이 둘 다 걸리면 받는 사람은 뭘 할지
+    모릅니다. 순서는 벤더가 정했습니다. 엔진은 그 순서대로 고를 뿐입니다.
+    """
+    order: int | None = None
+    """규칙표 안의 순서. 작을수록 먼저 봅니다."""
     per: str | None = None
     """**같은 장치끼리만** 묶어서 봅니다. 값은 자리표시자 이름 — `PCI_ADDR`, `DEVICE`.
 
@@ -514,6 +551,10 @@ class Evidence:
     서버에서 "Xid 94가 났다"만으로는 아무것도 못 합니다 — 어느 카드인지가 있어야 합니다.
     """
     version: VersionMatch = VersionMatch.UNKNOWN
+    devices: list[str] = field(default_factory=list)
+    """`per` 를 쓴 레코드가 **맞은 장치들**(가린 값에서 뽑은 것). 규칙표를 장치마다 고를 때 씁니다."""
+    folded: list[str] = field(default_factory=list)
+    """같은 규칙표에서 **이 규칙보다 뒤라서 접은** 레코드들. 버리지 않고 이름을 남깁니다."""
     old: bool = False
     """걸린 줄이 **전부** 팩의 `freshness` 보다 오래전에 찍혔다.
 
@@ -615,6 +656,13 @@ class Judgement:
     """걸리기는 하는데 **방금 난 일의 답은 아닌** 레코드. 버전만 보는 것들입니다.
 
     숨기지 않고 따로 보여줍니다. 원인일 수도 있으니까요. 다만 판정에는 안 씁니다.
+    """
+    rules: list[Evidence] = field(default_factory=list)
+    """**조합 규칙**의 답. 규칙표(`policy`) 레코드는 여기로 갑니다 — `evidence` 와 따로.
+
+    `evidence` 는 "무엇이 났나"(Xid 79), `rules` 는 "같이 난 것까지 보면 무엇을 하라"
+    (NVIDIA XID Parsing Policy 규칙 46 — VM 재시작)입니다. 섞으면 한 목록에 같은 사건이
+    두 번 나오는 것처럼 읽힙니다. 판정(Known 등)은 둘을 같이 보고 정합니다.
     """
     needs: list[str] = field(default_factory=list)
     """INCOMPLETE일 때 무엇을 더 받아야 하는지."""

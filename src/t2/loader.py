@@ -96,10 +96,12 @@ def record_from(raw: dict) -> IssueRecord:
         assembled_from=raw.get("assembled_from", []),
         affected=[_affected(a) for a in raw.get("affected", [])],
         affected_all=[_affected(a) for a in raw.get("affected_all", [])],
-        signatures=[Signature(**s) for s in raw.get("signatures", [])],
-        all_of=[Signature(**s) for s in raw.get("all", [])],
-        none_of=[Signature(**s) for s in raw.get("none", [])],
+        signatures=[_signature(s) for s in raw.get("signatures", [])],
+        all_of=[_signature(s) for s in raw.get("all", [])],
+        none_of=[_signature(s) for s in raw.get("none", [])],
         per=_per(raw.get("per")),
+        policy=raw.get("policy"),
+        order=raw.get("order"),
         metrics=[_metric_check(m) for m in raw.get("metrics", [])],
         models=raw.get("models", []),
         details=raw.get("details"),
@@ -107,6 +109,19 @@ def record_from(raw: dict) -> IssueRecord:
         alone=raw.get("alone"),
         references=[_reference(r) for r in raw.get("references", [])],
     )
+
+
+def _signature(raw: dict) -> Signature:
+    """`where` 는 YAML 에서 사전이고 안에서는 고정된 튜플입니다 — 시그니처는 값이라
+    바뀌면 안 되고, 같은 조건이면 같은 것으로 견줘야 합니다."""
+    raw = dict(raw)
+    where = raw.pop("where", None) or {}
+    if not isinstance(where, dict):
+        raise ValueError(f"where 는 {{칸: [값, ...]}} 이어야 합니다: {where!r}")
+    fixed = tuple(
+        sorted((str(k), tuple(str(v) for v in (vals if isinstance(vals, list) else [vals]))) for k, vals in where.items())
+    )
+    return Signature(**raw, where=fixed)
 
 
 def _per(raw: object) -> str | None:

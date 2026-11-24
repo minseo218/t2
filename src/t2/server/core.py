@@ -19,7 +19,15 @@ from pathlib import Path
 import yaml
 
 from ..freshness import _moment, parse_duration
-from ..judge import _all_met, _blocked_only_by_missing_info, _identity, masked, match, stale_sources
+from ..judge import (
+    _all_met,
+    _blocked_only_by_missing_info,
+    _first_rule_only,
+    _identity,
+    masked,
+    match,
+    stale_sources,
+)
 from ..loader import environment_from, load_pack
 from ..models import AxisState, Environment, MetricSample, Observation, Status, Verdict
 from ..normalize import captured, normalize
@@ -232,6 +240,11 @@ class Hub:
             if any(e.record_id == record.id for e, _ in kept):
                 continue
             kept.append((evidence, _line_verdict(record, evidence)))
+
+        # 규칙표는 판정과 같이 **장치마다 먼저 맞은 규칙 하나만** 남깁니다. 안 그러면
+        # 48 한 줄에 "규칙 20" 과 "규칙 57" 이 둘 다 쌓여, 무엇을 할지 두 번 말합니다.
+        chosen = {e.record_id for e in _first_rule_only([e for e, _ in kept], self.by_id)}
+        kept = [(e, v) for e, v in kept if e.record_id in chosen]
 
         # `context` 는 안 남깁니다. 버전만 보는 레코드는 상시 사실만으로 걸려서
         # **줄이 뭐든 매번 걸립니다.** 남기면 한 줄에 수백 건이 쌓입니다.

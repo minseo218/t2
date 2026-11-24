@@ -25,7 +25,24 @@ def for_source(masks: list[Mask], source: str | None) -> list[Mask]:
     소스마다 가려야 할 것이 다릅니다. dmesg의 Xid 번호는 의미라 가리면 안 되고,
     DCGM 메시지의 숫자는 장비마다 달라서 가려야 합니다.
     """
-    return [m for m in masks if m.source is None or m.source == source]
+    return [m for m in masks if not m.fields and (m.source is None or m.source == source)]
+
+
+def field_rules(masks: list[Mask], source: str | None) -> list[Mask]:
+    """줄에서 칸을 뽑는 규칙만. 가리는 데는 안 씁니다."""
+    return [m for m in masks if m.fields and (m.source is None or m.source == source)]
+
+
+def fields_of(text: str, masks: list[Mask], source: str | None) -> dict[str, str]:
+    """줄 하나에서 뽑은 칸들. 먼저 적은 규칙이 이깁니다."""
+    out: dict[str, str] = {}
+    for rule in field_rules(masks, source):
+        hit = re.search(rule.pattern, text)
+        if hit:
+            for name, value in hit.groupdict().items():
+                if value is not None:
+                    out.setdefault(name, value.strip())
+    return out
 
 
 def compile_masks(masks: list[Mask]) -> list[tuple[re.Pattern[str], str]]:

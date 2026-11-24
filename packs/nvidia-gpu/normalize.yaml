@@ -39,3 +39,16 @@ masks:
     pattern: '\d+(?:\.\d+)?'
     source: dcgm
     example: '12'
+
+  # 가리지 않고 **칸을 뽑는** 규칙입니다(`fields: true`). 이름 붙은 묶음이 칸 이름이
+  # 됩니다. Xid 144~150 은 번호만으로 무슨 일인지 모르고, 카탈로그의 XID Parsing
+  # Policy 규칙이 서브코드·레지스터·링크 번호까지 봅니다(`where`).
+  # 형식은 커널 모듈 소스 그대로입니다(grounds.yaml 의 nvlink5 본문 형식):
+  #   "%s %s XC%01u i%01u Link %02d (0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x)"
+  # 서브코드에 공백이 들어가는 것("MSE degraded")이 있어 `.+?` 로 둡니다.
+  # `example` 은 CI 가 레코드마다 줄을 만들 때 씁니다(tests/test_every_record.py).
+  - name: NVLINK5
+    fields: true
+    source: dmesg
+    pattern: 'Xid \((?:PCI:)?[^)]*\):\s*(?:14[4-9]|150),\s+(?P<subcode>.+?)\s+(?P<severity>\S+)\s+XC\d+\s+i\d+\s+Link\s+(?P<link>-?\d+)\s+\((?P<intrinfo>0x[0-9a-fA-F]+)\s+(?P<errorstatus>0x[0-9a-fA-F]+)'
+    example: '{subcode} Fatal XC0 i0 Link {link} ({intrinfo} {errorstatus} 0x0 0x0 0x0 0x0)'

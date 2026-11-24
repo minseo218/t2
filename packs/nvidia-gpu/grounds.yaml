@@ -75,3 +75,8 @@ grounds:
     url: https://raw.githubusercontent.com/systemd/systemd/main/man/journalctl.xml
     probe: "Show only kernel messages. This adds the match"
     why: "같은 커널 줄입니다. dmesg 가 막히면 이걸로 갈아탑니다"
+
+  - what: NVLINK5 칸 뽑기 (XID Parsing Policy 의 subcode·link·intrinfo·errorstatus)
+    url: https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/nvidia/interface/events/gpu/nvlink/nvlink_events.c
+    probe: '"%s %s XC%01u i%01u Link %02d (0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x)'
+    why: 서브코드·심각도·링크 번호 뒤 괄호의 첫째가 IntrInfo, 둘째가 ErrStatus 입니다

@@ -30,7 +30,7 @@ from .models import (
     Verdict,
     VersionMatch,
 )
-from .normalize import captured, for_source, normalize
+from .normalize import captured, field_rules, fields_of, for_source, normalize
 from .versions import SCHEMES, build_note, spec_is_readable, version_state
 
 
@@ -47,7 +47,55 @@ def _matches(sig: Signature, cleaned: dict) -> list[str] | None:
     """
     if sig.source not in cleaned:
         return None
-    return [raw for masked, raw, _ in cleaned[sig.source][0] if sig.pattern in masked]
+    lines, _, _, cache = cleaned[sig.source]
+    key = (sig.pattern, sig.where)
+    if key not in cache:
+        # 같은 판정 안에서는 같은 시그니처를 **한 번만** 셉니다. 규칙표 레코드 61건이
+        # 같은 제외 목록(Xid 백여 개)을 돌려쓰므로, 안 그러면 줄마다 수천 번 헛돕니다.
+        cache[key] = [
+            raw for masked, raw, _, fields in lines
+            if sig.pattern in masked and _where(sig, raw, fields)
+        ]
+    return cache[key]
+
+
+_MASK32 = re.compile(r"[01-]{32}")
+_RANGE = re.compile(r"\[\s*(-?\d+)\s*:\s*(-?\d+)\s*\]")
+
+
+def _fits(value: str, want: str) -> bool:
+    """칸 값 하나가 허용 값 하나에 맞나. **값 모양으로 비교법을 고릅니다** — 칸의 뜻은 모릅니다."""
+    want = want.strip()
+    if not want:
+        return False
+    try:
+        if _MASK32.fullmatch(want):
+            number = int(value, 16)
+            return all(
+                bit == "-" or int(bit) == (number >> (31 - i)) & 1 for i, bit in enumerate(want)
+            )
+        if span := _RANGE.fullmatch(want):
+            return int(span.group(1)) <= int(value) <= int(span.group(2))
+        if want.lower().startswith("0x"):
+            return int(value, 16) == int(want, 16)
+        if re.fullmatch(r"-?\d+", want) and re.fullmatch(r"-?\d+", value):
+            return int(value) == int(want)
+    except ValueError:
+        return False  # 숫자로 못 읽는 값은 안 맞습니다 — 맞다고 추측하지 않습니다
+    return value.strip().lower() == want.lower()
+
+
+def _where(sig: Signature, raw: str, fields: dict[str, str]) -> bool:
+    """`where` 가 있으면 같은 줄의 칸까지 맞아야 합니다. 칸을 못 뽑았으면 안 맞습니다."""
+    for name, allowed in sig.where:
+        if name == "line":
+            if not any(a.lower() in raw.lower() for a in allowed):
+                return False
+            continue
+        value = fields.get(name)
+        if value is None or not any(_fits(value, a) for a in allowed):
+            return False
+    return True
 
 
 def _densest(sig: Signature, cleaned: dict) -> tuple[int, int]:
@@ -57,8 +105,8 @@ def _densest(sig: Signature, cleaned: dict) -> tuple[int, int]:
     """
     window = fresh.parse_duration(sig.within) or 0
     moments, unread = [], 0
-    for masked_line, _, when in cleaned[sig.source][0]:
-        if sig.pattern not in masked_line:
+    for masked_line, raw, when, fields in cleaned[sig.source][0]:
+        if sig.pattern not in masked_line or not _where(sig, raw, fields):
             continue
         moment = fresh._moment(when)
         if moment is None or moment.tzinfo is None:
@@ -171,8 +219,10 @@ def line_time(raw: str, masks: list[Mask], source: str) -> str | None:
     return None
 
 
-Masked = dict[str, tuple[list[tuple[str, str, "str | None"]], "str | None", dict[str, str]]]
-"""{소스: (줄들, 떠온 시각, {원본: 찍힌 시각})}. 줄마다 (가린 것, 원본, 찍힌 시각).
+Masked = dict[str, tuple[list[tuple[str, str, "str | None", dict]], "str | None", dict[str, str], dict]]
+"""{소스: (줄들, 떠온 시각, {원본: 찍힌 시각}, 캐시)}. 줄마다 (가린 것, 원본, 찍힌 시각, 뽑은 칸).
+
+캐시는 그 판정 동안만 삽니다(시그니처 → 걸린 줄). 판정마다 새로 만듭니다.
 
 찍힌 시각을 **줄마다** 들고 있는 이유: 같은 글자의 줄이 여러 번 옵니다(EDAC 정정
 오류는 글자까지 같습니다). 원본을 열쇠로 한 사전으로는 "10분 안에 몇 번" 을 못 셉니다.
@@ -195,19 +245,21 @@ def masked(env: Environment, masks: list[Mask]) -> Masked:
     out: Masked = {}
     for obs in env.observations:
         texts = obs.text.splitlines()
+        rules = field_rules(masks, obs.source)
         lines = []
         for line in texts:
             raw = line.strip()
             # 줄 안에 시각이 찍혀 있으면 그것. 아니면, **한 줄짜리 관측**의 `at` 은
             # 그 줄의 시각입니다 — 판정 서버가 줄마다 받은 시각을 그렇게 넘깁니다.
             when = line_time(raw, masks, obs.source) or (obs.at if len(texts) == 1 else None)
-            lines.append((normalize(line, masks, obs.source), raw, when))
-        before, at, stamps = out.get(obs.source, ([], None, {}))
+            fields = fields_of(raw, masks, obs.source) if rules else {}
+            lines.append((normalize(line, masks, obs.source), raw, when, fields))
+        before, at, stamps, _ = out.get(obs.source, ([], None, {}, {}))
         stamps = dict(stamps)
-        for _, raw, when in lines:
+        for _, raw, when, _ in lines:
             if when:
                 stamps[raw] = when
-        out[obs.source] = (before + lines, obs.at or at, stamps)  # 가장 최근 시각을 씁니다
+        out[obs.source] = (before + lines, obs.at or at, stamps, {})  # 가장 최근 시각을 씁니다
     return out
 
 
@@ -217,8 +269,11 @@ def _signature_axis(
     masks: list[Mask],
     freshness: dict | None = None,
     cleaned: Masked | None = None,
-) -> tuple[AxisState, list[str], list[str], list[str], list[str], list[str]]:
-    """(상태, 걸린 시그니처, 근거 줄, 필요한데 없는 것, 레코드 문제, **걸린 원본 줄**)
+) -> tuple[AxisState, list[str], list[str], list[str], list[str], list[str], list[str]]:
+    """(상태, 걸린 시그니처, 근거 줄, 필요한데 없는 것, 레코드 문제, **걸린 원본 줄**, 맞은 장치)
+
+    맞은 장치는 `per` 를 쓴 레코드에서만 채워집니다 — 규칙표를 **장치마다** 따로
+    고를 때 씁니다(`_first_rule_only`).
 
     세 묶음을 봅니다. **어느 쪽인지는 레코드가 고릅니다** — 엔진이 정하지 않습니다.
 
@@ -232,9 +287,24 @@ def _signature_axis(
     if cleaned is None:
         cleaned = masked(env, masks)
 
+    # 지름길. 아래 규칙대로 끝까지 가도 **걸린 것 없이 "안 맞음"** 으로 끝나는 경우만
+    # 먼저 끊습니다 — 첫 번째 필수(`all`)를 봤는데 아예 없을 때, `all` 없이 `signatures`
+    # 를 다 봤는데 하나도 없을 때. 규칙표 레코드는 제외 목록이 백 개가 넘어서, 안 끊으면
+    # 줄마다 수천 번 헛돕니다. 일부만 걸린 레코드("관련은 있다")는 지름길을 안 탑니다.
+    first = record.all_of[0] if record.all_of else None
+    if first is not None and first.source in cleaned and not _matches(first, cleaned):
+        return AxisState.UNSATISFIED, [], [f"시그니처 없음(필수): {first.pattern}"], [], [], [], []
+    if (
+        first is None
+        and record.signatures
+        and all(s.source in cleaned for s in record.signatures)
+        and not any(_matches(s, cleaned) for s in record.signatures)
+    ):
+        return AxisState.UNSATISFIED, [], ["시그니처 일치: 없음"], [], [], [], []
+
     if record.per:
         return _per_entity(record, env, masks, freshness, cleaned)
-    return _signature_core(record, env, freshness, cleaned)
+    return (*_signature_core(record, env, freshness, cleaned), [])
 
 
 def _identity(raw: str, source: str, name: str, masks: list[Mask]) -> str | None:
@@ -270,25 +340,27 @@ def _per_entity(
     sigs = record.every_signature
     ident: dict[str, str | None] = {}
     seen: list[str] = []
-    for source, (lines, _, _) in cleaned.items():
-        for masked_line, raw, _ in lines:
+    for sig in sigs:
+        for raw in _matches(sig, cleaned) or []:
             if raw in ident:
                 continue
-            if any(s.source == source and s.pattern in masked_line for s in sigs):
-                ident[raw] = _identity(raw, source, name, masks)
-                if ident[raw] is not None and ident[raw] not in seen:
-                    seen.append(ident[raw])
+            ident[raw] = _identity(raw, sig.source, name, masks)
+            if ident[raw] is not None and ident[raw] not in seen:
+                seen.append(ident[raw])
 
     if not seen:
         # 걸린 줄이 없거나 어느 장치인지 뽑을 수 없습니다. 전체를 그대로 봅니다 —
         # "못 봤다" 와 "안 맞았다" 를 가르는 말은 원래 규칙이 합니다.
-        return _signature_core(record, env, freshness, cleaned)
+        return (*_signature_core(record, env, freshness, cleaned), [])
 
     results = []
     for one in seen:
         view: Masked = {
-            source: ([(m, r, w) for m, r, w in lines if ident.get(r) in (one, None)], at, stamps)
-            for source, (lines, at, stamps) in cleaned.items()
+            # **이 레코드의 시그니처에 걸린 줄만** 넘깁니다. 나머지 줄은 판정을 안 바꾸는데,
+            # 넘기면 장치마다 로그 전체를 다시 훑습니다. 소스 자체는 남깁니다 — "그 로그를
+            # 받았는가" 는 줄이 하나도 없어도 답이 있어야 합니다.
+            source: ([x for x in lines if x[1] in ident and ident[x[1]] in (one, None)], at, stamps, {})
+            for source, (lines, at, stamps, _) in cleaned.items()
         }
         results.append((one, _signature_core(record, env, freshness, view)))
 
@@ -301,14 +373,14 @@ def _per_entity(
             hits += [x for x in h if x not in hits]
             notes += [f"[{name} {one}] {line}" for line in n]
             observed += [x for x in o if x not in observed]
-        return AxisState.SATISFIED, hits, notes, [], [], observed
+        return AxisState.SATISFIED, hits, notes, [], [], observed, [one for one, _ in met]
 
     # 맞은 장치가 없습니다. 못 본 게 있으면 그걸, 아니면 첫 장치의 "안 맞음" 을 냅니다.
     for state in (AxisState.UNKNOWN, AxisState.UNSATISFIED):
         for one, got in results:
             if got[0] is state:
-                return (got[0], got[1], [f"[{name} {one}] {line}" for line in got[2]], *got[3:])
-    return results[0][1]
+                return (got[0], got[1], [f"[{name} {one}] {line}" for line in got[2]], *got[3:], [])
+    return (*results[0][1], [])
 
 
 def _signature_core(
@@ -678,12 +750,13 @@ def match(
     problems: list[str] = []
     hits: list[str] = []
     observed: list[str] = []
+    devices: list[str] = []
     version = VersionMatch.AFFECTED
 
     if Axis.SIGNATURE in record.decided_by:
         if cleaned is None:
             cleaned = masked(env, masks)
-        state, hits, lines, missing, broken, seen = _signature_axis(
+        state, hits, lines, missing, broken, seen, devices = _signature_axis(
             record, env, masks, freshness, cleaned
         )
         states[Axis.SIGNATURE] = state
@@ -721,6 +794,7 @@ def match(
         notes.append(mismatch)
 
     return Evidence(
+        devices=devices,
         old=_all_old(observed, cleaned, env, freshness or {}),
         record_id=record.id,
         severity=record.severity,
@@ -741,7 +815,7 @@ def _all_old(observed: list[str], cleaned: Masked | None, env: Environment, fres
         return False
     found = 0
     for raw in observed:
-        for source, (_, _, stamps) in cleaned.items():
+        for source, (_, _, stamps, _) in cleaned.items():
             if raw in stamps:
                 if not fresh.stale(stamps[raw], env.collected_at, freshness.get(source)):
                     return False
@@ -803,6 +877,53 @@ def _blocked_only_by_missing_info(e: Evidence) -> bool:
     return AxisState.UNKNOWN in values and AxisState.UNSATISFIED not in values
 
 
+def _first_rule_only(evidence: list[Evidence], by_id: dict[str, IssueRecord]) -> list[Evidence]:
+    """같은 규칙표(`policy`)에서는 **장치마다 먼저 맞은 규칙 하나만** 답으로 둡니다.
+
+    벤더가 그렇게 정했습니다 — *Once a match is found, additional processing will not
+    occur.* 그리고 규칙은 **카드 하나의** Xid 들을 놓고 읽는 것이라 카드마다 따로
+    고릅니다. 3b 카드의 48 과 5e 카드의 63 은 각자 자기 규칙이 있습니다.
+
+    뒤에 맞은 규칙은 버리지 않고 이긴 규칙의 `folded` 에 이름을 남깁니다.
+    규칙표 레코드는 **다 맞았을 때만** 의미가 있습니다. 반쯤 걸린 규칙을 Possible 로
+    올리면 규칙 수십 개가 늘 반쯤 걸려 화면을 덮습니다.
+    """
+    def rank(e: Evidence) -> tuple:
+        order = by_id[e.record_id].order
+        return (order is None, order or 0, e.record_id)
+
+    out: list[Evidence] = []
+    ruled: dict[str, list[Evidence]] = {}
+    for e in evidence:
+        record = by_id[e.record_id]
+        if not record.policy:
+            out.append(e)
+        elif _all_met(e):
+            ruled.setdefault(record.policy, []).append(e)
+
+    for found in ruled.values():
+        found.sort(key=rank)
+        # 장치마다 이긴 규칙. 장치를 모르는 규칙(`per` 없음)은 한 장치로 칩니다.
+        winner: dict[str, str] = {}
+        for e in found:
+            for device in e.devices or [""]:
+                winner.setdefault(device, e.record_id)
+        for e in found:
+            mine = e.devices or [""]
+            if not any(winner[d] == e.record_id for d in mine):
+                continue
+            beaten = sorted(
+                {o.record_id for o in found if o is not e and set(o.devices or [""]) & set(mine)
+                 and rank(o) > rank(e)},
+                key=lambda rid: rank(next(x for x in found if x.record_id == rid)),
+            )
+            notes = list(e.notes)
+            if beaten:
+                notes.append(f"같은 규칙표에서 뒤라서 접은 규칙: {', '.join(beaten)}")
+            out.append(replace(e, folded=beaten, notes=notes))
+    return out
+
+
 def _acted(answers: list[Evidence], by_id: dict[str, IssueRecord]) -> list[Evidence]:
     """근거마다 **실제로 해야 하는 것**을 붙입니다.
 
@@ -813,7 +934,9 @@ def _acted(answers: list[Evidence], by_id: dict[str, IssueRecord]) -> list[Evide
     **혼자인지는 사건 축으로만 셉니다.** 버전만 보는 레코드는 "방금 난 일"이 아니라
     같이 걸렸어도 혼자가 아니게 만들지 않습니다.
     """
-    solo = len(answers) == 1
+    # 규칙표 레코드(`policy`)는 같은 줄을 **해석**하는 것이지 다른 사건이 아닙니다.
+    # 그걸 세면 Xid 79 한 줄에 "규칙 46" 이 같이 떠서 혼자가 아니게 됩니다.
+    solo = len([e for e in answers if not by_id[e.record_id].policy]) == 1
     out: list[Evidence] = []
     for e in answers:
         record = by_id[e.record_id]
@@ -860,6 +983,7 @@ def judge(
 
     # 급한 것을 위로. 심각도는 **레코드가 선언**하고 엔진은 순서만 매깁니다.
     # 판정은 안 바뀝니다 — 걸린 건 다 나오고 순서만 정합니다.
+    evidence = _first_rule_only(evidence, by_id)
     evidence.sort(key=lambda e: (e.severity.rank, e.record_id))
     answers = _acted([e for e in evidence if any(a.symptom for a in e.axes)], by_id)
     context = [
@@ -876,8 +1000,16 @@ def judge(
             if why not in problems:
                 problems.append(why)
 
+    def split(found: list[Evidence]) -> tuple[list[Evidence], list[Evidence]]:
+        """(사건, 조합 규칙). 규칙표 레코드는 `rules` 로 따로 냅니다."""
+        return (
+            [e for e in found if not by_id[e.record_id].policy],
+            [e for e in found if by_id[e.record_id].policy],
+        )
+
     if known:
-        return Judgement(Verdict.KNOWN, known, context, problems=problems, stale=stale)
+        happened, ruled = split(known)
+        return Judgement(Verdict.KNOWN, happened, context, rules=ruled, problems=problems, stale=stale)
 
     blocked = [e for e in verified if _blocked_only_by_missing_info(e)]
     if blocked:
@@ -886,11 +1018,13 @@ def judge(
             for why in e.needs:
                 if why not in needs:
                     needs.append(why)
+        happened, ruled = split(blocked)
         return Judgement(
-            Verdict.INCOMPLETE, blocked, context, needs=needs, problems=problems, stale=stale
+            Verdict.INCOMPLETE, happened, context, rules=ruled, needs=needs, problems=problems, stale=stale
         )
 
     if answers:
-        return Judgement(Verdict.POSSIBLE, answers, context, problems=problems, stale=stale)
+        happened, ruled = split(answers)
+        return Judgement(Verdict.POSSIBLE, happened, context, rules=ruled, problems=problems, stale=stale)
 
     return Judgement(Verdict.UNKNOWN, [], context, problems=problems, stale=stale)

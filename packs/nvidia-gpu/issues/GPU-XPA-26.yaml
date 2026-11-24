@@ -1,0 +1,40 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XPA-26
+title: Xid 규칙 26 — NVLink · NvLink4 Issue
+status: verified
+severity: high
+decided_by:
+- signature
+source: NVIDIA Xid Catalog
+all:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 74,'
+per: PCI_ADDR
+policy: NVIDIA XID Parsing Policy
+order: 26
+details: 'NVIDIA XID Parsing Policy 규칙 26 — NVLink / NvLink4 Issue. 작업 중단 여부: Yes. 설명: NvLink 4 issues
+  규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
+workaround: Xid 메시지의 레지스터를 비트별로 봐야 합니다. 카탈로그의 안내를 보세요 (Hopper 이전이라 t2 decode 범위 밖입니다).
+vendor:
+  WORKFLOW_NVLINK_ERR: 'Extract the 7 hexadecimal fields from the XID message. Unused fields normally
+    appear as 0x0 rather than a full DWORD of zeros. Registers 1, 3, 4 and 5 are valid for Hopper-based
+    products. Evaluate the populated registers. Set bits not covered below: REPORT_ISSUE. Register 1:
+    • Bits 0, 23, 30: IGNORE. • Bits 1, 20: Sympathetic/secondary errors. If accompanied by other set
+    bits or XIDs/SXIDs, follow their guidance. If solo: REPORT_ISSUE. • Bits 4, 5: Likely HW ECC/parity
+    issue. More than 2 occurrences on the same link: REPORT_ISSUE. • Bits 8, 9, 12, 16, 17, 24, 28: Possible
+    HW issue. CONTACT_SUPPORT; coordinate re-seating with hardware support if required for field resolution.
+    If persistent: CONTACT_SUPPORT. If diagnostics pass but the issue persists: REPORT_ISSUE. • Bits 21,
+    22: Marginal channel signal integrity. Follow accompanying-error guidance first; otherwise CONTACT_SUPPORT.
+    CONTACT_SUPPORT and REPORT_ISSUE. • Bits 27, 29: If repeated: REPORT_ISSUE. Register 3: • Bits 0,
+    1, 2, 6: Likely HW ECC/parity issue. More than 2 occurrences on the same link: REPORT_ISSUE. • Bit
+    13: Not expected in production. REPORT_ISSUE. • Bits 16, 19: If repeated: CONTACT_SUPPORT and REPORT_ISSUE.
+    • Bits 17, 18: If repeated: REPORT_ISSUE. Register 4: • Bits 16, 17: Sympathetic/secondary errors.
+    If accompanied by other set bits or XIDs/SXIDs, follow their guidance. If solo: REPORT_ISSUE. • Bit
+    18: Sympathetic/secondary error; CONTACT_SUPPORT is required. If accompanied by other set bits or
+    XIDs/SXIDs, also follow their guidance. If solo: REPORT_ISSUE. Register 5: • Bits 18, 19, 21, 22,
+    24, 25, 27, 28: Likely HW ECC/parity issue. More than 2 occurrences on the same link: REPORT_ISSUE.
+    • Bits 20, 23, 26, 29: ECC-error threshold exceeded; no uncorrectable error occurred at this time.
+    Continue operation. Optional: CONTACT_SUPPORT to check link integrity.'
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

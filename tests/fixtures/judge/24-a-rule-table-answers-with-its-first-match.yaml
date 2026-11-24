@@ -1,0 +1,39 @@
+about: 같은 규칙표(policy)의 규칙은 order 순서로 먼저 맞은 하나만 답이 됩니다. 뒤 규칙은 버리지 않고 접습니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}'
+
+records:
+  - id: RULE-08
+    title: 48 과 63 만 — 나중에 리셋
+    status: verified
+    decided_by: [signature]
+    policy: XPA
+    order: 8
+    per: PCI_ADDR
+    all:
+      - {source: dmesg, pattern: 'Xid (<PCI_ADDR>): 48,'}
+      - {source: dmesg, pattern: 'Xid (<PCI_ADDR>): 63,'}
+  - id: RULE-57
+    title: 48 이 있으면 — 지원 문의
+    status: verified
+    decided_by: [signature]
+    policy: XPA
+    order: 57
+    per: PCI_ADDR
+    all:
+      - {source: dmesg, pattern: 'Xid (<PCI_ADDR>): 48,'}
+
+env:
+  collected_at: "2026-11-24T09:00:00+09:00"
+  observations:
+    - source: dmesg
+      text: |
+        NVRM: Xid (PCI:0000:3b:00): 48, DBE
+        NVRM: Xid (PCI:0000:3b:00): 63, row remap
+
+expect:
+  verdict: known
+  evidence: []          # 규칙표 레코드는 "무엇이 났나" 가 아니라 따로 나갑니다
+  rules: [RULE-08]
