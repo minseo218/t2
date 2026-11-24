@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-24T13:35:41+00:00",
+  "generated_at": "2026-11-24T14:24:03+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -314,10 +314,10 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 853,
-      "sha256": "34e75cc4198d3604eca324f26dc602e99e1b8f7247feec709aa4ede55f0c4090",
+      "sha256": "83eae3f981d0395761e3b3714265a04f1aafa5bb01e3ea6300ec2998eb171be4",
       "files": {
         "nvidia-gpu/buckets.yaml": "b7cafdac8a831b53a6f85d029dbfc4d09226a911765ea52866b9f880a199dea8",
-        "nvidia-gpu/components.yaml": "be5e8bb6ed1d588d3dc1e3550cf658237e643755e1f4b746c8691aedf2033413",
+        "nvidia-gpu/components.yaml": "fbdd87cf8a86dd77b375f532689726693daae829de7ce0f578ec2f8345f5a302",
         "nvidia-gpu/grounds.yaml": "a0a42ecc1faf02e774f5f2469b20d5b7a3cab81cbed207465daed3d443f53fbd",
         "nvidia-gpu/normalize.yaml": "fdd3af478e5e248a5018dbb832f3dfd4e957c77bbcde3eed485113e50298228f",
         "nvidia-gpu/nvlink5.yaml": "d4da83cabc3d3665a2e1367da91bf90cf2a3eee49fe4e2f67956e4b763b20e68",
@@ -6795,5 +6795,5 @@
       "sha256": "8b09ff3cf231be51fe692b22143daeb7a1cf479007d2ada8e489c4bd38b86c62"
     }
   },
-  "kb_sha256": "42f836d8b37b603515c9058ba973135e8298eb625f18dc76c4f484b2b6f3fe7d"
+  "kb_sha256": "a9e043bc836a8f0e6a230e1a70cbf9827a175ff26198e463e70012d38bbab999"
 }

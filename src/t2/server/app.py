@@ -6,8 +6,11 @@
 **기본은 127.0.0.1 입니다.** 바깥에 열려면 `--bind` 로 일부러 적어야 합니다.
 인증이 없는 입구라 아무 데나 열면 아무나 발생 기록을 넣을 수 있습니다.
 
-    GET  /                 화면 (?tab= &by= &host= &pack= &verdict= &since= &q=)
-    GET  /export.csv       화면과 같은 조건의 목록 (CSV)
+    GET  /                 화면 (main) — ?tab= &by= &host= &pack= &verdict= &since= &q=
+    GET  /export.csv       그 화면과 같은 조건의 목록 (CSV)
+    GET  /second/          두 번째 화면 — 요약 · hosts · collect · detect · review · settings · report
+                           (detect?…&q=&by=record, export.csv, review.json, review.md, intake)
+    POST /second/review    결정 (폼) · POST /second/review/scan 지금 다시 점검
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
@@ -20,11 +23,26 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .core import Hub
-from .page import View, export_csv, render
+from . import page as first
+from .web.detect import View, export_csv, render
+from .web import collect as collect_page
+from .web import home as home_page
+from .web import hosts as hosts_page
+from .web import report as report_page
+from .web import review as review_page
+from .web import settings as settings_page
+from .web.context import Ctx
+
+MAX_FORM = 64 * 1024
+
+SECOND = "/second/"
+"""두 번째 화면이 붙는 자리. main 화면(`/`)과 같이 배포해 보고 하나를 버립니다.
+안쪽 링크는 전부 상대 주소라 자리만 바꾸면 됩니다."""
 
 SERVER_SCHEMA = 1
 """서버가 내놓는 JSON 의 모양. 바뀌면 올립니다."""
@@ -32,17 +50,28 @@ SERVER_SCHEMA = 1
 MAX_BODY = 4 * 1024 * 1024
 
 
-def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def _view(query: dict) -> View:
-    """주소의 조건. 화면과 CSV 가 같은 것을 씁니다."""
+    """주소에서 감지 화면의 조건을 읽습니다. 화면과 CSV 가 같이 씁니다."""
+
+    def one(key: str) -> str | None:
+        value = (query.get(key) or [None])[0]
+        return value.strip() or None if value else None
+
+    return View(host=one("host"), pack=one("pack"), verdict=one("verdict"), severity=one("severity"),
+                q=one("q"), by="record" if one("by") == "record" else None)
+
+
+def _first_view(query: dict) -> first.View:
+    """main 화면(`/`)의 조건."""
 
     def one(key: str) -> str | None:
         return (query.get(key) or [None])[0] or None
 
-    return View(**{key: one(key) for key in View.KEYS})
+    return first.View(**{key: one(key) for key in first.View.KEYS})
+
+
+def _now() -> str:
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -84,8 +113,113 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return self.rfile.read(length) if length else b""
 
-    def do_GET(self) -> None:  # noqa: N802
+    def _html(self, page: str, extra: list[tuple[str, str]] | None = None) -> None:
+        body = page.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for key, value in extra or []:
+            self.send_header(key, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _see_other(self, where: str, extra: list[tuple[str, str]] | None = None) -> None:
+        """POST 뒤에는 GET 으로 돌려보냅니다. 새로고침이 결정을 두 번 넣지 않게."""
+        self.send_response(303)
+        self.send_header("Location", where)
+        self.send_header("Content-Length", "0")
+        for key, value in extra or []:
+            self.send_header(key, value)
+        self.end_headers()
+
+    def _ctx(self) -> Ctx:
+        ctx = Ctx(self.hub)
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie") or "")
+        except Exception:  # noqa: BLE001 — 깨진 쿠키는 없는 것으로 봅니다
+            pass
+        if "t2who" in cookie:
+            ctx.who = unquote(cookie["t2who"].value)[:40]
+        return ctx
+
+    def do_GET(self) -> None:
+        try:
+            self._get()
+        except Exception as exc:  # noqa: BLE001 — 화면 하나가 터져도 서버는 삽니다
+            self._oops(500, f"화면을 그리다 실패했습니다: {exc.__class__.__name__}: {exc}")
+
+    def _get(self) -> None:
         url = urlparse(self.path)
+        query = parse_qs(url.query)
+        if url.path == "/":
+            return self._first_page(query)
+        if url.path == "/export.csv":
+            return self._first_export(query)
+        if url.path == SECOND.rstrip("/"):
+            return self._see_other(SECOND.strip("/").split("/")[-1] + "/" + (f"?{url.query}" if url.query else ""))
+        if url.path in {"/health", "/episodes", "/findings"}:
+            return self._api(url)
+        if not url.path.startswith(SECOND):
+            return self._oops(404, f"없는 주소입니다: {url.path} — 화면은 / 에 있습니다 (두 번째 화면 {SECOND})")
+        path = "/" + url.path[len(SECOND):]
+
+        def one(key: str) -> str | None:
+            return (query.get(key) or [None])[0] or None
+
+        auto = None
+        if one("auto"):
+            try:
+                auto = max(10, min(600, int(one("auto"))))
+            except ValueError:
+                auto = None
+        here = path.lstrip("/") or "./"
+        if url.query:
+            here += "?" + url.query
+
+        if path == "/":
+            return self._html(home_page.render(self._ctx(), span=one("span") or "24h", auto=auto, here=here,
+                                               verdict=one("v")))
+        if path == "/hosts":
+            return self._html(hosts_page.render(self._ctx(), auto=auto, here=here))
+        if path == "/detect":
+            return self._page(query, auto=auto, here=here)
+        if path == "/export.csv":
+            text = export_csv(self.hub.store.episodes(), self.hub.store.findings(), self.hub.titles(),
+                              _view(query), self.hub.pack_of)
+            return self._send(200, text.encode("utf-8"), "text/csv; charset=utf-8")
+        if path == "/collect":
+            return self._html(collect_page.render(self._ctx(), auto=auto, here=here,
+                                                  view=one("view"), kind=one("kind"), tab=one("tab")))
+        if path == "/review":
+            saved = one("saved")
+            return self._html(review_page.render(
+                self._ctx(), state=one("state") or "open", severity=one("severity"),
+                host=one("host"), saved=int(saved) if saved and saved.isdigit() else None,
+                auto=auto, here=here, saved_as=one("as"), tab=one("tab")))
+        if path == "/review.json":
+            return self._send(200, review_page.json_text(self._ctx()).encode("utf-8"),
+                              "application/json; charset=utf-8")
+        if path == "/review.md":
+            return self._send(200, review_page.as_markdown(self._ctx()).encode("utf-8"),
+                              "text/markdown; charset=utf-8")
+        if path == "/settings":
+            flat = {k: v[0] for k, v in query.items() if v}
+            return self._html(settings_page.render(self._ctx(), tab=one("tab") or "hosts",
+                                                   query=flat, auto=auto, here=here))
+        if path == "/report":
+            try:
+                days = int(one("days") or 7)
+            except ValueError:
+                days = 7
+            return self._html(report_page.render(self._ctx(), days=days, here=here))
+        if path == "/intake":
+            return self._json(200, self._intake())
+        self._oops(404, "그런 길은 없습니다")
+
+    def _api(self, url) -> None:
         if url.path == "/health":
             return self._json(200, {"schema": SERVER_SCHEMA, "ok": True,
                                     "records": self.hub.record_count})
@@ -95,21 +229,16 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/findings":
             host = (parse_qs(url.query).get("host") or [None])[0]
             return self._json(200, self._findings(host))
-        if url.path == "/":
-            return self._page(parse_qs(url.query))
-        if url.path == "/export.csv":
-            return self._export(parse_qs(url.query))
-        self._oops(404, f"없는 주소입니다: {url.path} — 화면은 / 에 있습니다")
 
-    def _page(self, query: dict) -> None:
+    def _first_page(self, query: dict) -> None:
         """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
 
         걸러서 넘기지 않고 **전부** 넘깁니다. 화면이 "다른 팩에는 몇 건"
         까지 답해야 하는데, 이미 걸러진 것만 주면 그 수를 못 만듭니다.
         """
 
-        view = _view(query)
-        page = render(
+        view = _first_view(query)
+        page = first.render(
             self.hub.store.episodes(),
             self.hub.titles(),
             self.hub.store.hosts(),
@@ -126,9 +255,9 @@ class Handler(BaseHTTPRequestHandler):
         )
         self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
-    def _export(self, query: dict) -> None:
+    def _first_export(self, query: dict) -> None:
         """화면에 보이는 목록 그대로 CSV. 같은 주소 조건을 씁니다."""
-        body = export_csv(
+        body = first.export_csv(
             self.hub.store.episodes(),
             self.hub.titles(),
             self.hub.store.hosts(),
@@ -137,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
             scrapes=self.hub.store.scrapes(),
             packs=self.hub.packs,
             pack_of=self.hub.pack_of,
-            view=_view(query),
+            view=_first_view(query),
             records=self.hub.by_id,
         ).encode("utf-8")
         stamp = datetime.now().strftime("%Y%m%d-%H%M")
@@ -149,14 +278,47 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def _page(self, query: dict, auto: int | None = None, here: str = "detect") -> None:
+        """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
+
+        걸러서 넘기지 않고 **전부** 넘깁니다. 화면이 "다른 팩에는 몇 건"
+        까지 답해야 하는데, 이미 걸러진 것만 주면 그 수를 못 만듭니다.
+        """
+
+        def one(key: str) -> str | None:
+            return (query.get(key) or [None])[0] or None
+
+        view = _view(query)
+        ctx = Ctx(self.hub)
+        page = render(
+            self.hub.store.episodes(),
+            self.hub.titles(),
+            self.hub.store.hosts(),
+            self.hub.record_count,
+            findings=self.hub.store.findings(),
+            scrapes=self.hub.store.scrapes(),
+            packs=self.hub.packs,
+            pack_of=self.hub.pack_of,
+            view=view,
+            moments=self.hub.store.moments(),
+            records=self.hub.by_id,
+            nav=ctx.nav,
+            blind=len(ctx.watch.blind_records),
+            auto=auto,
+            here=here,
+        )
+        self._html(page)
+
     do_HEAD = do_GET
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         url = urlparse(self.path)
+        if url.path in {SECOND + "review", SECOND + "review/scan"}:
+            return self._review_post("/" + url.path[len(SECOND):])
         if url.path == "/metrics":
             return self._metrics(url)
         if url.path != "/lines":
-            return self._oops(404, "없는 주소입니다")
+            return self._oops(404, "그런 길은 없습니다")
         body = self._body()
         if body is None:
             return
@@ -192,6 +354,10 @@ class Handler(BaseHTTPRequestHandler):
                 taken.append({"matched": result.matched,
                               "verdict": result.verdict.value,
                               "entity": result.entity})
+        # 줄이 들어오긴 한다는 것만 남깁니다 — 건수와 시각. 내용은 안 남깁니다.
+        self.hub.store.heard(
+            host=host, source=source, at=_now(), lines=len(items), hits=len(taken)
+        )
         self._json(200, {
             "schema": SERVER_SCHEMA,
             "received": len(items),
@@ -238,10 +404,10 @@ class Handler(BaseHTTPRequestHandler):
             "records": self.hub.record_count,
         })
 
-    def do_PUT(self) -> None:  # noqa: N802
+    def do_PUT(self) -> None:
         path = urlparse(self.path).path
         if not path.startswith("/standing/"):
-            return self._oops(404, "없는 주소입니다")
+            return self._oops(404, "그런 길은 없습니다")
         host = unquote(path[len("/standing/"):]).strip("/")
         if not host:
             return self._oops(400, "호스트 이름이 있어야 합니다")
@@ -255,7 +421,89 @@ class Handler(BaseHTTPRequestHandler):
         except UnicodeDecodeError:
             return self._oops(400, "UTF-8 이 아닙니다")
         self.hub.store.put_standing(host, text, _now())
+        # 버전이 막 올라왔습니다. 하루를 기다리지 않고 검토를 한 번 돌립니다.
+        reviewer = getattr(self.hub, "reviewer", None)
+        if reviewer is not None and getattr(reviewer, "_thread", None) is not None:
+            reviewer.soon()
         self._json(200, {"schema": SERVER_SCHEMA, "host": host, "ok": True})
+
+    # ── 버전 검토 결정 ───────────────────────────────────────
+
+    def _same_origin(self) -> bool:
+        """다른 사이트가 이 서버로 폼을 쏘지 못하게. **같은 곳에서 온 것만** 받습니다.
+
+        Origin 이 있으면 그걸, 없으면 Referer 를 봅니다. 둘 다 없으면(curl 등)
+        받습니다 — 브라우저가 남의 사이트에서 쏜 폼에는 Origin 이 붙습니다.
+        """
+        host = (self.headers.get("Host") or "").lower()
+        for header in ("Origin", "Referer"):
+            value = self.headers.get(header)
+            if value:
+                if value == "null":
+                    return False
+                return urlparse(value).netloc.lower() == host
+        return True
+
+    def _review_post(self, path: str) -> None:
+        if not self._same_origin():
+            return self._oops(403, "다른 곳에서 온 요청은 받지 않습니다")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._oops(400, "Content-Length 를 못 읽었습니다")
+        if length > MAX_FORM:
+            return self._oops(413, "폼이 너무 큽니다")
+        raw = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+        form = parse_qs(raw)
+        ctx = Ctx(self.hub)
+        reviewer = ctx.reviewer
+        if path == "/review/scan":
+            reviewer.run()
+            return self._see_other("../review")
+        state = (form.get("state") or [""])[0]
+        who = (form.get("who") or [""])[0].strip()[:40]
+        note = (form.get("note") or [""])[0].strip()[:200]
+        keys = [k for k in form.get("key", []) if k][:2000]
+        if state not in {"open", "needed", "not_needed"} or not keys:
+            return self._oops(400, "무엇을 어떻게 정할지가 없습니다")
+        if state != "open" and not who:
+            return self._oops(400, "담당자 이름이 있어야 합니다 — 누가 정했는지 남깁니다")
+        done = reviewer.decide(keys, state, who, note)
+        target = review_page.back_link((form.get("page") or [""])[0], (form.get("back") or [""])[0], done, state)
+        cookie = []
+        if who:
+            cookie = [("Set-Cookie", f"t2who={quote(who)}; Path=/; Max-Age=31536000; SameSite=Lax")]
+        return self._see_other(target, cookie)
+
+    def _intake(self) -> dict:
+        """들어오는 길의 상태. 바깥 모니터링이 "T2 가 볼 숫자를 받고 있나" 를 물을 때."""
+        w = Ctx(self.hub).watch
+        return {
+            "schema": SERVER_SCHEMA,
+            "hosts": [
+                {
+                    "host": h.name,
+                    "standing_at": h.standing_at,
+                    "standing": h.standing,
+                    "metrics": [
+                        {"source": m.source, "state": m.state, "why": m.why, "at": m.at,
+                         "missing": m.missing, "also": m.also, "url": m.url, "error": m.error}
+                        for m in h.metrics
+                    ],
+                    "lines": [
+                        {"source": x.source, "last_at": x.last_at, "lines": x.lines, "hits": x.hits}
+                        for x in h.lines
+                    ],
+                }
+                for h in w.hosts
+            ],
+            "gaps": [
+                {"source": g.source, "name": g.name, "cause": g.cause, "kind": g.kind,
+                 "hosts": g.hosts, "records": [r.id for r in g.records], "arrived_as": g.arrived_as}
+                for g in w.gaps
+            ],
+            "blind_records": sorted(w.blind_records),
+        }
 
     # ── 조회 ─────────────────────────────────────────────────
 
