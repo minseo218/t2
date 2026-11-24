@@ -632,6 +632,10 @@ def cmd_verify(args: argparse.Namespace) -> int:
         get = _get
     packs = [d for d in Path(args.packs).iterdir() if d.is_dir()]
     problems = check(records, get)
+    # `이름="값"` 시그니처의 **모양**은 레코드가 아니라 수집기의 성질입니다. 소스마다 한 번 봅니다.
+    from .verify import unshaped
+
+    problems += unshaped(packs)
 
     # 팩이 "대조할 수 없다"고 적어 둔 것은 문제에서 뺍니다. 대신 따로 알립니다.
     from .verify import declared_unconfirmable

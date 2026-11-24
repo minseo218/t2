@@ -342,3 +342,73 @@ def test_a_withdrawn_record_is_not_reported_as_gone() -> None:
     )
     assert [p.kind for p in drifted([gone], [], fetch_xid=lambda: [])] == ["표에서 사라짐"]
     assert drifted([replace(gone, withdrawn="2026-11-24")], [], fetch_xid=lambda: []) == []
+
+
+# --- `이름="값"` 시그니처 ------------------------------------------------------
+
+
+def _alert(name: str) -> IssueRecord:
+    from t2.models import Axis, Reference, Signature
+
+    return IssueRecord(
+        id="K8S-X", title="x", status=Status.DRAFT, decided_by=(Axis.SIGNATURE,),
+        signatures=[Signature(source="alertmanager", pattern=f'alertname="{name}"')],
+        references=[Reference(url="https://example.invalid/rules.yaml")],
+    )
+
+
+def test_a_labelled_signature_is_found_by_its_value() -> None:
+    """출처(경보 규칙 파일)에는 `alert: 이름` 만 있습니다. `alertname="이름"` 통째로는
+    어디에도 없습니다 — 11/24 까지 117건이 그래서 전부 "원본에 없음" 이었습니다."""
+    from t2.verify import unconfirmed
+
+    rules = "groups:\n- rules:\n  - alert: KubePodCrashLooping\n    expr: ..."
+    assert unconfirmed([_alert("KubePodCrashLooping")], get=lambda url: rules) == []
+    gone = unconfirmed([_alert("KubeNoSuchAlert")], get=lambda url: rules)
+    assert [p.kind for p in gone] == ["원본에 없음"]
+
+
+def _pack(tmp_path, cmd: list[str], grounds: str | None = None):
+    pack = tmp_path / "p"
+    (pack / "issues").mkdir(parents=True)
+    (pack / "issues" / "K8S-X.yaml").write_text(
+        "id: K8S-X\ntitle: x\nstatus: draft\ndecided_by: [signature]\n"
+        "signatures:\n  - {source: alertmanager, pattern: 'alertname=\"KubePodCrashLooping\"'}\n"
+        "references: [https://example.invalid]\n",
+        encoding="utf-8",
+    )
+    import yaml
+
+    (pack / "components.yaml").write_text(
+        yaml.safe_dump({"observations": [{"source": "alertmanager", "cmd": cmd}]}), encoding="utf-8"
+    )
+    if grounds:
+        (pack / "grounds.yaml").write_text(grounds, encoding="utf-8")
+    return pack
+
+
+def test_the_label_shape_needs_one_ground_per_source(tmp_path) -> None:
+    """모양(`이름="값"`)은 레코드가 아니라 **수집기의 성질**이라 소스마다 한 번 받칩니다."""
+    from t2.verify import unshaped
+
+    bare = _pack(tmp_path / "a", ["amtool", "alert", "query", "-o", "extended"])
+    assert [p.kind for p in unshaped([bare])] == ["모양 근거 없음"]
+
+    templated = _pack(tmp_path / "b", ["kubectl", "get", "x", 'go-template={{.x}} alertname="{{.name}}"'])
+    assert unshaped([templated]) == []
+
+    vouched = _pack(
+        tmp_path / "c", ["amtool", "alert", "query", "-o", "extended"],
+        "grounds:\n  - what: amtool\n    url: https://example.invalid\n    probe: x\n    labels: alertmanager\n",
+    )
+    assert unshaped([vouched]) == []
+
+
+def test_every_pack_grounds_its_label_shapes() -> None:
+    """팩에 실제로 있는 `이름="값"` 시그니처가 전부 받쳐져 있는지. 오프라인으로 봅니다."""
+    from pathlib import Path
+
+    from t2.verify import unshaped
+
+    packs = Path(__file__).resolve().parents[1] / "packs"
+    assert unshaped([d for d in packs.iterdir() if d.is_dir()]) == []

@@ -7,6 +7,25 @@
 
 ## 2026-11-24
 
+### 원본 대조가 `이름="값"` 시그니처를 못 읽고 있었습니다
+
+`t2 verify --online` 의 "원본에 없음" 114건은 전부 kubernetes 팩이었고, **레코드가 아니라
+대조기가 틀렸습니다.** 시그니처는 수집된 글에 찍히는 모양 그대로입니다 —
+`alertname="KubePodCrashLooping"`, `reason="FailedPrepareDynamicResources"`. 출처(경보 규칙
+파일, runbook, 쿠버네티스 소스)에는 **이름만** 있습니다. 대조기는 글자 그대로인 가장 긴
+조각을 찾는데, 공백이 없는 시그니처라 `alertname="…"` 까지 통째로 찾다 못 찾았습니다.
+
+이런 시그니처는 둘을 같이 주장합니다. **값**은 레코드의 주장이라 레코드마다 출처에서 찾고,
+**모양**(`이름="값"`)은 수집기의 성질이라 소스마다 한 번 팩에서 받칩니다(`unshaped`).
+
+- k8s 이벤트: 팩의 수집 명령(go-template `reason="{{.reason}}"`)이 그 모양을 직접 만듭니다.
+- 경보: amtool 이 찍습니다. amtool 소스의 `fmt.Sprintf("%s=\"%s\"", name, value)` 를
+  kubernetes 팩의 `grounds.yaml` 에 `labels: alertmanager` 로 걸었습니다. 예찬님 팩에서
+  손댄 건 이 근거 파일 하나입니다. 레코드는 그대로입니다.
+
+114건 → 0건. 남은 grounds 문제는 대조할 수 없다고 적어 둔 GPU-0008 한 건뿐입니다.
+
+
 ### Xid 카탈로그가 개편됐습니다 — 어댑터를 머리글로 읽게 고쳤습니다
 
 `t2 verify --online` 이 Xid 110건을 전부 "표에서 사라짐" 으로 내고 있었습니다(11/18 부터
