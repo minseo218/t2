@@ -321,7 +321,7 @@ def test_a_pack_with_no_records_is_not_hidden(tmp_path):
     empty = [p for p in h.packs if p.records == 0]
     if not empty:
         pytest.skip("레코드 0건인 팩이 없습니다")
-    assert "레코드 없음" in page(h)
+    assert "레코드 없음" in page(h, view=View(tab="packs"))
 
 
 def test_narrowing_says_what_it_narrowed_to(tmp_path):
@@ -331,7 +331,7 @@ def test_narrowing_says_what_it_narrowed_to(tmp_path):
     text = page(h, view=View(host="db-99"))
     assert "db-99" in text
     assert "감지 안됨" in text
-    assert "좁혀 둔 것이 있으니" in text
+    assert "필터 적용 중" in text
 
 
 def test_a_host_filter_leaves_the_other_hosts_out(tmp_path):
@@ -347,12 +347,13 @@ def test_a_host_filter_leaves_the_other_hosts_out(tmp_path):
 
 
 def test_episodes_are_split_by_what_the_engine_concluded(tmp_path):
-    """아는 문제와 가능성을 한 표에 섞으면, 초안에 걸린 심각 한 건이
+    """알려진 문제와 추정을 한 표에 섞으면, 초안에 걸린 심각 한 건이
     검증된 높음 위로 올라옵니다."""
     h = hub(tmp_path)
     h.take("web-01", "journal", OOM, at())
     text = page(h)
-    assert "아는 문제" in text
+    assert 'id="v-known"' in text
+    assert "알려진 문제" in text
 
 
 def test_each_occurrence_says_when_it_happened(tmp_path):
@@ -398,7 +399,7 @@ def test_a_row_says_whether_this_happened_before(tmp_path):
     h.take("web-01", "journal", OOM, at())
     h.take("web-02", "journal", OOM, at(-600))
     text = page(h)
-    assert "전에도" in text
+    assert "이전 발생" in text
     assert "호스트 2대에서 났습니다" in text
 
 
@@ -408,8 +409,8 @@ def test_the_first_time_is_not_claimed_as_a_fact(tmp_path):
     h = hub(tmp_path)
     h.take("web-01", "journal", OOM, at())
     text = page(h)
-    assert "이번이 처음입니다" in text
-    assert "그 전 일은 T2 가 모릅니다" in text
+    assert "처음입니다" in text
+    assert "수집 시작 이후 기준" in text
 
 
 def test_history_is_not_cut_down_by_the_host_filter(tmp_path):
@@ -449,7 +450,10 @@ def test_the_page_fetches_nothing_from_outside(tmp_path):
     h = hub(tmp_path)
     h.take("web-01", "journal", OOM, at())
     text = page(h)
-    assert "<script" not in text
+    # 스크립트는 **박아 넣은 것만** 있습니다. 받아오는 스크립트는 없습니다.
+    assert text.count("<script") == 1
+    assert "<script>" in text
+    assert "fetch(location.href" in text  # 자기 자신만 다시 읽습니다
     assert "@import" not in text
     assert "<link" not in text
     assert "src=" not in text
@@ -463,8 +467,8 @@ def test_a_log_line_cannot_inject_markup(tmp_path):
     nasty = OOM + " <script>alert(1)</script>"
     h.take("web-01", "journal", nasty, at())
     text = page(h)
-    assert "<script>" not in text
-    assert "&lt;script&gt;" in text
+    assert "<script>alert" not in text
+    assert "&lt;script&gt;alert" in text
 
 
 # ── HTTP ──────────────────────────────────────────────────
@@ -775,10 +779,13 @@ def test_the_page_says_which_metrics_never_arrive(tmp_path):
     h = Hub(PACKS, Store(tmp_path / "t.db"))
     h.take_metrics("gpu-node-01", LIVE_DCGM, "dcgm", at())
     text = render(
-        [], h.titles(), [], h.record_count, scrapes=h.store.scrapes()
+        [], h.titles(), [], h.record_count, scrapes=h.store.scrapes(),
+        view=View(tab="collect"),
     )
-    assert "안 옵니다" in text
+    assert "누락" in text
     assert "DCGM_FI_DEV_ECC_MODE" in text
+    # 장애 탭에도 한 줄로 알립니다 — 못 보고 있다는 사실이 숨으면 안 됩니다.
+    assert "누락" in render([], h.titles(), [], h.record_count, scrapes=h.store.scrapes())
 
 
 def test_a_scrape_that_has_everything_says_nothing_alarming(tmp_path):
@@ -789,8 +796,10 @@ def test_a_scrape_that_has_everything_says_nothing_alarming(tmp_path):
     )
     taken = h.take_metrics("gpu-07", full, "dcgm", at())
     assert taken.missing == []
-    text = render([], h.titles(), [], h.record_count, scrapes=h.store.scrapes())
-    assert "안 옵니다" not in text
+    for tab in (None, "collect", "hosts"):
+        text = render([], h.titles(), [], h.record_count, scrapes=h.store.scrapes(),
+                      view=View(tab=tab))
+        assert "누락" not in text
 
 
 def test_the_scrape_summary_is_overwritten_not_piled_up(tmp_path):
@@ -821,3 +830,205 @@ def test_the_dbe_record_counts_the_driver_session_not_the_card_lifetime():
     names = [m.name for m in dbe.metrics]
     assert names == ["DCGM_FI_DEV_ECC_DBE_VOL_TOTAL"]
     assert not any("AGG" in n for n in names)
+
+
+# ── 화면 — 쓰기 편하게 ─────────────────────────────────────
+
+
+def test_the_page_refreshes_itself(tmp_path):
+    """장애를 잡는 화면인데 사람이 새로고침을 눌러야 새 장애가 보이면 안 됩니다.
+    스크립트가 꺼져 있어도 meta refresh 가 같은 일을 합니다."""
+    text = page(hub(tmp_path))
+    assert 'data-refresh="30"' in text
+    assert '<noscript><meta http-equiv="refresh"' in text
+
+
+def test_a_host_that_only_sends_metrics_is_still_a_host(tmp_path):
+    """지표만 보낸 호스트를 0대로 세면, 아래 지표 칸과 숫자가 서로 어긋납니다."""
+    h = hub(tmp_path)
+    h.take_metrics("gpu-node-01", 'DCGM_FI_DEV_ECC_MODE{gpu="0"} 1\n', "dcgm", at())
+    text = render(
+        [], h.titles(), h.store.hosts(), h.record_count,
+        scrapes=h.store.scrapes(), view=View(tab="hosts"),
+    )
+    assert "gpu-node-01" in text
+    assert "연결된 호스트 없음" not in text
+
+
+def test_a_missing_metric_says_what_it_blinds_and_how_to_fix_it(tmp_path):
+    """지표 이름만 늘어놓으면 왜 문제인지, 무엇을 하라는 건지 모릅니다."""
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    h.take_metrics("gpu-node-01", LIVE_DCGM, "dcgm", at())
+    text = render(
+        [], h.titles(), h.store.hosts(), h.record_count,
+        scrapes=h.store.scrapes(), records=h.by_id, view=View(tab="collect"),
+    )
+    assert "감지 불가 레코드" in text
+    assert "해결:" in text
+    assert "GPU-0015" in text  # ECC_MODE 를 보는 레코드
+
+
+def test_search_narrows_and_says_so(tmp_path):
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    h.take("db-01", "journal", OOM, at())
+    text = page(h, view=View(q="db-01"))
+    assert text.count('data-label="호스트"') == 1
+    assert "검색 <b>db-01</b>" in text
+    assert "모두 지우기" in text
+
+
+def test_the_period_filter_drops_old_episodes_but_keeps_hosts(tmp_path):
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    now = datetime(2026, 11, 16, 9, 0, tzinfo=UTC)
+    text = page(h, now=now, view=View(since="1h"))
+    assert 'data-label="호스트"' not in text
+    assert "필터 적용 중" in text
+    assert "web-01" in text  # 호스트 표에는 그대로 섭니다
+    assert 'data-label="호스트"' in page(h, now=now, view=View(since="24h"))
+
+
+def test_the_header_shows_everything_even_when_narrowed(tmp_path):
+    """필터를 걸어 둔 채 다른 장비에 불이 나도 상단 바는 알려야 합니다."""
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    now = datetime(2026, 11, 16, 3, 13, tzinfo=UTC)
+    text = page(h, now=now, view=View(host="db-99"))
+    assert "진행중인 장애 1건" in text
+    assert "<title>(1) T2" in text
+
+
+def test_an_unknown_path_says_where_the_page_is(tmp_path):
+    import threading
+    import urllib.error
+    import urllib.request
+
+    from t2.server.app import serve
+
+    server = serve(hub(tmp_path), port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        with pytest.raises(urllib.error.HTTPError) as err:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/nope")
+        assert "화면은 / 에 있습니다" in err.value.read().decode("utf-8")
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/?q=x&since=1h") as res:
+            assert "검색 <b>x</b>" in res.read().decode("utf-8")
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/?tab=hosts") as res:
+            assert 'href="?tab=hosts" aria-current="page"' in res.read().decode("utf-8")
+    finally:
+        server.shutdown()
+
+
+def test_incidents_are_split_into_categories(tmp_path):
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    text = page(h)
+    assert 'id="cats"' in text
+    assert ">Linux<" in text
+    only_gpu = page(h, view=View(pack="nvidia-gpu"))
+    assert 'data-label="호스트"' not in only_gpu
+    assert "분류 <b>GPU</b>" in only_gpu
+
+
+def test_each_tab_renders(tmp_path):
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    for tab, expect in (("hosts", "web-01"), ("collect", "받은 지표 없음"), ("packs", "레코드")):
+        text = page(h, view=View(tab=tab))
+        assert expect in text
+        assert 'aria-current="page"' in text
+
+
+# ── 문제별 보기 · 호스트 상세 · 알림 · 내보내기 ───────────────
+
+
+def test_the_problem_view_puts_one_record_on_one_row(tmp_path):
+    """같은 문제가 여러 대에서 나면 한 줄입니다. 장비 문제인지 설정 문제인지가
+    여기서 갈립니다."""
+    h = hub(tmp_path)
+    for host in ("web-01", "web-02", "web-03"):
+        h.take(host, "journal", OOM, at())
+    text = page(h, view=View(by="record"))
+    assert text.count('data-row="rec|LNX-0001"') == 1
+    assert "<b>3대</b>" in text
+    assert "호스트별" in text
+    # 건별 보기는 행마다 다른 장비 목록을 되풀이하지 않고 문제별 보기로 보냅니다.
+    each = page(h)
+    assert each.count('data-label="호스트"') == 3
+    assert "호스트별로 보기" in each
+    assert "?by=record&amp;q=LNX-0001" in each
+
+
+def test_a_host_page_shows_its_versions_and_history(tmp_path):
+    h = hub(tmp_path)
+    h.take("gpu-07", "journal", OOM, at())
+    h.store.put_standing(
+        "gpu-07", "components:\n  nvidia-driver: '535.129.03'\nresource:\n  k8s.node.name: gpu-07\n", at()
+    )
+    text = render(
+        h.store.episodes(), h.titles(), h.store.hosts(), h.record_count,
+        findings=h.store.findings(), packs=h.packs, pack_of=h.pack_of,
+        view=View(tab="hosts", host="gpu-07"), records=h.by_id,
+        standing=h.store.get_standing("gpu-07"),
+    )
+    assert "535.129.03" in text
+    assert "k8s.node.name" in text
+    assert "장애 이력" in text
+    assert "LNX-0001" in text
+
+
+def test_a_host_page_without_versions_says_what_that_costs(tmp_path):
+    h = hub(tmp_path)
+    h.take("gpu-07", "journal", OOM, at())
+    text = page(h, view=View(tab="hosts", host="gpu-07"))
+    assert "버전 기준 레코드가 이 호스트에 적용되지 않습니다" in text
+
+
+def test_the_page_carries_overall_counts_for_alerts(tmp_path):
+    """새 장애 알림은 **좁히기와 상관없이** 전체 수가 늘었는지로 정합니다."""
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    now = datetime(2026, 11, 16, 3, 13, tzinfo=UTC)
+    text = page(h, now=now, view=View(host="nobody"))
+    assert 'data-live="1" data-total="1"' in text
+    assert 'id="sound"' in text
+
+
+def test_export_matches_what_the_screen_shows(tmp_path):
+    from t2.server.page import export_csv
+
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    h.take("db-01", "journal", OOM, at())
+    args = dict(findings=h.store.findings(), packs=h.packs, pack_of=h.pack_of, records=h.by_id)
+    full = export_csv(h.store.episodes(), h.titles(), h.store.hosts(), h.record_count, **args)
+    assert full.startswith("﻿구분,")
+    assert full.count("LNX-0001") == 2
+    only = export_csv(h.store.episodes(), h.titles(), h.store.hosts(), h.record_count,
+                      view=View(host="db-01"), **args)
+    assert "db-01" in only and "web-01" not in only
+    assert 'href="export.csv?host=db-01"' in page(h, view=View(host="db-01"))
+
+
+def test_export_is_served_as_a_download(tmp_path):
+    import threading
+    import urllib.request
+
+    from t2.server.app import serve
+
+    h = hub(tmp_path)
+    h.take("web-01", "journal", OOM, at())
+    server = serve(h, port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        port = server.server_address[1]
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/export.csv?q=web") as res:
+            assert res.headers["Content-Type"].startswith("text/csv")
+            assert "attachment" in res.headers["Content-Disposition"]
+            assert "web-01" in res.read().decode("utf-8-sig")
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/?tab=hosts&host=web-01") as res:
+            assert "장애 이력" in res.read().decode("utf-8")
+    finally:
+        server.shutdown()

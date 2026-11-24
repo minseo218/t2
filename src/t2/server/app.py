@@ -6,7 +6,8 @@
 **기본은 127.0.0.1 입니다.** 바깥에 열려면 `--bind` 로 일부러 적어야 합니다.
 인증이 없는 입구라 아무 데나 열면 아무나 발생 기록을 넣을 수 있습니다.
 
-    GET  /                 화면 (?host= &pack= &verdict= 로 좁힙니다)
+    GET  /                 화면 (?tab= &by= &host= &pack= &verdict= &since= &q=)
+    GET  /export.csv       화면과 같은 조건의 목록 (CSV)
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
@@ -23,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .core import Hub
-from .page import View, render
+from .page import View, export_csv, render
 
 SERVER_SCHEMA = 1
 """서버가 내놓는 JSON 의 모양. 바뀌면 올립니다."""
@@ -33,6 +34,15 @@ MAX_BODY = 4 * 1024 * 1024
 
 def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _view(query: dict) -> View:
+    """주소의 조건. 화면과 CSV 가 같은 것을 씁니다."""
+
+    def one(key: str) -> str | None:
+        return (query.get(key) or [None])[0] or None
+
+    return View(**{key: one(key) for key in View.KEYS})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -87,7 +97,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, self._findings(host))
         if url.path == "/":
             return self._page(parse_qs(url.query))
-        self._oops(404, "그런 길은 없습니다")
+        if url.path == "/export.csv":
+            return self._export(parse_qs(url.query))
+        self._oops(404, f"없는 주소입니다: {url.path} — 화면은 / 에 있습니다")
 
     def _page(self, query: dict) -> None:
         """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
@@ -96,10 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         까지 답해야 하는데, 이미 걸러진 것만 주면 그 수를 못 만듭니다.
         """
 
-        def one(key: str) -> str | None:
-            return (query.get(key) or [None])[0] or None
-
-        view = View(host=one("host"), pack=one("pack"), verdict=one("verdict"))
+        view = _view(query)
         page = render(
             self.hub.store.episodes(),
             self.hub.titles(),
@@ -112,8 +121,33 @@ class Handler(BaseHTTPRequestHandler):
             view=view,
             moments=self.hub.store.moments(),
             records=self.hub.by_id,
+            standing=(self.hub.store.get_standing(view.host)
+                      if view.tab == "hosts" and view.host else None),
         )
         self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _export(self, query: dict) -> None:
+        """화면에 보이는 목록 그대로 CSV. 같은 주소 조건을 씁니다."""
+        body = export_csv(
+            self.hub.store.episodes(),
+            self.hub.titles(),
+            self.hub.store.hosts(),
+            self.hub.record_count,
+            findings=self.hub.store.findings(),
+            scrapes=self.hub.store.scrapes(),
+            packs=self.hub.packs,
+            pack_of=self.hub.pack_of,
+            view=_view(query),
+            records=self.hub.by_id,
+        ).encode("utf-8")
+        stamp = datetime.now().strftime("%Y%m%d-%H%M")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="t2-{stamp}.csv"')
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     do_HEAD = do_GET
 
@@ -122,7 +156,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/metrics":
             return self._metrics(url)
         if url.path != "/lines":
-            return self._oops(404, "그런 길은 없습니다")
+            return self._oops(404, "없는 주소입니다")
         body = self._body()
         if body is None:
             return
@@ -207,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self) -> None:  # noqa: N802
         path = urlparse(self.path).path
         if not path.startswith("/standing/"):
-            return self._oops(404, "그런 길은 없습니다")
+            return self._oops(404, "없는 주소입니다")
         host = unquote(path[len("/standing/"):]).strip("/")
         if not host:
             return self._oops(400, "호스트 이름이 있어야 합니다")
