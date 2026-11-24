@@ -23,9 +23,9 @@ from datetime import datetime, timedelta
 from html import escape
 from urllib.parse import quote
 
-from .store import Episode, Finding, Moment, Scrape
-from .web import kit
-from .web.kit import (
+from ..store import Episode, Finding, Moment, Scrape
+from . import kit
+from .kit import (
     SEVERITIES,
     SEVERITY_SAYS,
     VERDICT_LABEL,
@@ -39,6 +39,7 @@ LIVE = timedelta(minutes=10)
 
 # 근거 칸에 찍는 건수 상한. 넘으면 **넘었다고 적습니다.**
 SHOW_MOMENTS = 50
+OTHERS = 5  # 과거 이력에 늘어놓는 다른 호스트 수. 넘치면 문제별 보기로 보냅니다.
 
 COLS = (
     "<colgroup>"
@@ -63,23 +64,40 @@ class View:
     pack: str | None = None
     verdict: str | None = None
     severity: str | None = None
+    q: str | None = None
+    by: str | None = None  # None: 호스트별, "record": 문제별
 
-    def link(self, **changes) -> str:
-        """지금 화면에서 한 가지만 바꾼 주소."""
-        now = replace(self, **changes)
-        parts = [
-            f"{key}={quote(value)}"
+    def pairs(self) -> list[tuple[str, str]]:
+        return [
+            (key, value)
             for key, value in (
-                ("host", now.host), ("pack", now.pack),
-                ("verdict", now.verdict), ("severity", now.severity),
+                ("by", self.by), ("host", self.host), ("pack", self.pack),
+                ("verdict", self.verdict), ("severity", self.severity), ("q", self.q),
             )
             if value
         ]
-        return "detect?" + "&".join(parts) if parts else "detect"
+
+    def link(self, page: str = "detect", **changes) -> str:
+        """지금 화면에서 한 가지만 바꾼 주소."""
+        now = replace(self, **changes)
+        parts = [f"{key}={quote(value)}" for key, value in now.pairs()]
+        return page + "?" + "&".join(parts) if parts else page
 
     @property
     def narrowed(self) -> bool:
-        return bool(self.host or self.pack or self.verdict or self.severity)
+        return bool(self.host or self.pack or self.verdict or self.severity or self.q)
+
+
+def _hit(x, titles: dict[str, str], q: str | None) -> bool:
+    """검색어. 띄어 쓴 낱말이 **전부** 레코드·제목·호스트·대상 어딘가에 있어야 합니다."""
+    if not q:
+        return True
+    hay = _hay(x, titles)
+    return all(w in hay for w in q.lower().split())
+
+
+def _hay(x, titles: dict[str, str]) -> str:
+    return " ".join((x.record_id, titles.get(x.record_id, ""), x.host, x.label if x.entity else "")).lower()
 
 
 def _parse(text: str) -> datetime | None:
@@ -189,8 +207,10 @@ def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of
     found_by_verdict = [
         f for f in found_at_pack if not view.verdict or _finding_verdict(f) == view.verdict
     ]
-    shown = [e for e in by_verdict if not view.severity or e.severity == view.severity]
-    found = [f for f in found_by_verdict if not view.severity or f.severity == view.severity]
+    shown = [e for e in by_verdict if (not view.severity or e.severity == view.severity)
+             and _hit(e, titles, view.q)]
+    found = [f for f in found_by_verdict if (not view.severity or f.severity == view.severity)
+             and _hit(f, titles, view.q)]
 
     # **좁히기 전 전체**로 묶습니다. 이력은 "지금 보고 있는 것" 이 아니라
     # "이 레코드가 지금까지" 라서, 호스트로 좁혔다고 과거가 줄어들면 안 됩니다.
@@ -207,7 +227,10 @@ def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of
                  packs, pack_of),
     ]
     if shown or found:
-        parts.append(_levels(shown, found, titles, now, view, moments, records, cap, family))
+        if view.by == "record":
+            parts.append(_problems(shown, found, titles, now, records))
+        else:
+            parts.append(_levels(shown, found, titles, now, view, moments, records, cap, family))
     else:
         parts.append(_nothing(record_count, view))
     nav = nav or kit.Nav(records=record_count, packs=len(packs), hosts=len(hosts),
@@ -249,7 +272,9 @@ def _metrics_note(scrapes: list[Scrape], blind: int) -> str:
 def _filters(view, at_pack, found_at_pack, by_verdict, found_by_verdict, episodes, findings,
              packs, pack_of) -> str:
     """필터 한 줄. 판정은 칩, 심각도·호스트·팩은 드롭다운, 좁혔으면 초기화."""
-    bits = [_verdicts(at_pack, found_at_pack, view),
+    bits = [kit.chips("", [("호스트별", view.link(by=None), view.by != "record", None),
+                           ("문제별", view.link(by="record"), view.by == "record", None)]),
+            _verdicts(at_pack, found_at_pack, view),
             _severities(by_verdict, found_by_verdict, view),
             _host_chips(episodes, findings, view)]
     names = [p.name for p in packs]
@@ -264,8 +289,22 @@ def _filters(view, at_pack, found_at_pack, by_verdict, found_by_verdict, episode
              view.link(pack=n), view.pack == n, count.get(n, 0)) for n in names
         ]))
     if view.narrowed:
-        bits.append('<a class="tool" href="detect">초기화</a>')
+        bits.append(f'<a class="tool" href="{escape(View(by=view.by).link())}">초기화</a>')
+    bits.append(_search(view))
+    bits.append(f'<a class="tool" href="{escape(view.link("export.csv", by=None))}">CSV</a>')
     return f'<div class="filters">{"".join(b for b in bits if b)}</div>'
+
+
+def _search(view: View) -> str:
+    """검색 칸. 자바스크립트가 없어도 Enter 로 돕니다. `/` 로 바로 갑니다."""
+    keep = "".join(
+        f'<input type="hidden" name="{k}" value="{escape(v)}">' for k, v in view.pairs() if k != "q"
+    )
+    return (
+        '<form class="search" action="detect" method="get" role="search">'
+        f'{keep}<input id="q" type="search" name="q" value="{escape(view.q or "")}" '
+        'placeholder="검색  /" aria-label="검색" autocomplete="off"></form>'
+    )
 
 
 def _severities(episodes: list[Episode], findings: list[Finding], view: View) -> str:
@@ -385,6 +424,124 @@ def _levels(
     )
 
 
+def _rec_id(record_id: str) -> str:
+    return "rec-" + "".join(c if c.isalnum() or c in "-_" else "-" for c in record_id)
+
+
+def _problems(episodes: list[Episode], findings: list[Finding], titles, now: datetime,
+              records: dict) -> str:
+    """문제별 보기. 같은 레코드는 호스트가 몇 대든 **한 줄**입니다.
+
+    서른 대에서 같은 드라이버 버그가 나면 호스트별로는 서른 줄이라 다른 문제가
+    밀려 내려갑니다. 줄을 누르면 호스트별 표가 창으로 뜹니다.
+    """
+    vrank = {v: i for i, v in enumerate(VERDICT_ORDER)}
+    groups: dict[str, list] = {}
+    for x in [*episodes, *findings]:
+        groups.setdefault(x.record_id, []).append(x)
+
+    def verdict(x) -> str:
+        return x.verdict if isinstance(x, Episode) else _finding_verdict(x)
+
+    def key(rid):
+        xs = groups[rid]
+        return (min(_severity_rank(x.severity) for x in xs),
+                min(vrank.get(verdict(x), 9) for x in xs), -len({x.host for x in xs}), rid)
+
+    rows, modals = [], []
+    for rid in sorted(groups, key=key):
+        xs = groups[rid]
+        sev = min((x.severity for x in xs), key=_severity_rank)
+        best = min((verdict(x) for x in xs), key=lambda v: vrank.get(v, 9))
+        hosts = sorted({x.host for x in xs})
+        eps = [x for x in xs if isinstance(x, Episode)]
+        live = sum(1 for x in eps if _state(x.last_at, now)[0] == "live")
+        last = max((x.last_at for x in xs), key=lambda t: _parse(t) or now)
+        hits = sum(x.hits for x in eps)
+        if live:
+            state = f'<td data-label="상태" class="live">진행중 {live}곳</td>'
+        elif eps:
+            cls, text = _state(last, now)
+            state = f'<td data-label="상태" class="{cls}">{escape(text)}</td>'
+        else:
+            state = '<td data-label="상태" class="sub">지속 중</td>'
+        ident = _rec_id(rid)
+        hay = " ".join([rid, titles.get(rid, ""), *hosts]).lower()
+        rows.append(
+            f'<tr data-search="{escape(hay)}">'
+            f'<td data-label="심각도">{kit.sev_chip(sev)}</td>'
+            f'<td data-label="판정">{kit.verdict_chip(best)}</td>'
+            f'<td class="rec"><a class="rowlink" href="#{ident}"><span class="id">{escape(rid)}</span></a>'
+            f'<span class="title one">{escape(titles.get(rid, ""))}</span></td>'
+            f'<td data-label="호스트" class="num">{len(hosts)}대</td>'
+            f"{state}"
+            f'<td data-label="마지막" class="when">{escape(_short(last))}</td>'
+            f'<td data-label="건수" class="num hits">{hits or "-"}</td>'
+            "</tr>"
+        )
+        modals.append(_problem_modal(rid, xs, sev, best, titles, now, records.get(rid)))
+    return (
+        '<div class="panel flush"><table class="list fold"><thead><tr>'
+        "<th>심각도</th><th>판정</th><th>레코드</th><th class=\"num\">호스트</th><th>상태</th><th>마지막</th>"
+        '<th class="num">건수</th></tr></thead>'
+        f"<tbody>{''.join(rows)}</tbody></table></div>" + "".join(modals)
+    )
+
+
+def _problem_modal(rid, xs, sev, best, titles, now, record) -> str:
+    lines = []
+    for x in sorted(xs, key=lambda x: (x.host, _desc(x.last_at))):
+        if isinstance(x, Episode):
+            cls, text = _state(x.last_at, now)
+            hits = str(x.hits)
+        else:
+            cls, text, hits = "sub", "지속 중", "-"
+        lines.append(
+            f"<tr><td class=\"mono-s\">{escape(x.host)}</td>"
+            f'<td class="sub">{escape(x.label) if x.entity else ""}</td>'
+            f'<td class="{cls}">{escape(text)}</td>'
+            f'<td class="when">{escape(_short(x.last_at))}</td><td class="num">{hits}</td></tr>'
+        )
+    table = (
+        f'<div class="why-box"><h4>호스트 {len({x.host for x in xs})}대</h4>'
+        '<table class="list"><thead><tr><th>호스트</th><th>대상</th><th>상태</th><th>마지막</th>'
+        f'<th class="num">건수</th></tr></thead><tbody>{"".join(lines)}</tbody></table></div>'
+    )
+    parts = [_head(kit.sev_chip(sev) + " " + kit.verdict_chip(best), titles.get(rid, ""), ""),
+             f'<div class="line">{escape(xs[0].sample)}</div>']
+    if record is not None:
+        parts.append(_action(record))
+    parts.append(table)
+    if record is not None:
+        parts += [_matched(record), _sources(record)]
+    return kit.modal(_rec_id(rid), rid, "".join(x for x in parts if x))
+
+
+def export_csv(episodes, findings, titles, view: View, pack_of: dict[str, str]) -> str:
+    """지금 화면과 **같은 조건**으로 표 하나. 엑셀이 한글을 읽게 BOM 을 붙입니다."""
+    import csv
+    import io
+
+    pack_of = pack_of or {}
+
+    def keep(x, verdict):
+        return ((not view.host or x.host == view.host) and _in_pack(x.record_id, view.pack, pack_of)
+                and (not view.verdict or verdict == view.verdict)
+                and (not view.severity or x.severity == view.severity) and _hit(x, titles, view.q))
+
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["심각도", "판정", "레코드", "제목", "호스트", "대상", "첫 발생", "마지막 발생", "건수", "샘플"])
+    rows = [(e, e.verdict, e.hits) for e in episodes if keep(e, e.verdict)]
+    rows += [(f, _finding_verdict(f), "") for f in findings if keep(f, _finding_verdict(f))]
+    rows.sort(key=lambda r: (_severity_rank(r[0].severity), r[0].record_id, r[0].host))
+    for x, verdict, hits in rows:
+        w.writerow([_sev_label(x.severity), VERDICT_LABEL.get(verdict, verdict), x.record_id,
+                    titles.get(x.record_id, ""), x.host, x.label if x.entity else "",
+                    x.first_at, x.last_at, hits, x.sample])
+    return "\ufeff" + out.getvalue()
+
+
 def _spread(e: Episode, family: list[Episode]) -> str:
     """같은 레코드가 다른 장비에서도 났는지. 한 대면 그 장비, 여러 대면 드라이버·설정 쪽."""
     others = sorted({x.host for x in family if x.host != e.host})
@@ -399,7 +556,7 @@ def _row(e: Episode, titles: dict[str, str], now: datetime, ident: str,
     title = titles.get(e.record_id, "")
     where = escape(e.host) + (f'<span class="sub">{escape(e.label)}</span>' if e.entity else "")
     return (
-        "<tr>"
+        f'<tr data-search="{escape(_hay(e, titles))}">'
         f'<td data-label="판정">{kit.verdict_chip(e.verdict)}</td>'
         f'<td class="rec"><a class="rowlink" href="#{ident}"><span class="id">{escape(e.record_id)}</span></a>'
         f'{_spread(e, family or [])}<span class="title one">{escape(title)}</span></td>'
@@ -415,7 +572,7 @@ def _state_row(f: Finding, titles: dict[str, str], ident: str) -> str:
     """스스로 안 풀리는 조건 한 줄. 진행중·조용함 대신 '유지' 입니다."""
     where = escape(f.host) + (f'<span class="sub">{escape(f.label)}</span>' if f.entity else "")
     return (
-        "<tr>"
+        f'<tr data-search="{escape(_hay(f, titles))}">'
         f'<td data-label="판정">{kit.verdict_chip(_finding_verdict(f))}</td>'
         f'<td class="rec"><a class="rowlink" href="#{ident}"><span class="id">{escape(f.record_id)}</span></a>'
         + ('<span class="draft">초안</span>' if f.status != "verified" else "")
@@ -553,13 +710,19 @@ def _before(e: Episode, family: list[Episode]) -> str:
             f"<p>누적 <strong>{total}건</strong> · 발생 호스트 {len(hosts)}대 · 최초 감지 {escape(first)}</p>"
         )
     if others:
+        ordered = sorted(others, key=lambda x: _desc(x.last_at))
         rows = "".join(
             f'<li><span class="t">{escape(x.host)}</span>'
             + (f'<span class="s">{escape(x.label)}</span>' if x.entity else "")
             + f'<span class="s">{x.hits}건 · 마지막 {escape(_short(x.last_at))}</span></li>'
-            for x in sorted(others, key=lambda x: _desc(x.last_at))
+            for x in ordered[:OTHERS]
         )
         bits.append(f'<ul class="moments">{rows}</ul>')
+        if len(ordered) > OTHERS:
+            bits.append(
+                f'<p class="more-note"><a href="{escape(View(by="record").link())}#{_rec_id(e.record_id)}">'
+                f"외 {len(ordered) - OTHERS}곳 · 문제별 보기</a></p>"
+            )
     bits.append(
         '<p class="more-note">T2 수집 시작 이후 기준</p>'
     )

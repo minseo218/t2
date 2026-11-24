@@ -6,15 +6,11 @@
 **기본은 127.0.0.1 입니다.** 바깥에 열려면 `--bind` 로 일부러 적어야 합니다.
 인증이 없는 입구라 아무 데나 열면 아무나 발생 기록을 넣을 수 있습니다.
 
-    GET  /                 개요 — 지금 괜찮은가, 무엇부터 볼지, T2 가 하는 일
-    GET  /collect          ① 수집 — 들어오나, 무엇을 못 보나, 왜, 어떻게 켜나
-    GET  /detect           ② 감지 — 걸린 것, 심각도별 (?host= &pack= &verdict= &severity=)
-    GET  /review           ③ 버전 검토 — 체크리스트와 결정
-    GET  /settings         ④ 설정 — 호스트·긁는 대상·팩·레코드·서버 (?tab=)
-    GET  /report           보고서 — 인쇄용 (?days=1|7|30)
-    GET  /review.json      버전 검토 (JSON) · /review.md 티켓용 글
-    GET  /intake           들어오는 길의 상태 (JSON)
-    POST /review           결정 (폼) · POST /review/scan 지금 다시 점검
+    GET  /                 화면 (main) — ?tab= &by= &host= &pack= &verdict= &since= &q=
+    GET  /export.csv       그 화면과 같은 조건의 목록 (CSV)
+    GET  /second/          두 번째 화면 — 요약 · hosts · collect · detect · review · settings · report
+                           (detect?…&q=&by=record, export.csv, review.json, review.md, intake)
+    POST /second/review    결정 (폼) · POST /second/review/scan 지금 다시 점검
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
@@ -32,7 +28,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .core import Hub
-from .page import View, render
+from . import page as first
+from .web.detect import View, export_csv, render
 from .web import collect as collect_page
 from .web import home as home_page
 from .web import hosts as hosts_page
@@ -43,10 +40,34 @@ from .web.context import Ctx
 
 MAX_FORM = 64 * 1024
 
+SECOND = "/second/"
+"""두 번째 화면이 붙는 자리. main 화면(`/`)과 같이 배포해 보고 하나를 버립니다.
+안쪽 링크는 전부 상대 주소라 자리만 바꾸면 됩니다."""
+
 SERVER_SCHEMA = 1
 """서버가 내놓는 JSON 의 모양. 바뀌면 올립니다."""
 
 MAX_BODY = 4 * 1024 * 1024
+
+
+def _view(query: dict) -> View:
+    """주소에서 감지 화면의 조건을 읽습니다. 화면과 CSV 가 같이 씁니다."""
+
+    def one(key: str) -> str | None:
+        value = (query.get(key) or [None])[0]
+        return value.strip() or None if value else None
+
+    return View(host=one("host"), pack=one("pack"), verdict=one("verdict"), severity=one("severity"),
+                q=one("q"), by="record" if one("by") == "record" else None)
+
+
+def _first_view(query: dict) -> first.View:
+    """main 화면(`/`)의 조건."""
+
+    def one(key: str) -> str | None:
+        return (query.get(key) or [None])[0] or None
+
+    return first.View(**{key: one(key) for key in first.View.KEYS})
 
 
 def _now() -> str:
@@ -133,6 +154,17 @@ class Handler(BaseHTTPRequestHandler):
     def _get(self) -> None:
         url = urlparse(self.path)
         query = parse_qs(url.query)
+        if url.path == "/":
+            return self._first_page(query)
+        if url.path == "/export.csv":
+            return self._first_export(query)
+        if url.path == SECOND.rstrip("/"):
+            return self._see_other(SECOND.strip("/").split("/")[-1] + "/" + (f"?{url.query}" if url.query else ""))
+        if url.path in {"/health", "/episodes", "/findings"}:
+            return self._api(url)
+        if not url.path.startswith(SECOND):
+            return self._oops(404, f"없는 주소입니다: {url.path} — 화면은 / 에 있습니다 (두 번째 화면 {SECOND})")
+        path = "/" + url.path[len(SECOND):]
 
         def one(key: str) -> str | None:
             return (query.get(key) or [None])[0] or None
@@ -143,47 +175,51 @@ class Handler(BaseHTTPRequestHandler):
                 auto = max(10, min(600, int(one("auto"))))
             except ValueError:
                 auto = None
-        here = url.path.lstrip("/") or "./"
+        here = path.lstrip("/") or "./"
         if url.query:
             here += "?" + url.query
 
-        if url.path == "/" and (one("host") or one("pack") or one("verdict")):
-            # 예전 주소(/?host=…) 는 감지 화면입니다. 북마크가 안 깨지게 넘깁니다.
-            return self._see_other("detect?" + url.query)
-        if url.path == "/":
+        if path == "/":
             return self._html(home_page.render(self._ctx(), span=one("span") or "24h", auto=auto, here=here,
                                                verdict=one("v")))
-        if url.path == "/hosts":
+        if path == "/hosts":
             return self._html(hosts_page.render(self._ctx(), auto=auto, here=here))
-        if url.path == "/detect":
+        if path == "/detect":
             return self._page(query, auto=auto, here=here)
-        if url.path == "/collect":
+        if path == "/export.csv":
+            text = export_csv(self.hub.store.episodes(), self.hub.store.findings(), self.hub.titles(),
+                              _view(query), self.hub.pack_of)
+            return self._send(200, text.encode("utf-8"), "text/csv; charset=utf-8")
+        if path == "/collect":
             return self._html(collect_page.render(self._ctx(), auto=auto, here=here,
                                                   view=one("view"), kind=one("kind"), tab=one("tab")))
-        if url.path == "/review":
+        if path == "/review":
             saved = one("saved")
             return self._html(review_page.render(
                 self._ctx(), state=one("state") or "open", severity=one("severity"),
                 host=one("host"), saved=int(saved) if saved and saved.isdigit() else None,
                 auto=auto, here=here, saved_as=one("as"), tab=one("tab")))
-        if url.path == "/review.json":
+        if path == "/review.json":
             return self._send(200, review_page.json_text(self._ctx()).encode("utf-8"),
                               "application/json; charset=utf-8")
-        if url.path == "/review.md":
+        if path == "/review.md":
             return self._send(200, review_page.as_markdown(self._ctx()).encode("utf-8"),
                               "text/markdown; charset=utf-8")
-        if url.path == "/settings":
+        if path == "/settings":
             flat = {k: v[0] for k, v in query.items() if v}
             return self._html(settings_page.render(self._ctx(), tab=one("tab") or "hosts",
                                                    query=flat, auto=auto, here=here))
-        if url.path == "/report":
+        if path == "/report":
             try:
                 days = int(one("days") or 7)
             except ValueError:
                 days = 7
             return self._html(report_page.render(self._ctx(), days=days, here=here))
-        if url.path == "/intake":
+        if path == "/intake":
             return self._json(200, self._intake())
+        self._oops(404, "그런 길은 없습니다")
+
+    def _api(self, url) -> None:
         if url.path == "/health":
             return self._json(200, {"schema": SERVER_SCHEMA, "ok": True,
                                     "records": self.hub.record_count})
@@ -193,7 +229,54 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/findings":
             host = (parse_qs(url.query).get("host") or [None])[0]
             return self._json(200, self._findings(host))
-        self._oops(404, "그런 길은 없습니다")
+
+    def _first_page(self, query: dict) -> None:
+        """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
+
+        걸러서 넘기지 않고 **전부** 넘깁니다. 화면이 "다른 팩에는 몇 건"
+        까지 답해야 하는데, 이미 걸러진 것만 주면 그 수를 못 만듭니다.
+        """
+
+        view = _first_view(query)
+        page = first.render(
+            self.hub.store.episodes(),
+            self.hub.titles(),
+            self.hub.store.hosts(),
+            self.hub.record_count,
+            findings=self.hub.store.findings(),
+            scrapes=self.hub.store.scrapes(),
+            packs=self.hub.packs,
+            pack_of=self.hub.pack_of,
+            view=view,
+            moments=self.hub.store.moments(),
+            records=self.hub.by_id,
+            standing=(self.hub.store.get_standing(view.host)
+                      if view.tab == "hosts" and view.host else None),
+        )
+        self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+
+    def _first_export(self, query: dict) -> None:
+        """화면에 보이는 목록 그대로 CSV. 같은 주소 조건을 씁니다."""
+        body = first.export_csv(
+            self.hub.store.episodes(),
+            self.hub.titles(),
+            self.hub.store.hosts(),
+            self.hub.record_count,
+            findings=self.hub.store.findings(),
+            scrapes=self.hub.store.scrapes(),
+            packs=self.hub.packs,
+            pack_of=self.hub.pack_of,
+            view=_first_view(query),
+            records=self.hub.by_id,
+        ).encode("utf-8")
+        stamp = datetime.now().strftime("%Y%m%d-%H%M")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="t2-{stamp}.csv"')
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _page(self, query: dict, auto: int | None = None, here: str = "detect") -> None:
         """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
@@ -205,8 +288,7 @@ class Handler(BaseHTTPRequestHandler):
         def one(key: str) -> str | None:
             return (query.get(key) or [None])[0] or None
 
-        view = View(host=one("host"), pack=one("pack"), verdict=one("verdict"),
-                    severity=one("severity"))
+        view = _view(query)
         ctx = Ctx(self.hub)
         page = render(
             self.hub.store.episodes(),
@@ -231,8 +313,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         url = urlparse(self.path)
-        if url.path in {"/review", "/review/scan"}:
-            return self._review_post(url.path)
+        if url.path in {SECOND + "review", SECOND + "review/scan"}:
+            return self._review_post("/" + url.path[len(SECOND):])
         if url.path == "/metrics":
             return self._metrics(url)
         if url.path != "/lines":
@@ -377,7 +459,7 @@ class Handler(BaseHTTPRequestHandler):
         reviewer = ctx.reviewer
         if path == "/review/scan":
             reviewer.run()
-            return self._see_other("review")
+            return self._see_other("../review")
         state = (form.get("state") or [""])[0]
         who = (form.get("who") or [""])[0].strip()[:40]
         note = (form.get("note") or [""])[0].strip()[:200]

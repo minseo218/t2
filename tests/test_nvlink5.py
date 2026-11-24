@@ -8,10 +8,19 @@ from __future__ import annotations
 
 from t2.nvlink5 import Row, decode, fits, is_v2, parse, to_rows
 
-# 카탈로그 디코드 시트와 같은 칸 순서입니다.
+# 카탈로그 디코드 시트의 **머리글 그대로**입니다(11/24 판). 칸은 머리글로 찾으므로
+# 순서가 바뀌어도 됩니다 — 이 줄이 진짜 표와 어긋나면 진짜 표를 못 읽는 것입니다.
+HEADER = [
+    "Xid", "Subcode V1(<R575)/V2(>=R575)",
+    "(V1(<R575)) IntrInfo decode for Data Center Recovery Action",
+    "(V2(>=R575)) IntrInfo decode for Data Center Recovery Action",
+    "Error Status (hex)", "Tenant In-Operation Action",
+    "(V1(<R575)) Decode for action 2", "(V2(>=R575)) Decode for action 2", "Action 2",
+    "Tenant Investigatory Action", "Severity (for items with '*' please see User Guide tab)",
+    "HW/SW", "Local/Remote (for items with '*' please see User Guide tab)",
+]
 SHEET = [
-    ["Xid", "Subcode", "V1", "V2", "Error Status (hex)", "Immediate", "", "", "Action 2",
-     "Investigatory", "Severity", "HW/SW", "Local/Remote"],
+    HEADER,
     ["144", "SAW_MVB", "------000000----------0000100001", "------000000-------------0000001",
      "0x00000001", "IGNORE", "", "", "", "CONTACT_SUPPORT", "Non-fatal", "HW", "Local: none"],
     ["144", "SAW_MVB", "------000000----------0000100001", "------000000-------------0000001",
@@ -28,9 +37,9 @@ SHEET = [
 TABLE = to_rows(SHEET)
 
 
-def line(xid: int, subcode: str, intr: int, err: int) -> str:
+def line(xid: int, subcode: str, intr: int, err: int, severity: str = "Fatal") -> str:
     return (
-        f"NVRM: Xid (PCI:0000:3b:00): {xid}, {subcode} Fatal XC0 i0 Link 07 "
+        f"NVRM: Xid (PCI:0000:3b:00): {xid}, {subcode} {severity} XC0 i0 Link 07 "
         f"(0x{intr:08x} 0x{err:08x} 0x0 0x0 0x0 0x0)"
     )
 
@@ -153,9 +162,16 @@ def test_every_row_of_the_real_table_decodes_to_itself() -> None:
     for row in table:
         value = int("".join("0" if c == "-" else c for c in row.mask_v2), 2)
         err = row.err_status[0] if row.err_status else 0
-        event = parse(line(row.xid, row.subcodes[-1], value, err))
+        # 11/24 판은 메시지 심각도로 줄을 가르기도 합니다. 그 줄이 말하는 심각도로 찍고,
+        # 안 가리는 줄(`-`)은 Fatal 전용 줄과 안 겹치게 Nonfatal 로 찍습니다.
+        event = parse(line(row.xid, row.subcodes[-1], value, err, row.reported or "Nonfatal"))
         assert event is not None, f"{row.xid} {row.subcodes} 줄을 못 읽었습니다"
         got = decode(event, table, driver="575.51.02")
+        if row.reported:
+            # 심각도로 가르는 줄은 그 심각도의 메시지에 **자기 자신**이 나와야 합니다.
+            assert got.rows and got.rows[0].row == row, (
+                f"Xid {row.xid} {row.subcodes[-1]} ({row.reported}) 가 다른 줄로 풀립니다"
+            )
         assert got.settled, (
             f"Xid {row.xid} {row.subcodes[-1]} ErrStatus 0x{err:08x} 가 "
             f"{len(got.rows)}줄에 걸립니다 — 표로는 조치를 못 정합니다"
@@ -212,7 +228,12 @@ def test_every_action_2_row_of_the_real_table_decodes_too() -> None:
 
     table = load(Path("packs/nvidia-gpu") / FILE)
     rows = [r for r in table if r.action2 and r.action2_v2]
-    assert rows, "팩 표에 Action 2 줄이 없습니다. t2 ingest --pack 을 다시 도세요"
+    if not rows:
+        import pytest
+
+        # 11/24 판부터 카탈로그가 Action 2 를 칸이 아니라 **따로 줄**로 적습니다
+        # (145 RLW_RXPIPE 의 `10000110 → RESET_GPU`). 그 줄들은 위 검사가 봅니다.
+        pytest.skip("이 판의 표에는 Action 2 칸을 쓰는 줄이 없습니다")
 
     for row in rows:
         value = int("".join("0" if c == "-" else c for c in row.action2_v2), 2)
@@ -235,3 +256,40 @@ def test_a_missing_log_file_does_not_throw_a_traceback() -> None:
         code = main(["decode", "--log", "없는파일.log", "--driver", "575.51.02"])
     assert code == 2
     assert "열 수 없습니다" in out.getvalue()
+
+
+def test_the_columns_are_found_by_their_header_not_their_place() -> None:
+    """11/24 판에서 `Reported Severity` 가 끼면서 뒤 칸이 한 칸씩 밀렸습니다.
+    번호로 읽었으면 HW/SW 자리에 심각도가 들어갔습니다."""
+    shifted = [HEADER[:11] + ["Reported Severity"] + HEADER[11:]]
+    shifted.append(SHEET[1][:11] + ["-"] + SHEET[1][11:])
+    (row,) = to_rows(shifted)
+    assert row.hw_sw == "HW"
+    assert row.impact == "Local: none"
+    assert row.reported == ""          # "-" 는 가리지 않는다는 뜻입니다
+
+
+def test_a_table_without_the_columns_stops() -> None:
+    """칸을 못 찾으면 멈춥니다. 빈 마스크로 넘어가면 아무것도 안 맞는 표가 조용히 생깁니다."""
+    import pytest
+
+    with pytest.raises(ValueError, match="칸을 못 찾았습니다"):
+        to_rows([["Xid", "Something else"], ["144", "x"]])
+
+
+def test_reported_severity_picks_the_row_that_matches_the_message() -> None:
+    """같은 서브코드·같은 마스크라도 메시지의 심각도로 줄이 갈립니다(`Reported Severity`)."""
+    head = HEADER[:11] + ["Reported Severity"] + HEADER[11:]
+    base = ["149", "NETIR_LINK_EVT", "------000000----------0000100001", "------000000-------------0000001",
+            "", "RESET_GPU", "", "", "", "CONTACT_SUPPORT", "Link Fatal"]
+    table = to_rows([
+        head,
+        base + ["Link-Fatal", "HW", "Local: link down"],
+        [*base[:5], "IGNORE", *base[6:]] + ["Nonfatal", "HW", "Local: none"],
+    ])
+    fatal = parse(
+        "NVRM: Xid (PCI:0000:3b:00): 149, NETIR_LINK_EVT Link-Fatal XC0 i0 Link 07 "
+        "(0x00000001 0x00000000 0x0 0x0 0x0 0x0)"
+    )
+    got = decode(fatal, table, "575.51.02")
+    assert [m.immediate for m in got.rows] == ["RESET_GPU"]

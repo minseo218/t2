@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Invalid Queue Size (sct 0x
+  pattern: Invalid Queue Size (sct 0x1 / sc 0x2)
 details: NVMe 상태 코드 0x102 (NVME_SC_QUEUE_SIZE). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Abort Command Limit Exceeded (sct 0x
+  pattern: Abort Command Limit Exceeded (sct 0x1 / sc 0x3)
 details: NVMe 상태 코드 0x103 (NVME_SC_ABORT_LIMIT). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

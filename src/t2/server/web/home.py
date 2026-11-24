@@ -135,7 +135,7 @@ def _timeline(ctx: Ctx, span: str) -> str:
     starts = [base - step * (count - 1 - i) for i in range(count)]
     end = starts[-1] + step
     buckets = [{s: 0 for s in SEVERITIES} for _ in starts]
-    for at, sev, _host in ctx.hub.store.recent():
+    for at, sev, _host in ctx.hub.store.hits_over_time():
         when = kit.parse(at)
         if when is None:
             continue

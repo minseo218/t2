@@ -13,18 +13,16 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 78,'
 models:
 - A100
-- H100
-- B100
-- GB200
+- H?00
+- B?00
+- GB?00
+- Rubin
 details: NVIDIA Xid 78. 니모닉 VGPU_START_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
 workaround: 드라이버와 펌웨어를 최신으로 올립니다.
 vendor:
-  UPDATE_SWFW: 'Update Firmware and Software to latest versions XID 78: basic issues will keep vGPU functionality
-    from being able to operate; must resolve to progress 1. Guest driver version is incompatible with
-    the host driver * In this case error string should be “Guest driver is incompatible with host driver"
-    2. This vGPU type is not compatible with the guest OS type/GPU type. For example, user is trying to
-    use a compute profile on an old Maxwell GPU on windows guest. * In this case error string should be
-    "vGPU type is not supported"'
+  UPDATE_SWFW: 'Update driver/software to latest provider-supported versions. XID 78: check guest/host
+    driver compatibility and whether the vGPU type supports the guest OS and GPU. CONTACT_SUPPORT for
+    host-driver, firmware or vGPU-configuration changes.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

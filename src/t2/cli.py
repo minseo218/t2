@@ -122,6 +122,8 @@ def _evidence_json(e, titles: dict[str, str], table, driver) -> dict:
         # "안 맞았다"와 "못 봤다"는 다릅니다. 받는 쪽에서도 갈라야 합니다.
         "states": {a.value: s.value for a, s in e.states.items()},
         "version": e.version.value,
+        # 걸린 줄이 전부 오래전에 찍혔습니다. 판정은 같고, "방금" 이 아닐 뿐입니다.
+        "old": e.old,
         "signature_hits": e.signature_hits,
         "observed": observed,
         "notes": e.notes,
@@ -174,6 +176,10 @@ def cmd_judge(args: argparse.Namespace) -> int:
 
     print(_LABEL[result.verdict])
     print(f"레코드 {len(records)}건과 대조했습니다.")
+    if result.evidence and all(e.old for e in result.evidence):
+        # 판정은 그대로입니다 — 일어난 일입니다. 다만 dmesg 는 부팅 이후 전부를
+        # 주므로, 걸린 게 전부 오래전 줄이면 **지금 장애의 답이 아닐 수 있습니다.**
+        print("⚠ 걸린 줄이 전부 오래전에 찍힌 것입니다. 지금 난 일의 원인은 아닐 수 있습니다.")
 
     if result.stale:
         # 판정보다 먼저 말합니다. 묵은 자료 위에서 내린 판정은 그 자료만큼만
@@ -184,7 +190,8 @@ def cmd_judge(args: argparse.Namespace) -> int:
 
     for e in result.evidence:
         axes = ", ".join(a.value for a in e.axes)
-        print(f"\n  [{SEVERITY_LABEL[e.severity]}] {e.record_id}   (판정 축: {axes})")
+        tag = "  · 오래전 줄" if e.old else ""
+        print(f"\n  [{SEVERITY_LABEL[e.severity]}] {e.record_id}   (판정 축: {axes}){tag}")
         if e.action:
             # 판정만 내놓고 끝내지 않습니다. **무엇을 해야 하는지**가 본론입니다.
             print(f"    조치: {e.action}")
@@ -465,11 +472,23 @@ def _draft_yaml(record) -> str:
     ):
         if sigs:
             body[key] = [
-                {"source": x.source, "pattern": x.pattern, **({"times": x.times} if x.times > 1 else {})}
+                {
+                    "source": x.source,
+                    "pattern": x.pattern,
+                    **({"times": x.times} if x.times > 1 else {}),
+                    **({"within": x.within} if x.within else {}),
+                }
                 for x in sigs
             ]
+    if record.per:
+        body["per"] = record.per
     if record.metrics:
-        body["metrics"] = [{"name": m.name, "condition": m.condition} for m in record.metrics]
+        # `kind` 를 빼고 적으면 `t2 verify` 가 막습니다 — 받아 온 지표 레코드가
+        # 생기는 날 쓴 그대로 CI 가 빨개집니다.
+        body["metrics"] = [
+            {"name": m.name, "condition": m.condition, **({"kind": m.kind.value} if m.kind else {})}
+            for m in record.metrics
+        ]
     if record.models:
         body["models"] = list(record.models)
     for key, value in (

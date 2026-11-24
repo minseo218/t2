@@ -1,23 +1,44 @@
 # NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
 id: GPU-XID-171
 title: Xid 171 — Additional to Xid 48 providing more details on particulars of fault to differentiate
-  DRAM/SRAM
+  DRAM/SRAM (63·64 없이)
 status: verified
-severity: medium
+severity: high
 decided_by:
 - signature
 aliases:
 - UNCORRECTABLE_DRAM_ERROR
 source: NVIDIA Xid Catalog
-signatures:
+all:
 - source: dmesg
   pattern: 'Xid (<PCI_ADDR>): 171,'
+none:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 63,'
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 64,'
+per: PCI_ADDR
 models:
 - A100
-- H100
-- B100
-- GB200
-details: NVIDIA Xid 171. 니모닉 UNCORRECTABLE_DRAM_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
+- H?00
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 171. 니모닉 UNCORRECTABLE_DRAM_ERROR. 조사 조치: 카탈로그의 XID Parsing Policy 규칙에 맞는 것이 있으면
+  그쪽을 먼저 따릅니다. 없으면 Xid 154가 있으면 그 안내를, 없으면 nvidia-smi 의 GPU Recovery Action 을, 그것도 없으면 GPU를 리셋합니다. SRAM
+  임계 플래그(sram_threshold_exceeded)가 서 있으면 지원 쪽에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+vendor:
+  WORKFLOW_XID_171: 'Solo: RESET_GPU. With XID 63 or 64: drain affected workloads, then RESET_GPU. CONTACT_SUPPORT
+    if provider coordination is required.'
+  WORKFLOW_XID_DBE: 'Apply actions from specific XID Parsing Policy rules first. For unmatched DBE cases:
+    • SRAM threshold: Check nvidia-smi -q -x -i <GPU> -> <sram_threshold_exceeded> (Ref: GPU-ECC-SRAM-THRESHOLD-CROSSED).
+    If set -> CONTACT_SUPPORT. • NVLink (144-146 decoded DBE): SRAM ECC DBE data error -> IGNORE; other
+    SRAM ECC DBE***** -> RESET_GPU. Repair present or recurrence after rerun -> also CONTACT_SUPPORT.
+    Accompanying faults retain their actions. • Other GPU memory DBEs (48, 171, or 172), with no accompanying
+    repair/retirement XID: if XID 154 is seen, follow its guidance; otherwise follow a non-none nvidia-smi
+    GPU Recovery Action; else RESET_GPU. DRAM (Framebuffer/171) -> also CONTACT_SUPPORT; SRAM (no Framebuffer/172)
+    -> rerun; recurrence -> CONTACT_SUPPORT.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

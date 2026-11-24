@@ -43,29 +43,20 @@ _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 # 조치 분류를 우리 말로. 표의 문장을 베끼지 않고 뜻만 옮깁니다.
 ACTIONS = {
     "IGNORE": "조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.",
-    "IGNORE (sympathetic)": "다른 문제에 딸려 나오는 것입니다. 원래 문제를 찾으세요.",
     "RESTART_APP": "해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.",
     "RESET_GPU": "GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.",
     "RESTART_BM": "장비를 재부팅합니다.",
     "RESTART_VM": "해당 GPU를 쓰는 VM을 재시작합니다.",
-    "CHECK_MECHANICALS": "카드 체결과 케이블, 보조 전원 연결을 확인합니다.",
     "UPDATE_SWFW": "드라이버와 펌웨어를 최신으로 올립니다.",
     "CONTACT_SUPPORT": "NVIDIA 지원에 문의합니다.",
     "CHECK_APP/CUDA": "애플리케이션이 잘못된 데이터나 사용법을 쓴 쪽을 먼저 봅니다.",
     "INVESTIGATE_SW": "사용자 또는 NVIDIA 소프트웨어 쪽을 더 봐야 합니다.",
     # --- 11/10에 채운 것 ---------------------------------------------------
-    # **여기 키는 카탈로그 "Resolution Buckets" 시트에 있는 이름만** 넣습니다.
-    # 다른 분류의 문장 안에 나오는 단어(DRAIN_AND_RESET, RUN_FIELDDIAG 등)를
-    # 분류인 양 넣었다가 `t2 verify` 에 6건 잡혔습니다. 원문에 없는 것을
-    # 적어 두면 그게 바로 "기억으로 쓴 것"입니다.
-    # 카탈로그의 "Resolution Buckets" 시트에 33종이 적혀 있는데 11종만 옮겨 둬서,
-    # 나머지는 레코드에 "NVIDIA 분류: WORKFLOW_NVLINK5_ERR" 처럼 **분류 이름이 그대로**
-    # 나가고 있었습니다. 조치를 보려고 보는 칸에 영문 코드가 찍히는 건 안 됩니다.
+    # **여기 키는 카탈로그의 분류 정의 시트에 있는 이름만** 넣습니다. 다른 분류의
+    # 문장 안에 나오는 단어를 분류인 양 넣었다가 `t2 verify` 에 잡힌 적이 있습니다.
     # 빠진 것이 또 생기면 CI가 잡습니다(test_xid.py).
     "WORKFLOW_XID_13": "같은 SM에서 반복되면 DCGM 진단을, 통과하면 필드 진단을 돌립니다. 한 번뿐이면 애플리케이션 쪽을 봅니다.",
     "WORKFLOW_XID_31": "같은 GPU에 MMU 오류가 반복되면 DCGM 진단을, 통과하면 필드 진단을 돌립니다. 다른 GPU에 흩어지면 애플리케이션 쪽입니다.",
-    "WORKFLOW_XID_45": "혼자 났으면 Fabric Manager를 재시작합니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다.",
-    "WORKFLOW_XID_48": "혼자 났으면 GPU를 리셋합니다. 63·64와 같이 났으면 드레인 후 리셋하고, SRAM 임계 플래그가 서 있으면 필드 진단을 돌립니다.",
     "WORKFLOW_NVLINK_ERR": "Xid 메시지의 레지스터를 비트별로 봐야 합니다. 카탈로그의 안내를 보세요 (Hopper 이전이라 t2 decode 범위 밖입니다).",
     "WORKFLOW_NVLINK5_ERR": "서브코드와 IntrInfo·ErrStatus 레지스터를 풀어야 조치가 정해집니다. `t2 decode --env env.yaml` 이 풀어 줍니다.",
     "XID_154": "같이 올라온 Xid 154의 안내를 따릅니다.",
@@ -74,31 +65,43 @@ ACTIONS = {
     "CHECK_UVM": "UVM이나 vGPU를 쓰면 GPU를 리셋하고, 아니면 무시해도 됩니다.",
     "INVESTIGATE_SW_USER": "의도한 동작이 아니면 소프트웨어나 사용자 조작 쪽을 봅니다.",
     "INVESTIGATE_SW_USER_LINK_SI": "소프트웨어·사용자 조작을 보고, 필요하면 링크 신호 품질까지 봅니다.",
-    "INVESTIGATE_LINK_SI": "링크 텔레메트리로 신호 품질을 봅니다. GB200은 복원력 서비스 흐름을 따릅니다.",
-    "INVESTIGATE_LINK_SI_AND_CABLES": "케이블·온도·트랜시버·체결까지 넓혀서 봅니다.",
-    "INVESTIGATE_HOST": "다른 로그를 같이 봅니다. 대개 다른 문제의 2차 증상입니다.",
+    "INVESTIGATE_LINK_SI": "링크 신호 품질 조사가 필요해 지원 쪽에 문의합니다.",
+    "INVESTIGATE_LINK_SI_AND_CABLES": "케이블·커넥터·트랜시버·체결·온도 조사가 필요해 지원 쪽에 문의합니다.",
     "INVESTIGATE_PEER_DEVICE": "상대 장치에서 난 문제입니다. 144-150 디코드 표의 비고를 보세요.",
     "SYMPATHETIC_REPORT_SOLO": "다른 문제에 딸려 나오는 것입니다. 혼자 났을 때만 신고합니다.",
     "CHECK_NVLINK_FAILURE_FLOW": "30초 안에 파티션에서 링크가 끊겼는지 봅니다. 끊겼으면 그쪽이 원인입니다.",
-    "REPORT_ISSUE (if seen >1 per day)": "하루 한 번을 넘으면 NVIDIA에 신고합니다.",
-    "N/A Informational only regarding another Xid": "알림용입니다. 같이 올라온 다른 Xid를 보세요.",
-    "Solo: RESTART_FM Not Solo: IGNORE (follow other Xid)": (
-        "혼자 났으면 Fabric Manager를 재시작합니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다."
+    # --- 11/24: 카탈로그 개편으로 바뀌거나 생긴 것 ---------------------------
+    # 시트 이름이 "Resolution Buckets" 에서 "Guidance Classes" 로 바뀌었습니다.
+    # Xid 45 는 예전에 "혼자면 Fabric Manager 재시작" 이었는데 지금은 "혼자면 작업
+    # 재시작" 입니다. 우리 말이 원문보다 **한 판 늦어 있었습니다.**
+    "WORKFLOW_XID_45": "혼자 났으면 작업을 다시 시작하고, 원인 조사는 지원 쪽에 알립니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다.",
+    "RESET_GPU_DEFERRED": "다음에 틈이 날 때 GPU를 리셋합니다. 지금 돌고 있는 작업을 끊을 필요는 없습니다.",
+    "RECOVER_FEATURE_RESET_GPU": "GPU는 계속 돌지만 해당 기능이 제대로 안 됩니다. 기능이 필요하면 원인을 고치고 GPU를 리셋하고, 아니면 그대로 써도 됩니다.",
+    "RETURN_TO_PROVIDER": "장비를 공급사에 돌려보내 점검받습니다.",
+    "REPORT_ISSUE": "플랫폼 담당이나 지원 쪽에 알립니다. 필요하면 NVIDIA까지 올라갑니다.",
+    "UNEXPECTED_ERR_REPORT_ISSUE": "나면 안 되는 오류입니다. NVIDIA에 알립니다.",
+    "INVESTIGATE_PSHC": "전력 평활(power smoothing) 상태를 봅니다. 꺼졌거나 수명이 낮거나 0이면 지원 쪽에 문의합니다.",
+    "WORKFLOW_XID_DBE": (
+        "카탈로그의 XID Parsing Policy 규칙에 맞는 것이 있으면 그쪽을 먼저 따릅니다. 없으면 Xid 154가 "
+        "있으면 그 안내를, 없으면 nvidia-smi 의 GPU Recovery Action 을, 그것도 없으면 GPU를 리셋합니다. "
+        "SRAM 임계 플래그(sram_threshold_exceeded)가 서 있으면 지원 쪽에 문의합니다."
     ),
+    "WORKFLOW_XID_109": "Xid 154가 같이 있으면 그 안내를, 없으면 작업을 다시 시작합니다. 같은 GPU에서 되풀이되면 지원 쪽에 문의합니다.",
+    "WORKFLOW_XID_168": "GPU 부팅 복구와 ECC·펌웨어 설정 변경이 필요해 지원 쪽에 문의합니다.",
+    "WORKFLOW_XID_171": "혼자 났으면 GPU를 리셋합니다. 63·64와 같이 났으면 작업을 내리고 GPU를 리셋합니다. 공급사와 맞춰야 하면 지원 쪽에 문의합니다.",
+    "WORKFLOW_XID_172": "SYSLTC 면 무시합니다. 혼자 났으면 리셋은 선택입니다(일시 결함이 풀립니다). 156·160과 같이 났으면 작업을 내리고 GPU를 리셋합니다.",
 }
 
 # 심각도는 **NVIDIA가 정한 조치 분류를 그대로 옮긴 것**입니다. 우리가 판단하지 않습니다.
 # 기준은 "얼마나 나쁜가"가 아니라 "무엇을 해야 하는가"입니다(docs/judging.md).
 SEVERITY = {
     "IGNORE": Severity.INFO,
-    "IGNORE (sympathetic)": Severity.INFO,
     "RESTART_APP": Severity.MEDIUM,
     "CHECK_APP/CUDA": Severity.MEDIUM,
     "RESET_GPU": Severity.HIGH,
     "RESTART_VM": Severity.HIGH,
     "RESTART_BM": Severity.HIGH,
     "CHECK_UVM": Severity.HIGH,
-    "CHECK_MECHANICALS": Severity.HIGH,
     "UPDATE_SWFW": Severity.HIGH,
     "CONTACT_SUPPORT": Severity.HIGH,
     # 아래도 "무엇을 해야 하는가"로 매깁니다. 리셋·재부팅이 필요하면 높음,
@@ -108,22 +111,34 @@ SEVERITY = {
     "XID_137_FLOW": Severity.MEDIUM,
     "WORKFLOW_XID_13": Severity.MEDIUM,
     "WORKFLOW_XID_31": Severity.MEDIUM,
-    "WORKFLOW_XID_45": Severity.HIGH,
-    "WORKFLOW_XID_48": Severity.HIGH,
     "WORKFLOW_NVLINK_ERR": Severity.HIGH,
     "WORKFLOW_NVLINK5_ERR": Severity.HIGH,
+    # 11/24. 45 는 혼자면 작업 재시작이 되어 높음에서 내려옵니다.
+    "WORKFLOW_XID_45": Severity.MEDIUM,
+    # 리셋은 필요하지만 **지금 작업을 끊지 않아도** 됩니다. 서비스가 끊기는 높음 아래입니다.
+    "RESET_GPU_DEFERRED": Severity.MEDIUM,
+    # GPU 는 계속 돌고 기능 하나가 빠집니다. 지금 할 일은 없습니다.
+    "RECOVER_FEATURE_RESET_GPU": Severity.LOW,
+    # 장비를 돌려보내는 것 — "하드웨어를 바꿔야 합니다" 와 같은 무게입니다.
+    "RETURN_TO_PROVIDER": Severity.CRITICAL,
+    "REPORT_ISSUE": Severity.MEDIUM,
+    "UNEXPECTED_ERR_REPORT_ISSUE": Severity.MEDIUM,
+    "WORKFLOW_XID_DBE": Severity.HIGH,      # 규칙에 안 걸리면 리셋으로 끝납니다
+    "WORKFLOW_XID_109": Severity.MEDIUM,
+    "WORKFLOW_XID_168": Severity.HIGH,
+    "WORKFLOW_XID_171": Severity.HIGH,
+    "WORKFLOW_XID_172": Severity.MEDIUM,    # 혼자면 리셋이 선택입니다
 }
 
 # 혼자 났을 때와 다른 Xid와 같이 났을 때 **조치가 갈리는** 분류입니다.
 # 카탈로그 "Resolution Buckets" 시트의 문장을 옮긴 것이고, 문장이 바뀌면
 # CI가 잡습니다(test_xid.py의 분기 검사).
 ALONE = {
-    "WORKFLOW_XID_45": "Fabric Manager를 재시작합니다.",
-    # 아래 둘은 지금 **조사 분류로만** 쓰입니다(94·95·159). 조사 조치는 설명 칸에
-    # 조건째로 실리므로 `alone` 으로 올리지 않습니다 — 올리면 "작업을 다시
-    # 시작하세요" 같은 복구 조치가 "혼자면 신고하세요"로 덮입니다.
-    # 카탈로그가 이것들을 즉시 분류로 쓰기 시작하면 그때 동작합니다.
-    "IGNORE (sympathetic)": "혼자 났으면 NVIDIA에 신고합니다.",
+    # 11/24: "Solo: RESTART_APP (Recovery); REPORT_ISSUE (Investigatory)". 예전엔 FM 재시작이었습니다.
+    "WORKFLOW_XID_45": "작업을 다시 시작합니다. 원인 조사는 지원 쪽에 알립니다.",
+    # 아래는 지금 **조사 분류로만** 쓰입니다. 조사 조치는 설명 칸에 조건째로
+    # 실리므로 `alone` 으로 올리지 않습니다 — 올리면 "작업을 다시 시작하세요"
+    # 같은 복구 조치가 "혼자면 신고하세요"로 덮입니다.
     "SYMPATHETIC_REPORT_SOLO": "혼자 났으면 NVIDIA에 신고합니다.",
 }
 """`alone` 칸에 들어갑니다. 판정 때 이 레코드만 걸렸으면 엔진이 이쪽을 고릅니다."""
@@ -148,18 +163,34 @@ class Branch:
 
 
 BRANCHES: dict[str, tuple[str, tuple[Branch, ...]]] = {
-    # 48: "Solo: RESET_GPU  w/ 63 or 64: DRAIN_AND_RESET"
-    #      "Solo: RUN_FIELDDIAG  Not Solo: ... FB: follow Xid63/64 guidance"
-    "48": (
-        "Solo: RESET_GPU w/ 63 or 64: DRAIN_AND_RESET",
+    # 11/24: 카탈로그가 개편되면서 이 분기 문장이 **48 에서 171 로** 옮겨 갔습니다.
+    # 171 은 "Additional to Xid 48 providing more details" — 48 이 DRAM 에서 났을 때
+    # 따라오는 줄입니다. 48 자체는 이제 XID Parsing Policy 규칙을 따르라고 합니다.
+    "171": (
+        "Solo: RESET_GPU. With XID 63 or 64: drain affected workloads, then RESET_GPU.",
         (
             Branch(
                 "", ("63", "64"), "63·64 없이",
                 "GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.",
-                Severity.HIGH, "필드 진단을 돌립니다.",
+                Severity.HIGH,
             ),
             Branch(
                 "-WITH-63-64", ("63", "64"), "63·64와 같이",
+                "작업을 내리고 GPU를 리셋합니다.", Severity.HIGH,
+            ),
+        ),
+    ),
+    # 172 는 SRAM 쪽입니다. 혼자면 리셋이 **선택**이고, 156·160 과 같이면 드레인 후 리셋.
+    "172": (
+        "With XID 156 or 160: drain affected workloads, then RESET_GPU.",
+        (
+            Branch(
+                "", ("156", "160"), "156·160 없이",
+                "리셋은 선택입니다. 리셋하면 일시 결함이 풀리고 작업이 끊길 위험이 줄어듭니다. SYSLTC 면 무시합니다.",
+                Severity.MEDIUM,
+            ),
+            Branch(
+                "-WITH-156-160", ("156", "160"), "156·160과 같이",
                 "작업을 내리고 GPU를 리셋합니다.", Severity.HIGH,
             ),
         ),
@@ -184,7 +215,28 @@ SKIP = {"", "Unused"}
 """
 
 
-def _rows(book: zipfile.ZipFile, sheet: int) -> list[list[str]]:
+def _column(ref: str | None) -> int | None:
+    """칸 주소의 열 번호. `"C5"` → 2. 주소가 없으면 None."""
+    if not ref:
+        return None
+    letters = re.match(r"[A-Z]+", ref)
+    if not letters:
+        return None
+    n = 0
+    for ch in letters.group(0):
+        n = n * 26 + (ord(ch) - 64)
+    return n - 1
+
+
+def _rows(book: zipfile.ZipFile, sheet: int | str) -> list[list[str]]:
+    """시트 하나를 줄들로. `sheet` 는 번호(`sheet2.xml`) 또는 **시트 이름**입니다.
+
+    칸은 **주소(`r="F5"`)로 자리를 잡습니다.** 엑셀은 빈 칸을 아예 안 적고 건너뛰기도
+    합니다. 나온 순서대로 쌓으면 그 뒤 칸이 전부 한 칸씩 당겨집니다 — 조치 칸에
+    설명이 들어가는 식으로, 오류 없이 틀립니다.
+    """
+    if isinstance(sheet, str):
+        sheet = _sheet_number(book, sheet)
     shared = [
         "".join(t.text or "" for t in si.iter(f"{_NS}t"))
         for si in ET.fromstring(book.read("xl/sharedStrings.xml"))
@@ -194,9 +246,44 @@ def _rows(book: zipfile.ZipFile, sheet: int) -> list[list[str]]:
         cells: list[str] = []
         for c in row.iter(f"{_NS}c"):
             v = c.find(f"{_NS}v")
-            cells.append("" if v is None else (shared[int(v.text)] if c.get("t") == "s" else v.text))
+            value = "" if v is None else (shared[int(v.text)] if c.get("t") == "s" else v.text)
+            at = _column(c.get("r"))
+            if at is None:
+                cells.append(value)
+                continue
+            while len(cells) < at:
+                cells.append("")
+            if len(cells) == at:
+                cells.append(value)
+            else:
+                cells[at] = value
         out.append(cells)
     return out
+
+
+_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+
+
+def _sheet_number(book: zipfile.ZipFile, *names: str) -> int:
+    """시트 **이름**으로 파일 번호를 찾습니다. 이름은 앞에 적은 것부터 봅니다.
+
+    11/24: 카탈로그가 개편되면서 시트 순서가 바뀌었습니다. 1번에 칸 설명서가 들어가고
+    Xid 표는 2번으로 밀렸습니다. 번호로 읽던 어댑터는 칸 설명서를 Xid 표로 읽어
+    **0건**을 냈고, `t2 verify --online` 이 Xid 110건을 전부 "표에서 사라짐" 으로
+    냈습니다. 이름은 순서보다 덜 바뀝니다. 못 찾으면 멈춥니다.
+    """
+    sheets = ET.fromstring(book.read("xl/workbook.xml")).iter(f"{_NS}sheet")
+    rels = ET.fromstring(book.read("xl/_rels/workbook.xml.rels"))
+    target = {r.get("Id"): r.get("Target") for r in rels}
+    found = {s.get("name"): target.get(s.get(_REL), "") for s in sheets}
+    for name in names:
+        m = re.search(r"sheet(\d+)\.xml$", found.get(name, ""))
+        if m:
+            return int(m.group(1))
+    raise ValueError(
+        f"카탈로그에 {' / '.join(names)} 시트가 없습니다 (있는 것: {', '.join(found)}). "
+        "표 모양이 바뀌었을 수 있습니다 — 묵은 모양으로 읽지 않고 멈춥니다."
+    )
 
 
 STABLE = "https://docs.nvidia.com/deploy/xid-errors/Xid-Catalog.xlsx"
@@ -232,16 +319,20 @@ def catalog_url(page: str = PAGE, timeout: int = 60) -> str:
     return STABLE
 
 
-XIDS_SHEET = 1
-BUCKETS_SHEET = 3
-"""카탈로그의 시트 번호. 1=Xids, 2=XID 144-150 Decode, 3=Resolution Buckets,
-4=Customer User Guide(칸 설명서)."""
+XIDS_SHEET = ("XIDs",)
+BUCKETS_SHEET = ("Guidance Classes", "Resolution Buckets")
+"""카탈로그의 시트 **이름**. 번호로 읽지 않습니다 — 11/24 에 순서가 바뀌었습니다.
+
+조치 분류 시트는 개편 때 "Resolution Buckets" 에서 "Guidance Classes" 로 이름이
+바뀌었습니다. 둘 다 받습니다(새 이름이 먼저).
+"""
 
 
 def fetch(url: str | None = None, timeout: int = 60) -> list[list[str]]:
     url = url or catalog_url()
     with urllib.request.urlopen(url, timeout=timeout) as r:  # noqa: S310
-        return _rows(zipfile.ZipFile(BytesIO(r.read())), XIDS_SHEET)
+        book = zipfile.ZipFile(BytesIO(r.read()))
+    return _rows(book, _sheet_number(book, *XIDS_SHEET))
 
 
 def fetch_book(url: str | None = None, timeout: int = 60) -> zipfile.ZipFile:
@@ -262,7 +353,7 @@ def buckets(book: zipfile.ZipFile) -> dict[str, str]:
     다시 읽어야 한다고 알립니다. 그게 "기억으로 쓴 것"을 잡는 유일한 자물쇠입니다.
     """
     out: dict[str, str] = {}
-    for row in _rows(book, BUCKETS_SHEET)[1:]:
+    for row in _rows(book, _sheet_number(book, *BUCKETS_SHEET))[1:]:
         cell = [" ".join(str(c).split()) for c in (list(row) + ["", ""])[:2]]
         if cell[0]:
             out[cell[0]] = cell[1]
@@ -273,7 +364,7 @@ def dump_buckets(defs: dict[str, str]) -> str:
     import yaml
 
     head = (
-        "# NVIDIA Xid 카탈로그의 'Resolution Buckets' 시트를 그대로 옮긴 것입니다.\n"
+        "# NVIDIA Xid 카탈로그의 조치 분류 시트('Guidance Classes')를 그대로 옮긴 것입니다.\n"
         "# src/t2/xid.py 의 ACTIONS 가 이걸 우리 말로 옮긴 결과입니다.\n"
         "# t2 verify --online 이 원문이 바뀌었는지 봅니다. 손으로 고치지 마세요.\n"
     )
@@ -306,6 +397,61 @@ def _mnemonics(cell: str) -> list[str]:
     """
     return [one.strip() for one in cell.split("/") if one.strip()]
 
+COLUMNS = {
+    "type": ("Type",),
+    "code": ("Code",),
+    "mnemonic": ("Mnemonic",),
+    "action": ("Tenant In-Operation Action", "Data Center Recovery Action", "Resolution Bucket"),
+    "investigatory": ("Tenant Investigatory Action", "Investigatory Action"),
+    "trigger": ("Trigger Conditions",),
+    "description": ("Description",),
+    "linkage": ("Xid 154 linkage",),
+}
+"""칸 이름 → 머리글이 **이렇게 시작하면** 그 칸. 앞에 적은 이름부터 봅니다.
+
+칸을 번호로 읽지 않습니다. 11/24 개편 때 설명 칸이 3번에서 11번으로, 발생 조건이
+11번에서 10번으로 옮겨 갔습니다. 번호로 읽었으면 제목에 발생 조건이 들어갔습니다.
+칸 이름은 카탈로그의 "User Guide" 시트가 적어 둔 그대로입니다.
+"""
+
+REQUIRED = ("code", "mnemonic", "description", "action")
+"""이게 없으면 레코드를 못 만듭니다. 못 찾으면 **멈춥니다** — 빈 칸으로 넘어가면
+110건이 제목 없이, 조치 없이 조용히 만들어집니다."""
+
+
+def model_of(header: str) -> str:
+    """`Applies to H-x00` → `H?00`. 장비 모델명과 견줄 모양으로 옮깁니다.
+
+    카탈로그는 세대를 `H-x00`, `B-x00`, `GB-x00` 으로 적습니다 — H100·H200 처럼
+    숫자 하나만 다른 것들을 묶은 표기입니다. 엔진의 모델 대조에서 `?` 는 숫자 하나라
+    (`judge._names`), `H?00` 이 `NVIDIA H100 80GB HBM3` 와 `NVIDIA H200` 에 맞고
+    `GH200` 에는 안 맞습니다. 표기를 그대로 두면 장비 이름 어디에도 없어서
+    "이 코드는 H-x00 에만 정의돼 있는데…" 가 **모든 장비에** 뜹니다.
+    """
+    name = re.sub(r"^Applies to\s+", "", " ".join(header.split()), flags=re.I)
+    return re.sub(r"-x", "?", name)
+
+
+def _columns(header: list[str]) -> dict:
+    """머리글 줄에서 칸 번호를 찾습니다. 필수 칸이 없으면 멈춥니다."""
+    flat = [" ".join(str(h).split()) for h in header]
+    out: dict = {}
+    for key, names in COLUMNS.items():
+        for name in names:
+            at = next((i for i, h in enumerate(flat) if h.lower().startswith(name.lower())), None)
+            if at is not None:
+                out[key] = at
+                break
+    out["applies"] = [(model_of(h), i) for i, h in enumerate(flat) if h.lower().startswith("applies to")]
+    missing = [k for k in REQUIRED if k not in out]
+    if missing:
+        raise ValueError(
+            f"Xid 표에서 칸을 못 찾았습니다: {', '.join(missing)} (머리글: {flat[:14]}). "
+            "표 모양이 바뀌었을 수 있습니다 — 묵은 모양으로 읽지 않고 멈춥니다."
+        )
+    return out
+
+
 def to_records(
     rows: list[list[str]],
     reference: str = PAGE,
@@ -324,35 +470,54 @@ def to_records(
     원문이 옆에 있었으면 바로 보였을 것입니다.
     """
     defs = definitions or {}
+    columns = _columns(rows[0] if rows else [])
     records: list[IssueRecord] = []
     for row in rows[1:]:
-        cell = (row + [""] * 12)[:12]
+        def cell(key: str) -> str:
+            at = columns.get(key)
+            return " ".join(row[at].split()) if at is not None and at < len(row) else ""
+
         code, mnemonic, description, bucket = (
-            cell[1].strip(),
-            " ".join(cell[2].split()),
-            cell[3].strip(),
-            " ".join(cell[8].split()),
+            cell("code"), cell("mnemonic"), cell("description"), cell("action")
         )
-        if not code.isdigit() or description in SKIP:
+        if not code.isdigit():
+            continue
+        # 11/24: 개편된 표에는 SXid 줄도 같은 시트에 섞일 수 있게 `Type` 칸이
+        # 있습니다. SXid 는 sxid.py 가 헤더에서 만듭니다 — 여기서 같이 만들면
+        # `GPU-XID-11001` 같은 엉뚱한 레코드가 생깁니다.
+        kind = cell("type").upper()
+        if kind and kind != "XID":
             continue
 
-        applies = [name for name, yes in zip(("A100", "H100", "B100", "GB200"), cell[4:8]) if yes == "YES"]
+        applies = [
+            name for name, at in columns["applies"]
+            if at < len(row) and row[at].strip().upper() == "YES"
+        ]
+        # 설명이 "Unused" 라고 **안 쓰는 코드가 아닙니다.** 설명서가 그렇게 적습니다 —
+        # *"Unused" could mean Code is deprecated or A100 or earlier*. 11/24 판에서
+        # Xid 74(NVLink 오류)가 A100·H100 에 YES 인데 설명이 Unused 였고, 그걸 버렸다면
+        # NVLink 장애가 영영 안 걸렸습니다. **어느 제품에도 안 붙은 것만** 버립니다.
+        unused = description in SKIP
+        if unused and not applies:
+            continue
+        if unused:
+            description = ""
         action = _said(bucket)
 
-        # 조사 조치(9번 칸)는 즉시 조치와 다릅니다 — "지금 살리려면"과
-        # "다시 안 나게 하려면"입니다. 표의 109줄 중 97줄에 들어 있습니다.
-        looks_into = " ".join(cell[9].split())
+        # 조사 조치는 즉시 조치와 다릅니다 — "지금 살리려면"과
+        # "다시 안 나게 하려면"입니다.
+        looks_into = cell("investigatory")
         investigatory = _said(looks_into)
         # 분류 **이름과 NVIDIA 정의를 그대로** 답니다. 우리 말은 옆에 둡니다.
         said = {b: defs[b] for b in (bucket, looks_into) if b and b in defs}
         if investigatory == action:
             investigatory = None  # 같은 말을 두 번 적지 않습니다
-        # Xid 154 연동(10번 칸)은 **버전 정보**입니다. 이 코드가 Xid 154로도
+        # Xid 154 연동은 **버전 정보**입니다. 이 코드가 Xid 154로도
         # 올라오기 시작한 CUDA·드라이버 버전을 적어 둔 칸입니다.
-        linkage = " ".join(cell[10].split())
-        # 발생 조건(11번 칸)은 NVIDIA가 쓴 설명입니다. CVE 설명을 그대로 싣는 것과
+        linkage = cell("linkage")
+        # 발생 조건은 NVIDIA가 쓴 설명입니다. CVE 설명을 그대로 싣는 것과
         # 같은 자리라 원문을 그대로 두고 출처를 밝힙니다.
-        trigger = " ".join(cell[11].split())
+        trigger = cell("trigger")
 
         details = f"NVIDIA Xid {code}. 니모닉 {mnemonic}." if mnemonic else f"NVIDIA Xid {code}."
         if trigger and trigger not in SKIP:
@@ -367,7 +532,7 @@ def to_records(
         # 제목은 **NVIDIA 가 쓴 설명 칸**을 씁니다. "Double Bit ECC Error" 는
         # 사람이 읽고 바로 아는데 "ROBUST_CHANNEL_GPU_ECC_DBE" 는 상수 이름입니다.
         # 니모닉은 버리지 않고 `aliases` 로 갑니다 — 거기서 검색됩니다.
-        said_short = " ".join(description.split())
+        said_short = " ".join(description.split()) or mnemonic
         base = {
             "title": f"Xid {code} — {said_short}" if said_short else f"Xid {code}",
             "aliases": _mnemonics(mnemonic),
@@ -409,6 +574,9 @@ def to_records(
                         all_of=[here],
                         none_of=others if n == 0 else [],
                         signatures=others if n else [],
+                        # "w/ 63 or 64" 는 **같은 카드**의 63·64 입니다. 다른 카드의
+                        # 63 때문에 이 카드가 드레인 대상이 되면 안 됩니다.
+                        per="PCI_ADDR",
                         workaround=branch.action,
                     )
                 )

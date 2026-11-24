@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Zone Is Full (sct 0x
+  pattern: Zone Is Full (sct 0x1 / sc 0xb9)
 details: NVMe 상태 코드 0x1B9 (NVME_SC_ZONE_FULL). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

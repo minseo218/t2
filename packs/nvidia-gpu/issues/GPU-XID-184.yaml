@@ -1,0 +1,36 @@
+# NVIDIA Xid Catalog에서 기계적으로 만들었습니다. 추론이 없어 자동 승격입니다.
+id: GPU-XID-184
+title: Xid 184 — Bad TSG runlist error; new GPU contexts cannot be created until the GPU is reset.
+status: verified
+severity: high
+decided_by:
+- signature
+aliases:
+- BAD_TSG
+source: NVIDIA Xid Catalog
+signatures:
+- source: dmesg
+  pattern: 'Xid (<PCI_ADDR>): 184,'
+models:
+- A100
+- H?00
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 184. 니모닉 BAD_TSG. 발생 조건: RM services NV_RUNLIST_INTR_0_BAD_TSG for a runlist/TSG
+  error. It is rare and may indicate a software bug or memory corruption. A GA104 case logged Xid 184
+  BAD_TSG followed by Xid 154. 조사 조치: 사용자 또는 NVIDIA 소프트웨어 쪽을 더 봐야 합니다. Xid 154 연동: Observed; conditional.
+  자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
+workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+vendor:
+  RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
+    For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
+    reset; CONTACT_SUPPORT to coordinate this.
+  INVESTIGATE_SW: There is a problem with either user or NVIDIA software that needs to be investigated
+    further. In many cases the user software may be making calls to illegal areas, poorly structured commands
+    or other issues. This may also be a problem with NVIDIA software in which case an issue should be
+    reported. In many cases there may be a PID that could be tracked back to the offending, originating
+    entity.
+references:
+- https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
+retrieved: '2026-11-24'

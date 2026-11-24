@@ -36,9 +36,14 @@ jobs:
           # fabric-manager 는 드라이버와 **같은 번호**를 줍니다. 다르게 주면
           # GPU-FM-VERSION-MISMATCH 가 걸려서 1 이 나옵니다 — 그건 이 검사가
           # 보려는 게 아닙니다.
+          # 11/24: kubernetes 팩이 들어오면서 kube-apiserver·kubelet·kubernetes 가
+          # 늘었는데 여기를 안 고쳐서 11/18 부터 main 이 2(수집부터)로 떨어지고 있었습니다.
+          # 팩이 구성 요소를 늘리면 여기도 늘려야 합니다.
           t2 scan --target nvidia-driver=99999.0 --target nvidia-driver-rtx=99999.0 \
                   --target cuda=99999.0 --target dcgm=99999.0 \
                   --target fabric-manager=99999.0 \
+                  --target kube-apiserver=99999.0 --target kubelet=99999.0 \
+                  --target kubernetes=99999.0 \
                   --target kernel=99.0.0-0-generic && code=0 || code=$?
           test "$code" -eq 0   # 범위 밖이면 0
 
@@ -98,15 +103,22 @@ jobs:
           curl -sf http://127.0.0.1:8420/episodes \
             | python -c "import json,sys; d=json.load(sys.stdin); got=sorted((e['record_id'],e['hits']) for e in d['episodes']); assert got==[('GPU-XID-048',1),('GPU-XID-048',2)], got; assert all(e['title'] for e in d['episodes']), '제목이 비었습니다'"
 
-          curl -sf http://127.0.0.1:8420/detect > "$RUNNER_TEMP/page.html"
-          # 감지 화면에 **해소가 없어야** 합니다. 침묵은 끝났다는 뜻이 아닙니다.
+          curl -sf http://127.0.0.1:8420/ > "$RUNNER_TEMP/page.html"
+          # 화면에 **해소가 없어야** 합니다. 침묵은 끝났다는 뜻이 아닙니다.
           ! grep -q "해소" "$RUNNER_TEMP/page.html"
-          grep -q "마지막 발생" "$RUNNER_TEMP/page.html"
-          # 폐쇄망에 올라갑니다. 화면마다 **바깥을 가리키는 태그**가 없어야 합니다.
+          grep -q "조용함" "$RUNNER_TEMP/page.html"
+          # 폐쇄망에 올라갑니다. 바깥을 보는 줄이 있으면 안 됩니다.
+          ! grep -qE "https?://" "$RUNNER_TEMP/page.html"
+
+          # 두 번째 화면(/second/). 같은 선을 지킵니다.
+          curl -sf http://127.0.0.1:8420/second/detect > "$RUNNER_TEMP/second.html"
+          ! grep -q "해소" "$RUNNER_TEMP/second.html"
+          grep -q "마지막 발생" "$RUNNER_TEMP/second.html"
+          # 스크립트는 페이지에 적힌 것만 됩니다(<script> 맨몸). 속성이 붙으면 바깥 것입니다.
           # 레코드 출처 주소는 글로 찍히므로 "http" 글자가 아니라 태그를 봅니다.
-          for path in / /hosts /collect /detect /review /settings /report; do
-            curl -sf "http://127.0.0.1:8420$path" > "$RUNNER_TEMP/p.html"
-            ! grep -qE '<script|<link|@import|src=|href="https?:|url\(https?:' "$RUNNER_TEMP/p.html"
+          for path in "" hosts collect detect review settings report; do
+            curl -sf "http://127.0.0.1:8420/second/$path" > "$RUNNER_TEMP/p.html"
+            ! grep -qE '<script |<link|@import|src=|href="https?:|url\(https?:' "$RUNNER_TEMP/p.html"
           done
 
           # 지표: 같은 스크랩을 여섯 번 보내도 **쌓이면 안 됩니다.** ECC 가 꺼져

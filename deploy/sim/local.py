@@ -259,7 +259,7 @@ def main() -> int:
     threading.Thread(target=live, args=(hub, stop), daemon=True).start()
 
     httpd = serve(hub, "127.0.0.1", args.port)
-    print(f"T2 데모 — 레코드 {hub.record_count}건 · http://127.0.0.1:{args.port}/", flush=True)
+    print(f"T2 데모 — 레코드 {hub.record_count}건 · http://127.0.0.1:{args.port}/ · 두 번째 화면 /second/", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

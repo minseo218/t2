@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Invalid Controller Identifier (sct 0x
+  pattern: Invalid Controller Identifier (sct 0x1 / sc 0x1f)
 details: NVMe 상태 코드 0x11F (NVME_SC_CTRL_ID_INVALID). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

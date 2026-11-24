@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Thin Provisioning Not Supported (sct 0x
+  pattern: Thin Provisioning Not Supported (sct 0x1 / sc 0x1b)
 details: NVMe 상태 코드 0x11B (NVME_SC_THIN_PROV_NOT_SUPP). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

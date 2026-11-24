@@ -1,8 +1,9 @@
 """화면들이 같이 쓰는 틀. **바깥에서 아무것도 안 받아옵니다.**
 
-CSS 도 글꼴도 그림도 안에 있습니다. 폐쇄망에 올리는 게 전제라 CDN 한 줄이
-섞이면 화면이 깨집니다. 자바스크립트도 없습니다 — 좁히는 건 링크, 펴는 건
-`<details>`, 고치는 건 `<form>` 이 합니다.
+CSS 도 글꼴도 그림도 스크립트도 안에 있습니다. 폐쇄망에 올리는 게 전제라 CDN
+한 줄이 섞이면 화면이 깨집니다. 스크립트는 페이지에 같이 실려 가고(`script.py`),
+**꺼져 있어도 화면은 그대로 읽힙니다** — 좁히는 건 링크, 펴는 건 `<details>`,
+고치는 건 `<form>`, 새로 고침은 `<noscript>` 안의 meta refresh 가 합니다.
 
 **그림도 여기서 글로 그립니다.** 막대·분할 막대·칸은 HTML 과 CSS 입니다. 값이
 글자로 같이 있어서 긁어 붙일 수 있고, 인쇄해도 그대로 나오고, 그림마다
@@ -22,6 +23,7 @@ from html import escape
 from urllib.parse import quote
 
 from ...models import SEVERITY_LABEL, Severity
+from .script import JS
 
 # ── 낱말 ─────────────────────────────────────────────────────
 
@@ -623,7 +625,8 @@ def shell(
         )
     refresh = ""
     if auto:
-        refresh = f'<meta http-equiv="refresh" content="{int(auto)}">'
+        # 스크립트가 돌면 본문만 갈아 끼웁니다. 꺼져 있을 때만 통째로 다시 읽습니다.
+        refresh = f'<noscript><meta http-equiv="refresh" content="{int(auto)}"></noscript>'
     toggle = (
         f'<a class="tool on" href="{escape(_without_auto(here))}">자동 새로고침 {int(auto)}초</a>'
         if auto
@@ -634,24 +637,25 @@ def shell(
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {refresh}<title>T2 · {escape(title)}</title><style>{CSS}</style></head>
-<body class="pg-{escape(active)}">
+<body class="pg-{escape(active)}" data-auto="{int(auto or 0)}" data-hot="{nav.detect_hot}" data-total="{nav.detect_all}">
 <div class="frame">
 <aside class="side">
 <a class="brand{' on' if active == 'home' else ''}" href="./" title="요약"><span class="logo">T2</span>
 <span class="tagline">Known Issue<br>Tracker</span></a>
 <nav aria-label="화면">{"".join(items)}</nav>
-<div class="foot">레코드 {n(nav.records)}건<br>팩 {n(nav.packs)}개 · 호스트 {n(nav.hosts)}대</div>
+<div class="foot">레코드 {n(nav.records)}건<br>팩 {n(nav.packs)}개 · 호스트 {n(nav.hosts)}대<br><a href="../">기존 화면</a></div>
 </aside>
 <div class="main">
 <header class="top">
 <div class="what"><h1>{escape(title)}</h1></div>
-<div class="tools">{tools}<span class="clock" title="화면 시각 기준">{escape(clock)} · {escape(zone(now))}</span>{toggle}</div>
+<div class="tools">{tools}<span class="clock" title="화면 시각 기준">{escape(clock)} · {escape(zone(now))}</span>{toggle}<span id="sync" class="sync"></span><button type="button" id="sound" class="tool" data-js hidden>알림음 꺼짐</button></div>
 </header>
 <main>
 {body}
 </main>
 </div>
 </div>
+<script>{JS}</script>
 </body></html>"""
 
 
@@ -1309,6 +1313,14 @@ details.dd .menu a:hover { background: color-mix(in srgb, var(--text) 6%, transp
 details.dd .menu a.on { color: var(--text); font-weight: 600; }
 details.dd .menu .num { opacity: .55; font-variant-numeric: tabular-nums; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.2rem; }
+[hidden] { display: none !important; }
+button.tool { font: inherit; cursor: pointer; }
+.sync { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sync.bad { color: var(--bad); font-weight: 600; }
+form.search { margin-left: auto; display: flex; }
+form.search input { font: inherit; font-size: .82rem; padding: .32rem .6rem; width: 12rem;
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+form.search input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
 
 /* ── 창 ───────────────────────────────────────────────── */
 .modal { display: none; position: fixed; inset: 0; z-index: 100; }

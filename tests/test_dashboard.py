@@ -202,8 +202,8 @@ def live(tmp_path):
         httpd.server_close()
 
 
-PAGES = ["/", "/hosts", "/collect", "/detect", "/review", "/settings", "/settings?tab=records",
-         "/settings?tab=packs", "/settings?tab=targets", "/settings?tab=server", "/report"]
+PAGES = ["/second/", "/second/hosts", "/second/collect", "/second/detect", "/second/review", "/second/settings", "/second/settings?tab=records",
+         "/second/settings?tab=packs", "/second/settings?tab=targets", "/second/settings?tab=server", "/second/report"]
 
 
 def test_every_page_answers_and_fetches_nothing_from_outside(live):
@@ -214,24 +214,77 @@ def test_every_page_answers_and_fetches_nothing_from_outside(live):
     for path in PAGES:
         status, text = call("GET", path)
         assert status == 200, (path, text[:300])
-        for bad in ("<script", "<link", "@import", "src=", 'href="http', "url(http"):
+        for bad in ("<script ", "<link", "@import", "src=", 'href="http', "url(http", "fetch(\"http"):
             assert bad not in text, (path, bad)
 
 
 def test_the_detect_page_never_says_it_is_over(live):
     call, h = live
     h.take("web-01", "dmesg", "Out of memory: Killed process 1 (python)", at(-600))
-    status, text = call("GET", "/detect")
+    status, text = call("GET", "/second/detect")
     assert status == 200
     assert "해소" not in text
     assert "마지막 발생" in text
 
 
-def test_the_old_address_goes_to_the_detect_page(live):
+OOM_LINE = "Out of memory: Killed process 1 (python)"
+
+
+def test_the_same_record_on_many_hosts_is_one_line_by_problem(live):
+    """서른 대에서 같은 문제가 나도 문제별로는 한 줄, 창에 호스트별 표."""
+    call, h = live
+    for n in range(7):
+        h.take(f"web-{n:02}", "dmesg", OOM_LINE, at(-n))
+    _, by_host = call("GET", "/second/detect")
+    _, by_rec = call("GET", "/second/detect?by=record")
+    assert by_host.count('class="rowlink"') == 7
+    assert by_rec.count('class="rowlink"') == 1
+    assert "7대" in by_rec and "web-06" in by_rec
+    # 과거 이력은 다섯 곳까지, 나머지는 문제별 보기로
+    assert "외 1곳 · 문제별 보기" in by_host
+
+
+def test_search_narrows_on_the_server_and_keeps_the_other_filters(live):
+    call, h = live
+    h.take("web-01", "dmesg", OOM_LINE, at())
+    h.take("db-01", "dmesg", OOM_LINE, at())
+    _, text = call("GET", "/second/detect?q=db-01&by=record")
+    assert "1대" in text and 'value="db-01"' in text
+    assert '<input type="hidden" name="by" value="record">' in text
+    _, none = call("GET", "/second/detect?q=nothing-like-this")
+    assert 'class="rowlink"' not in none
+
+
+def test_csv_follows_the_same_filters_as_the_screen(live):
+    call, h = live
+    h.take("web-01", "dmesg", OOM_LINE, at())
+    h.take("db-01", "dmesg", OOM_LINE, at())
+    status, text = call("GET", "/second/export.csv?host=db-01")
+    assert status == 200
+    assert text.startswith("\ufeff심각도,판정,레코드")
+    assert "db-01" in text and "web-01" not in text
+
+
+def test_the_script_rides_inside_and_the_page_reads_without_it(live):
+    """스크립트는 페이지 안에. 꺼져 있으면 noscript 의 새로 고침이 대신합니다."""
     call, _ = live
-    status, _ = call("GET", "/?host=web-01")
+    _, text = call("GET", "/second/detect?auto=30")
+    assert "<script>" in text
+    assert '<noscript><meta http-equiv="refresh" content="30"></noscript>' in text
+    assert 'data-auto="30"' in text
+    _, off = call("GET", "/second/detect")
+    assert "http-equiv" not in off
+
+
+def test_both_screens_are_served_side_by_side(live):
+    """main 화면은 / 에, 두 번째 화면은 /second/ 에. 끝에 / 가 없으면 붙여서 보냅니다."""
+    call, _ = live
+    assert call("GET", "/")[0] == 200
+    assert call("GET", "/second/detect")[0] == 200
+    status, _ = call("GET", "/second")
     assert status == 303
-    assert call.headers.get("Location") == "detect?host=web-01"
+    assert call.headers.get("Location") == "second/"
+    assert call("GET", "/detect")[0] == 404
 
 
 def test_a_form_from_another_site_is_refused(live):
@@ -240,7 +293,7 @@ def test_a_form_from_another_site_is_refused(live):
     h.reviewer.run()
     key = h.store.reviews()[0]["key"]
     body = f"key={key}&state=needed&who=x".encode()
-    status, _ = call("POST", "/review", body, {"Origin": "http://evil.example",
+    status, _ = call("POST", "/second/review", body, {"Origin": "http://evil.example",
                                                "Content-Type": "application/x-www-form-urlencoded"})
     assert status == 403
     assert h.store.reviews()[0]["state"] == "open"
@@ -251,7 +304,7 @@ def test_a_decision_needs_a_name(live):
     call("PUT", "/standing/gpu-01", DRIVER.encode())
     h.reviewer.run()
     key = h.store.reviews()[0]["key"]
-    status, _ = call("POST", "/review", f"key={key}&state=needed".encode(),
+    status, _ = call("POST", "/second/review", f"key={key}&state=needed".encode(),
                      {"Content-Type": "application/x-www-form-urlencoded"})
     assert status == 400
 
@@ -262,7 +315,7 @@ def test_a_decision_redirects_back_and_remembers_the_name(live):
     h.reviewer.run()
     key = h.store.reviews()[0]["key"]
     body = f"key={key}&state=needed&who=%EB%AF%BC%EC%84%9C&back=g-nvidia-driver-535-129-03".encode()
-    status, _ = call("POST", "/review", body, {"Content-Type": "application/x-www-form-urlencoded"})
+    status, _ = call("POST", "/second/review", body, {"Content-Type": "application/x-www-form-urlencoded"})
     assert status == 303
     assert call.headers["Location"] == "review?saved=1&as=needed#g-nvidia-driver-535-129-03"
     assert "t2who=" in call.headers.get("Set-Cookie", "")
@@ -275,7 +328,7 @@ def test_a_redirect_never_leaves_the_site(live):
     h.reviewer.run()
     key = h.store.reviews()[0]["key"]
     body = f"key={key}&state=needed&who=x&page=//evil.example/&back=%0d%0aX".encode()
-    status, _ = call("POST", "/review", body, {"Content-Type": "application/x-www-form-urlencoded"})
+    status, _ = call("POST", "/second/review", body, {"Content-Type": "application/x-www-form-urlencoded"})
     assert status == 303
     assert call.headers["Location"] == "review?saved=1&as=needed"
 
@@ -284,7 +337,7 @@ def test_review_export_has_stable_keys(live):
     call, h = live
     call("PUT", "/standing/gpu-01", DRIVER.encode())
     h.reviewer.run()
-    status, text = call("GET", "/review.json")
+    status, text = call("GET", "/second/review.json")
     data = json.loads(text)
     assert status == 200 and data["schema"] == 1 and data["items"]
     one = data["items"][0]
@@ -294,7 +347,7 @@ def test_review_export_has_stable_keys(live):
 
 def test_the_detect_page_stacks_by_severity(tmp_path):
     """급한 것이 위입니다. **심각이 높음보다 먼저** 섭니다."""
-    from t2.server.page import render
+    from t2.server.web.detect import render
 
     h = hub(tmp_path)
     h.take("db-01", "dmesg", "mce: [Hardware Error]: Machine check events logged", at())

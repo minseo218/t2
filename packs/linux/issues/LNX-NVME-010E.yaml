@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Feature Not Changeable (sct 0x
+  pattern: Feature Not Changeable (sct 0x1 / sc 0xe)
 details: NVMe 상태 코드 0x10E (NVME_SC_FEATURE_NOT_CHANGEABLE). 분류 1.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

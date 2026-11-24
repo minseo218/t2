@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Reserved (sct 0x
+  pattern: Reserved (sct 0x0 / sc 0x17)
 details: NVMe 상태 코드 0x17 (NVME_SC_RESERVED). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

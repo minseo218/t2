@@ -8,7 +8,7 @@ decided_by:
 source: Linux NVMe status table
 signatures:
 - source: dmesg
-  pattern: Data SGL Length Invalid (sct 0x
+  pattern: Data SGL Length Invalid (sct 0x0 / sc 0xf)
 details: NVMe 상태 코드 0xF (NVME_SC_SGL_INVALID_DATA). 분류 0.
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c

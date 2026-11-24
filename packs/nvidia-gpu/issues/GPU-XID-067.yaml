@@ -13,15 +13,17 @@ signatures:
   pattern: 'Xid (<PCI_ADDR>): 67,'
 models:
 - A100
-- H100
-- B100
-- GB200
-details: 'NVIDIA Xid 67. 니모닉 ROBUST_CHANNEL_FECS_ERR_VERIF_VIOLATION. 조사 조치: NVIDIA 지원에 문의합니다. 자세한 내용은
-  참조의 NVIDIA 카탈로그를 보세요.'
+- H?00
+- B?00
+- GB?00
+- Rubin
+details: 'NVIDIA Xid 67. 니모닉 ROBUST_CHANNEL_FECS_ERR_VERIF_VIOLATION. 조사 조치: 플랫폼 담당이나 지원 쪽에 알립니다. 필요하면
+  NVIDIA까지 올라갑니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
 vendor:
   IGNORE: No Action required
-  CONTACT_SUPPORT: Please contact your support organization for further investigation.
+  REPORT_ISSUE: Report the issue to your platform owner or support provider for investigation and escalation
+    to NVIDIA as needed. For guidance on reporting a GPU issue to NVIDIA, see https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html#reporting-gpu-issue
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-11'
+retrieved: '2026-11-24'

@@ -16,11 +16,69 @@ from .models import VersionMatch
 SCHEMES = ("pep440", "exact", "kernel")
 
 
+_BUILD = re.compile(r"^\s*v?(\d+(?:\.\d+)+)[-_~](.*[A-Za-z].*)$")
+"""배포판 빌드 표기. 앞이 upstream 번호이고, 뒤에 글자가 섞인 꼬리가 붙습니다.
+
+    v1.28.3-eks-4f4795d   EKS
+    1.27.3-gke.100        GKE
+    1.28.5-aliyun.1       ACK
+    570.86.15-1ubuntu1    배포판 드라이버 패키지
+
+pep440 은 이걸 못 읽어서 전부 `UNKNOWN` 이 됐습니다 — 관리형 쿠버네티스에서는
+kube-apiserver 레코드가 하나도 안 돌았습니다. 꼬리에 **글자가 있어야** 빌드로
+봅니다. `1.2.3-4` 같은 숫자 꼬리는 pep440 이 이미 읽고(post-release), 여기서 다시
+자르면 뜻이 바뀝니다.
+"""
+
+
+def upstream(installed: str) -> tuple[str, str] | None:
+    """(앞의 upstream 번호, 꼬리). pep440 으로 그냥 읽히거나 빌드 모양이 아니면 None."""
+    try:
+        Version(installed)
+        return None
+    except InvalidVersion:
+        pass
+    m = _BUILD.match(installed)
+    if not m:
+        return None
+    try:
+        Version(m.group(1))
+    except InvalidVersion:
+        return None
+    return m.group(1), m.group(2)
+
+
+def build_note(installed: str | None, scheme: str) -> str:
+    """범위 안으로 나온 값이 배포판 빌드면 근거에 붙일 말. 아니면 빈 글.
+
+    **꼬리를 버리고 앞 번호로 견줍니다.** 커널은 그러지 않았습니다(아래 `_kernel`) —
+    우분투는 `5.15.0` 을 수년간 유지하며 수정을 백포트해서, 앞 번호가 아무 말도 안
+    합니다. 관리형 쿠버네티스는 다릅니다. EKS·GKE 는 upstream 패치 판을 따라 올라가고
+    (`1.28.3` → `1.28.5`), 꼬리는 그 위의 자기 빌드 번호입니다. 그래서 앞 번호가
+    대부분 맞습니다 — **대부분**이라 숨기지 않고 적습니다.
+
+    범위 **밖**으로 나오면 아무 말도 안 붙입니다. 백포트는 수정을 더할 뿐 결함을
+    더하지 않으니, 앞 번호가 이미 고쳐진 판이면 빌드도 고쳐진 것입니다.
+    """
+    if scheme != "pep440" or not installed:
+        return ""
+    got = upstream(installed)
+    if got is None:
+        return ""
+    return (
+        f" · 배포판 빌드라 앞의 {got[0]} 로 견줬습니다(꼬리 {got[1]!r}). "
+        "벤더가 수정을 백포트했을 수 있으니 벤더 공지를 확인하세요"
+    )
+
+
 def _pep440(installed: str, spec: str) -> VersionMatch:
     try:
         cur = Version(installed)
     except InvalidVersion:
-        return VersionMatch.UNKNOWN
+        got = upstream(installed)
+        if got is None:
+            return VersionMatch.UNKNOWN
+        cur = Version(got[0])
     try:
         rule = SpecifierSet(spec)
     except InvalidSpecifier:

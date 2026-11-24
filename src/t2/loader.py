@@ -99,6 +99,7 @@ def record_from(raw: dict) -> IssueRecord:
         signatures=[Signature(**s) for s in raw.get("signatures", [])],
         all_of=[Signature(**s) for s in raw.get("all", [])],
         none_of=[Signature(**s) for s in raw.get("none", [])],
+        per=_per(raw.get("per")),
         metrics=[_metric_check(m) for m in raw.get("metrics", [])],
         models=raw.get("models", []),
         details=raw.get("details"),
@@ -106,6 +107,19 @@ def record_from(raw: dict) -> IssueRecord:
         alone=raw.get("alone"),
         references=[_reference(r) for r in raw.get("references", [])],
     )
+
+
+def _per(raw: object) -> str | None:
+    """`per: PCI_ADDR` 또는 `per: <PCI_ADDR>`. 꺾쇠는 떼고 받습니다.
+
+    시그니처에 적는 모양(`<PCI_ADDR>`)으로 써도 같은 뜻입니다. 둘 중 하나만
+    받으면 한쪽으로 쓴 레코드가 **조용히** 전체를 한 덩이로 보게 됩니다.
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or not raw.strip("<> "):
+        raise ValueError(f"per 는 자리표시자 이름 하나여야 합니다: {raw!r}")
+    return raw.strip().strip("<>")
 
 
 def _metric_check(raw: dict) -> MetricCheck:
@@ -174,7 +188,8 @@ def load_packs(packs_dir: Path) -> tuple[list[IssueRecord], list[Mask], dict[str
 def environment_from(raw: dict) -> Environment:
     """읽어 둔 YAML 한 덩어리를 환경으로. `record_from` 과 같은 이유입니다."""
     return Environment(
-        components=raw.get("components", {}),
+        # 따옴표 없는 `570.86` 은 YAML 이 숫자로 읽습니다. 버전은 늘 글자입니다.
+        components={k: v if v is None else str(v) for k, v in (raw.get("components") or {}).items()},
         hardware=raw.get("hardware", {}),
         observations=[Observation(**o) for o in raw.get("observations", [])],
         metrics=[MetricSample(**m) for m in raw.get("metrics", [])],
