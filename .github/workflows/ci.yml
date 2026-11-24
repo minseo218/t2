@@ -101,7 +101,7 @@ jobs:
           curl -sf http://127.0.0.1:8420/detect > "$RUNNER_TEMP/page.html"
           # 감지 화면에 **해소가 없어야** 합니다. 침묵은 끝났다는 뜻이 아닙니다.
           ! grep -q "해소" "$RUNNER_TEMP/page.html"
-          grep -q "조용함" "$RUNNER_TEMP/page.html"
+          grep -q "마지막 발생" "$RUNNER_TEMP/page.html"
           # 폐쇄망에 올라갑니다. 화면마다 **바깥을 가리키는 태그**가 없어야 합니다.
           # 레코드 출처 주소는 글로 찍히므로 "http" 글자가 아니라 태그를 봅니다.
           for path in / /hosts /collect /detect /review /settings /report; do

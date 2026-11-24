@@ -187,7 +187,7 @@ def test_the_page_never_says_it_is_over(tmp_path):
     h.take("web-01", "journal", OOM, at())
     text = page(h, now=datetime(2026, 11, 16, 9, 0, tzinfo=UTC))
     assert "해소" not in text
-    assert "조용함" in text
+    assert "마지막 발생" in text
 
 
 def test_a_line_that_just_arrived_reads_as_still_coming(tmp_path):
@@ -284,7 +284,7 @@ def test_everything_at_once_is_said_not_drawn(tmp_path):
     h.take("web-01", "journal", OOM, at())
     text = page(h)
     assert "<svg" not in text
-    assert "같은 시각" in text
+    assert "동시 발생" in text
 
 
 def test_one_occurrence_draws_nothing(tmp_path):
@@ -301,8 +301,8 @@ def test_a_row_says_whether_this_happened_before(tmp_path):
     h.take("web-01", "journal", OOM, at())
     h.take("web-02", "journal", OOM, at(-600))
     text = page(h)
-    assert "전에도" in text
-    assert "호스트 2대에서 났습니다" in text
+    assert "과거 이력" in text
+    assert "발생 호스트 2대" in text
 
 
 def test_the_first_time_is_not_claimed_as_a_fact(tmp_path):
@@ -311,8 +311,8 @@ def test_the_first_time_is_not_claimed_as_a_fact(tmp_path):
     h = hub(tmp_path)
     h.take("web-01", "journal", OOM, at())
     text = page(h)
-    assert "이번이 처음입니다" in text
-    assert "수신을 시작한 이후 기록 기준" in text
+    assert "첫 발생" in text
+    assert "T2 수집 시작 이후 기준" in text
 
 
 def test_history_is_not_cut_down_by_the_host_filter(tmp_path):
@@ -321,7 +321,7 @@ def test_history_is_not_cut_down_by_the_host_filter(tmp_path):
     h.take("web-01", "journal", OOM, at())
     h.take("web-02", "journal", OOM, at(-600))
     text = page(h, view=View(host="web-01"))
-    assert "호스트 2대에서 났습니다" in text
+    assert "발생 호스트 2대" in text
 
 
 def test_a_matched_row_shows_why_and_what_to_do(tmp_path):
@@ -329,7 +329,7 @@ def test_a_matched_row_shows_why_and_what_to_do(tmp_path):
     h = hub(tmp_path)
     h.take("web-01", "journal", OOM, at())
     text = page(h)
-    assert "왜 걸렸나" in text
+    assert "판정 기준" in text
     assert "조치" in text
     record = h.by_id["LNX-0001"]
     assert record.workaround.strip().splitlines()[0] in text

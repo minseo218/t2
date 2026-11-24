@@ -20,58 +20,27 @@ KIND_TONE = {"이슈": "bad", "설정": "warn", "제약": "plain", "확인 필�
 
 
 def render(ctx: Ctx, *, auto: int | None = None, here: str = "collect",
-           view: str | None = None, kind: str | None = None) -> str:
+           view: str | None = None, kind: str | None = None, tab: str | None = None) -> str:
     w = ctx.watch
-    feeds = w.metric_feeds
-    states = {k: sum(1 for m in feeds if m.state == k) for k in ("ok", "partial", "late", "down", "never")}
-    line_feeds = [x for h in w.hosts for x in h.lines]
-    never = [h for h in w.hosts if h.standing == "never"]
+    _versions, n_ver = _version_rows(ctx)
+    n_gaps = len(w.gaps) + len(w.unheard) + n_ver
+    tab = "gaps" if tab == "gaps" else "status"
     body = [
-        kit.tiles(
-            kit.tile("지표 수집", f"{states['ok']}/{len(feeds)}", "정상 / 전체",
-                     tone="bad" if (states["down"] or states["late"]) else ("warn" if states["partial"] else ("ok" if feeds else ""))),
-            kit.tile("중단·지연", kit.n(states["down"] + states["late"]), "끊긴 동안 데이터 없음", unit="개",
-                     tone="bad" if states["down"] + states["late"] else ""),
-            kit.tile("감지 불가", kit.n(len(w.blind_records)), "지표 미수집", unit="건",
-                     tone="warn" if w.blind_records else "", href="#gaps"),
-            kit.tile("로그 소스", kit.n(len({x.source for x in line_feeds})), f"수신 {kit.n(sum(x.lines for x in line_feeds))}",
-                     unit="개"),
-            kit.tile("버전 정보 없음", kit.n(len(never)), "버전 대조 불가", unit="대",
-                     tone="warn" if never else ""),
-        ),
-        _split(feeds),
-        _feeds(ctx),
-        _missing(ctx, view, kind),
-        _coverage(ctx),
+        kit.pagetabs([
+            ("수집 현황", "collect", tab == "status", len(w.hosts)),
+            ("수집 누락", "collect?tab=gaps", tab == "gaps", n_gaps),
+        ]),
+        _feeds(ctx) if tab == "status" else _missing(ctx, view, kind),
     ]
     kit.CLOCK.set(ctx.now)
-    return kit.shell(
-        active="collect",
-        title="수집",
-        lede="지표·로그·버전 수신 상태, 미수집으로 감지할 수 없는 레코드, 원인(이슈/설정)과 설정 방법",
-        body="\n".join(x for x in body if x),
-        now=ctx.now,
-        nav=ctx.nav,
-        auto=auto,
-        here=here,
-    )
-
-
-def _split(feeds) -> str:
-    if not feeds:
-        return ""
-    parts = [
-        kit.Part(f"st-{k}", kit.FEED_LABEL[k], sum(1 for m in feeds if m.state == k))
-        for k in ("ok", "partial", "late", "down", "never")
-    ]
-    return kit.card(kit.segbar(parts, tall=True, name="지표 수집 상태") + kit.legend(parts, zeros=False),
-                    title="지표 수집 상태", say="호스트 × 소스 단위", cls="no-break") + "<div style='height:1rem'></div>"
+    return kit.shell(active="collect", title="수집", lede="", body="\n".join(x for x in body if x),
+                     now=ctx.now, nav=ctx.nav, auto=auto, here=here)
 
 
 def _feeds(ctx: Ctx) -> str:
     w = ctx.watch
     if not w.hosts:
-        return kit.section("수집 현황", "", kit.nothing(
+        return kit.nothing(
             "수신된 데이터 없음",
             "T2 는 장비에 접속하지 않고 기존 로그 경로와 exporter 에서 데이터를 받습니다.",
             extra=kit.code(
@@ -82,18 +51,14 @@ def _feeds(ctx: Ctx) -> str:
                 "# 로그: 커널\n"
                 "journalctl -k -f -o short-iso | t2 send --server http://t2:8420 --host $(hostname) --source dmesg\n\n"
                 "# 버전: 하루 한 번\n"
-                "t2 collect --standing --out /tmp/standing.yaml && curl -sfT /tmp/standing.yaml http://t2:8420/standing/$(hostname)")),
-            anchor="feeds")
-    rows = [_host_row(ctx, h) for h in sorted(w.hosts, key=_host_order)]
-    table = (
-        '<div class="panel flush"><table class="fold">'
-        '<colgroup><col style="width:12rem"><col style="width:14rem"><col><col></colgroup>'
-        "<thead><tr><th>호스트</th><th>버전 정보</th><th>지표</th><th>로그 수신 이력</th></tr></thead>"
-        f"<tbody>{''.join(rows)}</tbody></table></div>"
-    )
-    return kit.section(
-        "수집 현황", "호스트별 최근 수신 · 문제 있는 호스트 우선", table, anchor="feeds",
-        aside="로그는 조용한 게 정상일 수 있어 경과 시간으로 경고하지 않음",
+                "t2 collect --standing --out /tmp/standing.yaml && curl -sfT /tmp/standing.yaml http://t2:8420/standing/$(hostname)"))
+    hosts = sorted(w.hosts, key=_host_order)
+    rows = "".join(_host_row(ctx, h, f"h-{i}") for i, h in enumerate(hosts))
+    modals = "".join(_host_modal(ctx, h, f"h-{i}") for i, h in enumerate(hosts))
+    return (
+        '<div class="panel flush"><table class="list fold"><thead><tr>'
+        "<th>호스트</th><th>지표</th><th>최근 24시간</th><th>로그 수신 이력</th><th>버전 정보</th>"
+        f"</tr></thead><tbody>{rows}</tbody></table></div>{modals}"
     )
 
 
@@ -102,55 +67,76 @@ def _host_order(h: Host) -> tuple:
     return (order.get(h.worst, 5) if h.metrics else 6, 0 if h.standing == "never" else 1, h.name)
 
 
-def _host_row(ctx: Ctx, h: Host) -> str:
-    now = ctx.now
+def _line_state(ctx: Ctx, h: Host) -> str:
+    if not h.lines:
+        return '<span class="sub">없음</span>'
+    last = max(h.lines, key=lambda x: x.last_at)
+    delta = kit.since(last.last_at, ctx.now)
+    fresh = delta is not None and delta.total_seconds() < 3600
+    return kit.feed_dot("quiet" if fresh else "idle", f"마지막 수신 {kit.ago(last.last_at, ctx.now)}")
+
+
+def _standing_state(ctx: Ctx, h: Host) -> str:
     if h.standing == "never":
-        standing = kit.feed_dot("never", "올라온 적 없음") + '<div class="sub">버전 기반 대조 불가</div>'
-    elif h.standing == "late":
-        standing = kit.feed_dot("late", f"지연 · {kit.ago(h.standing_at, now)}") + '<div class="sub">24시간 경과 · 이후 버전 변경 미반영</div>'
+        return kit.feed_dot("never", "없음")
+    if h.standing == "late":
+        return kit.feed_dot("late", kit.ago(h.standing_at, ctx.now))
+    return kit.feed_dot("ok", kit.ago(h.standing_at, ctx.now))
+
+
+def _host_row(ctx: Ctx, h: Host, ident: str) -> str:
+    order = {"down": 0, "late": 1, "partial": 2, "never": 3, "ok": 4}
+    if h.metrics:
+        m = sorted(h.metrics, key=lambda m: order.get(m.state, 5))[0]
+        metric = kit.feed_dot(m.state) + (f' <span class="sub">{escape(m.source)}</span>' if len(h.metrics) == 1 else "")
+        rate = f"{m.received:.0%}" if m.received is not None else ""
+        strip = (f'<div class="pulse">{kit.strip(m.history, name=h.name + " 지난 24시간")}'
+                 f'<span class="sub">{rate}</span></div>') if m.history else ""
     else:
-        standing = kit.feed_dot("ok", f"{kit.ago(h.standing_at, now)}") + f'<div class="sub">{escape(kit.short(h.standing_at, now))}</div>'
-    metrics = []
-    for m in h.metrics:
-        where = f'<div class="sub mono">{escape(m.url)} · {m.every}초마다</div>' if m.url else '<div class="sub">푸시 수신 (POST /metrics)</div>'
-        when = f" · {kit.ago(m.at, now)}" if m.at else ""
-        detail = escape(m.why)
-        if m.state == "down" and m.last_try:
-            detail += f" · 마지막 시도 {escape(kit.ago(m.last_try, now))}"
-        if m.missing and m.state in {"ok", "partial"}:
-            detail += ' · <a class="host-link" href="#gaps">미수집 지표 보기</a>'
-        strip = ""
-        if m.history:
-            rate = f"{m.received:.0%}" if m.received is not None else "-"
-            strip = (
-                f'<div class="pulse">{kit.strip(m.history, name=f"{m.host} {m.source} 지난 24시간")}'
-                f'<span class="sub">24시간 수신율 <b>{rate}</b></span></div>'
-            )
-        metrics.append(
-            f'<div style="margin-bottom:.6rem">{kit.feed_dot(m.state)} <b class="mono" style="font-size:.82rem">{escape(m.source)}</b>'
-            f'<span class="sub">{escape(when)}</span>{strip}<div class="sub">{detail}</div>{where}</div>'
-        )
-    if not metrics:
-        metrics.append('<span class="sub">지표 수집 없음</span>')
-    lines = []
-    for x in h.lines:
-        delta = kit.since(x.last_at, now)
-        fresh = delta is not None and delta.total_seconds() < 3600
-        dot = kit.feed_dot("quiet", "수신") if fresh else kit.feed_dot("idle", "유휴")
-        lines.append(
-            f'<div style="margin-bottom:.45rem">{dot} <b class="mono" style="font-size:.82rem">{escape(x.source)}</b>'
-            f'<div class="sub">마지막 {escape(kit.ago(x.last_at, now))} · 수신 {kit.n(x.lines)} · 매칭 {kit.n(x.hits)}</div></div>'
-        )
-    if not lines:
-        lines.append('<span class="sub">수신 이력 없음</span>')
+        metric, strip = '<span class="sub">없음</span>', ""
     return (
         "<tr>"
-        f'<td data-label="호스트"><a class="host-link" href="detect?host={escape(h.name)}">{escape(h.name)}</a></td>'
-        f'<td data-label="버전 정보">{standing}</td>'
-        f'<td data-label="지표">{"".join(metrics)}</td>'
-        f'<td data-label="로그 수신 이력">{"".join(lines)}</td>'
+        f'<td data-label="호스트" class="rec"><a class="rowlink" href="#{ident}"><span class="mono-s">{escape(h.name)}</span></a></td>'
+        f'<td data-label="지표">{metric}</td>'
+        f'<td data-label="최근 24시간">{strip}</td>'
+        f'<td data-label="로그 수신 이력">{_line_state(ctx, h)}</td>'
+        f'<td data-label="버전 정보">{_standing_state(ctx, h)}</td>'
         "</tr>"
     )
+
+
+def _host_modal(ctx: Ctx, h: Host, ident: str) -> str:
+    now = ctx.now
+    parts = []
+    for m in h.metrics:
+        where = f"{escape(m.url)} · {m.every}초마다" if m.url else "푸시 수신 (POST /metrics)"
+        when = f" · 마지막 수집 {escape(kit.ago(m.at, now))}" if m.at else ""
+        rate = f" · 24시간 수집율 {m.received:.0%}" if m.received is not None else ""
+        extra = ""
+        if m.missing and m.state in {"ok", "partial"}:
+            extra = f'<p class="sub">미수집 {escape(", ".join(x.replace("DCGM_FI_DEV_", "") for x in m.missing))}</p>'
+        parts.append(
+            f"<h4>지표 · {escape(m.source)}</h4>"
+            f'<p>{kit.feed_dot(m.state)} {escape(m.why)}{escape(when)}{escape(rate)}</p>'
+            + (f'<div class="pulse">{kit.strip(m.history, name="지난 24시간")}</div>' if m.history else "")
+            + f'<p class="sub mono">{where}</p>{extra}'
+        )
+    if h.lines:
+        items = "".join(
+            f'<li><b class="mono-s">{escape(x.source)}</b><span class="sub">마지막 {escape(kit.ago(x.last_at, now))}'
+            f" · 수신 {kit.n(x.lines)}줄 · 매칭 {kit.n(x.hits)}</span></li>"
+            for x in h.lines
+        )
+        parts.append(f"<h4>로그 수신 이력</h4><ul>{items}</ul>")
+    else:
+        parts.append("<h4>로그 수신 이력</h4><p class='sub'>없음</p>")
+    parts.append(
+        "<h4>버전 정보</h4>"
+        + (f"<p>{_standing_state(ctx, h)} <span class='sub'>{escape(kit.short(h.standing_at, now))}</span></p>"
+           if h.standing_at else "<p class='sub'>없음 · 버전 기반 대조 불가</p>")
+    )
+    parts.append(f'<p style="margin-top:1rem"><a class="tool" href="{escape(kit.link("detect", host=h.name))}">감지 보기</a></p>')
+    return kit.modal(ident, h.name, "".join(parts))
 
 
 KINDS = ("설정", "이슈", "제약", "확인 필요", "모름")
@@ -163,37 +149,31 @@ def _missing(ctx: Ctx, view: str | None, kind: str | None) -> str:
     봅니다. 목록을 아래로 길게 늘어놓지 않습니다.
     """
     w = ctx.watch
-    view = view if view in {"metric", "log", "version"} else None
+    view = view if view in {"metric", "log", "version"} else "metric"
     versions, n_ver = _version_rows(ctx)
     n_metric = len(w.gaps)
     n_log = len(w.unheard)
     if not (n_metric or n_log or n_ver) and not w.metric_feeds:
-        return kit.section("수집 누락", "", kit.nothing("지표 수집 없음", "위 수집 방법 중 하나를 연결하세요."), anchor="gaps")
+        return kit.nothing("지표 수집 없음", "수집 현황의 방법 중 하나를 연결하세요.")
     bar = kit.chips("", [
-        ("전체", kit.link("collect", kind=kind) + "#gaps", view is None, n_metric + n_log + n_ver),
-        ("지표", kit.link("collect", view="metric", kind=kind) + "#gaps", view == "metric", n_metric),
-        ("로그 소스", kit.link("collect", view="log") + "#gaps", view == "log", n_log),
-        ("버전 정보", kit.link("collect", view="version") + "#gaps", view == "version", n_ver),
+        ("지표", kit.link("collect", tab="gaps"), view == "metric", n_metric),
+        ("로그 소스", kit.link("collect", tab="gaps", view="log"), view == "log", n_log),
+        ("버전 정보", kit.link("collect", tab="gaps", view="version"), view == "version", n_ver),
     ])
-    if view in (None, "metric") and w.gaps:
+    if view == "metric" and w.gaps:
         counts = {k: sum(1 for g in w.gaps if g.kind == k) for k in KINDS}
-        bar += kit.dropdown("유형", [("전체", kit.link("collect", view=view) + "#gaps", not kind, n_metric)] + [
-            (k, kit.link("collect", view=view, kind=k) + "#gaps", kind == k, c) for k, c in counts.items() if c
+        bar += kit.dropdown("유형", [("전체", kit.link("collect", tab="gaps"), not kind, n_metric)] + [
+            (k, kit.link("collect", tab="gaps", kind=k), kind == k, c) for k, c in counts.items() if c
         ])
     parts = [f'<div class="filters">{bar}</div>']
-    if view in (None, "metric"):
-        if w.gaps or w.metric_feeds:
-            parts.append(_block("지표", _matrix(ctx, kind=kind, links=True) or kit.callout("ok", "지표 누락 없음")))
-    if view in (None, "log") and w.unheard:
-        parts.append(_block("로그 소스", _unheard(ctx)))
-    if view in (None, "version") and versions:
-        parts.append(_block("버전 정보", versions))
-    parts.append("".join(_gap_modal(ctx, g) for g in w.gaps))
-    return kit.section("수집 누락", "", "".join(parts), anchor="gaps")
-
-
-def _block(title: str, body: str) -> str:
-    return f'<div class="miss-block"><h3 class="miss-h">{escape(title)}</h3>{body}</div>'
+    if view == "metric":
+        parts.append(_matrix(ctx, kind=kind, links=True) or kit.callout("ok", "지표 누락 없음"))
+        parts.append("".join(_gap_modal(ctx, g) for g in w.gaps))
+    elif view == "log":
+        parts.append(_unheard(ctx) or kit.callout("ok", "로그 소스 누락 없음"))
+    else:
+        parts.append(versions or kit.callout("ok", "버전 정보 누락 없음"))
+    return "".join(parts)
 
 
 def _matrix(ctx: Ctx, kind: str | None = None, links: bool = False) -> str:
@@ -334,13 +314,3 @@ def _version_rows(ctx: Ctx) -> tuple[str, int]:
             f"<th>호스트</th></tr></thead><tbody>{rows}</tbody></table></div>"), len(grouped)
 
 
-def _coverage(ctx: Ctx) -> str:
-    rows = []
-    for name, on, total, why in ctx.watch.coverage:
-        key = "ok" if total and on == total else ("warn" if on else "bad")
-        rows.append(
-            f'<span class="nm">{escape(name)}</span>{kit.meter(on, total, key=key if total else "plain")}'
-            f'<span class="fig"><b>{kit.n(on)}</b> / {kit.n(total)}</span>'
-        )
-    return kit.section("감지 가능 레코드", "",
-                       kit.card(f'<div class="meters">{"".join(rows)}</div>'))

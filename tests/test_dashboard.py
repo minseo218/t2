@@ -224,7 +224,7 @@ def test_the_detect_page_never_says_it_is_over(live):
     status, text = call("GET", "/detect")
     assert status == 200
     assert "해소" not in text
-    assert "조용함" in text
+    assert "마지막 발생" in text
 
 
 def test_the_old_address_goes_to_the_detect_page(live):

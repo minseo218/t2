@@ -20,10 +20,7 @@ def render(ctx: Ctx, *, span: str = "24h", auto: int | None = None, here: str = 
         "</div>",
         '<div class="grid-wide">',
         _timeline(ctx, span),
-        '<div class="stack-gap">',
         _recent(ctx),
-        _coverage(ctx),
-        "</div>",
         "</div>",
     ]
     if not ctx.hosts:
@@ -44,18 +41,12 @@ def open_groups(ctx: Ctx) -> int:
 
 def _kpis(ctx: Ctx) -> str:
     w = ctx.watch
-    live = sum(1 for e in ctx.episodes if _live(ctx, e.last_at))
     total = len(ctx.episodes) + len(ctx.findings)
     feeds = w.metric_feeds
     bad_feeds = sum(1 for m in feeds if m.state in {"down", "late"})
     groups = open_groups(ctx)
     return kit.tiles(
-        kit.tile("진행중", kit.n(live), unit="건", tone="bad" if live else "", href="detect"),
-        kit.tile("감지", kit.n(total), unit="건", tone="warn" if total else "", href="detect"),
-        kit.tile("심각·높음", kit.n(ctx.hot), unit="건", tone="bad" if ctx.hot else "",
-                 href="detect?severity=critical"),
-        kit.tile("감지 불가", kit.n(len(w.blind_records)), unit="건",
-                 tone="warn" if w.blind_records else "", href="collect#gaps"),
+        kit.tile("감지", kit.n(total), unit="건", tone="bad" if ctx.hot else ("warn" if total else ""), href="detect"),
         kit.tile("수집 이상", f"{bad_feeds}/{len(feeds)}", tone="bad" if bad_feeds else "", href="collect"),
         kit.tile("패치 미검토", kit.n(groups), unit="개 판", tone="accent" if groups else "",
                  href="review?state=open"),
@@ -81,7 +72,7 @@ def _severity(ctx: Ctx, verdict: str | None = None, span: str = "24h") -> str:
     pool = [x for x in everything if not verdict or _verdict_of(x) == verdict]
     span_q = None if span == "24h" else span
     toggle = kit.chips("", [
-        ("전체", kit.link("./", span=span_q), verdict is None, len(everything)),
+        ("전체", kit.link("./", span=span_q), verdict is None, None),
         ("Known", kit.link("./", v="known", span=span_q), verdict == "known",
          sum(1 for x in everything if _verdict_of(x) == "known")),
         ("Possible", kit.link("./", v="possible", span=span_q), verdict == "possible",
@@ -101,18 +92,8 @@ def _severity(ctx: Ctx, verdict: str | None = None, span: str = "24h") -> str:
     head = f'<div style="margin:-.3rem 0 .8rem">{toggle}</div>'
     if not any(p.value for p in parts):
         return kit.card(head + kit.nothing("감지 안됨", f"레코드 {kit.n(ctx.hub.record_count)}건과 대조"), title="심각도")
-    rows = []
-    for s in SEVERITIES:
-        if not items[s]:
-            continue
-        hosts = sorted({line.split(" · ")[0] for line in items[s]})
-        rows.append(
-            f'<a class="sevrow" href="{escape(kit.link("detect", severity=s, verdict=verdict))}">{kit.sev_chip(s)}'
-            f'<span class="n">{len(items[s])}</span>'
-            f'<span class="sub">{escape(", ".join(hosts[:4]))}{" 외" if len(hosts) > 4 else ""}</span></a>'
-        )
     return kit.card(
-        head + kit.segbar(parts, tall=True, name="심각도") + f'<div class="sevrows">{"".join(rows)}</div>',
+        head + kit.segbar(parts, tall=True, name="심각도") + kit.legend(parts, zeros=False, counts=False),
         title="심각도",
     )
 
@@ -139,7 +120,7 @@ def _review(ctx: Ctx) -> str:
     ]
     run = ctx.runs[0] if ctx.runs else None
     when = f'<p class="more-note">마지막 점검 {escape(kit.short(run["at"], ctx.now))}</p>' if run else ""
-    return kit.card(kit.segbar(parts, tall=True, name="패치 검토") + kit.legend(parts) + when,
+    return kit.card(kit.segbar(parts, tall=True, name="패치 검토") + kit.legend(parts, counts=False) + when,
                     title="패치 검토 (판 단위)")
 
 
@@ -176,7 +157,7 @@ def _timeline(ctx: Ctx, span: str) -> str:
     legend = kit.legend([kit.Part(f"sev-{s}", kit.sev_label(s), sum(b[s] for b in buckets)) for s in SEVERITIES])
     return kit.card(
         f'<div class="no-print" style="margin:-.3rem 0 .7rem">{switch}</div>'
-        + kit.columns(cols, name="감지 추이") + legend,
+        + f'<div class="day">{kit.columns(cols, name="감지 추이")}</div>' + legend,
         title="감지 추이",
     )
 
@@ -197,15 +178,3 @@ def _recent(ctx: Ctx) -> str:
             f'<span class="r-side"><span class="mono">{escape(e.host)}</span>{state}</span></a></li>'
         )
     return kit.card(f'<ul class="recent">{"".join(rows)}</ul>', title="최근 감지")
-
-
-def _coverage(ctx: Ctx) -> str:
-    rows = []
-    for name, on, total, _why in ctx.watch.coverage:
-        key = "ok" if total and on == total else ("warn" if on else "bad")
-        rows.append(
-            f'<span class="nm">{escape(name)}</span>'
-            f"{kit.meter(on, total, key=key if total else 'plain')}"
-            f'<span class="fig"><b>{kit.n(on)}</b> / {kit.n(total)}</span>'
-        )
-    return kit.card(f'<div class="meters">{"".join(rows)}</div>', title="감지 가능 레코드")

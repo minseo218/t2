@@ -142,7 +142,7 @@ def _packs(ctx: Ctx, query: dict) -> str:
             f'<p class="sub">{escape(pack.description)}</p>'
             + (kit.segbar(sev, name=pack.name + " 심각도") + kit.legend(sev, zeros=False) if records else '<p class="mark-empty">레코드 없음</p>')
             + '<table class="plain" style="margin-top:.8rem"><tbody>'
-            f"<tr><th>판정 축</th><td>로그 {axes['signature']} · 지표 {axes['metric']} · 버전 {axes['version']}</td></tr>"
+            f"<tr><th>판정 방식</th><td>로그 {axes['signature']} · 지표 {axes['metric']} · 버전 {axes['version']}</td></tr>"
             f"<tr><th>검증</th><td>검증됨 {len(records) - drafts} · 초안 {drafts}</td></tr>"
             f"<tr><th>보는 줄</th><td class='mono'>{escape(', '.join(sources) or '-')}</td></tr>"
             f"<tr><th>보는 지표</th><td class='mono'>{escape(', '.join(metrics) or '-')}</td></tr>"

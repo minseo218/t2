@@ -159,13 +159,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._page(query, auto=auto, here=here)
         if url.path == "/collect":
             return self._html(collect_page.render(self._ctx(), auto=auto, here=here,
-                                                  view=one("view"), kind=one("kind")))
+                                                  view=one("view"), kind=one("kind"), tab=one("tab")))
         if url.path == "/review":
             saved = one("saved")
             return self._html(review_page.render(
                 self._ctx(), state=one("state") or "open", severity=one("severity"),
                 host=one("host"), saved=int(saved) if saved and saved.isdigit() else None,
-                auto=auto, here=here, saved_as=one("as")))
+                auto=auto, here=here, saved_as=one("as"), tab=one("tab")))
         if url.path == "/review.json":
             return self._send(200, review_page.json_text(self._ctx()).encode("utf-8"),
                               "application/json; charset=utf-8")
