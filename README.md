@@ -213,6 +213,7 @@ git config core.hooksPath .githooks    # 한 번만. main 푸시를 막아줍니
 | [결정 기록](docs/decisions.md) | 무엇을 왜 그렇게 정했는지 |
 | [받은 피드백](docs/feedback.md) | 밖에서 받은 지적과 처리 |
 | [데이터 소스](docs/sources.md) | 어디서 가져와도 되는지, 레코드 라이선스 |
+| [붙는 수집기](docs/collectors.md) | 어떤 exporter·로그 수집기가 붙는지, 무엇을 지키면 붙는지 |
 | [디벨롭할 것](docs/roadmap.md) | 설계에서 빈 곳과 상용화를 볼 때 정할 것 |
 | [WBS](docs/wbs.md) | 일정과 진행 상황 |
 
