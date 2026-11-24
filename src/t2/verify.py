@@ -46,9 +46,36 @@ class Problem:
     detail: str
 
 
+_LABELLED = re.compile(r'^([A-Za-z_][\w.-]*)="([^"]+)"$')
+
+
+def labelled(pattern: str) -> tuple[str, str] | None:
+    """`alertname="KubePodCrashLooping"` → ("alertname", "KubePodCrashLooping"). 아니면 None.
+
+    이런 시그니처는 **두 가지를 한꺼번에** 주장합니다. 값(경보 이름)은 그 레코드의
+    주장이고, `이름="…"` 모양은 **수집기가 찍는 방식**입니다. 출처 문서(경보 규칙, runbook)
+    에는 값만 있고 모양은 없습니다 — 통째로 찾으면 117건이 전부 "원본에 없음" 이 됩니다
+    (11/24 까지 그랬습니다). 그래서 둘을 갈라 봅니다. 값은 레코드마다 출처에서, 모양은
+    소스마다 한 번 팩에서(`unshaped`).
+    """
+    m = _LABELLED.match(pattern)
+    return (m.group(1), m.group(2)) if m else None
+
+
 def probe_of(sig: Signature) -> str:
-    """마스크 자리를 뺀 **글자 그대로인 조각** 중 가장 긴 것."""
+    """마스크 자리를 뺀 **글자 그대로인 조각** 중 가장 긴 것. `이름="값"` 이면 값."""
+    label = labelled(sig.pattern)
+    if label:
+        return label[1]
     return max(re.split(r"<[A-Z_]+>", sig.pattern), key=len).strip()
+
+
+def _found(sig: Signature, body: str) -> list[str] | None:
+    """이 시그니처가 원본에 있다고 볼 수 있나. `이름="값"` 이면 **값**이 글자 그대로 있어야 합니다."""
+    label = labelled(sig.pattern)
+    if label:
+        return [label[1]] if label[1] in body else None
+    return confirm(sig.pattern, body)
 
 
 def confirmed_by(probe: str, body: str, minimum: int = MIN_PROBE) -> str | None:
@@ -233,7 +260,7 @@ def unconfirmed(records: list[IssueRecord], get=_get, asking=gone) -> list[Probl
             probe = probe_of(sig)
             if len(probe) < MIN_FRAGMENT:
                 continue
-            if not any(confirm(sig.pattern, body) for body in bodies):
+            if not any(_found(sig, body) for body in bodies):
                 out.append(Problem(record.id, "원본에 없음", f"{probe!r} 를 출처에서 못 찾았습니다"))
     return out
 
@@ -284,6 +311,67 @@ def unkinded_metrics(records: list[IssueRecord]) -> list[Problem]:
                         f"또는 latched(누가 손대야 풀림)",
                     )
                 )
+    return out
+
+
+def unshaped(packs) -> list[Problem]:
+    """`이름="값"` 모양의 시그니처가 보는 소스가 **정말 그 모양으로 찍히는지**, 팩이 말했나.
+
+    소스마다 한 번 봅니다. 둘 중 하나면 됩니다.
+
+    - 팩의 수집 명령이 그 모양을 직접 만든다 — k8s 이벤트의 go-template
+      `reason="{{.reason}}"` 처럼. 그러면 `reason="` 가 명령 안에 있습니다.
+    - 팩의 근거(`grounds.yaml`)에 `labels: <소스>` 로 "이 소스는 라벨을 `이름="값"`
+      으로 찍는다" 를 걸었다 — amtool 처럼 남의 도구가 찍는 경우. 그 근거는
+      `t2 verify --online` 이 원본에서 확인합니다.
+
+    둘 다 없으면 **모양을 아무도 받치지 않은 것**입니다. 수집기를 바꾸는 날 레코드
+    백여 건이 조용히 안 걸립니다.
+    """
+    import yaml
+
+    out: list[Problem] = []
+    for pack in sorted(packs or []):
+        issues = pack / "issues"
+        if not issues.is_dir():
+            continue
+        from .loader import load_pack
+
+        records, _, _ = load_pack(pack)
+        wanted: dict[tuple[str, str], str] = {}
+        for record in records:
+            if record.withdrawn:
+                continue
+            for sig in record.every_signature:
+                label = labelled(sig.pattern)
+                if label:
+                    wanted.setdefault((sig.source, label[0]), record.id)
+        if not wanted:
+            continue
+
+        raw = {}
+        if (pack / "components.yaml").is_file():
+            raw = yaml.safe_load((pack / "components.yaml").read_text(encoding="utf-8")) or {}
+        commands = {
+            one.get("source"): " ".join(str(c) for c in (one.get("cmd") or []))
+            for one in raw.get("observations", [])
+        }
+        grounds = {}
+        if (pack / "grounds.yaml").is_file():
+            grounds = yaml.safe_load((pack / "grounds.yaml").read_text(encoding="utf-8")) or {}
+        vouched = {g.get("labels") for g in grounds.get("grounds", []) if g.get("labels")}
+
+        for (source, key), example in sorted(wanted.items()):
+            if f'{key}="' in commands.get(source, "") or source in vouched:
+                continue
+            out.append(
+                Problem(
+                    f"{pack.name}/{source}",
+                    "모양 근거 없음",
+                    f'{source} 줄이 {key}="…" 모양이라는 근거가 없습니다 (예: {example}). '
+                    f"수집 명령에 그 모양을 쓰거나 grounds.yaml 에 `labels: {source}` 근거를 거세요",
+                )
+            )
     return out
 
 
@@ -494,7 +582,7 @@ def confirmed(records: list[IssueRecord], get=_get) -> dict[str, list[str]]:
 
         proof: list[str] = []
         for sig in record.signatures:
-            hit = next((confirm(sig.pattern, b) for b in bodies if confirm(sig.pattern, b)), None)
+            hit = next((_found(sig, b) for b in bodies if _found(sig, b)), None)
             if hit is None:
                 break
             proof += hit

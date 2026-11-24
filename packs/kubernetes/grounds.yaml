@@ -1,0 +1,12 @@
+# 이 팩의 시그니처 **모양**이 어디서 오는지. `t2 verify --online` 이 원본에서 글자를 확인합니다.
+#
+# 경보 시그니처는 `alertname="KubePodCrashLooping"` 모양입니다. 값(경보 이름)은 레코드마다
+# 출처(경보 규칙, runbook)에서 확인하고, `이름="값"` 모양은 수집기인 amtool 이 찍는 방식이라
+# 여기 한 번 겁니다(`labels: alertmanager`). k8s 이벤트의 `reason="…"` 은 components.yaml 의
+# go-template 이 직접 만드므로 따로 안 겁니다.
+grounds:
+  - what: "alertmanager 줄의 라벨 모양 — amtool alert query -o extended"
+    url: https://raw.githubusercontent.com/prometheus/alertmanager/main/cli/format/format_extended.go
+    probe: 'fmt.Sprintf("%s=\"%s\"", name, value)'
+    why: extended 출력은 라벨을 이름="값" 으로 찍습니다. 경보 시그니처 alertname="…" 이 이 모양입니다
+    labels: alertmanager
