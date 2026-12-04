@@ -138,6 +138,54 @@ jobs:
 
           kill $pid
 
+      - name: OTLP — 수집기가 그대로 꽂히고, 판정이 그대로 나가는지
+        run: |
+          # 양쪽을 한 번에 겁니다. 받는 자리를 먼저 띄우고, 서버를 내보내기를
+          # 켠 채로 띄운 뒤, OTLP 로 줄을 넣어 **받는 창에 찍히는지**를 봅니다.
+          python3 examples/otel/sink.py 4318 > "$RUNNER_TEMP/sink.log" 2>&1 & sink=$!
+          t2 serve --db "$RUNNER_TEMP/o.db" --port 8430 \
+            --otel http://127.0.0.1:4318 > "$RUNNER_TEMP/serve.log" 2>&1 & pid=$!
+          for _ in $(seq 30); do
+            curl -sf http://127.0.0.1:8430/health >/dev/null && break
+            sleep 0.3
+          done
+
+          # 받는 쪽. 수집기 없이 OTLP 본문을 그대로 밀어 넣습니다.
+          python3 examples/otel/payload.py logs examples/otel/sample.log \
+            | curl -sf -XPOST -H 'Content-Type: application/json' --data-binary @- \
+              http://127.0.0.1:8430/v1/logs \
+            | python -c "import json,sys; d=json.load(sys.stdin); assert d=={}, d"
+
+          # 호스트를 안 적으면 **버리고 200** 입니다. 400 이면 수집기가 묶음째
+          # 다시 보내서 읽은 건이 두 번 쌓입니다.
+          python3 examples/otel/payload.py nohost \
+            | curl -sf -XPOST -H 'Content-Type: application/json' --data-binary @- \
+              http://127.0.0.1:8430/v1/logs \
+            | python -c "import json,sys; d=json.load(sys.stdin); assert d['partialSuccess']['rejectedLogRecords']=='1', d"
+
+          # /lines 로 넣은 것과 **같은 레코드**가 나와야 합니다. 받는 길이
+          # 둘이면 판정이 둘이 됩니다.
+          curl -sf http://127.0.0.1:8430/episodes \
+            | python -c "import json,sys; d=json.load(sys.stdin); got=sorted({e['record_id'] for e in d['episodes']}); assert got==['GPU-XID-048','GPU-XPA-20','LNX-0001'], got"
+
+          # 내보내는 쪽. 받는 창에 판정이 찍혀 있어야 합니다.
+          for _ in $(seq 40); do
+            grep -q '\[판정\]' "$RUNNER_TEMP/sink.log" && break
+            sleep 0.3
+          done
+          cat "$RUNNER_TEMP/sink.log"
+          grep -q 'GPU-XID-048' "$RUNNER_TEMP/sink.log"
+          grep -q 't2_records' "$RUNNER_TEMP/sink.log"
+          # 원본 줄은 안 나갑니다. 나간 건 마스크를 씌운 형태입니다.
+          ! grep -q 'PCI:0000:3b:00.0): 48' "$RUNNER_TEMP/sink.log"
+          grep -q '<PCI_ADDR>' "$RUNNER_TEMP/sink.log"
+
+          # 내보내기 상태는 /health 에 적힙니다. 조용히 실패하면 안 됩니다.
+          curl -sf http://127.0.0.1:8430/health \
+            | python -c "import json,sys; d=json.load(sys.stdin)['otlp']; assert d['sent']>0 and d['failed']==0 and d['dropped']==0, d"
+
+          kill $pid $sink
+
       - name: 설치 플로우 — 저장소 밖에서 깔아도 도는지
         run: |
           # docs/install.md 가 시키는 대로 해 봅니다. 휠에 팩이 없으므로

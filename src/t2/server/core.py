@@ -145,6 +145,11 @@ class Hub:
             r for r in self.records
             if not r.withdrawn and any(a.symptom for a in r.decided_by)
         ]
+        # 바깥 수집기로 내보내는 자리. **없어도 똑같이 돕니다** — 기본은
+        # None 이고, 꽂혀 있을 때만 판정이 한 건씩 흘러 나갑니다. 내보내기가
+        # 막히거나 죽어도 여기서 하는 일은 큐에 넣는 것뿐이라 대조가 안 멈춥니다.
+        self.out = None
+
         # 어느 레코드든 시그니처에 들어 있는 글자. 이 중 하나라도 걸리는 줄만 최근
         # 줄로 둡니다(`none` 도 넣습니다 — 제외 조건도 다른 줄의 판정을 바꿉니다).
         self._shapes: dict[str, set[str]] = {}
@@ -274,6 +279,16 @@ class Hub:
                 severity=e.severity.value,
                 verdict=verdict.value,
             )
+            self._out(
+                host=host,
+                record_id=e.record_id,
+                entity=entity,
+                at=at,
+                severity=e.severity.value,
+                verdict=verdict.value,
+                sample=here,
+                source=source,
+            )
         best = min((v for _, v in kept), key=_VERDICT_ORDER.index, default=Verdict.UNKNOWN)
         return Taken(
             verdict=best,
@@ -377,6 +392,16 @@ class Hub:
                         severity=evidence.severity.value,
                         verdict=_verdict_of(record).value,
                     )
+                    self._out(
+                        host=host,
+                        record_id=record.id,
+                        entity=entity,
+                        at=at,
+                        severity=evidence.severity.value,
+                        verdict=_verdict_of(record).value,
+                        sample=shown,
+                        source=source,
+                    )
                     stored += 1
                 else:
                     self.store.note(
@@ -388,6 +413,17 @@ class Hub:
                         sample=shown,
                         status=record.status.value,
                     )
+                    self._out(
+                        host=host,
+                        record_id=record.id,
+                        entity=entity,
+                        at=at,
+                        severity=evidence.severity.value,
+                        verdict=_verdict_of(record).value,
+                        sample=shown,
+                        source=source,
+                        kind="finding",
+                    )
         return Taken(
             verdict=Verdict.KNOWN if matched else Verdict.UNKNOWN,
             matched=matched,
@@ -395,6 +431,34 @@ class Hub:
             stored=stored,
             missing=missing,
         )
+
+    def _out(self, *, host, record_id, entity, at, severity, verdict,
+             sample, source="", kind="occurrence") -> None:
+        """판정 하나를 바깥으로. **원본 줄은 안 보냅니다.**
+
+        `sample` 로 나가는 건 마스크를 씌운 형태입니다. 원본은 어느 장비인지를
+        그대로 들고 있어서, 바깥 도구로 넘기면 그게 거기 쌓입니다. 무엇이
+        걸렸는지는 레코드 번호와 가린 값(`entity`)으로 말해집니다.
+        """
+        if self.out is None:
+            return
+        from ..otel import Report
+
+        record = self.by_id.get(record_id)
+        self.out.report(Report(
+            host=host,
+            record_id=record_id,
+            verdict=verdict,
+            severity=severity,
+            at=at,
+            kind=kind,
+            title=record.title if record else "",
+            pack=self.pack_of.get(record_id, ""),
+            status=record.status.value if record else "verified",
+            source=source,
+            entity=dict(entity),
+            sample=sample,
+        ))
 
     def titles(self) -> dict[str, str]:
         """레코드 제목. 화면이 id 만 보여주면 사람이 다시 찾아야 합니다."""

@@ -16,6 +16,7 @@ set -euo pipefail
 ROLE=""
 SERVER=""
 SCRAPE=""
+OTEL=""
 PREFIX="/opt/t2"
 STATE="/var/lib/t2"
 PORT="8420"
@@ -54,6 +55,7 @@ T2 설치
   --port 번호       서버 포트 (기본 8420)
   --bind 주소       서버가 들을 주소 (기본 127.0.0.1)
   --scrape 파일     exporter 의 /metrics 를 주기적으로 읽습니다 (server 만)
+  --otel URL        판정을 OTLP/HTTP(JSON)로 내보낼 곳 (server 만, 기본 안 보냄)
   --wheel 파일      미리 만든 휠로 깝니다 (없으면 소스에서 빌드)
   --user 이름       서비스를 돌릴 계정 (기본 t2)
   --no-systemd      유닛을 안 만듭니다. 명령만 알려줍니다
@@ -83,6 +85,7 @@ while [ $# -gt 0 ]; do
     --port)       PORT="${2:?}"; shift 2 ;;
     --bind)       BIND="${2:?}"; shift 2 ;;
     --scrape)     SCRAPE="${2:?--scrape 에 파일이 없습니다}"; shift 2 ;;
+    --otel)       OTEL="${2:?--otel 에 주소가 없습니다}"; shift 2 ;;
     --wheel)      WHEEL="${2:?}"; shift 2 ;;
     --user)       SERVICE_USER="${2:?}"; shift 2 ;;
     --no-systemd) USE_SYSTEMD=0; shift ;;
@@ -100,6 +103,10 @@ done
 # 그대로 적으면 깔 때는 멀쩡하고 재부팅 뒤에 못 찾습니다.
 [ -n "$SCRAPE" ] && SCRAPE="$(cd "$(dirname "$SCRAPE")" && pwd)/$(basename "$SCRAPE")"
 [ -n "$SCRAPE" ] && SCRAPE_OPT=" --scrape $SCRAPE" || SCRAPE_OPT=""
+[ -n "$OTEL" ] && [ "$ROLE" != server ] && die "--otel 은 server 만 씁니다. 내보내는 건 판정하는 쪽입니다."
+# **기본은 안 보냅니다.** 폐쇄망에서 기본이 바깥으로 나가면 안 됩니다.
+OTEL="${OTEL%/}"
+[ -n "$OTEL" ] && OTEL_OPT=" --otel $OTEL" || OTEL_OPT=""
 SERVER="${SERVER%/}"
 
 VENV="$PREFIX/venv"
@@ -134,6 +141,7 @@ note "팩        $PACKS"
 [ "$ROLE" = server ] && note "발생 기록 $STATE/server.db"
 [ "$ROLE" = server ] && note "들을 곳   $BIND:$PORT"
 [ -n "$SCRAPE" ] && note "긁을 곳   $SCRAPE"
+[ -n "$OTEL" ] && note "내보낼 곳 $OTEL  (OTLP/HTTP JSON, 판정만)"
 [ "$ROLE" = agent ]  && note "보낼 곳   $SERVER"
 if [ "$USE_SYSTEMD" = 1 ] && command -v systemctl >/dev/null 2>&1; then
   note "유닛      /etc/systemd/system/"
@@ -211,7 +219,7 @@ Description=T2 — Known Issue 판정
 After=network.target
 
 [Service]
-ExecStart=$T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT$SCRAPE_OPT
+ExecStart=$T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT$SCRAPE_OPT$OTEL_OPT
 Restart=always
 RestartSec=5
 User=$SERVICE_USER
@@ -229,7 +237,7 @@ WantedBy=multi-user.target
     run systemctl enable --now t2.service
   else
     note "직접 띄우세요:"
-    say  "    $T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT$SCRAPE_OPT"
+    say  "    $T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT$SCRAPE_OPT$OTEL_OPT"
   fi
 else
   step "5. 상시 사실 — 하루 한 번"

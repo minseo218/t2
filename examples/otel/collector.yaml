@@ -1,0 +1,76 @@
+# OpenTelemetry Collector 하나로 **양쪽을 다 봅니다.**
+#
+#     장비 로그 ─▶ 이 수집기 ─▶ T2 /v1/logs ─▶ 판정 ─▶ 이 수집기 ─▶ 화면에 출력
+#
+# 받는 쪽만 보려면 아래 `otlp` receiver 와 `t2-판정` 파이프라인을 지우면 됩니다.
+# 쓰는 이미지: otel/opentelemetry-collector-contrib (filelog 가 contrib 에만 있습니다)
+
+receivers:
+  # ── T2 로 보낼 것 ───────────────────────────────────────────────
+  filelog:
+    include: [/var/log/kern.log, /var/log/messages, /sample.log]
+    start_at: beginning
+    include_file_name: false
+
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: dcgm
+          scrape_interval: 30s
+          static_configs:
+            - targets: [dcgm-exporter:9400]
+
+  # ── T2 가 내보낸 것을 받을 자리 ─────────────────────────────────
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    timeout: 5s
+
+  # 호스트와 소스는 **수집기가 적습니다.** T2 는 추측하지 않습니다.
+  # host.name 이 없으면 그 줄은 버려집니다(partialSuccess 로 알려 줍니다).
+  resource/t2:
+    attributes:
+      - key: host.name
+        value: gpu-07          # 실제 호스트 이름으로 바꾸세요
+        action: upsert
+      - key: t2.source
+        value: dmesg           # 팩의 시그니처가 보는 소스 이름 (대부분 dmesg)
+        action: upsert
+
+exporters:
+  # ── T2 로 ───────────────────────────────────────────────────────
+  otlphttp/t2:
+    endpoint: http://127.0.0.1:8420
+    encoding: json             # T2 는 JSON 만 받습니다 (의존성을 안 늘립니다)
+    tls:
+      insecure: true
+
+  # ── 판정을 눈으로 보려고 ────────────────────────────────────────
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    logs:
+      receivers: [filelog]
+      processors: [resource/t2, batch]
+      exporters: [otlphttp/t2]
+
+    metrics:
+      receivers: [prometheus]
+      processors: [resource/t2, batch]
+      exporters: [otlphttp/t2]
+
+    logs/t2-판정:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]
+
+    metrics/t2-숫자:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

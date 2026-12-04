@@ -595,6 +595,26 @@ T2 가 알림을 보내기 시작하면 모니터링이 됩니다. 이미 뜬 �
 맞습니다 — `/episodes` 나 `t2 judge --json` 을 읽어서 "이건 LNX-0001, 조치는
 이것, 근거는 여기"를 알람에 붙이세요.
 
+### 바깥 모니터링으로 — OpenTelemetry
+
+이미 도는 OpenTelemetry Collector 가 있으면 내보낼 곳 한 줄로 붙습니다.
+받는 쪽(`POST /v1/logs` · `/v1/metrics`)과 내보내는 쪽(`t2 serve --otel`)이
+둘 다 있습니다. **JSON 인코딩만 받습니다** — protobuf 를 받으면 의존성이
+하나 더 붙고, 그러면 폐쇄망에서 그대로 안 뜹니다.
+
+```yaml
+exporters:
+  otlphttp/t2:
+    endpoint: http://t2:8420
+    encoding: json
+```
+
+호스트와 소스는 **수집기가 적습니다**(`host.name` · `t2.source`). T2 는
+추측하지 않고, 없으면 그 줄을 버리면서 `partialSuccess` 로 알려 줍니다.
+
+자세한 건 [`docs/otel.md`](otel.md), 시험은 [`examples/otel/`](../examples/otel/)
+에 있습니다.
+
 ## 7. 팩 갱신
 
 레코드는 저장소 쪽 배치가 매일 갱신합니다(`.github/workflows/refresh.yml`).

@@ -16,7 +16,13 @@
     GET  /health           살아 있는지
     POST /lines            줄을 받습니다
     POST /metrics          지표 글을 받습니다 (?host=&source=)
+    POST /v1/logs          OTLP 로그 (JSON). 수집기가 그대로 꽂힙니다
+    POST /v1/metrics       OTLP 지표 (JSON)
     PUT  /standing/<host>  상시 사실을 올립니다 (env.yaml 글 그대로)
+
+**OTLP 는 JSON 인코딩만 받습니다.** protobuf 를 받으려면 의존성이 붙는데,
+`pip install t2kb` 로 들어온 것이 폐쇄망에서 그대로 떠야 합니다. 수집기 쪽은
+`encoding: json` 한 줄입니다.
 """
 
 from __future__ import annotations
@@ -221,8 +227,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _api(self, url) -> None:
         if url.path == "/health":
-            return self._json(200, {"schema": SERVER_SCHEMA, "ok": True,
-                                    "records": self.hub.record_count})
+            body = {"schema": SERVER_SCHEMA, "ok": True,
+                    "records": self.hub.record_count}
+            # 내보내기는 **조용히 실패할 수 있는 유일한 자리**입니다. 큐에
+            # 넣기만 하고 돌아오니, 수집기가 죽어 있어도 받는 쪽은 멀쩡해
+            # 보입니다. 그래서 여기에 적습니다.
+            if self.hub.out is not None:
+                body["otlp"] = self.hub.out.state()
+            return self._json(200, body)
         if url.path == "/episodes":
             host = (parse_qs(url.query).get("host") or [None])[0]
             return self._json(200, self._episodes(host))
@@ -317,6 +329,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._review_post("/" + url.path[len(SECOND):])
         if url.path == "/metrics":
             return self._metrics(url)
+        if url.path in {"/v1/logs", "/v1/metrics"}:
+            return self._otlp(url)
         if url.path != "/lines":
             return self._oops(404, "그런 길은 없습니다")
         body = self._body()
@@ -365,6 +379,75 @@ class Handler(BaseHTTPRequestHandler):
             "records": self.hub.record_count,
             "hits": taken,
         })
+
+    def _otlp(self, url) -> None:
+        """OTLP 로 온 것. **이미 도는 수집기가 그대로 꽂힙니다.**
+
+            exporters:
+              otlphttp/t2:
+                endpoint: http://t2:8420
+                encoding: json
+
+        장비마다 뭘 더 깔지 않고, T2 전용 수집기도 안 만듭니다. 들어온 것은
+        `/lines` · `/metrics` 로 온 것과 **같은 코드**를 지납니다 — 받는 길이
+        둘이면 판정이 둘이 됩니다.
+
+        호스트와 소스는 글에 적힌 것이 먼저입니다(`host.name` · `t2.source`).
+        한 수집기가 여러 노드 것을 모아 보내기 때문에, 주소에 붙인 `?host=`
+        를 먼저 쓰면 전부 한 호스트로 뭉갭니다. 주소의 값은 글에 없을 때만
+        씁니다.
+
+        OTLP 는 **일부만 받아도 200** 입니다(partialSuccess). 못 읽은 건을
+        400 으로 돌려주면 수집기가 묶음째 다시 보내고, 그러면 읽은 건이
+        두 번 쌓입니다.
+        """
+        from ..otel import logs_in, metrics_in
+
+        query = parse_qs(url.query)
+        host = (query.get("host") or [None])[0]
+        source = (query.get("source") or [None])[0]
+        body = self._body()
+        if body is None:
+            return
+        try:
+            payload = json.loads(body or b"{}")
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            return self._oops(400, f"JSON 을 못 읽었습니다: {exc}")
+        if not isinstance(payload, dict):
+            return self._oops(400, "OTLP 는 객체 하나입니다")
+
+        now = _now()
+        if url.path == "/v1/logs":
+            taken = logs_in(payload, host=host, source=source, at=now)
+            # 줄이 들어오긴 한다는 것만 남깁니다 — 호스트·소스마다 건수와
+            # 적중 수. `/lines` 와 같습니다. 내용은 안 남깁니다.
+            heard: dict[tuple[str, str], list[int]] = {}
+            for one in taken.lines:
+                result = self.hub.take(one.host, one.source, one.line, one.at)
+                seen = heard.setdefault((one.host, one.source), [0, 0])
+                seen[0] += 1
+                if result.matched:
+                    seen[1] += 1
+            for (where, which), (count, hits) in heard.items():
+                self.hub.store.heard(host=where, source=which, at=now, lines=count, hits=hits)
+        else:
+            taken = metrics_in(payload, host=host, source=source, at=now)
+            for one in taken.scrapes:
+                self.hub.take_metrics(one.host, one.text, one.source, one.at)
+
+        answer: dict = {}
+        if taken.dropped:
+            # 규격의 partialSuccess 입니다. 수집기가 로그에 그대로 찍습니다.
+            answer["partialSuccess"] = {
+                "rejectedLogRecords" if url.path == "/v1/logs" else "rejectedDataPoints":
+                    str(sum(taken.dropped.values())),
+                "errorMessage": ", ".join(
+                    f"{why} {count}건" for why, count in sorted(taken.dropped.items())
+                ),
+            }
+        # 답은 규격 그대로 — 다 받았으면 빈 객체입니다. 우리 쪽 숫자를 더
+        # 얹으면 모르는 칸을 거부하는 수집기가 보낸 것을 실패로 셉니다.
+        return self._json(200, answer)
 
     def _metrics(self, url) -> None:
         """지표 글 한 장. **JSON 이 아니라 받은 글 그대로** 보냅니다.

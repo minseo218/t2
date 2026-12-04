@@ -222,6 +222,7 @@ git config core.hooksPath .githooks    # 한 번만. main 푸시를 막아줍니
 |---|---|
 | [설치](deploy/README.md) | 한 줄 설치, 옵션과 기본값, 사양 |
 | [판정 규칙](docs/judging.md) | Known / Possible / Unknown을 어떻게 내는지 |
+| [OpenTelemetry 연동](docs/otel.md) | 이미 도는 수집기에 붙이기, 판정을 바깥 도구로 내보내기 |
 | [결정 기록](docs/decisions.md) | 무엇을 왜 그렇게 정했는지 |
 | [받은 피드백](docs/feedback.md) | 밖에서 받은 지적과 처리 |
 | [데이터 소스](docs/sources.md) | 어디서 가져와도 되는지, 레코드 라이선스 |
