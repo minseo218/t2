@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-24T14:39:54+00:00",
+  "generated_at": "2026-12-08T07:23:18+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -315,7 +315,7 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 853,
-      "sha256": "83eae3f981d0395761e3b3714265a04f1aafa5bb01e3ea6300ec2998eb171be4",
+      "sha256": "145e7448209fc54f0c3aabead06d79d732b201b7217a34afda385bb8b8f8d6f1",
       "files": {
         "nvidia-gpu/buckets.yaml": "b7cafdac8a831b53a6f85d029dbfc4d09226a911765ea52866b9f880a199dea8",
         "nvidia-gpu/components.yaml": "fbdd87cf8a86dd77b375f532689726693daae829de7ce0f578ec2f8345f5a302",
@@ -323,7 +323,7 @@
         "nvidia-gpu/normalize.yaml": "fdd3af478e5e248a5018dbb832f3dfd4e957c77bbcde3eed485113e50298228f",
         "nvidia-gpu/nvlink5.yaml": "d4da83cabc3d3665a2e1367da91bf90cf2a3eee49fe4e2f67956e4b763b20e68",
         "nvidia-gpu/pack.yaml": "3cbc99b24212327f042f89bdeb47624a32fda3c82f260571fb10b4787bc2621b",
-        "nvidia-gpu/sources.yaml": "e941fc250d3467abe57c0c72f6f6db1ec8bdb13264d3adf7d2383e425ba796b4",
+        "nvidia-gpu/sources.yaml": "820d2aa63d61343cf6516709783850e27b2eeb0da6dfc0f5b014d60606bf09cd",
         "nvidia-gpu/unconfirmable.yaml": "8e8677e2cd17f19ec9a88ed4a84e0ab4ac9c5ecfadb89f490ff3d3b550a85822",
         "nvidia-gpu/issues/GPU-0003.yaml": "b84df2263a397fa9a97ffec4a5f539f0e38b8eb03b6cf6e3d46f7919d1dc2f63",
         "nvidia-gpu/issues/GPU-0005.yaml": "8bdf55ba26759fe6c0fe755002b278770bcdea09858e1fb4d817a29970fef702",
@@ -1184,13 +1184,59 @@
       "version": "0.0.0",
       "schema_version": 1,
       "engine": ">=0.0.1",
-      "record_count": 0,
-      "sha256": "d29ef075c19bfdd4ce6c9f2a63ac425ee00c0cba01266b4eca0208607c15dcdd",
+      "record_count": 46,
+      "sha256": "1d2ab74fda21b76d5129c9e89311aa31de674329c0b914ac13fe26d6633f4d87",
       "files": {
         "vllm/components.yaml": "648b4a61e03d3245c76c10f27676f738bbe02bb0311e69f34a3702bd72bf8cf4",
         "vllm/normalize.yaml": "a912c23dd8092a2d59147a959a60f99ea9eff4321d79cbd20789dd78468cb1fc",
         "vllm/pack.yaml": "c4ee8e41799e1a0fdd16f5bc48c43ae3cab3554528c15d3871e558c436635823",
-        "vllm/sources.yaml": "ea23a8c05e8c32a03f7143b1e5c6d538a05bd7eb559b429103a96057657e1ef5"
+        "vllm/sources.yaml": "85d087364120786ec56ca405a862256c7f5051b0b684b9723a2935ccf4947942",
+        "vllm/issues/VLLM-GH-52768.yaml": "7d84a3584736b5224d87581889d35bc851594c6d95c5fcfde128461338e7df2d",
+        "vllm/issues/VLLM-GH-52802.yaml": "c071d18d39943d3c55e82933f637146a66d70014fd2e5e0fe9bae60c811dc729",
+        "vllm/issues/VLLM-GH-53013.yaml": "19104106224ddff6b16ed191ef4b4590cee265d833bc303e8d9b9c3d14f90e45",
+        "vllm/issues/VLLM-GH-53573.yaml": "6e6f73f15e2e46b609031450a413c76a87c1204b5f3c40ecbf1d17aed1580ce5",
+        "vllm/issues/VLLM-GH-53928.yaml": "0b1745fb8b8d1830ff4b2dc9c8bb10168dcb20e1d89b033156c03e81dc000bb6",
+        "vllm/issues/VLLM-GH-54017.yaml": "1964613e93ccf4d083a66a89cfca5ba1ac2dd2fedc065f514b855d0ea3806c05",
+        "vllm/issues/VLLM-GH-54047.yaml": "9dc9e589562ae4bd536c96ce8e85d476fac50fe0cfdf8ea535ebe2bf1a080296",
+        "vllm/issues/VLLM-GH-54726.yaml": "d3ed8e882bf0400df90d03f7f135a6a598a5cf83be4a022a13f8d6ab9569dad4",
+        "vllm/issues/VLLM-GH-54900.yaml": "56e735faeed51016dcf03200867c5e1721ced88a332424bb32f17a5b769d54da",
+        "vllm/issues/VLLM-GH-55295.yaml": "334864c8ad0c4b7551196daabc40f9c975ffd23d0b825e62e2eb24048dcaf3cd",
+        "vllm/issues/VLLM-GH-55350.yaml": "cb1ef224aecab0b528e07aca16b79ec41a627e589fc053c32f62e6c8aa3c9398",
+        "vllm/issues/VLLM-GH-55515.yaml": "a9ebddf54bf31214d1247952434ca1ca46979e08a1fc1dcb311eb800352fd05d",
+        "vllm/issues/VLLM-GH-56068.yaml": "5e80420f3b720cfa534e5cf3c97a595fd353252b5db8704ed6fcafa6dff4a809",
+        "vllm/issues/VLLM-GH-56559.yaml": "5a31cae6761e2c63bac2c4d1c67d28b072595535daf34b27972e8f8dfbb8ea75",
+        "vllm/issues/VLLM-GH-56980.yaml": "ef47e1bbfd6e4a07c0292f529d2f53c8e55dff9d4005144238aff57b01aa0d36",
+        "vllm/issues/VLLM-GH-57759.yaml": "10d2e7ad00487dd92a262ccecde61a07c261992a7b8667f08990698b3c3892b1",
+        "vllm/issues/VLLM-GH-58406.yaml": "06133458c48797a3293ade91062c749bc3339ac2ca88f51495ffb2824864ed8c",
+        "vllm/issues/VLLM-GH-58575.yaml": "0f49ca7524599d6a0b1d1346d99e9f2df6024170a84202e2a6b832e0b8586a55",
+        "vllm/issues/VLLM-GH-58688.yaml": "371e9a48b1166cf6122c3e35b895720102602ab7a37c50ce615f3964071f9ac6",
+        "vllm/issues/VLLM-GH-58864.yaml": "eae4b10b4bb2fe692b8148ce99222fac4006331af8dae308451344ed800a6fbc",
+        "vllm/issues/VLLM-GH-58922.yaml": "32e21e6cc1f28cc69b58232880f869c3bcaa642db7b2f6569f5bdc072fb8e1d2",
+        "vllm/issues/VLLM-GH-59027.yaml": "c49a706c0357d3c660c066ebf83254f988f7ee309890a79236d508518c9e186e",
+        "vllm/issues/VLLM-GH-59157.yaml": "8d7cd313591bd9458dae74108a86270e03dd040853732686aadbb7aba3566530",
+        "vllm/issues/VLLM-GH-59292.yaml": "49f2c88ac6acb4cf030efff258d99a4bb332338e54f575dbd269574f1ebb427a",
+        "vllm/issues/VLLM-GH-59416.yaml": "442f6bc6df2b997688203092941b49a8862705738014916f1f8a3029443c687b",
+        "vllm/issues/VLLM-GH-59440.yaml": "f12a3639d522a210507ae056fb81077e1b413bf082ff2566fb72ee9df310d06e",
+        "vllm/issues/VLLM-GH-59798.yaml": "c61bc2008ad155e7ba9cfe7b153025495b71dae8e8cb6a12f16a82c364ad7f7e",
+        "vllm/issues/VLLM-GH-59991.yaml": "2df38208222ef3ff35db6600603cc07340cad807ac4630a2587d13e49f355cc7",
+        "vllm/issues/VLLM-GH-60178.yaml": "e65c908f682d3649552122aa8b5834cbf7f660b3aa40ef81ad3ba01f90ec0364",
+        "vllm/issues/VLLM-GH-60495.yaml": "5415feaccae76f05e7c8f06012bb1d125bd9d38eae782536da9520d28206b545",
+        "vllm/issues/VLLM-GH-60970.yaml": "6aa46ec569361b601cfdbbf12b8089a804df20c21c248d761850e98983845ec2",
+        "vllm/issues/VLLM-GH-61040.yaml": "8c24c96ede42ce8fe55d5b025c3ce8f16081a217fc6136eca69f8c3e7fd66965",
+        "vllm/issues/VLLM-GH-61850.yaml": "ed03b2f3e9cd173fab817777b5d0f7767ab999ad940ec0a35b5b3c0f5fe43030",
+        "vllm/issues/VLLM-GH-62308.yaml": "a66994204fe68fc2778ceba5990c9a72a29d67b4c2c003692a166f06bd90a5c8",
+        "vllm/issues/VLLM-GH-63505.yaml": "700e5e50c05606f0cd87a8db3b46a68a71ad0a3d8a941f02819eb6062b5274be",
+        "vllm/issues/VLLM-GH-63844.yaml": "a38b42e368f71c28574c367a6bd30e4434f81f9ecc5f685dceeadb1c079ec2c8",
+        "vllm/issues/VLLM-GH-64319.yaml": "02b1832dca6de905614012de92c1a25c3d63c89f0965bd1be02c36e16c573205",
+        "vllm/issues/VLLM-GH-64327.yaml": "d2a7a8bce86163ec52124473f2b8ee45e119273a9ce817a27dff5b9347e629b7",
+        "vllm/issues/VLLM-GH-64538.yaml": "6e727d17716b05249941449fda57561ab3e757b54b88c3efef85592a5d66a68d",
+        "vllm/issues/VLLM-GH-64874.yaml": "41ec5ef74636317772ec4ad14d725ea42426b95b756016f0f6fab7656ddd3164",
+        "vllm/issues/VLLM-GH-64954.yaml": "df0996d3a653dc53650faa1d92eae4043dfad5ba333f2d5928fd914bf64e5207",
+        "vllm/issues/VLLM-GH-65204.yaml": "42815fa87317b92df7a2e66ff124a7342409797981048575625e15bbcd2ba21d",
+        "vllm/issues/VLLM-GH-66244.yaml": "bbd80ff8f60967f8eac4d307a68245e26aae85ede79e25e1fa756ca2b3ae3850",
+        "vllm/issues/VLLM-GH-67177.yaml": "0e6ae7f359e6ded90ecba606ff6fe8c1d917c118bd0edc5e7c74054ac601a951",
+        "vllm/issues/VLLM-GH-69320.yaml": "e591b8c4467f0659278e8b4c3682d1c465911e32545a23e16bd29bed287ac224",
+        "vllm/issues/VLLM-GH-72406.yaml": "9aeae322eaf8e03299e7ff5d82c262a08320ae7754477878f19e09d45ff316b7"
       }
     }
   },
@@ -6794,7 +6840,237 @@
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-XPA-61.yaml",
       "sha256": "8b09ff3cf231be51fe692b22143daeb7a1cf479007d2ada8e489c4bd38b86c62"
+    },
+    "VLLM-GH-52768": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-52768.yaml",
+      "sha256": "7d84a3584736b5224d87581889d35bc851594c6d95c5fcfde128461338e7df2d"
+    },
+    "VLLM-GH-52802": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-52802.yaml",
+      "sha256": "c071d18d39943d3c55e82933f637146a66d70014fd2e5e0fe9bae60c811dc729"
+    },
+    "VLLM-GH-53013": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-53013.yaml",
+      "sha256": "19104106224ddff6b16ed191ef4b4590cee265d833bc303e8d9b9c3d14f90e45"
+    },
+    "VLLM-GH-53573": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-53573.yaml",
+      "sha256": "6e6f73f15e2e46b609031450a413c76a87c1204b5f3c40ecbf1d17aed1580ce5"
+    },
+    "VLLM-GH-53928": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-53928.yaml",
+      "sha256": "0b1745fb8b8d1830ff4b2dc9c8bb10168dcb20e1d89b033156c03e81dc000bb6"
+    },
+    "VLLM-GH-54017": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-54017.yaml",
+      "sha256": "1964613e93ccf4d083a66a89cfca5ba1ac2dd2fedc065f514b855d0ea3806c05"
+    },
+    "VLLM-GH-54047": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-54047.yaml",
+      "sha256": "9dc9e589562ae4bd536c96ce8e85d476fac50fe0cfdf8ea535ebe2bf1a080296"
+    },
+    "VLLM-GH-54726": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-54726.yaml",
+      "sha256": "d3ed8e882bf0400df90d03f7f135a6a598a5cf83be4a022a13f8d6ab9569dad4"
+    },
+    "VLLM-GH-54900": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-54900.yaml",
+      "sha256": "56e735faeed51016dcf03200867c5e1721ced88a332424bb32f17a5b769d54da"
+    },
+    "VLLM-GH-55295": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-55295.yaml",
+      "sha256": "334864c8ad0c4b7551196daabc40f9c975ffd23d0b825e62e2eb24048dcaf3cd"
+    },
+    "VLLM-GH-55350": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-55350.yaml",
+      "sha256": "cb1ef224aecab0b528e07aca16b79ec41a627e589fc053c32f62e6c8aa3c9398"
+    },
+    "VLLM-GH-55515": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-55515.yaml",
+      "sha256": "a9ebddf54bf31214d1247952434ca1ca46979e08a1fc1dcb311eb800352fd05d"
+    },
+    "VLLM-GH-56068": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-56068.yaml",
+      "sha256": "5e80420f3b720cfa534e5cf3c97a595fd353252b5db8704ed6fcafa6dff4a809"
+    },
+    "VLLM-GH-56559": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-56559.yaml",
+      "sha256": "5a31cae6761e2c63bac2c4d1c67d28b072595535daf34b27972e8f8dfbb8ea75"
+    },
+    "VLLM-GH-56980": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-56980.yaml",
+      "sha256": "ef47e1bbfd6e4a07c0292f529d2f53c8e55dff9d4005144238aff57b01aa0d36"
+    },
+    "VLLM-GH-57759": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-57759.yaml",
+      "sha256": "10d2e7ad00487dd92a262ccecde61a07c261992a7b8667f08990698b3c3892b1"
+    },
+    "VLLM-GH-58406": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-58406.yaml",
+      "sha256": "06133458c48797a3293ade91062c749bc3339ac2ca88f51495ffb2824864ed8c"
+    },
+    "VLLM-GH-58575": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-58575.yaml",
+      "sha256": "0f49ca7524599d6a0b1d1346d99e9f2df6024170a84202e2a6b832e0b8586a55"
+    },
+    "VLLM-GH-58688": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-58688.yaml",
+      "sha256": "371e9a48b1166cf6122c3e35b895720102602ab7a37c50ce615f3964071f9ac6"
+    },
+    "VLLM-GH-58864": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-58864.yaml",
+      "sha256": "eae4b10b4bb2fe692b8148ce99222fac4006331af8dae308451344ed800a6fbc"
+    },
+    "VLLM-GH-58922": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-58922.yaml",
+      "sha256": "32e21e6cc1f28cc69b58232880f869c3bcaa642db7b2f6569f5bdc072fb8e1d2"
+    },
+    "VLLM-GH-59027": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-59027.yaml",
+      "sha256": "c49a706c0357d3c660c066ebf83254f988f7ee309890a79236d508518c9e186e"
+    },
+    "VLLM-GH-59157": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-59157.yaml",
+      "sha256": "8d7cd313591bd9458dae74108a86270e03dd040853732686aadbb7aba3566530"
+    },
+    "VLLM-GH-59292": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-59292.yaml",
+      "sha256": "49f2c88ac6acb4cf030efff258d99a4bb332338e54f575dbd269574f1ebb427a"
+    },
+    "VLLM-GH-59416": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-59416.yaml",
+      "sha256": "442f6bc6df2b997688203092941b49a8862705738014916f1f8a3029443c687b"
+    },
+    "VLLM-GH-59440": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-59440.yaml",
+      "sha256": "f12a3639d522a210507ae056fb81077e1b413bf082ff2566fb72ee9df310d06e"
+    },
+    "VLLM-GH-59798": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-59798.yaml",
+      "sha256": "c61bc2008ad155e7ba9cfe7b153025495b71dae8e8cb6a12f16a82c364ad7f7e"
+    },
+    "VLLM-GH-59991": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-59991.yaml",
+      "sha256": "2df38208222ef3ff35db6600603cc07340cad807ac4630a2587d13e49f355cc7"
+    },
+    "VLLM-GH-60178": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-60178.yaml",
+      "sha256": "e65c908f682d3649552122aa8b5834cbf7f660b3aa40ef81ad3ba01f90ec0364"
+    },
+    "VLLM-GH-60495": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-60495.yaml",
+      "sha256": "5415feaccae76f05e7c8f06012bb1d125bd9d38eae782536da9520d28206b545"
+    },
+    "VLLM-GH-60970": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-60970.yaml",
+      "sha256": "6aa46ec569361b601cfdbbf12b8089a804df20c21c248d761850e98983845ec2"
+    },
+    "VLLM-GH-61040": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-61040.yaml",
+      "sha256": "8c24c96ede42ce8fe55d5b025c3ce8f16081a217fc6136eca69f8c3e7fd66965"
+    },
+    "VLLM-GH-61850": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-61850.yaml",
+      "sha256": "ed03b2f3e9cd173fab817777b5d0f7767ab999ad940ec0a35b5b3c0f5fe43030"
+    },
+    "VLLM-GH-62308": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-62308.yaml",
+      "sha256": "a66994204fe68fc2778ceba5990c9a72a29d67b4c2c003692a166f06bd90a5c8"
+    },
+    "VLLM-GH-63505": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-63505.yaml",
+      "sha256": "700e5e50c05606f0cd87a8db3b46a68a71ad0a3d8a941f02819eb6062b5274be"
+    },
+    "VLLM-GH-63844": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-63844.yaml",
+      "sha256": "a38b42e368f71c28574c367a6bd30e4434f81f9ecc5f685dceeadb1c079ec2c8"
+    },
+    "VLLM-GH-64319": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-64319.yaml",
+      "sha256": "02b1832dca6de905614012de92c1a25c3d63c89f0965bd1be02c36e16c573205"
+    },
+    "VLLM-GH-64327": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-64327.yaml",
+      "sha256": "d2a7a8bce86163ec52124473f2b8ee45e119273a9ce817a27dff5b9347e629b7"
+    },
+    "VLLM-GH-64538": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-64538.yaml",
+      "sha256": "6e727d17716b05249941449fda57561ab3e757b54b88c3efef85592a5d66a68d"
+    },
+    "VLLM-GH-64874": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-64874.yaml",
+      "sha256": "41ec5ef74636317772ec4ad14d725ea42426b95b756016f0f6fab7656ddd3164"
+    },
+    "VLLM-GH-64954": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-64954.yaml",
+      "sha256": "df0996d3a653dc53650faa1d92eae4043dfad5ba333f2d5928fd914bf64e5207"
+    },
+    "VLLM-GH-65204": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-65204.yaml",
+      "sha256": "42815fa87317b92df7a2e66ff124a7342409797981048575625e15bbcd2ba21d"
+    },
+    "VLLM-GH-66244": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-66244.yaml",
+      "sha256": "bbd80ff8f60967f8eac4d307a68245e26aae85ede79e25e1fa756ca2b3ae3850"
+    },
+    "VLLM-GH-67177": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-67177.yaml",
+      "sha256": "0e6ae7f359e6ded90ecba606ff6fe8c1d917c118bd0edc5e7c74054ac601a951"
+    },
+    "VLLM-GH-69320": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-69320.yaml",
+      "sha256": "e591b8c4467f0659278e8b4c3682d1c465911e32545a23e16bd29bed287ac224"
+    },
+    "VLLM-GH-72406": {
+      "pack": "vllm",
+      "path": "vllm/issues/VLLM-GH-72406.yaml",
+      "sha256": "9aeae322eaf8e03299e7ff5d82c262a08320ae7754477878f19e09d45ff316b7"
     }
   },
-  "kb_sha256": "df029dc240b50aa01534958f285ca6f295a4008251710f4feb4009e4d22bae77"
+  "kb_sha256": "8dff435357de3ca408a9414d94cc9ee896f06b340cbcadfba3fabd28206fcc4e"
 }

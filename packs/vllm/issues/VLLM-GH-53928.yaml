@@ -1,0 +1,18 @@
+# GitHub issues에서 받은 초안입니다. 사람이 보고 verified로 올립니다.
+id: VLLM-GH-53928
+title: 'vllm #53928 RuntimeError: causal_conv1d does not support spec-decode and non-spec (prefill + decode)
+  t…'
+status: draft
+severity: medium
+decided_by:
+- signature
+modified: '2026-10-24T10:20:08Z'
+source: GitHub issues
+signatures:
+- source: pod_log
+  pattern: 'RuntimeError: causal_conv1d does not support spec-decode and non-spec (prefill + decode) tokens
+    in the same invocation; the spec path and the non-spec path are mutually exclusive'
+details: vllm-project/vllm 에 올라온 이슈에서 받은 초안입니다. 원문 주소는 참조에 있습니다. 조치는 아직 안 적혀 있습니다.
+references:
+- https://github.com/vllm-project/vllm/issues/53928
+retrieved: '2026-12-08'

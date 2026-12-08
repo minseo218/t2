@@ -1,0 +1,19 @@
+# GitHub issues에서 받은 초안입니다. 사람이 보고 verified로 올립니다.
+id: VLLM-GH-65204
+title: 'vllm #65204 ValueError: No available memory for the cache blocks. The extensible KV cache already
+  take…'
+status: draft
+severity: medium
+decided_by:
+- signature
+modified: '2026-11-03T00:56:43Z'
+source: GitHub issues
+signatures:
+- source: pod_log
+  pattern: 'ValueError: No available memory for the cache blocks. The extensible KV cache already takes
+    all device memory left after the model and its activations; decrease `max_model_len` or `max_num_seqs`,
+    or t'
+details: vllm-project/vllm 에 올라온 이슈에서 받은 초안입니다. 원문 주소는 참조에 있습니다. 조치는 아직 안 적혀 있습니다.
+references:
+- https://github.com/vllm-project/vllm/issues/65204
+retrieved: '2026-12-08'
