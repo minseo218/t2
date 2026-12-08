@@ -976,6 +976,7 @@ def cmd_serve(args) -> int:
 
     from .server.app import serve
     from .server.core import Hub
+    from .server.otlp import Sender, endpoint_from, headers_from
     from .server.review import Reviewer
     from .server.scrape import Scraper, load_targets
     from .server.store import Store
@@ -998,6 +999,18 @@ def cmd_serve(args) -> int:
     hub.started_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     # 버전 검토는 **서버가 매일** 돌립니다. 상시 사실이 올라오면 그때도 한 번.
     hub.reviewer = Reviewer(hub, every_hours=args.review_every)
+    # 바깥 모니터링으로 내보내기. **안 적으면 안 켭니다** — 폐쇄망에서
+    # 기본이 바깥으로 나가면 안 됩니다.
+    where = endpoint_from(args.otel)
+    sender = None
+    if where:
+        sender = Sender(
+            where,
+            headers=headers_from(os.environ.get("OTEL_EXPORTER_OTLP_HEADERS")),
+            gauges=lambda: _otel_gauges(hub),
+        )
+        hub.out = sender
+
     httpd = serve(hub, args.bind, args.port)
     scraper = Scraper(hub, targets) if targets else None
 
@@ -1015,8 +1028,12 @@ def cmd_serve(args) -> int:
         # 발생 기록은 장애 보고의 근거가 됩니다.
         print("  주의: 바깥에 열렸습니다. 인증이 없으니 앞에 뭔가 세우세요.", file=sys.stderr)
     print(f"  검토   {args.review_every:g}시간마다 버전 점검")
+    if sender:
+        print(f"  내보냄 {where}  (OTLP/HTTP JSON, 판정만)")
     if scraper:
         scraper.start()
+    if sender:
+        sender.start()
     hub.reviewer.start()
     try:
         httpd.serve_forever()
@@ -1025,9 +1042,46 @@ def cmd_serve(args) -> int:
     finally:
         if scraper:
             scraper.stop()
+        if sender:
+            sender.stop()
         hub.reviewer.stop()
         httpd.server_close()
     return 0
+
+
+def _otel_gauges(hub) -> list:
+    """바깥으로 내보낼 숫자.
+
+    **로그만 내보내면 알림을 못 겁니다.** 바깥 도구에서 거는 건
+    "critical 이 N 건 이상이면" 같은 숫자지 로그가 아닙니다.
+
+    `t2_records` 는 몇 건과 대조하고 있는지입니다. 이게 0 으로 떨어지면
+    팩이 안 읽힌 것이고, 그때 화면은 "걸린 것 없음"과 똑같이 보입니다.
+    """
+    from .otel import Gauge
+
+    rows = [Gauge(name="t2_records", value=hub.record_count)]
+    counted: dict[tuple[str, str, str], int] = {}
+    for one in hub.store.findings():
+        key = (one.host, one.severity, one.status)
+        counted[key] = counted.get(key, 0) + 1
+    for (host, severity, status), count in sorted(counted.items()):
+        rows.append(Gauge(
+            name="t2_findings",
+            value=count,
+            labels={"host.name": host, "t2.severity": severity, "t2.status": status},
+        ))
+    episodes: dict[tuple[str, str, str], int] = {}
+    for one in hub.store.episodes():
+        key = (one.host, one.verdict, one.severity)
+        episodes[key] = episodes.get(key, 0) + 1
+    for (host, verdict, severity), count in sorted(episodes.items()):
+        rows.append(Gauge(
+            name="t2_episodes",
+            value=count,
+            labels={"host.name": host, "t2.verdict": verdict, "t2.severity": severity},
+        ))
+    return rows
 
 
 def cmd_send(args) -> int:
@@ -1332,6 +1386,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--db", default=".t2/server.db", help="발생 기록 (기본: .t2/server.db)")
     p.add_argument("--bind", default="127.0.0.1", help="기본은 안쪽만. 바깥은 일부러 적습니다")
     p.add_argument("--port", type=int, default=8420)
+    p.add_argument(
+        "--otel",
+        metavar="URL",
+        help="판정을 OTLP/HTTP(JSON)로 내보낼 곳 (http://collector:4318). "
+             "T2_OTEL_ENDPOINT · OTEL_EXPORTER_OTLP_ENDPOINT 로도 줍니다. 기본은 안 보냄",
+    )
     p.add_argument(
         "--scrape",
         metavar="대상.yaml",

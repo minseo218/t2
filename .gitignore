@@ -59,7 +59,10 @@ cover/
 # Django stuff:
 *.log
 # 예시 로그는 CI 가 돌려 보는 입력이라 올립니다.
+# `examples/*.sample.log` 는 그런 파일이 없어서 아무것도 안 살렸습니다 —
+# 그래서 OTLP 왕복 CI 가 sample.log 를 못 찾고 죽었습니다(12/4).
 !examples/*.sample.log
+!examples/otel/sample.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal

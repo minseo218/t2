@@ -31,6 +31,7 @@ sudo ./deploy/install.sh agent --server http://t2:8420
 | `--state 경로` | `/var/lib/t2` | 발생 기록(`server.db`). `server` 만 |
 | `--port 번호` | `8420` | `server` 만 |
 | `--bind 주소` | `127.0.0.1` | 누가 접속할 수 있는지. `server` 만 |
+| `--otel URL` | — | 판정을 OTLP/HTTP(JSON)로 내보낼 곳. `server` 만. 기본은 **안 보냄** ([docs/otel.md](../docs/otel.md)) |
 | `--user 이름` | `t2` | 서비스를 돌릴 계정. systemd 쓸 때만 |
 | `--wheel 파일` | — | 미리 만든 휠로 깝니다. 없으면 소스에서 빌드 |
 | `--no-systemd` | 끔 | 유닛을 안 만듭니다. 띄울 명령만 알려줍니다 |
