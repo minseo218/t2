@@ -209,7 +209,7 @@ condition: "> 0"                      # 수치 조건도 식으로
 각자 브랜치에서 작업하고 PR로 올립니다. **main에 직접 푸시하지 않습니다.**
 
 ```bash
-git config core.hooksPath .githooks    # 한 번만. main 푸시를 막아줍니다
+git config core.hooksPath .githooks    # 한 번만. main 으로 바로 올릴 때 한 줄 알립니다
 ```
 
 > GitHub 쪽 브랜치 보호는 private 저장소라 Pro 없이 못 겁니다.
