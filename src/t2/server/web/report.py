@@ -126,6 +126,11 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
            '<div class="panel flush"><table><thead><tr><th>때</th><th>누가</th><th>항목</th><th>결정</th><th>메모</th></tr></thead>'
            f"<tbody>{log_rows}</tbody></table></div>" if log_rows else "")))
 
+    # 4. 판정 근거
+    body.append(kit.section(
+        "4. 판정 근거", "이 판정이 어느 팩 판의 어느 레코드로 났는지와 그 레코드의 출처",
+        _origin(ctx, [x for _, x in items])))
+
     body.append('<p class="note">"마지막" 은 마지막 수신 시각입니다. 종료 여부는 표시하지 않습니다. 판정은 규칙 기반입니다.</p>')
     kit.CLOCK.set(ctx.now)
     return kit.shell(
@@ -136,6 +141,68 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
         now=now,
         nav=ctx.nav,
         here=here,
+    )
+
+
+# 판정 때 적어 둔 해시와 지금 파일의 해시를 댄 결과.
+SAME = "그대로"
+MOVED = "그 뒤 바뀜"
+GONE = "팩에서 빠짐"
+BLANK = "안 적힘"
+
+
+def _origin(ctx: Ctx, found: list) -> str:
+    """감지된 레코드마다 **무엇으로 그 판정이 났는지.**
+
+    보고서가 "11/16 에 Xid 48 이 났다" 까지만 말하면, 한 달 뒤에 같은 결론이
+    다시 나오는지를 아무도 확인 못 합니다. 레코드는 팩 갱신으로 바뀌니까
+    지금 파일을 읽는 것으로는 그때를 못 되짚습니다. 그래서 판정이 설 때
+    적어 둔 해시를 지금 파일과 대 보고, 달라졌으면 달라졌다고 적습니다.
+    """
+    if not found:
+        return kit.nothing("감지 안됨", "댈 판정이 없습니다.")
+    now_sha = getattr(ctx.hub, "record_sha", {})
+    seen: dict[str, tuple] = {}
+    for x in found:
+        rid = x.record_id
+        kept = seen.get(rid)
+        turns = max(getattr(x, "packs", 1), kept[1] if kept else 1)
+        seen[rid] = (getattr(x, "sha", "") or (kept[0] if kept else ""), turns,
+                     getattr(x, "pack", "") or (kept[2] if kept else ""))
+    rows = []
+    for rid in sorted(seen):
+        sha, turns, pack = seen[rid]
+        here = now_sha.get(rid)
+        if not sha:
+            state, loud = BLANK, False
+        elif here is None:
+            state, loud = GONE, True
+        elif here == sha:
+            state, loud = SAME, False
+        else:
+            state, loud = MOVED, True
+        if turns > 1:
+            state += f" · 기간 중 {turns}판"
+        # 색이 아니라 굵기로 가릅니다. 보고서는 흑백으로 뽑힙니다.
+        shown = f"<strong>{escape(state)}</strong>" if loud else f'<span class="sub">{escape(state)}</span>' 
+        record = ctx.hub.by_id.get(rid)
+        links = "".join(
+            f'<div class="mono sub">{escape(r.url)}</div>'
+            for r in (record.references if record else [])
+        ) or '<span class="sub">없음</span>'
+        rows.append(
+            f"<tr><td><span class='id'>{escape(rid)}</span></td>"
+            f"<td>{escape(pack or ctx.hub.pack_of.get(rid, '') or '-')}</td>"
+            f"<td class='mono'>{escape(sha[:12] if sha else '-')}</td>"
+            f"<td>{shown}</td>"
+            f"<td>{links}</td></tr>"
+        )
+    return (
+        '<div class="panel flush"><table><thead><tr><th>레코드</th><th>팩</th>'
+        '<th>판정 때 레코드</th><th>지금</th><th>원문</th></tr></thead>'
+        f"<tbody>{''.join(rows)}</tbody></table></div>"
+        f'<p class="note">해시는 레코드 파일 sha256 의 앞 12자입니다. '
+        f'"{BLANK}" 은 근거를 적기 전에 쌓인 기록입니다.</p>'
     )
 
 

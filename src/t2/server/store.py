@@ -50,7 +50,9 @@ CREATE TABLE IF NOT EXISTS occurrence (
     source    TEXT NOT NULL,
     line      TEXT NOT NULL,
     severity  TEXT NOT NULL,
-    verdict   TEXT NOT NULL
+    verdict   TEXT NOT NULL,
+    sha       TEXT NOT NULL DEFAULT '',
+    pack      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS occurrence_group
     ON occurrence (host, record_id, entity, at);
@@ -64,6 +66,8 @@ CREATE TABLE IF NOT EXISTS finding (
     severity  TEXT NOT NULL,
     sample    TEXT NOT NULL,
     status    TEXT NOT NULL DEFAULT 'verified',
+    sha       TEXT NOT NULL DEFAULT '',
+    pack      TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (host, record_id, entity)
 );
 
@@ -178,6 +182,14 @@ CREATE TABLE IF NOT EXISTS record_seen (
 COLUMNS = (
     ("scrape", "names", "INTEGER NOT NULL DEFAULT 0"),
     ("scrape", "also", "TEXT NOT NULL DEFAULT '{}'"),
+    # 판정 **당시** 근거. 레코드는 팩 갱신으로 바뀌고, 바뀌고 나면 지난 판정이
+    # 왜 그렇게 났는지 아무도 못 되짚습니다. 파일 해시와 팩 이름을 그 자리에서
+    # 같이 적습니다. 예전 파일에는 빈 값으로 들어갑니다 — 그 시절 판정은
+    # 근거를 모른다는 뜻이고, 화면도 그렇게 적습니다.
+    ("occurrence", "sha", "TEXT NOT NULL DEFAULT ''"),
+    ("occurrence", "pack", "TEXT NOT NULL DEFAULT ''"),
+    ("finding", "sha", "TEXT NOT NULL DEFAULT ''"),
+    ("finding", "pack", "TEXT NOT NULL DEFAULT ''"),
 )
 
 
@@ -216,6 +228,13 @@ class Episode:
     severity: str
     sample: str
     """원본 줄 하나. 어느 장비인지는 가린 값이 아니라 이 줄에 있습니다."""
+    sha: str = ""
+    """판정이 선 순간 그 레코드 파일의 sha256. **마지막 한 건의 것**입니다.
+    빈 값이면 근거를 안 적던 시절에 쌓인 기록입니다."""
+    packs: int = 1
+    """이 묶음 안에서 레코드 내용이 몇 판이었는지. 1 보다 크면 팩이 갱신되는
+    동안 쌓인 묶음이라, 처음 건과 마지막 건의 근거가 서로 다릅니다."""
+    pack: str = ""
     verdict: str = "possible"
     """엔진이 이 묶음에 준 판정. 화면이 **확실한 것과 아닌 것을 갈라**
     보여주는 데 씁니다. 심각도와 다른 축입니다 — 심각도는 얼마나 급한지고
@@ -260,6 +279,8 @@ class Finding:
     last_at: str
     severity: str
     sample: str
+    sha: str = ""
+    pack: str = ""
     status: str = "verified"
     """레코드가 아직 초안이면 화면에 그렇게 적습니다. **초안은 Known 이
     안 됩니다** — 숨기지도 않지만 확정처럼 보이게 두지도 않습니다."""
@@ -417,13 +438,19 @@ class Store:
         line: str,
         severity: str,
         verdict: str,
+        sha: str = "",
+        pack: str = "",
     ) -> None:
-        """걸린 줄 하나. **고치지 않고 쌓기만 합니다.**"""
+        """걸린 줄 하나. **고치지 않고 쌓기만 합니다.**
+
+        `sha` 는 판정이 선 순간의 레코드 파일 해시입니다. 레코드는 팩 갱신으로
+        바뀝니다 — 지금 파일을 다시 읽어도 그때 무엇과 대 봤는지는 안 나옵니다.
+        """
         with self._db() as db:
             db.execute(
                 "INSERT INTO occurrence "
-                "(host, record_id, entity, at, source, line, severity, verdict) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "(host, record_id, entity, at, source, line, severity, verdict, sha, pack) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     host,
                     record_id,
@@ -433,6 +460,8 @@ class Store:
                     line,
                     severity,
                     verdict,
+                    sha,
+                    pack,
                 ),
             )
 
@@ -452,7 +481,16 @@ class Store:
                    (SELECT line FROM occurrence x
                      WHERE x.host = o.host AND x.record_id = o.record_id
                        AND x.entity = o.entity
-                     ORDER BY x.at DESC, x.id DESC LIMIT 1) AS sample
+                     ORDER BY x.at DESC, x.id DESC LIMIT 1) AS sample,
+                   (SELECT sha FROM occurrence x
+                     WHERE x.host = o.host AND x.record_id = o.record_id
+                       AND x.entity = o.entity
+                     ORDER BY x.at DESC, x.id DESC LIMIT 1) AS sha,
+                   (SELECT pack FROM occurrence x
+                     WHERE x.host = o.host AND x.record_id = o.record_id
+                       AND x.entity = o.entity
+                     ORDER BY x.at DESC, x.id DESC LIMIT 1) AS pack,
+                   COUNT(DISTINCT sha) AS packs
               FROM occurrence o
              {where}
              GROUP BY host, record_id, entity
@@ -470,6 +508,9 @@ class Store:
                 hits=r["hits"],
                 severity=r["severity"],
                 sample=r["sample"] or "",
+                sha=r["sha"] or "",
+                pack=r["pack"] or "",
+                packs=int(r["packs"] or 1),
                 verdict=VERDICT_RANK[min(r["vrank"], len(VERDICT_RANK) - 1)],
             )
             for r in rows
@@ -487,17 +528,20 @@ class Store:
         severity: str,
         sample: str,
         status: str = "verified",
+        sha: str = "",
+        pack: str = "",
     ) -> None:
         """봤다고 적습니다. 이미 있으면 **마지막 확인 때만** 고칩니다."""
         with self._db() as db:
             db.execute(
                 "INSERT INTO finding "
-                "(host, record_id, entity, first_at, last_at, severity, sample, status) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "(host, record_id, entity, first_at, last_at, severity, sample, status, sha, pack) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(host, record_id, entity) DO UPDATE SET "
                 "  last_at=excluded.last_at, severity=excluded.severity, "
-                "  sample=excluded.sample, status=excluded.status",
-                (host, record_id, _entity_key(entity), at, at, severity, sample, status),
+                "  sample=excluded.sample, status=excluded.status, "
+                "  sha=excluded.sha, pack=excluded.pack",
+                (host, record_id, _entity_key(entity), at, at, severity, sample, status, sha, pack),
             )
 
     def findings(self, host: str | None = None) -> list[Finding]:
@@ -518,6 +562,8 @@ class Store:
                 severity=r["severity"],
                 sample=r["sample"],
                 status=r["status"],
+                sha=r["sha"] or "",
+                pack=r["pack"] or "",
             )
             for r in rows
         ]

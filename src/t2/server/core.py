@@ -106,6 +106,13 @@ class Hub:
         # 레코드가 0건인 팩도 목록에 남습니다. 들고는 있는데 아직 아는 게
         # 없다는 것과, 아예 안 깔려 있다는 것은 다릅니다.
         self.pack_of = {rid: pack.name for pack in self.packs for rid in pack.record_ids}
+        # 레코드 파일마다 sha256. **판정할 때 같이 적으려고** 띄울 때 한 번 읽습니다.
+        # 레코드는 팩 갱신으로 바뀌는데, 바뀌고 나면 지난 판정이 무엇과 대 본
+        # 것이었는지 지금 파일을 읽어도 안 나옵니다. 그 자리에서 안 적으면
+        # 영영 못 되짚습니다. 팩을 다시 깔면 서버도 다시 뜨니 여기면 됩니다.
+        from .review import record_hashes
+
+        self.record_sha = record_hashes(self.packs_dir)
         self.by_id = {r.id: r for r in self.records}
         self.store = store
 
@@ -278,6 +285,8 @@ class Hub:
                 line=line,
                 severity=e.severity.value,
                 verdict=verdict.value,
+                sha=self.record_sha.get(e.record_id, ""),
+                pack=self.pack_of.get(e.record_id, ""),
             )
             self._out(
                 host=host,
@@ -391,6 +400,8 @@ class Hub:
                         line=shown,
                         severity=evidence.severity.value,
                         verdict=_verdict_of(record).value,
+                        sha=self.record_sha.get(record.id, ""),
+                        pack=self.pack_of.get(record.id, ""),
                     )
                     self._out(
                         host=host,
@@ -412,6 +423,8 @@ class Hub:
                         severity=evidence.severity.value,
                         sample=shown,
                         status=record.status.value,
+                        sha=self.record_sha.get(record.id, ""),
+                        pack=self.pack_of.get(record.id, ""),
                     )
                     self._out(
                         host=host,

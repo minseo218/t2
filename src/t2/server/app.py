@@ -590,6 +590,32 @@ class Handler(BaseHTTPRequestHandler):
 
     # ── 조회 ─────────────────────────────────────────────────
 
+    def _grounds(self, item) -> dict:
+        """이 판정이 **어느 레코드 판**으로 났는지.
+
+        `still` 은 그 뒤로 레코드가 바뀌었는지입니다. 바뀌었다면 지금 팩으로
+        다시 돌려도 같은 결론이 난다는 보장이 없습니다 — 바깥 도구가 그걸
+        알아야 보고서를 다시 세울지 말지 정할 수 있습니다.
+        """
+        sha = getattr(item, "sha", "") or ""
+        here = self.hub.record_sha.get(item.record_id)
+        if not sha:
+            still = "unknown"
+        elif here is None:
+            still = "gone"
+        elif here == sha:
+            still = "same"
+        else:
+            still = "changed"
+        record = self.hub.by_id.get(item.record_id)
+        return {
+            "pack": getattr(item, "pack", "") or self.hub.pack_of.get(item.record_id, ""),
+            "record_sha": sha,
+            "still": still,
+            "versions": getattr(item, "packs", 1),
+            "references": [r.url for r in (record.references if record else [])],
+        }
+
     def _findings(self, host: str | None) -> dict:
         """스스로 안 풀리는 조건. **에피소드와 섞지 않습니다** — 사건이 아닙니다."""
         titles = self.hub.titles()
@@ -606,6 +632,7 @@ class Handler(BaseHTTPRequestHandler):
                     "first_at": f.first_at,
                     "last_at": f.last_at,
                     "sample": f.sample,
+                    "grounds": self._grounds(f),
                 }
                 for f in self.hub.store.findings(host)
             ],
@@ -627,6 +654,7 @@ class Handler(BaseHTTPRequestHandler):
                     "last_at": e.last_at,
                     "hits": e.hits,
                     "sample": e.sample,
+                    "grounds": self._grounds(e),
                 }
                 for e in self.hub.store.episodes(host)
             ],
