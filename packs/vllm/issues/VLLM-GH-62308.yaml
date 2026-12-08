@@ -1,0 +1,17 @@
+# GitHub issues에서 받은 초안입니다. 사람이 보고 verified로 올립니다.
+id: VLLM-GH-62308
+title: 'vllm #62308 ValueError: Found different quantization schemes for the shards of language_model.model.la…'
+status: draft
+severity: medium
+decided_by:
+- signature
+modified: '2026-10-27T11:54:17Z'
+source: GitHub issues
+signatures:
+- source: pod_log
+  pattern: 'ValueError: Found different quantization schemes for the shards of language_model.model.layers.3.self_attn.qkv_proj.
+    vLLM requires all to use the same scheme.'
+details: vllm-project/vllm 에 올라온 이슈에서 받은 초안입니다. 원문 주소는 참조에 있습니다. 조치는 아직 안 적혀 있습니다.
+references:
+- https://github.com/vllm-project/vllm/issues/62308
+retrieved: '2026-12-08'

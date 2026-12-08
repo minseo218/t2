@@ -109,6 +109,7 @@ PRODUCES = {
     "cuda_driver_table": "NVIDIA CUDA release notes",
     "osv": "osv.dev",
     "release_notes": "NVIDIA driver release notes",
+    "github_issues": "GitHub issues",
 }
 
 
@@ -374,6 +375,39 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list, pack_dir: P
                 except Exception as why:  # noqa: BLE001 — 노트 하나가 나머지를 막으면 안 됩니다
                     skipped.append(Skipped(f"릴리즈 노트 {slug}", f"못 받았습니다: {why}"))
             taken += release_records(pairs)
+        elif kind == "github_issues":
+            # 산문은 안 읽습니다. 코드 블록의 예외 줄 하나만 집어 옵니다.
+            # **마스크를 여기서 겁니다** — 가린 뒤에도 숫자가 남아 있으면
+            # 그 줄은 그 사람의 환경이라 버려야 하는데, 바깥에서 한 번에
+            # 거는 `_masked` 는 이미 레코드가 된 뒤라 버릴 수가 없습니다.
+            from .issues import fetch as fetch_issues
+            from .issues import to_records as issue_records
+
+            repo = source["repo"]
+            got = fetch_issues(
+                repo,
+                labels=source.get("labels") or (),
+                state=source.get("state", "closed"),
+                since=source.get("since"),
+                most=int(source.get("most", 100)),
+            )
+            made = issue_records(
+                got,
+                repo=repo,
+                prefix=source.get("prefix") or f"{pack_dir.name.upper()}-GH",
+                source=source.get("source", "pod_log"),
+                masks=load_masks(pack_dir),
+                # 그 프로젝트에서만 쓸모없는 줄은 **팩이 적습니다.** 엔진은
+                # 어느 말이 그 프로젝트의 겉포장인지 모릅니다.
+                drop=tuple(source.get("drop") or ()),
+            )
+            taken += made
+            if got and not made:
+                # 받긴 받았는데 하나도 못 뽑았습니다. 조용히 0건이면 소스가
+                # 죽은 것과 구분이 안 됩니다.
+                skipped.append(Skipped(
+                    repo, f"이슈 {len(got)}건에서 쓸 만한 예외 줄을 못 찾았습니다"
+                ))
         elif kind == "osv":
             got, miss = ingest(source["ecosystem"], source["package"], source.get("as"))
             taken += got

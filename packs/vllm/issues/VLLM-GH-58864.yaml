@@ -1,0 +1,16 @@
+# GitHub issues에서 받은 초안입니다. 사람이 보고 verified로 올립니다.
+id: VLLM-GH-58864
+title: 'vllm #58864 RuntimeError: Triton Error [CUDA]: an illegal memory access was encountered'
+status: draft
+severity: medium
+decided_by:
+- signature
+modified: '2026-09-29T19:27:03Z'
+source: GitHub issues
+signatures:
+- source: pod_log
+  pattern: 'RuntimeError: Triton Error [CUDA]: an illegal memory access was encountered'
+details: vllm-project/vllm 에 올라온 이슈에서 받은 초안입니다. 원문 주소는 참조에 있습니다. 조치는 아직 안 적혀 있습니다.
+references:
+- https://github.com/vllm-project/vllm/issues/58864
+retrieved: '2026-12-08'

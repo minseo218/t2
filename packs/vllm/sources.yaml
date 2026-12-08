@@ -1,3 +1,21 @@
+# vLLM 이슈에서 초안을 받습니다. **산문은 안 읽습니다** — 코드 블록 안의
+# 예외 줄 하나만 집어 옵니다(docs/sources.md §2: 기계가 뱉은 문자열은 사실입니다).
+#
+# 받아온 건 전부 draft 입니다. 이슈는 한 사람이 자기 환경에서 겪은 것이라
+# 검증이 아닙니다 — Possible 까지만 갑니다.
 sources:
   - type: github_issues
     repo: vllm-project/vllm
+    labels: [bug]
+    state: closed          # 닫힌 것만. 열린 건 아직 끝난 이야기가 아닙니다
+    most: 300
+    prefix: VLLM-GH
+    source: pod_log        # components.yaml 이 보는 관측 이름과 같아야 합니다
+
+    # vLLM 이 **다른 줄을 가리킬 때** 쓰는 겉포장입니다. 그 자체로는 아무것도
+    # 말하지 않는데 글자는 흔해서, 시그니처로 쓰면 시작 실패가 전부 한 레코드로
+    # 붙습니다. 어느 말이 겉포장인지는 그 프로젝트를 아는 쪽이 압니다.
+    drop:
+      - "Engine core initialization failed"
+      - "Worker failed with error"
+      - "EngineCore encountered an issue"

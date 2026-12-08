@@ -42,6 +42,8 @@ sources:
     branches: [535, 550, 570, 580]
     most: 6
 
-  # 아직 어댑터가 없습니다. W2에 붙입니다.
-  - type: github_issues
-    repo: NVIDIA/open-gpu-kernel-modules
+  # github_issues 어댑터는 생겼지만 **이 저장소에는 안 붙입니다.**
+  # 어댑터가 집어 오는 건 코드 블록 안의 예외 줄(`RuntimeError: ...`)입니다.
+  # 커널 모듈 저장소의 이슈는 dmesg 를 붙여 넣은 것이라 그 모양이 아닙니다 —
+  # 닫힌 이슈 50건을 재 봤는데 **0건**이었습니다(vllm 은 같은 기준으로 7건).
+  # 커널 줄을 뽑으려면 어댑터가 아니라 **줄 모양**을 하나 더 알아야 합니다.
