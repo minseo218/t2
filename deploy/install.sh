@@ -234,7 +234,13 @@ ReadWritePaths=$STATE
 WantedBy=multi-user.target
 "
     run systemctl daemon-reload
-    run systemctl enable --now t2.service
+    # `enable --now` 는 **이미 돌고 있으면 아무것도 안 합니다.** 그래서 깔기만
+    # 하고 예전 프로세스가 그대로 남습니다 — 설치는 멀쩡히 끝나고 health 도
+    # 답하는데 레코드는 지난달 것입니다. 12/9 에 데모 서버에서 그렇게 됐습니다.
+    # 올린 것을 쓰게 하려면 다시 띄워야 합니다. `restart` 는 꺼져 있으면 켜고,
+    # 돌고 있으면 새로 띄웁니다.
+    run systemctl enable t2.service
+    run systemctl restart t2.service
   else
     note "직접 띄우세요:"
     say  "    $T2 serve --packs $PACKS --db $STATE/server.db --bind $BIND --port $PORT$SCRAPE_OPT$OTEL_OPT"
@@ -268,7 +274,8 @@ RestartSec=5
 WantedBy=multi-user.target
 "
     run systemctl daemon-reload
-    run systemctl enable --now t2-send.service
+    run systemctl enable t2-send.service
+    run systemctl restart t2-send.service
   else
     note "직접 띄우세요:"
     say  "    journalctl -k -f -o short-iso --lines=0 | $T2 send --server $SERVER --host \$(hostname) --source dmesg"
@@ -285,7 +292,9 @@ if [ "$ROLE" = server ]; then
   # 유닛을 안 만들었으면 **아무도 안 띄웠습니다.** 그걸 두드려 보고 "응답이
   # 없다"고 말하면 설치가 실패한 것처럼 읽힙니다.
   if [ "$USE_SYSTEMD" = 1 ] && command -v curl >/dev/null 2>&1; then
-    for _ in $(seq 20); do
+    # 다시 띄우는 동안은 응답이 없습니다. 레코드를 다 읽고 나야 답하는데,
+    # 레코드는 계속 늘어나니 넉넉히 기다립니다(30초).
+    for _ in $(seq 60); do
       ANSWER="$(curl -sf "http://$WHERE:$PORT/health" 2>/dev/null || true)"
       [ -n "$ANSWER" ] && break
       sleep 0.5
