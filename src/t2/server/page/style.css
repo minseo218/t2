@@ -88,6 +88,10 @@ code, .mono { font-family: var(--mono); }
 .pill.warn { color: var(--amber); background: var(--amber-soft); }
 .pill.crit { color: var(--red); background: var(--red-soft); }
 .pill.crit::before { animation: pulse 1.6s ease-in-out infinite; }
+/* 누를 수 있는 상태 표시. 색은 상태가 정하니 글자 밑줄만 뺍니다. */
+a.pill { text-decoration: none; }
+a.pill:hover { filter: brightness(.94); }
+a.pill:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .sync { margin-left: auto; display: flex; align-items: center; gap: .5rem;
         font-size: .78rem; color: var(--faint); white-space: nowrap; }
 .sync .dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--faint); }
@@ -151,6 +155,11 @@ table.mini tbody tr:hover { background: none; }
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 .filters form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+/* 구간 두 칸. 고른 게 있으면 고르기 칸과 같은 표시(.set)를 씁니다. */
+.filters .when { font: inherit; font-size: .82rem; padding: .3rem .4rem;
+                 border: 1px solid var(--line); border-radius: .4rem;
+                 background: var(--surface); color: inherit; }
+.filters .tilde { color: var(--faint); font-size: .8rem; }
 .search { position: relative; flex: 1 1 16rem; min-width: 12rem; }
 .search input {
   width: 100%; padding: .45rem 2.2rem .45rem 2rem; font: inherit; color: var(--text);
@@ -172,7 +181,7 @@ select {
   background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52%;
   background-size: 5px 5px; background-repeat: no-repeat;
 }
-select.set { border-color: var(--accent); background-color: var(--accent-soft); }
+select.set, .filters .when.set { border-color: var(--accent); background-color: var(--accent-soft); }
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .5rem;
          font-size: .78rem; color: var(--faint); }
 .chip { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .3rem .15rem .6rem;

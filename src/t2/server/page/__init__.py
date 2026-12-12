@@ -97,12 +97,18 @@ def render(
         )
     body = f'{lead}<div id="results">{results}</div>'
 
+    # 구간을 고른 화면은 **스스로 갱신하지 않습니다.** 과거 한 토막을 보고
+    # 있는데 30초마다 다시 긁어 봐야 같은 그림이고, 살아 있는 화면처럼
+    # 보이기만 합니다.
+    beat = 0 if (view.start or view.end) else words.REFRESH
+    refresh_meta = f'<meta http-equiv="refresh" content="{beat}">' if beat else ""
+
     return f"""<!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<noscript><meta http-equiv="refresh" content="{words.REFRESH}"></noscript>
+<noscript>{refresh_meta}</noscript>
 <title>{escape(title)}</title><style>{CSS}</style></head>
-<body data-refresh="{words.REFRESH}" data-live="{all_live}" data-total="{all_total}">
+<body data-refresh="{beat}" data-live="{all_live}" data-total="{all_total}">
 {draw.header(pill)}
 <main class="wrap">
 {draw.tabs(b, packs)}

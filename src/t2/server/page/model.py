@@ -28,12 +28,16 @@ class View:
     pack: str | None = None
     verdict: str | None = None
     since: str | None = None
+    start: str | None = None
+    """구간의 시작(`2026-12-12T09:30`). 분까지 고릅니다."""
+    end: str | None = None
+    """구간의 끝. 둘 중 하나만 적어도 됩니다."""
     q: str | None = None
     tab: str | None = None
     by: str | None = None
     """None 이면 건별(호스트·장치마다 한 줄), "record" 면 문제별(레코드마다 한 줄)."""
 
-    KEYS = ("tab", "by", "host", "pack", "verdict", "since", "q")
+    KEYS = ("tab", "by", "host", "pack", "verdict", "since", "start", "end", "q")
     SHAPE = ("tab", "by")  # 무엇을 보느냐가 아니라 어떻게 보느냐
 
     def link(self, **changes) -> str:
@@ -60,7 +64,12 @@ class View:
         if self.verdict:
             out.append(("판정", words.VERDICT_LABEL.get(self.verdict, self.verdict),
                         self.link(verdict=None)))
-        if self.since:
+        if self.start or self.end:
+            # 구간을 고르면 기간 고르기는 무시됩니다. 둘 다 적어 놓고 한쪽만
+            # 듣는 화면은 0건이 왜 0건인지 못 읽게 만듭니다.
+            out.append(("구간", words.picked(self.start, self.end),
+                        self.link(start=None, end=None)))
+        elif self.since:
             out.append(("기간", words.SINCE.get(self.since, (self.since,))[0],
                         self.link(since=None)))
         if self.q:
@@ -191,11 +200,20 @@ def build(
         return not view.host or host == view.host
 
     window = words.SINCE.get(view.since or "", (None, None))[1]
+    start = words.moment(view.start, now)
+    end = words.moment(view.end, now)
 
     def in_time(e: Episode) -> bool:
+        when = words.parse(e.last_at)
+        if start or end:
+            # 고른 구간이 이기고, 기간 고르기는 안 봅니다.
+            if when is None:
+                return False
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=now.tzinfo)
+            return not (start and when < start) and not (end and when > end)
         if window is None:
             return True
-        when = words.parse(e.last_at)
         return when is not None and words.since(when, now) < window
 
     def in_text_e(e: Episode) -> bool:

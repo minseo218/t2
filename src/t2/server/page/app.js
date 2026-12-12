@@ -7,10 +7,11 @@
   root.classList.add("js");
   Array.prototype.forEach.call(document.querySelectorAll(".js-only"), function (el) { el.hidden = false; });
 
-  var PERIOD = (parseInt(document.body.getAttribute("data-refresh"), 10) || 30) * 1000;
-  var KEY = "t2.paused";
-  var paused = false;
-  try { paused = localStorage.getItem(KEY) === "1"; } catch (e) { /* 저장소가 막혀 있어도 됩니다 */ }
+  // 0 이면 구간을 골라 놓은 화면입니다. 갱신하지 않습니다.
+  var beat = parseInt(document.body.getAttribute("data-refresh"), 10);
+  if (isNaN(beat)) beat = 30;
+  var PERIOD = beat * 1000;
+  var frozen = beat <= 0;
 
   var busy = false, timer = null, lastOk = Date.now(), failed = false;
 
@@ -36,23 +37,21 @@
   // ── 동기화 표시 ── 화면이 살아 있는지가 **늘** 보여야 합니다. 멈춘 화면이
   // 멀쩡해 보이면 그게 제일 큰 거짓말입니다.
   function paint() {
-    var box = $("#sync"), txt = $("#sync-text"), btn = $("#sync-toggle");
+    var box = $("#sync"), txt = $("#sync-text");
     if (!box) return;
-    box.className = "sync" + (failed ? " fail" : paused ? "" : " on");
+    box.className = "sync" + (failed ? " fail" : frozen ? "" : " on");
     if (failed) {
       txt.textContent = "서버 연결 끊김 · 마지막 성공 " + clock(new Date(lastOk));
-    } else if (paused) {
-      txt.textContent = "자동 갱신 꺼짐 · " + clock(new Date(lastOk));
+    } else if (frozen) {
+      txt.textContent = "고른 구간 · 갱신 안 함";
     } else {
       txt.textContent = "실시간 · " + clock(new Date(lastOk)) + " 갱신";
     }
-    btn.textContent = paused ? "자동 갱신 켜기" : "일시정지";
-    btn.setAttribute("aria-pressed", paused ? "true" : "false");
   }
 
   function schedule() {
     clearTimeout(timer);
-    if (!paused) timer = setTimeout(refresh, PERIOD);
+    if (!frozen) timer = setTimeout(refresh, PERIOD);
   }
 
   // ── 알림 ── 새 장애가 들어오면 탭 제목을 깜빡이고, 켜 두었으면 소리를 냅니다.
@@ -207,21 +206,12 @@
     if (ev.key === "r") { ev.preventDefault(); refresh(); }
   });
 
-  var toggle = $("#sync-toggle");
-  if (toggle) {
-    toggle.addEventListener("click", function () {
-      paused = !paused;
-      try { localStorage.setItem(KEY, paused ? "1" : "0"); } catch (e) { /* 없어도 됩니다 */ }
-      paint();
-      if (paused) clearTimeout(timer); else refresh();
-    });
-  }
   var now = $("#sync-now");
   if (now) now.addEventListener("click", refresh);
 
   // 다른 탭에 가 있던 동안 멈춰 있었으면, 돌아오자마자 다시 읽습니다.
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && !paused && Date.now() - lastOk > PERIOD) refresh();
+    if (!document.hidden && !frozen && Date.now() - lastOk > PERIOD) refresh();
   });
 
   localize();

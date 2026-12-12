@@ -72,6 +72,33 @@ def parse(text: str | None) -> datetime | None:
         return None
 
 
+def picked(start: str | None, end: str | None) -> str:
+    """고른 구간 한 줄. 한쪽만 고른 것도 말이 되게 적습니다.
+
+    아래 `span` 과 헷갈리지 마세요. 그쪽은 길이(`3분 20초`)이고 이쪽은
+    언제부터 언제까지입니다.
+    """
+    nice = lambda t: (t or "").replace("T", " ")
+    if start and end:
+        return f"{nice(start)} ~ {nice(end)}"
+    if start:
+        return f"{nice(start)} 부터"
+    return f"{nice(end)} 까지"
+
+
+def moment(text: str | None, like: datetime) -> datetime | None:
+    """브라우저의 datetime-local 한 칸(`2026-12-12T09:30`)을 시각으로.
+
+    그 칸은 **시간대를 안 적어 보냅니다.** 보는 사람이 자기 시계로 고른
+    값이니, 화면이 쓰는 시간대를 그대로 붙입니다. 안 붙이면 UTC 로 읽혀서
+    아홉 시간 어긋난 구간이 나옵니다.
+    """
+    when = parse(text)
+    if when is None:
+        return None
+    return when.replace(tzinfo=like.tzinfo) if when.tzinfo is None else when
+
+
 def since(when: datetime, now: datetime) -> timedelta:
     """`now - when`. 한쪽만 시간대가 있으면 맞춰서 뺍니다."""
     if when.tzinfo and now.tzinfo is None:

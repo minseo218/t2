@@ -55,15 +55,28 @@ def status(b: Board, all_live: int, all_total: int, all_gaps: int) -> tuple[str,
 
     필터를 걸어 둔 채 다른 장비에 불이 나도 상단 바는 알려야 합니다.
     """
+    # 세 번째 칸은 **그 숫자를 눌렀을 때 갈 곳**입니다. 숫자만 보여주고
+    # 어디서 보는지 안 알려주면, 읽은 사람이 탭을 뒤지며 같은 숫자를 다시
+    # 찾습니다. 좁히기는 일부러 다 풉니다 — 상단 바는 전체로 센 수라,
+    # 걸려 있던 조건을 들고 가면 눌러서 나온 목록이 그 수보다 적습니다.
     if all_live:
-        cls, text, title = "crit", f"진행중인 장애 {all_live}건", f"({all_live}) T2 · 진행중 {all_live}건"
+        cls, text = "crit", f"진행중인 장애 {all_live}건"
+        title, go = f"({all_live}) T2 · 진행중 {all_live}건", "./?since=live"
     elif all_total:
-        cls, text, title = "warn", f"확인할 항목 {all_total}건", f"T2 · 확인할 항목 {all_total}건"
+        cls, text = "warn", f"확인할 항목 {all_total}건"
+        title, go = f"T2 · 확인할 항목 {all_total}건", "./"
     elif all_gaps:
-        cls, text, title = "warn", f"수집 경고 {all_gaps}건", "T2 · 수집 경고"
+        cls, text = "warn", f"수집 경고 {all_gaps}건"
+        title, go = "T2 · 수집 경고", "./?tab=collect"
     else:
-        cls, text, title = "ok", "감지된 장애 없음", "T2 · 감지 안됨"
-    return f'<span id="status" class="pill {cls}" role="status">{_e(text)}</span>', title
+        cls, text, title, go = "ok", "감지된 장애 없음", "T2 · 감지 안됨", ""
+    if not go:
+        return f'<span id="status" class="pill {cls}" role="status">{_e(text)}</span>', title
+    return (
+        f'<a id="status" class="pill {cls}" role="status" href="{_e(go)}" '
+        f'title="이 건들만 봅니다">{_e(text)}</a>',
+        title,
+    )
 
 
 def header(pill: str) -> str:
@@ -76,7 +89,6 @@ def header(pill: str) -> str:
         f"{words.REFRESH}초마다 갱신</span>"
         '<button id="sound" class="btn js-only" type="button" hidden '
         'title="새 장애가 들어오면 소리로 알립니다">알림음 꺼짐</button>'
-        '<button id="sync-toggle" class="btn js-only" type="button" hidden>일시정지</button>'
         '<button id="sync-now" class="btn js-only" type="button" hidden '
         'title="지금 갱신 (r)">↻</button>'
         "</div></div></header>"
@@ -133,6 +145,7 @@ def filters(b: Board, hosts: list[str], packs) -> str:
         + select("host", "모든 호스트", v.host, [(h, h) for h in hosts])
         + select("verdict", "모든 판정", v.verdict, verdicts)
         + select("since", "전체 기간", v.since, [(k, t) for k, (t, _) in words.SINCE.items()])
+        + when_picker(v)
         + keep
         + (f'<input type="hidden" name="by" value="{_e(v.by)}">' if v.by else "")
         + '<button class="btn primary js-hide" type="submit">적용</button>'
@@ -148,6 +161,25 @@ def filters(b: Board, hosts: list[str], packs) -> str:
         "</div>"
         + chips(v)
         + "</div>"
+    )
+
+
+def when_picker(v: View) -> str:
+    """구간 고르기. **분까지** 고릅니다.
+
+    멈춤 단추를 없애고 이걸 뒀습니다. 멈추면 화면이 지금을 보여주는 척하며
+    과거에 서 있습니다. 구간을 고르면 어디에 서 있는지가 주소와 조건 줄에
+    그대로 적히고, 그 주소를 넘기면 상대도 같은 구간을 봅니다.
+    """
+    on = " set" if (v.start or v.end) else ""
+    return (
+        f'<label class="sr" for="f-start">구간 시작</label>'
+        f'<input id="f-start" class="when{on}" type="datetime-local" name="start" '
+        f'value="{_e(v.start or "")}" title="이 시각부터">'
+        f'<span class="tilde" aria-hidden="true">~</span>'
+        f'<label class="sr" for="f-end">구간 끝</label>'
+        f'<input id="f-end" class="when{on}" type="datetime-local" name="end" '
+        f'value="{_e(v.end or "")}" title="이 시각까지">'
     )
 
 
