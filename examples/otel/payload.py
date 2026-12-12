@@ -53,7 +53,7 @@ def metrics() -> dict:
     rows = [
         ("DCGM_FI_DEV_XID_ERRORS", 48.0, {"gpu": "3", "Hostname": HOST}),
         ("DCGM_FI_DEV_ECC_DBE_VOL_TOTAL", 4.0, {"gpu": "3", "Hostname": HOST}),
-        ("DCGM_FI_DEV_ECC_MODE", 1.0, {"gpu": "3", "Hostname": HOST}),
+        ("DCGM_FI_DEV_ECC_CURRENT", 1.0, {"gpu": "3", "Hostname": HOST}),
         ("DCGM_FI_DEV_GPU_TEMP", 84.0, {"gpu": "3", "Hostname": HOST}),
     ]
     return {"resourceMetrics": [{

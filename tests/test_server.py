@@ -660,7 +660,7 @@ def test_a_known_record_does_not_hide_the_others(tmp_path):
     h = Hub(PACKS, Store(tmp_path / "t.db"))
     scrape = (
         'DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3"} 2\n'
-        'DCGM_FI_DEV_ECC_MODE{gpu="3"} 0\n'
+        'DCGM_FI_DEV_ECC_CURRENT{gpu="3"} 0\n'
     )
     h.take_metrics("gpu-07", scrape, "dcgm", at())
     assert sorted(f.record_id for f in h.store.findings()) == ["GPU-0003", "GPU-0015"]
@@ -669,7 +669,7 @@ def test_a_known_record_does_not_hide_the_others(tmp_path):
 def test_a_draft_record_is_marked_not_hidden(tmp_path):
     """초안은 Known 이 안 됩니다. 숨기지도 않지만 확정처럼 보이게 두지도 않습니다."""
     h = Hub(PACKS, Store(tmp_path / "t.db"))
-    h.take_metrics("gpu-07", 'DCGM_FI_DEV_ECC_MODE{gpu="3"} 0\n', "dcgm", at())
+    h.take_metrics("gpu-07", 'DCGM_FI_DEV_ECC_CURRENT{gpu="3"} 0\n', "dcgm", at())
     (one,) = h.store.findings()
     assert (one.record_id, one.status) == ("GPU-0015", "draft")
     assert "초안" in render([], h.titles(), [], h.record_count, findings=[one])
@@ -784,7 +784,7 @@ def test_a_scrape_with_none_of_our_names_is_not_silent(tmp_path):
     taken = h.take_metrics("gpu-node-01", LIVE_DCGM, "dcgm", at())
 
     assert taken.stored == 0
-    assert "DCGM_FI_DEV_ECC_MODE" in taken.missing
+    assert "DCGM_FI_DEV_ECC_CURRENT" in taken.missing
     assert "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL" in taken.missing
 
     (one,) = h.store.scrapes()
@@ -800,7 +800,7 @@ def test_the_page_says_which_metrics_never_arrive(tmp_path):
         view=View(tab="collect"),
     )
     assert "누락" in text
-    assert "DCGM_FI_DEV_ECC_MODE" in text
+    assert "DCGM_FI_DEV_ECC_CURRENT" in text
     # 장애 탭에도 한 줄로 알립니다 — 못 보고 있다는 사실이 숨으면 안 됩니다.
     assert "누락" in render([], h.titles(), [], h.record_count, scrapes=h.store.scrapes())
 
@@ -863,7 +863,7 @@ def test_the_page_refreshes_itself(tmp_path):
 def test_a_host_that_only_sends_metrics_is_still_a_host(tmp_path):
     """지표만 보낸 호스트를 0대로 세면, 아래 지표 칸과 숫자가 서로 어긋납니다."""
     h = hub(tmp_path)
-    h.take_metrics("gpu-node-01", 'DCGM_FI_DEV_ECC_MODE{gpu="0"} 1\n', "dcgm", at())
+    h.take_metrics("gpu-node-01", 'DCGM_FI_DEV_ECC_CURRENT{gpu="0"} 1\n', "dcgm", at())
     text = render(
         [], h.titles(), h.store.hosts(), h.record_count,
         scrapes=h.store.scrapes(), view=View(tab="hosts"),

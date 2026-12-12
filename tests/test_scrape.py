@@ -25,9 +25,9 @@ from t2.server.store import Store
 
 PACKS = Path(__file__).resolve().parent.parent / "packs"
 
-TEXT = """# HELP DCGM_FI_DEV_ECC_MODE ECC mode
-# TYPE DCGM_FI_DEV_ECC_MODE gauge
-DCGM_FI_DEV_ECC_MODE{gpu="0",UUID="GPU-aaa",modelName="NVIDIA H100"} 0
+TEXT = """# HELP DCGM_FI_DEV_ECC_CURRENT ECC mode
+# TYPE DCGM_FI_DEV_ECC_CURRENT gauge
+DCGM_FI_DEV_ECC_CURRENT{gpu="0",UUID="GPU-aaa",modelName="NVIDIA H100"} 0
 # EOF
 """
 

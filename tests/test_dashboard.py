@@ -69,11 +69,34 @@ def test_a_metric_under_another_name_is_an_exporter_version_issue(tmp_path):
     assert gap.arrived_as == {"gpu-03": "DCGM_FI_DEV_ROW_REMAP_FAILED"}
 
 
+def unsupported(h: Hub, name: str) -> None:
+    """지금 팩에는 켤 수 없는 이름이 없습니다(12/12, 153·300 번을 예전 이름으로 켰습니다).
+    그 경우를 다루는 길은 남아 있어서 안내만 바꿔 시험합니다."""
+    h.guides["dcgm"]["names"][name] = {"why": "unsupported", "says": "이 판에서는 못 켭니다."}
+
+
 def test_an_unsupported_name_is_said_to_be_unfixable_by_settings(tmp_path):
     h = hub(tmp_path)
+    unsupported(h, "DCGM_FI_DEV_GPU_TEMP_LIMIT")
     h.take_metrics("gpu-01", DEFAULT_DCGM, "dcgm", at())
-    (gap,) = [g for g in watch(h, NOW).gaps if g.name == "DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS"]
+    (gap,) = [g for g in watch(h, NOW).gaps if g.name == "DCGM_FI_DEV_GPU_TEMP_LIMIT"]
     assert gap.cause == "unsupported" and gap.kind == "제약"
+
+
+def test_an_old_name_turned_off_by_default_is_fixable_by_settings(tmp_path):
+    """4.5.3 기본 목록에 없는 153 번은 **설정으로 켜집니다.** 예전 이름으로 넣으면 됩니다."""
+    h = hub(tmp_path)
+    h.take_metrics("gpu-01", DEFAULT_DCGM, "dcgm", at())
+    (gap,) = [g for g in watch(h, NOW).gaps if g.name == "DCGM_FI_DEV_GPU_TEMP_LIMIT"]
+    assert gap.cause == "default-off" and gap.kind == "설정"
+
+
+def test_the_newest_name_for_the_temperature_margin_reads_as_a_version_issue(tmp_path):
+    h = hub(tmp_path)
+    h.take_metrics("gpu-03", 'DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS{gpu="0"} 12\n', "dcgm", at())
+    (gap,) = [g for g in watch(h, NOW).gaps if g.name == "DCGM_FI_DEV_GPU_TEMP_LIMIT"]
+    assert gap.cause == "renamed"
+    assert gap.arrived_as == {"gpu-03": "DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS"}
 
 
 def test_a_failed_scrape_is_recorded_as_down(tmp_path):
@@ -376,14 +399,15 @@ def test_a_name_the_exporter_cannot_enable_does_not_paint_the_feed_amber(tmp_pat
     """켤 수 없는 이름까지 노랑으로 칠하면 모든 길이 늘 노랑이라 경고가 배경음이 됩니다.
     **이름은 그대로 안 온다고 세고**, 레코드도 못 보는 것으로 셉니다."""
     h = hub(tmp_path)
+    unsupported(h, "DCGM_FI_DEV_GPU_TEMP_LIMIT")
     full = "".join(
-        f'{n}{{gpu="0"}} 0\n' for n in sorted(h.wants["dcgm"]) if n != "DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS"
+        f'{n}{{gpu="0"}} 0\n' for n in sorted(h.wants["dcgm"]) if n != "DCGM_FI_DEV_GPU_TEMP_LIMIT"
     )
     h.take_metrics("gpu-02", full, "dcgm", at())
     w = watch(h, NOW)
     (feed,) = [m for host in w.hosts for m in host.metrics]
     assert feed.state == "ok"
-    assert feed.missing == ["DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS"]
+    assert feed.missing == ["DCGM_FI_DEV_GPU_TEMP_LIMIT"]
     assert "GPU-0009" in w.blind["gpu-02"]
 
 

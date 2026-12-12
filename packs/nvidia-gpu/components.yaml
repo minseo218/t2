@@ -61,18 +61,20 @@ metrics:
       - DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
       # 85 같은 숫자를 우리가 고르지 않습니다. 카드가 자기 임계까지의
       # 여유를 직접 줍니다 — 0 이하면 그 카드의 임계에 닿은 것입니다.
-      - DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS
+      # 4.5.3 의 이름입니다. 최신 판은 GPU_TEMP_MARGIN_CELSIUS 로 내보냅니다.
+      - DCGM_FI_DEV_GPU_TEMP_LIMIT
       - DCGM_FI_DEV_ROW_REMAP_FAILURE
-      - DCGM_FI_DEV_ECC_MODE
+      # 4.5.3 의 이름입니다. 최신 판은 ECC_MODE 로 내보냅니다.
+      - DCGM_FI_DEV_ECC_CURRENT
 
 # **여기 적은 이름 대부분이 dcgm-exporter 기본 설정에서 안 나옵니다.**
 # NVIDIA/dcgm-exporter 의 etc/default-counters.csv 를 직접 확인한 결과입니다.
 #
 #   ECC_DBE_VOL_TOTAL        주석 처리됨 (어느 판이나)
 #   ECC_SBE_VOL_TOTAL        주석 처리됨 (어느 판이나)
-#   GPU_TEMP_MARGIN_CELSIUS  4.5.3 에는 줄 자체가 없음 — **못 켭니다**
+#   GPU_TEMP_MARGIN_CELSIUS  4.5.3 에서는 GPU_TEMP_LIMIT 라는 이름으로 켭니다(같은 153 번)
 #   ROW_REMAP_FAILURE        켜져 있음 (4.5.3). 최신 판은 FAILED 로 이름이 바뀜
-#   ECC_MODE                 어느 판에도 없음 — 직접 넣어야 합니다
+#   ECC_MODE                 어느 판에도 없음 — 직접 넣어야 합니다. 4.5.3 은 ECC_CURRENT(같은 300 번)
 #
 # 즉 **기본값 그대로면 수치 레코드가 거의 다 죽습니다.** 걸리는 게 없는 게
 # 아니라 볼 숫자가 안 오는 것인데, 발생 기록에는 아무것도 안 남아서 화면이
@@ -87,7 +89,8 @@ metrics:
 #   DCGM_FI_DEV_ECC_DBE_VOL_TOTAL,       counter, Total number of double-bit volatile ECC errors.
 #   DCGM_FI_DEV_ECC_SBE_VOL_TOTAL,       counter, Total number of single-bit volatile ECC errors.
 #   DCGM_FI_DEV_ROW_REMAP_FAILURE,       gauge,   Whether remapping of rows has failed
-#   DCGM_FI_DEV_ECC_MODE,                gauge,   Current ECC mode for the device
+#   DCGM_FI_DEV_GPU_TEMP_LIMIT,          gauge,   Thermal margin temperature (distance to nearest slowdown threshold)
+#   DCGM_FI_DEV_ECC_CURRENT,             gauge,   Current ECC mode for the device
 #
 # 이름을 우리 마음대로 바꾸지 않습니다. exporter 가 내보내는 이름 그대로입니다.
 #
@@ -98,12 +101,12 @@ metrics:
 # **돌고 있는 판**에 맞춰 둡니다. 둘 다 보게 하려면 엔진이 "여럿 중 하나"를
 # 받아야 합니다 — 아직 없습니다.
 #
-# **GPU_TEMP_MARGIN_CELSIUS 는 4.5.3 에서 못 켭니다.** DCGM 필드 표에는 153 번
-# 으로 있는데 exporter 가 모릅니다:
+# **GPU_TEMP_MARGIN_CELSIUS 와 ECC_MODE 는 4.5.3 에서 그 이름으로는 못 켭니다.**
 #   could not find DCGM field; err: unknown ExporterCounter field '...'
-# 한 줄이 나쁘면 exporter 가 통째로 안 뜹니다. 그래서 GPU-0009 는 이 판에서는
-# 안 걸립니다. 레코드는 그대로 두고 `missing` 에 이름이 뜨게 둡니다 —
-# 못 보는 것을 안 보는 척하지 않습니다.
+# 한 줄이 나쁘면 exporter 가 통째로 안 뜹니다. 12/12 에 원인을 찾았습니다 —
+# 필드가 없는 게 아니라 **이름이 예전 것**입니다. 4.5.3 이 쓰는 go-dcgm 에서는
+# 153 번이 GPU_TEMP_LIMIT, 300 번이 ECC_CURRENT 이고, 새 이름은 그 뒤에 붙었습니다.
+# 예전 이름으로 넣으면 켜집니다(실물 확인). 팩도 돌고 있는 판의 이름을 봅니다.
 
 # 소스마다 수집 주기가 다릅니다. 이것보다 묵으면 "못 봤다"로 칩니다.
 # 엔진은 이 숫자를 모릅니다. 팩이 정합니다.
@@ -152,13 +155,16 @@ when_missing:
         says: dcgm-exporter 기본 설정에서 주석 처리돼 있습니다.
         line: "DCGM_FI_DEV_ECC_SBE_VOL_TOTAL, counter, Total number of single-bit volatile ECC errors."
         ref: https://github.com/NVIDIA/dcgm-exporter/blob/main/etc/default-counters.csv
-      DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS:
-        why: unsupported
+      DCGM_FI_DEV_GPU_TEMP_LIMIT:
+        why: renamed
+        also: [DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS]
         says: >-
-          DCGM 필드 표에는 153 번으로 있는데 dcgm-exporter 4.5.3 이 모릅니다
-          ("unknown ExporterCounter field"). 이 판에서는 켤 수 없어서 이 레코드는
-          dcgm-exporter 로는 못 봅니다.
-        ref: https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_fields.h
+          153 번 필드입니다. dcgm-exporter 4.5.3 이 쓰는 go-dcgm 에서는 GPU_TEMP_LIMIT,
+          최신 판에서는 GPU_TEMP_MARGIN_CELSIUS 입니다. 4.5.3 에 새 이름을 넣으면
+          "unknown ExporterCounter field" 로 exporter 가 통째로 안 뜹니다.
+          어느 판의 기본 목록에서도 꺼져 있습니다.
+        line: "DCGM_FI_DEV_GPU_TEMP_LIMIT, gauge, Thermal margin temperature (distance to nearest slowdown threshold)"
+        ref: https://github.com/NVIDIA/go-dcgm/blob/main/pkg/dcgm/const_fields.go
       DCGM_FI_DEV_ROW_REMAP_FAILURE:
         why: renamed
         also: [DCGM_FI_DEV_ROW_REMAP_FAILED]
@@ -167,10 +173,12 @@ when_missing:
           ROW_REMAP_FAILED 로 내보냅니다. 팩은 돌고 있는 판(4.5.3)의 이름을 봅니다.
         line: "DCGM_FI_DEV_ROW_REMAP_FAILURE, gauge, Whether remapping of rows has failed"
         ref: https://github.com/NVIDIA/dcgm-exporter/blob/main/etc/default-counters.csv
-      DCGM_FI_DEV_ECC_MODE:
-        why: unverified
+      DCGM_FI_DEV_ECC_CURRENT:
+        why: renamed
+        also: [DCGM_FI_DEV_ECC_MODE]
         says: >-
-          어느 판의 기본 목록에도 없습니다. exporter 가 아는 이름인지 아직 확인하지
-          못했습니다 — 넣은 뒤 exporter 로그에 "unknown ExporterCounter field" 가
-          나오면 되돌립니다.
-        line: "DCGM_FI_DEV_ECC_MODE, gauge, Current ECC mode for the device"
+          300 번 필드입니다. dcgm-exporter 4.5.3 이 쓰는 go-dcgm 에서는 ECC_CURRENT,
+          최신 판에서는 ECC_MODE 입니다. 4.5.3 에 새 이름을 넣으면 exporter 가
+          통째로 안 뜹니다. 어느 판의 기본 목록에도 없어서 직접 넣어야 합니다.
+        line: "DCGM_FI_DEV_ECC_CURRENT, gauge, Current ECC mode for the device"
+        ref: https://github.com/NVIDIA/go-dcgm/blob/main/pkg/dcgm/const_fields.go

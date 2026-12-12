@@ -32,12 +32,12 @@ data:
     DCGM_FI_DEV_GPU_TEMP{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 42
     DCGM_FI_DEV_GPU_TEMP{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 45
 
-    # HELP DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS Distance to the nearest GPU slowdown temperature threshold (in C).
-    # TYPE DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS gauge
-    DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 41
+    # HELP DCGM_FI_DEV_GPU_TEMP_LIMIT Distance to the nearest GPU slowdown temperature threshold (in C).
+    # TYPE DCGM_FI_DEV_GPU_TEMP_LIMIT gauge
+    DCGM_FI_DEV_GPU_TEMP_LIMIT{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 41
     # 고장 — 0 이하면 GPU-0009 (그 카드의 임계에 닿음). 사건이라 발생 기록에 쌓입니다.
-    # DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} -2
-    DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 38
+    # DCGM_FI_DEV_GPU_TEMP_LIMIT{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} -2
+    DCGM_FI_DEV_GPU_TEMP_LIMIT{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 38
 
     # HELP DCGM_FI_DEV_ECC_DBE_VOL_TOTAL Total number of double-bit volatile ECC errors.
     # TYPE DCGM_FI_DEV_ECC_DBE_VOL_TOTAL counter
@@ -58,16 +58,15 @@ data:
     # DCGM_FI_DEV_ROW_REMAP_FAILURE{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 1
     DCGM_FI_DEV_ROW_REMAP_FAILURE{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
 
-    # HELP DCGM_FI_DEV_ECC_MODE Current ECC mode for the device.
-    # TYPE DCGM_FI_DEV_ECC_MODE gauge
+    # HELP DCGM_FI_DEV_ECC_CURRENT Current ECC mode for the device.
+    # TYPE DCGM_FI_DEV_ECC_CURRENT gauge
     #
-    # **이 이름이 진짜 DCGM 필드인지 아직 못 밝혔습니다.** NVIDIA 필드 표에는
-    # ECC_CURRENT / ECC_PENDING 만 보입니다. 진짜 카드에서 확인되면 팩과
-    # counters.csv 를 같이 고쳐야 합니다. 여기서는 가짜라 그냥 나옵니다.
-    DCGM_FI_DEV_ECC_MODE{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 1
+    # 300 번 필드입니다. dcgm-exporter 4.5.3 은 ECC_CURRENT 로, 최신 판은
+    # ECC_MODE 로 내보냅니다. 팩은 돌고 있는 판(4.5.3)의 이름을 봅니다.
+    DCGM_FI_DEV_ECC_CURRENT{gpu="0",UUID="GPU-aaaaaaaa-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 1
     # 고장 — 0 이면 GPU-0015 (ECC 가 꺼져 있음).
-    # DCGM_FI_DEV_ECC_MODE{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
-    DCGM_FI_DEV_ECC_MODE{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 1
+    # DCGM_FI_DEV_ECC_CURRENT{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 0
+    DCGM_FI_DEV_ECC_CURRENT{gpu="1",UUID="GPU-bbbbbbbb-0000-0000-0000-000000000000",modelName="NVIDIA H100 80GB HBM3"} 1
 
     # 사람이 보는 것들. T2 는 안 봅니다.
     # HELP DCGM_FI_DEV_GPU_UTIL GPU utilization (in %).

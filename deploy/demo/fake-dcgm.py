@@ -26,11 +26,11 @@ BAD = Path("/run/t2-demo-dcgm.bad")
 # 팩이 실제로 보는 다섯 개입니다. 더 늘려도 T2 는 안 봅니다.
 #   t2 kb 로 확인: packs 안의 metrics.source == dcgm
 HELP = {
-    "DCGM_FI_DEV_ECC_MODE": ("gauge", "ECC 켜짐 여부"),
+    "DCGM_FI_DEV_ECC_CURRENT": ("gauge", "ECC 켜짐 여부"),
     "DCGM_FI_DEV_ECC_SBE_VOL_TOTAL": ("counter", "정정된 단일 비트 오류 누적"),
     "DCGM_FI_DEV_ECC_DBE_VOL_TOTAL": ("counter", "정정 못 한 이중 비트 오류 누적"),
     "DCGM_FI_DEV_ROW_REMAP_FAILURE": ("gauge", "행 재배치 실패"),
-    "DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS": ("gauge", "throttle 까지 남은 온도"),
+    "DCGM_FI_DEV_GPU_TEMP_LIMIT": ("gauge", "throttle 까지 남은 온도"),
 }
 
 
@@ -50,7 +50,7 @@ def page(gpus: int, host: str, started: float) -> str:
         out.append(f"# TYPE {name} {kind}")
         for i in range(gpus):
             lab = labels(i, host)
-            if name == "DCGM_FI_DEV_ECC_MODE":
+            if name == "DCGM_FI_DEV_ECC_CURRENT":
                 v = 1
             elif name == "DCGM_FI_DEV_ECC_SBE_VOL_TOTAL":
                 # 단일 비트는 멀쩡한 장비에서도 가끔 납니다. 천천히 늘립니다.

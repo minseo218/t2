@@ -12,7 +12,8 @@ decided_by: [metric]
 metrics:
   # **설정값입니다.** 누가 켜기 전까지 계속 0입니다. 시간이 지난다고 풀리지
   # 않으므로 사건이 아니라 상태입니다.
-  - name: DCGM_FI_DEV_ECC_MODE
+  # dcgm-exporter 4.5.3 의 이름입니다(300 번). 최신 판은 ECC_MODE.
+  - name: DCGM_FI_DEV_ECC_CURRENT
     condition: "== 0"
     kind: latched
 

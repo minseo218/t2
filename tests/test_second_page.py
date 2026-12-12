@@ -200,7 +200,7 @@ def test_a_log_line_cannot_inject_markup(tmp_path):
 def test_a_host_that_only_sends_metrics_is_still_a_host(tmp_path):
     """지표만 보낸 호스트를 0대로 세면, 아래 지표 칸과 숫자가 서로 어긋납니다."""
     h = hub(tmp_path)
-    h.take_metrics("gpu-node-01", 'DCGM_FI_DEV_ECC_MODE{gpu="0"} 1\n', "dcgm", at())
+    h.take_metrics("gpu-node-01", 'DCGM_FI_DEV_ECC_CURRENT{gpu="0"} 1\n', "dcgm", at())
     from t2.server.web import hosts
     from t2.server.web.context import Ctx
 
@@ -241,7 +241,7 @@ def test_the_page_says_which_metrics_never_arrive(tmp_path):
         [], h.titles(), [], h.record_count, scrapes=h.store.scrapes()
     )
     assert "지표 미수집" in text
-    assert "DCGM_FI_DEV_ECC_MODE" in text
+    assert "DCGM_FI_DEV_ECC_CURRENT" in text
 
 
 def test_a_scrape_that_has_everything_says_nothing_alarming(tmp_path):

@@ -70,7 +70,7 @@ def exporter_text(kind: str) -> str:
             out.append(f"DCGM_FI_DEV_ECC_DBE_VOL_TOTAL{lab} {2 if (kind == 'enabled' and i == 1) else 0}")
             out.append(f"DCGM_FI_DEV_ECC_SBE_VOL_TOTAL{lab} {3 if i == 1 else 0}")
         if kind == "enabled":
-            out.append(f"DCGM_FI_DEV_ECC_MODE{lab} 1")
+            out.append(f"DCGM_FI_DEV_ECC_CURRENT{lab} 1")
     return "# HELP DCGM_FI_DEV_SM_CLOCK SM clock frequency (in MHz).\n" + "\n".join(out) + "\n"
 
 
@@ -187,7 +187,7 @@ def seed(hub: Hub, reviewer: Reviewer, now: datetime) -> None:
     for m in (150, 140, 130, 125):
         when = iso(now - timedelta(minutes=m))
         text = "\n".join(
-            [f'DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS{labels(i, "dddddddd")} {-2 if i == 2 else 18}' for i in range(4)]
+            [f'DCGM_FI_DEV_GPU_TEMP_LIMIT{labels(i, "dddddddd")} {-2 if i == 2 else 18}' for i in range(4)]
             + [f'DCGM_FI_DEV_GPU_TEMP{labels(i, "dddddddd")} 88' for i in range(4)]
         )
         hub.take_metrics("gpu-node-05", text, "dcgm", when)

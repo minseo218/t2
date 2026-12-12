@@ -19,7 +19,7 @@ components:
 
 metrics:
   - source: dcgm
-    name: DCGM_FI_DEV_ECC_MODE
+    name: DCGM_FI_DEV_ECC_CURRENT
     value: 0
     at: "2026-11-10T06:29:55Z"
     entity:

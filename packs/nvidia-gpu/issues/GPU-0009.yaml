@@ -15,7 +15,8 @@ decided_by: [metric]
 metrics:
   # **스스로 풀립니다.** 온도가 내려가면 여유가 도로 돌아옵니다. 닿았다는 건
   # 그때 일어난 일이지 계속 서 있는 상태가 아니므로 상태가 아니라 사건입니다.
-  - name: DCGM_FI_DEV_GPU_TEMP_MARGIN_CELSIUS
+  # dcgm-exporter 4.5.3 의 이름입니다(153 번). 최신 판은 GPU_TEMP_MARGIN_CELSIUS.
+  - name: DCGM_FI_DEV_GPU_TEMP_LIMIT
     condition: "<= 0"
     kind: gauge
 
