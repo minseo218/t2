@@ -103,6 +103,20 @@ cat /etc/cron.d/t2-standing              # 상시 사실 올리는 cron
 OTel 수집기는 **contrib 배포판**이어야 합니다(journald 수집기가 core 에
 없습니다). 설정과 권한은 [docs/otel.md](../docs/otel.md) 에 있습니다.
 
+### GPU 없는 장비에서 dcgm 화면 보기
+
+팩은 dcgm 지표 다섯 개를 봅니다. 진짜 dcgm-exporter 는 NVIDIA 드라이버와
+실제 GPU 가 있어야 떠서, GPU 없는 장비에서는 수집 대상이 영원히 "연결 거부"
+로 남습니다.
+
+데모와 화면 작업용으로 [demo/fake-dcgm.py](demo/fake-dcgm.py) 를 둡니다.
+**숫자는 전부 지어낸 것입니다.** 진짜 GPU 가 있는 곳에서는 쓰지 마세요.
+
+```
+sudo python3 fake-dcgm.py --port 9400 --gpus 2 --host $(hostname)
+sudo touch /run/t2-demo-dcgm.bad     # 장애 상태로 바꿉니다
+```
+
 ## 사양
 
 | | |
