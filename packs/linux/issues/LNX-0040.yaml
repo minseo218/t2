@@ -1,0 +1,20 @@
+# pr_fmt 이 "Memory failure: " 를 붙여 "Memory failure: 0x...: recovery action for ..." 가 됩니다.
+id: LNX-0040
+title: "메모리 페이지가 하드웨어 오류로 격리됐습니다"
+status: verified
+severity: critical
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "recovery action for"
+
+details: |
+  하드웨어가 메모리 페이지 손상을 알려 커널이 그 페이지를 격리했습니다(hwpoison).
+  줄 끝이 Recovered 면 격리로 끝났고, Failed 나 Ignored 면 그 페이지를 쓰던 프로세스가 죽습니다.
+
+workaround: |
+  같은 시각 MCE(LNX-0013)나 EDAC 줄로 어느 DIMM 인지 찾아 교체를 잡습니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/mm/memory-failure.c

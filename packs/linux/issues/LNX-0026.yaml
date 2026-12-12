@@ -1,0 +1,22 @@
+id: LNX-0026
+title: "하드웨어 NMI가 들어왔습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Uhhuh. NMI received for unknown reason"
+  - source: dmesg
+    pattern: "NMI: PCI system error (SERR)"
+
+details: |
+  CPU 가 마스크할 수 없는 인터럽트를 받았습니다. SERR 쪽은 PCI 장치가 시스템 오류를 올린 것이고,
+  unknown reason 쪽은 BMC·펌웨어가 보냈거나 하드웨어 오류인데 원인을 커널이 모르는 것입니다.
+
+workaround: |
+  BMC(iDRAC, iLO 등) SEL 로그에서 같은 시각 항목을 찾습니다. 특정 PCI 장치나 메모리가 나오면
+  그 부품을 점검합니다. 반복되면 펌웨어·BIOS 업데이트를 검토합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/kernel/nmi.c

@@ -1,0 +1,20 @@
+id: LNX-0030
+title: "XFS 메타데이터 손상이 감지됐습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Corruption detected. Unmount and run xfs_repair"
+
+details: |
+  XFS 가 디스크에서 읽은 메타데이터가 검증에 실패했습니다. 해당 작업은 실패하고,
+  손상이 넓으면 셧다운(LNX-0003)으로 이어집니다.
+
+workaround: |
+  블록 장치 상태를 먼저 확인합니다. 그 뒤 언마운트하고 xfs_repair -n 으로 범위를 본 다음
+  복구합니다. 백업이 최신인지 먼저 확인합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/fs/xfs/xfs_error.c

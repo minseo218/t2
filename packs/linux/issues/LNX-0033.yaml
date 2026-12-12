@@ -1,0 +1,21 @@
+id: LNX-0033
+title: "커널 BUG가 났습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "kernel BUG at %s:%u!" 와 "kernel BUG at %pB [verbose debug info unavailable]"
+signatures:
+  - source: dmesg
+    pattern: "kernel BUG at"
+
+details: |
+  커널 코드의 BUG_ON() 이 걸렸습니다. 커널이 있어서는 안 되는 상태를 만난 것이고,
+  그 프로세스는 죽고 커널 상태는 믿을 수 없게 됩니다.
+
+workaround: |
+  줄의 파일 이름과 줄 번호, 아래 스택으로 어느 모듈인지 봅니다. 재부팅하고, 같은 자리에서
+  반복되면 배포판 버그 트래커에서 그 위치로 찾아 커널 업데이트를 검토합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/lib/bug.c

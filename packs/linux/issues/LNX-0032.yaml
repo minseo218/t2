@@ -1,0 +1,19 @@
+id: LNX-0032
+title: "conntrack expectation 테이블이 꽉 찼습니다"
+status: verified
+severity: medium
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "nf_conntrack: expectation table full"
+
+details: |
+  FTP, SIP 처럼 보조 연결을 예약하는 헬퍼가 쓰는 표가 찼습니다. 새 보조 연결이 막힙니다.
+  본 conntrack 표가 찬 것(LNX-0006)과는 다른 표입니다.
+
+workaround: |
+  쓰지 않는 conntrack 헬퍼가 붙어 있는지 봅니다. 필요하면 net.netfilter.nf_conntrack_expect_max 를 올립니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/netfilter/nf_conntrack_expect.c

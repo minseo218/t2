@@ -1,0 +1,26 @@
+# 심각도 표의 글자는 "Correctable" 입니다("Corrected" 가 아닙니다).
+id: LNX-0028
+title: "PCIe 정정 오류가 반복됩니다 (AER)"
+status: verified
+severity: low
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Bus Error: severity=Correctable"
+    times: 10           # 정정 오류는 가끔 납니다. 몰려서 나와야 봅니다.
+
+assembled_from:
+  - 'Bus Error: severity='
+  - '"Correctable"'
+
+details: |
+  PCIe 링크에서 오류가 나 하드웨어가 고쳤습니다. 서비스는 그대로지만 몰려 나오면
+  링크 품질이 나쁜 것이고, 로그 폭주로 CPU 를 쓰기도 합니다.
+
+workaround: |
+  어느 장치인지 lspci -s 로 보고, 재장착이나 슬롯 변경을 계획합니다.
+  ASPM 관련이면 BIOS 나 pcie_aspm=off 로 사라지기도 합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/pci/pcie/aer.c

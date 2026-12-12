@@ -1,0 +1,24 @@
+id: LNX-0019
+title: "소프트웨어 RAID에서 디스크가 빠졌습니다 (md)"
+status: verified
+severity: critical
+decided_by: [signature]
+
+# raid1·raid10·raid5(raid4/6 포함)가 같은 문장을 씁니다.
+#   "md/raid1:%s: Disk failure on %pg, disabling device."
+signatures:
+  - source: dmesg
+    pattern: "Disk failure on <DEVICE>, disabling device"
+
+details: |
+  md 가 멤버 디스크를 고장으로 보고 어레이에서 뺐습니다. 어레이는 degraded 상태로 돌고,
+  남은 디스크가 하나 더 죽으면 데이터를 잃습니다.
+
+workaround: |
+  cat /proc/mdstat 과 mdadm --detail 로 어느 디스크인지 확인하고 교체합니다.
+  교체 뒤 mdadm --add 로 넣고 재구성이 끝날 때까지 지켜봅니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/md/raid1.c
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/md/raid10.c
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/md/raid5.c

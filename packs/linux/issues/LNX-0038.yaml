@@ -1,0 +1,26 @@
+# 5.15 와 지금의 문구가 다릅니다. 둘 다 적고 각각의 소스를 겁니다.
+id: LNX-0038
+title: "클럭소스가 불안정해 바뀌었습니다"
+status: verified
+severity: low
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "unstable due to frequency skew"
+  - source: dmesg
+    pattern: "unstable due to inter CPU skew"
+  - source: dmesg
+    pattern: "as unstable because the skew is too large"
+
+details: |
+  커널이 TSC 를 믿을 수 없다고 보고 다른 클럭소스(hpet, acpi_pm)로 바꿨습니다.
+  시간 읽기가 느려져 시스템 콜이 많은 서비스의 지연이 늘어납니다.
+
+workaround: |
+  cat /sys/devices/system/clocksource/clocksource0/current_clocksource 로 지금 값을 봅니다.
+  VM 이면 하이퍼바이저 부하, 베어메탈이면 BIOS 전원 설정(C-state)을 확인합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/time/clocksource.c
+  - https://raw.githubusercontent.com/torvalds/linux/v5.15/kernel/time/clocksource.c

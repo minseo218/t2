@@ -1,0 +1,22 @@
+id: LNX-0037
+title: "SATA 디스크 명령이 반복해서 실패합니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+# libata: "ata1.00: failed command: READ FPDMA QUEUED"
+signatures:
+  - source: dmesg
+    pattern: "failed command:"
+    times: 3
+
+details: |
+  libata 가 디스크 명령 실패를 처리하고 있습니다. 이어서 링크 리셋이 따라옵니다.
+  몰려 나오면 디스크 불량이거나 케이블, 백플레인, 컨트롤러 문제입니다.
+
+workaround: |
+  smartctl -a 로 재할당·대기 섹터를 봅니다. SMART 가 깨끗한데 반복되면 케이블이나
+  포트를 바꿔 봅니다. 따라가면 디스크, 안 따라가면 경로 쪽입니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/ata/libata-eh.c

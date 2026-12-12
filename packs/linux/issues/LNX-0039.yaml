@@ -1,0 +1,20 @@
+id: LNX-0039
+title: "감사 로그 백로그가 넘쳐 이벤트를 잃었습니다"
+status: verified
+severity: low
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "backlog limit exceeded"
+
+details: |
+  auditd 가 커널이 내는 감사 이벤트를 따라가지 못해 백로그가 찼습니다. 넘친 이벤트는 버려집니다.
+  audit_failure 가 2 로 설정돼 있으면 패닉합니다.
+
+workaround: |
+  auditctl -s 로 backlog_limit 와 lost 를 봅니다. 규칙이 과하면 줄이고, 아니면
+  -b 로 backlog_limit 를 올립니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/audit.c

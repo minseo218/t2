@@ -1,0 +1,20 @@
+id: LNX-0043
+title: "임계 온도에 닿았습니다"
+status: verified
+severity: critical
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "critical temperature reached"
+
+details: |
+  열 영역이 critical 지점을 넘어 커널이 서버를 끄거나 재부팅합니다.
+  클럭을 낮춘 것(LNX-0011)과 달리 서비스가 바로 멈춥니다.
+
+workaround: |
+  BMC 에서 팬, 흡기 온도, 히트싱크 상태를 봅니다. 팬 고장이면 교체하고,
+  랙 전체가 뜨거우면 냉방을 확인합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/thermal/thermal_core.c

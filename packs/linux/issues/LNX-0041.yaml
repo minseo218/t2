@@ -1,0 +1,21 @@
+id: LNX-0041
+title: "NIC 송신 큐가 멈췄습니다 (NETDEV WATCHDOG)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 지금: "NETDEV WATCHDOG: CPU: %d: transmit queue %u timed out %u ms"
+signatures:
+  - source: dmesg
+    pattern: "NETDEV WATCHDOG:"
+
+details: |
+  NIC 송신 큐가 일정 시간 패킷을 내보내지 못해 드라이버가 장치를 리셋합니다.
+  리셋 동안 그 인터페이스는 끊깁니다.
+
+workaround: |
+  같은 줄의 드라이버 이름을 보고 ethtool -i 로 드라이버·펌웨어 버전을 확인합니다.
+  반복되면 펌웨어를 올리고, 오프로드(TSO, GRO)를 하나씩 꺼 보며 원인을 좁힙니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/sched/sch_generic.c

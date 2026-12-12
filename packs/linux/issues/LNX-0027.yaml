@@ -1,0 +1,27 @@
+# 커널: "%s Bus Error: severity=%s" — 앞 %s 는 PCIe, 뒤 %s 는 같은 파일의 심각도 표
+# (aer_error_severity_string)에서 옵니다. 둘이 떨어져 있어 조각으로 대조합니다.
+# "Uncorrectable (" 까지만 적어 Fatal·Non-Fatal 둘 다 잡습니다.
+id: LNX-0027
+title: "PCIe 정정 불가 오류가 났습니다 (AER)"
+status: verified
+severity: critical
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Bus Error: severity=Uncorrectable ("
+
+assembled_from:
+  - 'Bus Error: severity='
+  - '"Uncorrectable ('
+
+details: |
+  PCIe 링크나 장치가 정정할 수 없는 오류를 냈습니다. Fatal 이면 링크를 리셋해야 하고
+  그 장치(NIC, NVMe, GPU, HBA)는 그동안 끊깁니다. 다음 줄들에 장치 주소와 오류 종류가 나옵니다.
+
+workaround: |
+  줄에 찍힌 PCI 주소로 lspci -s 해서 어느 장치인지 봅니다. 같은 장치에서 반복되면
+  재장착, 슬롯 변경, 교체 순으로 갑니다. 펌웨어 업데이트도 같이 확인합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/pci/pcie/aer.c

@@ -1,0 +1,20 @@
+id: LNX-0042
+title: "Intel NIC 하드웨어가 멈췄습니다 (e1000e)"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Detected Hardware Unit Hang"
+
+details: |
+  e1000e 드라이버가 NIC 송신 유닛이 멈춘 것을 감지했습니다. 링크는 리셋되고 그동안 끊깁니다.
+  특정 칩셋에서 오프로드와 겹쳐 잘 납니다.
+
+workaround: |
+  ethtool -K <인터페이스> tso off gso off 로 오프로드를 끄고 지켜봅니다.
+  그래도 반복되면 드라이버 버전과 NIC 펌웨어를 확인합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/intel/e1000e/netdev.c

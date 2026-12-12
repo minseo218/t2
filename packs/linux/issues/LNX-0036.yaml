@@ -1,0 +1,23 @@
+id: LNX-0036
+title: "NVMe 컨트롤러를 리셋했습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "timeout, reset controller"
+  - source: dmesg
+    pattern: "controller is down; will reset"
+
+details: |
+  NVMe 컨트롤러가 응답하지 않거나 CSTS 에 치명 상태를 올려 커널이 컨트롤러를 리셋했습니다.
+  그동안 그 장치의 I/O 는 멈춥니다. 리셋이 실패하면 장치가 사라집니다.
+
+workaround: |
+  줄의 CSTS 값을 봅니다. 0xffffffff 면 PCIe 에서 장치가 떨어진 것이라 AER(LNX-0027)과 같이 봅니다.
+  반복되면 펌웨어 업데이트나 교체를 잡습니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/pci.c
+  - https://raw.githubusercontent.com/torvalds/linux/v5.15/drivers/nvme/host/pci.c

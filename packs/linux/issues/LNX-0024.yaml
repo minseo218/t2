@@ -1,0 +1,21 @@
+id: LNX-0024
+title: "커널 메모리 할당이 실패했습니다"
+status: verified
+severity: medium
+decided_by: [signature]
+
+# 커널: warn_alloc(..., "page allocation failure: order:%u", order)
+signatures:
+  - source: dmesg
+    pattern: "page allocation failure: order:"
+
+details: |
+  커널이 연속된 페이지를 확보하지 못했습니다. 전체 메모리가 남아 있어도 단편화로 납니다.
+  order 가 클수록(연속 페이지가 많을수록) 단편화 쪽입니다.
+
+workaround: |
+  같은 블록의 Mem-Info 와 order 를 봅니다. order 가 높고 반복되면 vm.min_free_kbytes 를
+  올리거나 메모리 압축(echo 1 > /proc/sys/vm/compact_memory)을 검토합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/mm/page_alloc.c

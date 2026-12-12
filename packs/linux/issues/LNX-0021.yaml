@@ -1,0 +1,20 @@
+id: LNX-0021
+title: "본딩의 모든 인터페이스가 내려갔습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "now running without any active interface!"
+
+details: |
+  본딩에 묶인 링크가 전부 끊겨 그 본딩 인터페이스로는 통신이 안 됩니다.
+  한쪽 링크만 끊긴 건 이 줄이 아니라 LNX-0007 쪽입니다.
+
+workaround: |
+  /proc/net/bonding/<본딩 이름> 에서 슬레이브마다 상태를 봅니다. 스위치 쪽 포트와
+  LACP 설정, 케이블을 확인합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/bonding/bond_main.c

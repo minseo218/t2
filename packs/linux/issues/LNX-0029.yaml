@@ -1,0 +1,20 @@
+id: LNX-0029
+title: "ext4 저널이 중단됐습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "Detected aborted journal"
+
+details: |
+  ext4 저널(jbd2)이 오류로 중단돼 더 이상 메타데이터를 쓸 수 없습니다. 파일시스템은
+  읽기 전용이 됩니다. 밑의 장치 I/O 오류가 원인인 경우가 많습니다.
+
+workaround: |
+  같은 시각 블록 장치 오류(LNX-0009)를 먼저 봅니다. 장치가 멀쩡하면 언마운트 후 fsck 를 돌립니다.
+  재마운트로 덮으면 같은 일이 반복됩니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/fs/ext4/ext4_jbd2.c

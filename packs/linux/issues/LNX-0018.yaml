@@ -1,0 +1,21 @@
+id: LNX-0018
+title: "hard lockup — CPU가 인터럽트도 받지 못했습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "CPU%u: Watchdog detected hard LOCKUP on cpu %u"
+signatures:
+  - source: dmesg
+    pattern: "Watchdog detected hard LOCKUP on cpu"
+
+details: |
+  CPU가 타이머 인터럽트조차 처리하지 못한 채 멈췄습니다. soft lockup 보다 한 단계 나쁩니다.
+  kernel.hardlockup_panic 이 켜져 있으면 곧바로 패닉으로 이어집니다.
+
+workaround: |
+  재부팅으로 살린 뒤 스택과 BMC(SEL) 로그를 같이 봅니다. 하드웨어 오류(MCE, NMI)가
+  같이 있으면 그쪽, 없으면 펌웨어와 드라이버를 의심합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/watchdog.c

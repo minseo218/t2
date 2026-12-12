@@ -1,0 +1,23 @@
+id: LNX-0023
+title: "TCP 소켓 메모리나 고아 소켓이 한계에 닿았습니다"
+status: verified
+severity: medium
+decided_by: [signature]
+
+# 둘 다 tcp_check_oom() 이 찍습니다.
+signatures:
+  - source: dmesg
+    pattern: "out of memory -- consider tuning tcp_mem"
+  - source: dmesg
+    pattern: "too many orphaned sockets"
+
+details: |
+  TCP 가 쓰는 메모리가 net.ipv4.tcp_mem 의 상한을 넘었거나, 프로세스가 놓은 소켓이
+  net.ipv4.tcp_max_orphans 를 넘었습니다. 커널은 해당 연결을 끊습니다.
+
+workaround: |
+  ss -s 와 /proc/net/sockstat 으로 orphan 과 mem 값을 봅니다. 연결을 닫지 않는 앱이
+  있는지 먼저 보고, 정상 부하라면 tcp_mem·tcp_max_orphans 를 올립니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/ipv4/tcp.c

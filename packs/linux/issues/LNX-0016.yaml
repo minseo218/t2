@@ -1,0 +1,23 @@
+# 프로세스가 D 상태로 120초(기본값) 넘게 깨어나지 못한 것.
+id: LNX-0016
+title: "태스크가 오래 멈춰 있습니다 (hung task)"
+status: verified
+severity: medium
+decided_by: [signature]
+
+# 커널: "INFO: task %s:%d blocked%s for more than %ld seconds."
+# 가운데 %s 는 보통 비어 있습니다.
+signatures:
+  - source: dmesg
+    pattern: "blocked for more than"
+
+details: |
+  프로세스가 끊을 수 없는 대기(D 상태)에서 kernel.hung_task_timeout_secs 넘게 풀리지 않았습니다.
+  대부분 I/O 대기입니다. 느린 디스크, 응답 없는 NFS, 꽉 찬 dirty 페이지 쓰기에서 납니다.
+
+workaround: |
+  바로 아래 찍힌 콜 스택에서 어디서 기다리는지 봅니다. 같은 시각 디스크 I/O 오류나
+  NFS 무응답(LNX-0014)이 있으면 그쪽이 원인입니다. 경고를 끄는 건 해결이 아닙니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/hung_task.c

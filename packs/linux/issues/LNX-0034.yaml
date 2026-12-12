@@ -1,0 +1,20 @@
+id: LNX-0034
+title: "오프라인 디스크로 I/O가 거부됩니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+signatures:
+  - source: dmesg
+    pattern: "rejecting I/O to offline device"
+
+details: |
+  SCSI 계층이 디스크를 offline 으로 내린 뒤에도 I/O 가 들어오고 있습니다. 오류 처리가
+  실패해 장치를 포기한 상태라 그 디스크는 다시 붙기 전까지 못 씁니다.
+
+workaround: |
+  앞쪽 로그에서 왜 offline 이 됐는지(타임아웃, 리셋 실패) 봅니다. 장치가 살아 있으면
+  echo running > /sys/block/<장치>/device/state 로 살려 보고, 아니면 교체합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_lib.c
