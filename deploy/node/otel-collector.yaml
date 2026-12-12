@@ -1,0 +1,60 @@
+# 커널 로그를 **OpenTelemetry 수집기로** T2 에 보냅니다.
+#
+#     journald ─▶ 이 수집기 ─▶ http://t2:8420/v1/logs ─▶ 판정
+#
+# 노드에서 로그를 읽어 보내는 길은 셋입니다. 하는 일은 같습니다.
+#
+#     t2 send    T2 만 쓰는 곳. 제일 가볍습니다 (install.sh agent 가 깝니다)
+#     vector     로그를 이미 다른 데로도 보내는 곳 (vector.toml)
+#     이 파일    OTLP 체계가 이미 있는 곳
+#
+# **journald 수집기는 contrib 배포판에만 있습니다.** core 에는 없습니다.
+#     otel/opentelemetry-collector-contrib
+#
+# 깔고 나서 읽을 권한을 줘야 합니다. 패키지로 깔았으면:
+#     sudo usermod -aG systemd-journal otelcol-contrib
+#     sudo su -s /bin/bash -c 'journalctl --lines 5' otelcol-contrib   # 되는지 보기
+#     sudo systemctl restart otelcol-contrib
+
+receivers:
+  journald:
+    # `journalctl -k` 와 같습니다 — _TRANSPORT=kernel 만 봅니다. 서비스 로그까지
+    # 다 보내면 T2 는 어차피 안 걸린 줄을 버리는데, 그 전까지 회선을 씁니다.
+    dmesg: true
+
+    # 본문을 **MESSAGE 글자 하나로** 만듭니다. 안 켜면 journal 레코드 통째가
+    # 본문으로 들어가는데, T2 는 글이 아닌 본문을 버립니다("본문이 글이 아님").
+    # _HOSTNAME 이 host.name 으로, PRIORITY 가 severity 로 같이 옮겨 갑니다.
+    convert_to_semantic_conventions: true
+
+    # 뜰 때 과거 로그를 다시 보내지 않습니다. 안 그러면 수집기를 다시 띄울
+    # 때마다 지난 장애가 오늘 난 것으로 쌓입니다.
+    start_at: end
+
+processors:
+  # 소스 이름은 **dmesg** 입니다. 팩의 시그니처가 그 이름으로 걸립니다.
+  # 안 적으면 T2 가 kernel 로 보는데, 그 이름으로 걸리는 레코드는 없습니다.
+  resource/t2:
+    attributes:
+      - key: t2.source
+        value: dmesg
+        action: upsert
+
+  batch:
+    timeout: 5s
+
+exporters:
+  otlphttp/t2:
+    # 밑 주소입니다. 신호마다 경로는 수집기가 붙입니다(/v1/logs).
+    endpoint: http://t2:8420
+    # T2 는 JSON 을 받습니다. 기본값인 proto 로 보내면 못 읽습니다.
+    encoding: json
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    logs:
+      receivers: [journald]
+      processors: [resource/t2, batch]
+      exporters: [otlphttp/t2]

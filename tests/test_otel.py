@@ -463,3 +463,117 @@ def _wait(until, seconds: float = 5.0) -> None:
             return
         time.sleep(0.05)
     raise AssertionError("기다렸는데 안 왔습니다")
+
+
+# ── 진짜 수집기가 보내는 모양 ────────────────────────────────────
+#
+# 여기까지는 우리가 만든 글로 시험했습니다. 그런데 수집기는 **우리가 안 쓰는
+# 기본값**을 켜고 보냅니다. 12/12 에 둘이 걸렸습니다.
+#
+#   1. otlphttp 내보내기는 **gzip 이 기본**입니다. 안 풀면 JSON 을 못 읽습니다.
+#   2. journald 수집기는 본문에 journal 레코드를 통째로 넣습니다.
+#      `convert_to_semantic_conventions: true` 를 켜야 MESSAGE 글자만 옵니다.
+
+
+def journald_payload(line: str, when: str, host: str = "gpu-07") -> dict:
+    """otelcol 의 journald 수집기가 `convert_to_semantic_conventions` 로 내는 모양.
+
+    MESSAGE 가 본문, _HOSTNAME 이 `host.name`, PRIORITY 가 severity 로 옵니다.
+    """
+    return {
+        "resourceLogs": [{
+            "resource": {"attributes": [
+                {"key": "host.name", "value": {"stringValue": host}},
+                {"key": "t2.source", "value": {"stringValue": "dmesg"}},
+            ]},
+            "scopeLogs": [{
+                "scope": {"name": "otelcol/journaldreceiver"},
+                "logRecords": [{
+                    "timeUnixNano": otel.nanos(when),
+                    "observedTimeUnixNano": otel.nanos(when),
+                    "severityNumber": 11,
+                    "severityText": "ERROR",
+                    "body": {"stringValue": line},
+                    "attributes": [
+                        {"key": "_TRANSPORT", "value": {"stringValue": "kernel"}},
+                        {"key": "SYSLOG_FACILITY", "value": {"intValue": "0"}},
+                    ],
+                }],
+            }],
+        }],
+    }
+
+
+def test_a_journald_record_judges_like_a_plain_line(tmp_path):
+    h = hub(tmp_path)
+    taken = otel.logs_in(journald_payload(XID, at()), at=at())
+    assert not taken.dropped, taken.dropped
+    assert len(taken.lines) == 1
+    one = taken.lines[0]
+    assert one.host == "gpu-07"
+    assert one.source == "dmesg", "소스가 dmesg 가 아니면 어떤 레코드에도 안 걸립니다"
+    got = h.take(one.host, one.source, one.line, one.at)
+    assert "GPU-XID-048" in got.matched, got.matched
+
+
+def test_a_raw_journal_record_in_the_body_is_dropped_and_said_so(tmp_path):
+    """`convert_to_semantic_conventions` 를 안 켜면 본문이 레코드 통째입니다."""
+    payload = journald_payload(XID, at())
+    record = payload["resourceLogs"][0]["scopeLogs"][0]["logRecords"][0]
+    record["body"] = {"kvlistValue": {"values": [
+        {"key": "MESSAGE", "value": {"stringValue": XID}},
+        {"key": "_TRANSPORT", "value": {"stringValue": "kernel"}},
+    ]}}
+    taken = otel.logs_in(payload, at=at())
+    assert not taken.lines
+    assert taken.dropped, "버렸으면 왜 버렸는지 말해야 합니다"
+
+
+def test_a_gzipped_body_is_read(tmp_path):
+    """수집기는 **기본으로 gzip 을 켭니다.** 안 풀면 아무것도 안 들어옵니다."""
+    import gzip as gz
+    import threading
+    import urllib.request
+
+    from t2.server.app import serve
+
+    h = hub(tmp_path)
+    srv = serve(h, port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+    body = gz.compress(json.dumps(journald_payload(XID, at())).encode("utf-8"))
+    ask = urllib.request.Request(
+        f"http://127.0.0.1:{port}/v1/logs", data=body,
+        headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
+    )
+    try:
+        with urllib.request.urlopen(ask) as answer:
+            assert answer.status == 200
+            assert json.loads(answer.read() or b"{}") == {}
+    finally:
+        srv.shutdown()
+    assert any(e.record_id == "GPU-XID-048" for e in h.store.episodes()), "판정이 안 났습니다"
+
+
+def test_a_broken_gzip_body_says_so_instead_of_blaming_the_json(tmp_path):
+    import threading
+    import urllib.error
+    import urllib.request
+
+    from t2.server.app import serve
+
+    h = hub(tmp_path)
+    srv = serve(h, port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+    ask = urllib.request.Request(
+        f"http://127.0.0.1:{port}/v1/logs", data=b"not gzip at all",
+        headers={"Content-Type": "application/json", "Content-Encoding": "gzip"},
+    )
+    try:
+        with pytest.raises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(ask)
+    finally:
+        srv.shutdown()
+    assert caught.value.code == 400
+    assert "압축" in caught.value.read().decode("utf-8")

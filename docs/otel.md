@@ -24,6 +24,21 @@
 packaging 뿐입니다. JSON 은 OTLP 규격에 있는 인코딩이고 수집기 쪽은
 `encoding: json` 한 줄입니다.
 
+대신 **보내는 쪽이 JSON 을 할 줄 알아야 합니다.** 규격은 서버가 JSON 을
+받는 것을 의무가 아니라 권고로 둡니다("Server implementations SHOULD
+accept..."), 그래서 도구마다 다릅니다.
+
+| | JSON | 비고 |
+|---|---|---|
+| OpenTelemetry Collector | 받고 보냅니다 | `encoding: json` |
+| Vector `opentelemetry` 소스 | **안 받습니다** | `application/x-protobuf` 만 |
+
+Vector 로 보낼 곳이 필요하면 지금은 `t2 send` 나 수집기를 씁니다.
+
+압축은 **켜 두셔도 됩니다.** 수집기는 기본으로 gzip 을 켜는데, T2 가
+풉니다(gzip·deflate). 안 풀면 보내는 쪽은 아무것도 안 바꿨는데 "JSON 을
+못 읽었습니다" 만 돌아와서 원인이 안 보입니다.
+
 ## 받기
 
 ```yaml
@@ -36,6 +51,35 @@ exporters:
 ```
 
 T2 는 `POST /v1/logs` 와 `POST /v1/metrics` 를 받습니다.
+
+### 노드의 커널 로그를 수집기로 보내기
+
+`deploy/node/otel-collector.yaml` 이 그 설정입니다. journald 에서 커널 줄만
+읽어 T2 로 보냅니다. **journald 수집기는 contrib 배포판에만** 있습니다.
+
+```yaml
+receivers:
+  journald:
+    dmesg: true                            # journalctl -k 와 같습니다
+    convert_to_semantic_conventions: true  # 본문을 MESSAGE 글자 하나로
+    start_at: end
+```
+
+`convert_to_semantic_conventions` 가 본론입니다. 안 켜면 journal 레코드가
+통째로 본문에 들어가는데, T2 는 글이 아닌 본문을 버립니다. 켜면 MESSAGE 가
+본문으로, `_HOSTNAME` 이 `host.name` 으로 같이 옮겨 옵니다.
+
+소스 이름은 `t2.source: dmesg` 로 적어 줘야 합니다. 안 적으면 T2 가
+`kernel` 로 보는데, 그 이름으로 걸리는 레코드는 없습니다.
+
+수집기 계정이 journal 을 읽을 수 있어야 합니다.
+
+```bash
+sudo usermod -aG systemd-journal otelcol-contrib
+```
+
+로그를 보내는 길은 셋입니다 — `t2 send`(제일 가볍습니다), vector, 이 수집기.
+하는 일은 같고, 그 노드에 이미 뭐가 돌고 있느냐로 고릅니다.
 
 ### 호스트와 소스는 수집기가 적습니다
 
@@ -150,6 +194,51 @@ medium→WARN). 바깥 도구는 이 숫자 하나로 거릅니다 — 우리 �
 ```json
 {"otlp": {"endpoint": "http://collector:4318", "queued": 0, "sent": 12,
           "dropped": 0, "failed": 0, "last_error": null}}
+```
+
+## 데모 환경에 켜기
+
+두 대입니다. **노드는 보내고, 서버는 받고 내보냅니다.**
+
+### 1. 노드 — 커널 로그를 OTLP 로
+
+```bash
+sudo yum install -y otel-collector-contrib    # 또는 apt / tar
+sudo cp deploy/node/otel-collector.yaml /etc/otelcol-contrib/config.yaml
+sudo sed -i 's|http://t2:8420|http://172.31.2.36:8420|' /etc/otelcol-contrib/config.yaml
+sudo usermod -aG systemd-journal otelcol-contrib
+sudo systemctl enable --now otelcol-contrib
+```
+
+`t2 send` 나 vector 가 같은 노드에서 돌고 있으면 **하나만 남기세요.** 둘 다
+돌면 같은 줄이 두 번 들어와 발생 건수가 두 배가 됩니다.
+
+확인은 T2 쪽에서 합니다.
+
+```bash
+curl -s http://172.31.2.36:8420/intake | python3 -m json.tool
+```
+
+### 2. 서버 — 판정을 내보낼 곳
+
+받을 수집기가 있어야 내보내기가 의미가 있습니다. 서버에 하나 띄웁니다.
+
+```bash
+sudo cp examples/otel/collector.yaml /etc/otelcol-contrib/config.yaml
+sudo systemctl enable --now otelcol-contrib
+```
+
+그다음 T2 에 내보낼 곳을 적습니다.
+
+```bash
+sudo ./deploy/install.sh server --bind 0.0.0.0 --otel http://127.0.0.1:4318
+```
+
+`install.sh` 가 유닛을 고치고 다시 띄웁니다. 나가고 있는지는 `/health` 가
+답합니다.
+
+```bash
+curl -s http://127.0.0.1:8420/health     # otlp.sent 가 올라가면 나가는 중입니다
 ```
 
 ## 시험

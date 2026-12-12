@@ -89,6 +89,20 @@ cat /etc/cron.d/t2-standing              # 상시 사실 올리는 cron
   && curl -sfT /tmp/s.yaml "http://t2:8420/standing/$(hostname)"
 ```
 
+### 줄을 보내는 다른 길
+
+`install.sh agent` 가 까는 `t2-send` 말고도 됩니다. 하는 일은 같습니다 —
+커널 로그를 읽어 T2 로 미는 것. 그 노드에 이미 뭐가 도는지로 고릅니다.
+
+| | 파일 | 쓸 때 |
+|---|---|---|
+| `t2 send` | `install.sh agent` 가 깝니다 | T2 만 쓰는 곳. 제일 가볍습니다 |
+| vector | [node/vector.toml](node/vector.toml) | 로그를 이미 다른 데로도 보내는 곳 |
+| OTel 수집기 | [node/otel-collector.yaml](node/otel-collector.yaml) | OTLP 체계가 이미 있는 곳 |
+
+OTel 수집기는 **contrib 배포판**이어야 합니다(journald 수집기가 core 에
+없습니다). 설정과 권한은 [docs/otel.md](../docs/otel.md) 에 있습니다.
+
 ## 사양
 
 | | |

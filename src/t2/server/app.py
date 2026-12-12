@@ -27,7 +27,9 @@
 
 from __future__ import annotations
 
+import gzip
 import json
+import zlib
 from datetime import UTC, datetime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -117,7 +119,39 @@ class Handler(BaseHTTPRequestHandler):
         if length > MAX_BODY:
             self._oops(413, f"본문이 {MAX_BODY} 바이트를 넘습니다")
             return None
-        return self.rfile.read(length) if length else b""
+        raw = self.rfile.read(length) if length else b""
+        return self._unpacked(raw)
+
+    def _unpacked(self, raw: bytes) -> bytes | None:
+        """압축해서 온 본문을 풉니다.
+
+        **수집기는 기본으로 gzip 을 켭니다.** OpenTelemetry Collector 의
+        otlphttp 내보내기가 그렇습니다. 안 풀면 "JSON 을 못 읽었습니다" 로
+        떨어지는데, 보내는 쪽은 아무것도 안 바꿨으니 왜 안 되는지가 안
+        보입니다. 설정에 `compression: none` 을 적게 하는 것보다 받는 쪽이
+        푸는 게 맞습니다 — 기본값으로 꽂히는 게 요지였습니다.
+
+        푼 뒤의 크기도 **같은 한도로 막습니다.** 안 그러면 작게 눌러 보낸
+        것이 풀리면서 메모리를 먹습니다.
+        """
+        how = (self.headers.get("Content-Encoding") or "").strip().lower()
+        if not how or how == "identity" or not raw:
+            return raw
+        try:
+            if how == "gzip":
+                opened = gzip.decompress(raw)
+            elif how == "deflate":
+                opened = zlib.decompress(raw)
+            else:
+                self._oops(415, f"{how} 로 압축한 본문은 못 읽습니다")
+                return None
+        except (OSError, zlib.error) as exc:
+            self._oops(400, f"압축을 못 풀었습니다: {exc}")
+            return None
+        if len(opened) > MAX_BODY:
+            self._oops(413, f"푼 본문이 {MAX_BODY} 바이트를 넘습니다")
+            return None
+        return opened
 
     def _html(self, page: str, extra: list[tuple[str, str]] | None = None) -> None:
         body = page.encode("utf-8")
