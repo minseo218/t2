@@ -11,8 +11,8 @@ affected_all:
   scheme: pep440
   differs_from: nvidia-driver
 details: Fabric Manager 는 드라이버와 **같은 판**이어야 합니다. 다르면 FM 서비스가 뜨다가 중단되고, NVSwitch 패브릭이 안 올라옵니다. 멀티 GPU 작업이
-  통신을 못 하는데 로그에는 SXid 하나 안 남습니다 — FM 이 아예 안 떴기 때문입니다. 릴리즈 노트에서 6개 판이 둘을 같은 번호로 내는 것을 확인했습니다 (580.173.02,
-  580.178.04, 580.196.07 외).
+  통신을 못 하는데 로그에는 SXid 하나 안 남습니다 — FM 이 아예 안 떴기 때문입니다. 릴리즈 노트에서 4개 판이 둘을 같은 번호로 내는 것을 확인했습니다 (580.178.04,
+  580.65.06, 580.82.07 외).
 workaround: FM 패키지를 드라이버와 같은 판으로 맞춰 깔고 nvidia-fabricmanager 를 다시 올립니다.
 vendor:
   Fabric Manager User Guide: For NVIDIA GPU driver releases earlier than 620, the Fabric Manager package
@@ -20,4 +20,4 @@ vendor:
 references:
 - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
 - https://docs.nvidia.com/datacenter/tesla/index.html
-retrieved: '2026-11-11'
+retrieved: '2026-12-12'
