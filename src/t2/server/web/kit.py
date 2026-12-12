@@ -1405,7 +1405,9 @@ td.mx a:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
    쪽이 낫습니다. */
 @media (max-width: 62rem) {
   :root { --gutter: 1rem; }
-  .frame { grid-template-columns: minmax(0, 1fr); }
+  /* 줄 높이를 정해 두지 않으면 min-height: 100vh 를 채우려고 내비 줄까지
+     늘어나서, 내용이 짧은 화면은 본문이 가운데로 밀려 내려갑니다. */
+  .frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .side { position: static; height: auto; flex-direction: row; align-items: center;
           gap: .6rem; padding: .6rem var(--gutter); border-right: 0;
           border-bottom: 1px solid var(--hairline); overflow-x: auto; }
