@@ -24,7 +24,7 @@ per: PCI_ADDR
 policy: NVIDIA XID Parsing Policy
 order: 37
 details: 'NVIDIA XID Parsing Policy 규칙 37 — NVLink / Page Table Lookup Error. 작업 중단 여부: Yes. 설명: App crashes/errors
-  due to page tables look up. Note: no corresponding caution rule for this becuase an Page table lookup
+  due to page tables look up. Note: no corresponding caution rule for this because an Page table lookup
   error implies there was a memory access that failed. Includes RLW_REMAP status 0x400. 규칙표는 위에서부터 보고,
   먼저 맞은 규칙 하나만 씁니다.'
 workaround: NVIDIA 지원에 문의합니다.
@@ -32,4 +32,4 @@ vendor:
   CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-13'

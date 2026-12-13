@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T10:07:10+00:00",
+  "generated_at": "2026-12-13T08:00:26+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -344,7 +344,7 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 853,
-      "sha256": "fc9bc510df4a22e9034a687d27cb276d86a1348b7fe7ee98e8760dd780ffb80d",
+      "sha256": "77f016cc12563e3cd6ac24e170f56bd85d8f5e768da06913b5875127549319b6",
       "files": {
         "nvidia-gpu/buckets.yaml": "b7cafdac8a831b53a6f85d029dbfc4d09226a911765ea52866b9f880a199dea8",
         "nvidia-gpu/components.yaml": "160eeb5435b2ac1703f33f7438a5c0ac3d5a67d20e565a9aad8741e992c8b95c",
@@ -620,7 +620,7 @@
         "nvidia-gpu/issues/GPU-DCGM-VOLATILE_DBE_DETECTED.yaml": "5a95cd89996b52885de2b7c5f4b4aede3bb9fa50703b443dff736f0337ff0606",
         "nvidia-gpu/issues/GPU-DCGM-VOLATILE_SBE_DETECTED.yaml": "0013c472f130b866e27997e7601eab76a029483ac46f8a7da3be2f80b14118d0",
         "nvidia-gpu/issues/GPU-DCGM-XID_ERROR.yaml": "887927f0d0f8cf0c368973217d20aa2517d83547636ef8eca6438b916e2253c1",
-        "nvidia-gpu/issues/GPU-FM-VERSION-MISMATCH.yaml": "34728dfb7b856e8b5acda489d9634099afd720916bb5909a061a5dad82080b26",
+        "nvidia-gpu/issues/GPU-FM-VERSION-MISMATCH.yaml": "f08a37b09e508a1b28fd599e205541f2ae44cda10d3fc54ccf5ecfb6814ed363",
         "nvidia-gpu/issues/GPU-SXID-10001.yaml": "6151b2dd4acf293d8018279b77294c87fe6189505a3d91c18bd464d1822d65f2",
         "nvidia-gpu/issues/GPU-SXID-10002.yaml": "9074738721bd8923e621bb2fedf0b8205c6df3d05f760c393089c72b6eb4121f",
         "nvidia-gpu/issues/GPU-SXID-10003.yaml": "004434565ce69e430adbad71aa2f7a92e3d2b0f3af43130a72066afff5fb6f3a",
@@ -1022,10 +1022,10 @@
         "nvidia-gpu/issues/GPU-SXID-30006.yaml": "22474a7d8741f4a71340ed5a5e6ea0fccbb9def134f99ae2dc18a3ad266ba27d",
         "nvidia-gpu/issues/GPU-XID-008.yaml": "acb291ec2489b43b7d34ff6885b35ea144b8d1170049f893056d3bff11379c66",
         "nvidia-gpu/issues/GPU-XID-011.yaml": "c150ff87ebbc0e553217ccad1104d9cdb445d95324c592ff285722bf98c18b6d",
-        "nvidia-gpu/issues/GPU-XID-013.yaml": "3a9daf3c494cc828f45826b484313fc0b0e6b9775e006577206a760934ab3268",
+        "nvidia-gpu/issues/GPU-XID-013.yaml": "4a9b092e50a8d476a438690153f8e68102283332e297d2fc39019362c2a77aba",
         "nvidia-gpu/issues/GPU-XID-014.yaml": "7d806ed059da90dc5bf2c7b0bbefff2aa4e31af88d874265470f4a3f39122d69",
         "nvidia-gpu/issues/GPU-XID-025.yaml": "d9fd20be8403cbc3ab7a4cacd2b0e0368c90c6182d3ec1c5dfcf7bbb456542ea",
-        "nvidia-gpu/issues/GPU-XID-031.yaml": "7f3a470bb1a4ce0d28a4cff66ed88e62ce5af56d77aaec44f12f24f1029ebcfa",
+        "nvidia-gpu/issues/GPU-XID-031.yaml": "05bc2575d865c3fcabbc21071fe4fe0ff251d67c22b3327d97db527eddc87373",
         "nvidia-gpu/issues/GPU-XID-032.yaml": "2910e37b3be4c1a72c782cd5b09ea23dfd1ab8c6138bd3814909d8a74f848e51",
         "nvidia-gpu/issues/GPU-XID-037.yaml": "78eb474e9085a06ba5c89c9ecce51deaace941cb69d71cb6a0ed813a4c54a6c3",
         "nvidia-gpu/issues/GPU-XID-038.yaml": "196acffb80c623be325fef018b17f40e76bddd670845cf9302012a165d6b55d9",
@@ -1085,7 +1085,7 @@
         "nvidia-gpu/issues/GPU-XID-110.yaml": "edbf0e0a1a65b9a7a4db3f3e1b4eff926cc6707a636d430211b07e184b32922d",
         "nvidia-gpu/issues/GPU-XID-119.yaml": "95c68d4ec024d9468d500b81496b8faf47e2b954cb2962d72db495e66ab87e22",
         "nvidia-gpu/issues/GPU-XID-120.yaml": "53bd89e302d75274fcbbd95ddc541a99bed97a2702ec5d4192844bf52cd5dfb9",
-        "nvidia-gpu/issues/GPU-XID-121.yaml": "071e3473ceb7371936feac1aeb1d7ad3b5bbf1ef8f14ee607108fc5fdc651b38",
+        "nvidia-gpu/issues/GPU-XID-121.yaml": "f280388c55cd51458fb18f04a084005ed5f5f7a352fe0d22a5bb8814a82704d4",
         "nvidia-gpu/issues/GPU-XID-126.yaml": "fab784eb8b64b1af1b5a459154a6303e3c4635ecbecd10558a5eb2e8b7dde43b",
         "nvidia-gpu/issues/GPU-XID-127.yaml": "72f1f4e3f12a11b8add43740a9dfe3087ec02ae6926075ce1486413dbb4367dc",
         "nvidia-gpu/issues/GPU-XID-128.yaml": "14e26f2ebfecf139911773feb64c0a36193f1c521d1f2da0e5579a4ee44636b0",
@@ -1181,8 +1181,8 @@
         "nvidia-gpu/issues/GPU-XPA-33.yaml": "dc0e6b9869a6480e10e7c50d1b65fdda8c83e365aaee0ce73f8d3109a706443a",
         "nvidia-gpu/issues/GPU-XPA-34.yaml": "fb8a0f3dd66a0a67b400dcbdebb41deb608868475e29f8db3d720556275e52af",
         "nvidia-gpu/issues/GPU-XPA-35.yaml": "2320b4b0adcf6bcf5e2e67b739b404c5c25aba56c9cd209eb52a1b7b13c6bd81",
-        "nvidia-gpu/issues/GPU-XPA-36.yaml": "944d11942d1a6fc458a363d8734530ec16a2f2853de25e323751395a38a1babb",
-        "nvidia-gpu/issues/GPU-XPA-37.yaml": "8971f9c9bb36da8d3d7e8818f226751104651728fe2fd82e2d35eec82e0dbf54",
+        "nvidia-gpu/issues/GPU-XPA-36.yaml": "f54f6b3b04f2982c95c7dd95c767e9fadb308a572deb20f4227833da1a591e0a",
+        "nvidia-gpu/issues/GPU-XPA-37.yaml": "b919e5d51aee5d810ca3135a8b10cd4781618a79a2990f6dcf8629d40767cc86",
         "nvidia-gpu/issues/GPU-XPA-38.yaml": "0af398d64a4c2587806985a6b91aa8e0070b41f1f079c7fd5ed8b2ff30f11799",
         "nvidia-gpu/issues/GPU-XPA-39.yaml": "c0c0a1a6cbd001ac7152b4a0999c05ed0f774341fe235fa8a7933c2cd8be14d4",
         "nvidia-gpu/issues/GPU-XPA-40.yaml": "3bc8ae04257e6576470cc9c67b56df737b104ac8a1c06bdcebc1b66876024fc3",
@@ -4083,7 +4083,7 @@
     "GPU-FM-VERSION-MISMATCH": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-FM-VERSION-MISMATCH.yaml",
-      "sha256": "34728dfb7b856e8b5acda489d9634099afd720916bb5909a061a5dad82080b26"
+      "sha256": "f08a37b09e508a1b28fd599e205541f2ae44cda10d3fc54ccf5ecfb6814ed363"
     },
     "GPU-SXID-10001": {
       "pack": "nvidia-gpu",
@@ -6093,7 +6093,7 @@
     "GPU-XID-013": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-XID-013.yaml",
-      "sha256": "3a9daf3c494cc828f45826b484313fc0b0e6b9775e006577206a760934ab3268"
+      "sha256": "4a9b092e50a8d476a438690153f8e68102283332e297d2fc39019362c2a77aba"
     },
     "GPU-XID-014": {
       "pack": "nvidia-gpu",
@@ -6108,7 +6108,7 @@
     "GPU-XID-031": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-XID-031.yaml",
-      "sha256": "7f3a470bb1a4ce0d28a4cff66ed88e62ce5af56d77aaec44f12f24f1029ebcfa"
+      "sha256": "05bc2575d865c3fcabbc21071fe4fe0ff251d67c22b3327d97db527eddc87373"
     },
     "GPU-XID-032": {
       "pack": "nvidia-gpu",
@@ -6408,7 +6408,7 @@
     "GPU-XID-121": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-XID-121.yaml",
-      "sha256": "071e3473ceb7371936feac1aeb1d7ad3b5bbf1ef8f14ee607108fc5fdc651b38"
+      "sha256": "f280388c55cd51458fb18f04a084005ed5f5f7a352fe0d22a5bb8814a82704d4"
     },
     "GPU-XID-126": {
       "pack": "nvidia-gpu",
@@ -6888,12 +6888,12 @@
     "GPU-XPA-36": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-XPA-36.yaml",
-      "sha256": "944d11942d1a6fc458a363d8734530ec16a2f2853de25e323751395a38a1babb"
+      "sha256": "f54f6b3b04f2982c95c7dd95c767e9fadb308a572deb20f4227833da1a591e0a"
     },
     "GPU-XPA-37": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-XPA-37.yaml",
-      "sha256": "8971f9c9bb36da8d3d7e8818f226751104651728fe2fd82e2d35eec82e0dbf54"
+      "sha256": "b919e5d51aee5d810ca3135a8b10cd4781618a79a2990f6dcf8629d40767cc86"
     },
     "GPU-XPA-38": {
       "pack": "nvidia-gpu",
@@ -7246,5 +7246,5 @@
       "sha256": "9aeae322eaf8e03299e7ff5d82c262a08320ae7754477878f19e09d45ff316b7"
     }
   },
-  "kb_sha256": "a2a948aed0d751a001ceaa330963fc163adc2c6e91670a611109f504a118c034"
+  "kb_sha256": "fd0e0f634deb24158bdf8a5951d9da32e7a9afcc113f692f934e93c80c786ca2"
 }
