@@ -10,6 +10,8 @@
     GET  /export.csv       그 화면과 같은 조건의 목록 (CSV)
     GET  /second/          두 번째 화면 — 요약 · hosts · collect · detect · review · settings · report
                            (detect?…&q=&by=record, export.csv, review.json, review.md, intake)
+    GET  /second/report.json   보고서 원문 (JSON, ?days=1|7|30)
+    GET  /second/report.md     보고서 초안 (Markdown, 같은 재료)
     POST /second/review    결정 (폼) · POST /second/review/scan 지금 다시 점검
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
@@ -43,6 +45,7 @@ from .web import home as home_page
 from .web import hosts as hosts_page
 from .web import report as report_page
 from .web import review as review_page
+from .web import source as source_page
 from .web import settings as settings_page
 from .web.context import Ctx
 
@@ -255,6 +258,16 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 days = 7
             return self._html(report_page.render(self._ctx(), days=days, here=here))
+        if path in {"/report.json", "/report.md"}:
+            try:
+                days = int(one("days") or 7)
+            except ValueError:
+                days = 7
+            if path == "/report.json":
+                return self._send(200, source_page.json_text(self._ctx(), days=days).encode("utf-8"),
+                                  "application/json; charset=utf-8")
+            return self._send(200, source_page.as_markdown(self._ctx(), days=days).encode("utf-8"),
+                              "text/markdown; charset=utf-8")
         if path == "/intake":
             return self._json(200, self._intake())
         self._oops(404, "그런 길은 없습니다")

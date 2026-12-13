@@ -39,7 +39,10 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
 
     switch = kit.chips("기간", [(f"{d}일", f"report?days={d}", d == days, None) for d in (1, 7, 30)])
     body = [
-        f'<div class="toolbar no-print">{switch}<span class="sub">브라우저의 인쇄(⌘P)로 PDF 를 만듭니다.</span></div>',
+        f'<div class="toolbar no-print">{switch}'
+        f'<a class="btn" href="report.md?days={days}" download>원문 (Markdown)</a>'
+        f'<a class="btn" href="report.json?days={days}" download>원문 (JSON)</a>'
+        f'<span class="sub">인쇄(⌘P)로 PDF. 원문은 이 표의 재료를 가공 전 상태로 내보냅니다.</span></div>',
         f'<div class="report-head"><h2>T2 운영 보고서</h2><p class="sub">'
         f'{escape(since.strftime("%Y-%m-%d %H:%M"))} ~ {escape(now.strftime("%Y-%m-%d %H:%M"))} ({escape(kit.zone(now))}) · '
         f'레코드 {kit.n(ctx.hub.record_count)}건 · 팩 {len(ctx.hub.packs)}개 · 호스트 {len(ctx.hosts)}대</p></div>',
