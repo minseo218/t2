@@ -23,7 +23,7 @@ details: 'NVIDIA Xid 31. 니모닉 ROBUST_CHANNEL_FIFO_ERROR_MMU_ERR_FLT. 발생
   When this event is logged, NVIDIA recommends the following: 1. Run the application in cuda-gdb or the
   Compute Sanitizer memcheck tool, or 2. Run the application with CUDA_DEVICE_WAITS_ON_EXCEPTION=1 and
   then attach later with cuda-gdb, or 3. File a bug if the previous two come back inconclusive to eliminate
-  potential NVIDIA driver or hardware bug. NOTE: The Compute Sanitizer memcheck tool instruments the running
+  potential NVIDIA driver or hardware bug. Note: The Compute Sanitizer memcheck tool instruments the running
   application and reports which line of code performed the illegal read. 조사 조치: 같은 GPU에 MMU 오류가 반복되면 DCGM
   진단을, 통과하면 필드 진단을 돌립니다. 다른 GPU에 흩어지면 애플리케이션 쪽입니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
 workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
@@ -35,4 +35,4 @@ vendor:
     REPORT_ISSUE'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-14'
