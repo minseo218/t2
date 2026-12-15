@@ -1,7 +1,7 @@
 id: LNX-0061
 title: "워크큐가 오랫동안 일을 처리하지 못했습니다 (workqueue lockup)"
 status: verified
-severity: high
+severity: medium
 decided_by: [signature]
 
 # 커널: "BUG: workqueue lockup - pool" 뒤에 cpus=, node=, "stuck for %us!" 가 이어집니다

@@ -1,7 +1,7 @@
 id: LNX-0045
 title: "커널이 잘못된 주소를 건드렸습니다 (general protection fault)"
 status: verified
-severity: critical
+severity: high
 decided_by: [signature]
 
 # 커널: traps.c: "general protection fault" 뒤에 ", probably for non-canonical address 0x…" 가 붙습니다.

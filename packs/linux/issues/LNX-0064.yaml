@@ -14,7 +14,7 @@ details: |
   나머지 멤버가 있으면 통신은 이어지지만 이중화가 깨졌고 대역폭이 줄었습니다.
 
 workaround: |
-  cat /proc/net/bonding/<본드> 에서 어느 멤버가 down 이고 Link Failure Count 가 얼마인지 봅니다.
+  cat /proc/net/bonding/<본드> 에서 어느 멤버가 down 이고 Link Failure Count 가 얼마인지 봅니다. 마지막 멤버까지 내려가면 LNX-0021 이 같이 걸립니다.
   그 포트의 케이블·SFP·스위치 포트를 점검합니다. 올라왔다 내려갔다를 반복하면 ethtool -S 의 오류 카운터를 보고 부품을 교체합니다.
 
 references:

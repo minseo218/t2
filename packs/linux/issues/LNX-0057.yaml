@@ -1,7 +1,7 @@
 id: LNX-0057
 title: "저널 커밋 중 파일 데이터 쓰기가 실패했습니다 (JBD2)"
 status: verified
-severity: critical
+severity: high
 decided_by: [signature]
 
 # 커널: "JBD2: Detected IO errors %d while flushing file data on %s"

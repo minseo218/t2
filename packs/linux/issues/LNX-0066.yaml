@@ -1,7 +1,7 @@
 id: LNX-0066
 title: "XFS 메타데이터 I/O 가 실패했습니다"
 status: verified
-severity: critical
+severity: high
 decided_by: [signature]
 
 # 커널: "metadata I/O error in \"%pS\" at daddr 0x%llx len %d error %d"

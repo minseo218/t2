@@ -14,7 +14,7 @@ details: |
   보통 곧이어 어댑터를 리셋하고 그동안 링크가 끊깁니다.
 
 workaround: |
-  ethtool -i <인터페이스> 로 드라이버·펌웨어 버전을, ethtool -S 로 tx_timeout·restart 카운터를 봅니다.
+  ethtool -i <인터페이스> 로 드라이버·펌웨어 버전을, ethtool -S 로 tx_timeout·restart 카운터를 봅니다. 이어서 NETDEV WATCHDOG(LNX-0041)이 찍힐 수 있습니다.
   드라이버와 NVM 펌웨어를 올립니다. 그래도 반복되면 TSO·GSO 를 하나씩 꺼 보고(ethtool -K), 케이블·SFP·스위치 포트의 flow control 설정을 확인합니다.
 
 references:

@@ -1,7 +1,7 @@
 id: LNX-0056
 title: "프로세스가 split lock 을 일으켰습니다 (#AC)"
 status: verified
-severity: medium
+severity: low
 decided_by: [signature]
 
 # 커널: "x86/split lock detection: #AC: %s/%d took a split_lock trap at address: 0x%lx"

@@ -1,7 +1,7 @@
 id: LNX-0060
 title: "커널 연결 리스트가 깨졌습니다 (list corruption)"
 status: verified
-severity: critical
+severity: high
 decided_by: [signature]
 
 # 커널: lib/list_debug.c: "list_add corruption. …", "list_del corruption, …" / "list_del corruption. …"

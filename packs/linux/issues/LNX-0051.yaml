@@ -1,7 +1,7 @@
 id: LNX-0051
 title: "실시간(RT) 태스크가 CPU 를 독점해 스로틀이 걸렸습니다"
 status: verified
-severity: medium
+severity: low
 decided_by: [signature]
 
 # 커널: "sched: RT throttling activated" — 부팅 뒤 처음 한 번만 찍힙니다(printk_deferred_once)

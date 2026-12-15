@@ -1,7 +1,7 @@
 id: LNX-0065
 title: "ext4 가 미뤄 둔 블록 할당에 실패해 데이터를 잃습니다 (delalloc)"
 status: verified
-severity: critical
+severity: high
 decided_by: [signature]
 
 # 커널: "Delayed block allocation failed for inode %llu at logical offset … with error %d" 와 "This should not happen!! Data will be lost"

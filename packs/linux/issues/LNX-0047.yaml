@@ -1,7 +1,7 @@
 id: LNX-0047
 title: "메모리 페이지 상태가 깨졌습니다 (Bad page state)"
 status: verified
-severity: critical
+severity: high
 decided_by: [signature]
 
 # 커널: "BUG: Bad page state in process %s  pfn:%05lx"
