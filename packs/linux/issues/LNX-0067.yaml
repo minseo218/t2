@@ -1,0 +1,21 @@
+id: LNX-0067
+title: "MD RAID 가 오래된 멤버 디스크를 배열에서 뺐습니다 (non-fresh)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "md: kicking non-fresh %pg from array!"
+signatures:
+  - source: dmesg
+    pattern: "md: kicking non-fresh"
+
+details: |
+  배열을 조립할 때 한 멤버의 이벤트 카운터가 다른 멤버보다 뒤처져 있어 그 디스크를 제외했습니다.
+  그 디스크가 한동안 빠져 있었다는 뜻이고, 배열은 지금 degraded 로 돌고 있습니다.
+
+workaround: |
+  cat /proc/mdstat 와 mdadm --detail <배열> 로 빠진 멤버와 상태를 봅니다. smartctl -a 로 그 디스크가 건강한지 확인합니다.
+  디스크가 멀쩡하면 mdadm <배열> --re-add(안 되면 --add) 로 다시 넣어 재동기화합니다. 불량이면 교체합니다. 왜 빠졌었는지(전원, 케이블, 타임아웃)도 로그에서 찾습니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/md/md.c

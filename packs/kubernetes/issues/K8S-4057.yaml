@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4057
+title: DaemonSet 파드가 Failed 상태라 지우고 다시 만듦 (FailedDaemonPod)
+status: verified
+decided_by:
+- signature
+aliases:
+- FailedDaemonPod
+signatures:
+- source: k8s-events
+  pattern: reason="FailedDaemonPod"
+details: |
+  Event reason: FailedDaemonPod
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/daemon/daemon_controller.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/daemon/daemon_controller.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/daemon/daemon_controller.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  어느 노드의 DaemonSet 파드가 왜 Failed가 됐는지 확인합니다.
+  kubectl -n <네임스페이스> get pods -o wide --field-selector status.phase=Failed   (STATUS·NODE, 이어서 describe)
+  Evicted면 그 노드의 디스크·메모리 압박을 풉니다. kubelet이 거부했으면(UnexpectedAdmissionError, NodeAffinity 등) 그 원인을 고칩니다. 컨트롤러가 지우고 다시 만들기를 반복하므로 한 노드에서 계속되면 그 노드를 봅니다.

@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4051
+title: kubelet에 클러스터 DNS 주소가 없어 파드가 노드 DNS로 대체됨 (MissingClusterDNS)
+status: verified
+decided_by:
+- signature
+aliases:
+- MissingClusterDNS
+signatures:
+- source: k8s-events
+  pattern: reason="MissingClusterDNS"
+details: |
+  Event reason: MissingClusterDNS
+  분류: 노드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/network/dns/dns.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/network/dns/dns.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/network/dns/dns.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  그 노드 kubelet 설정의 clusterDNS 값을 확인합니다.
+  kubectl get --raw /api/v1/nodes/<노드>/proxy/configz | grep -o '"clusterDNS":[^]]*]'
+  kubelet 설정(KubeletConfiguration의 clusterDNS)에 kube-dns Service의 ClusterIP를 넣고 kubelet을 재시작합니다. 그 전에 뜬 파드는 Service 이름을 풀지 못하므로 다시 만듭니다.

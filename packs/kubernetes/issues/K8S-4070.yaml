@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4070
+title: PVC가 묶여 있던 PersistentVolume이 사라짐 (ClaimLost)
+status: verified
+decided_by:
+- signature
+aliases:
+- ClaimLost
+signatures:
+- source: k8s-events
+  pattern: reason="ClaimLost"
+details: |
+  Event reason: ClaimLost
+  분류: 볼륨
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/volume/persistentvolume/pv_controller.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/persistentvolume/pv_controller.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/persistentvolume/pv_controller.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  PVC가 가리키는 PV가 아직 있는지 확인합니다.
+  kubectl -n <네임스페이스> get pvc <PVC> -o jsonpath='{.spec.volumeName} {.status.phase}' ; kubectl get pv
+  PV 객체가 지워졌거나 PV의 claimRef가 바뀌었습니다. 실제 스토리지(디스크, 공유)가 남아 있으면 같은 이름으로 PV를 다시 만들고 claimRef를 이 PVC에 맞춥니다. 스토리지까지 지워졌으면 백업에서 복구합니다. PVC는 Lost 상태로 남습니다.

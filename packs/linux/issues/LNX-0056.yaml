@@ -1,0 +1,21 @@
+id: LNX-0056
+title: "프로세스가 split lock 을 일으켰습니다 (#AC)"
+status: verified
+severity: medium
+decided_by: [signature]
+
+# 커널: "x86/split lock detection: #AC: %s/%d took a split_lock trap at address: 0x%lx"
+signatures:
+  - source: dmesg
+    pattern: "took a split_lock trap at address"
+
+details: |
+  캐시 라인 두 개에 걸친 메모리에 lock 접두 명령을 썼습니다. 이때 CPU 가 버스 전체를 잠가
+  같은 호스트의 다른 코어까지 느려집니다. 커널은 경고하고 그 태스크를 일부러 느리게 돌립니다(기본 split_lock_detect=warn).
+
+workaround: |
+  줄에 찍힌 프로세스 이름과 pid 로 어느 워크로드인지 찾습니다. 가상 머신이면 qemu 프로세스로 찍히고 원인은 게스트 안에 있습니다.
+  해당 프로그램의 정렬 안 된 atomic 연산을 고치거나 최신 버전으로 올립니다. 고칠 수 없고 느려짐이 문제면 kernel.split_lock_mitigate=0 을 검토하되, 다른 테넌트가 영향을 받는다는 점을 감안합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/kernel/cpu/bus_lock.c

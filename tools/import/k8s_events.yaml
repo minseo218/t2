@@ -1527,3 +1527,813 @@ records:
     - kubectl -n <네임스페이스> describe ingress <Ingress>   (Event 메시지에 거부 이유가 있습니다)
     steps:
     - Event 메시지가 가리키는 annotation 값을 허용되는 형태로 고칩니다. 정책상 필요한 annotation이면 ingress-nginx 관리자와 위험도 설정을 협의합니다. 보안 설정을 풀기 전에 관련 CVE(annotation 주입)를 확인합니다.
+- id: K8S-4050
+  title: 파드가 지정한 imagePullSecret을 찾지 못함
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedToRetrieveImagePullSecret
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedToRetrieveImagePullSecret"
+  details: |
+    Event reason: FailedToRetrieveImagePullSecret
+    분류: 파드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/kubelet/kubelet_pods.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kubelet_pods.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kubelet_pods.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 파드가 가리키는 imagePullSecret이 네임스페이스에 있는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> get secret <시크릿>   (이름은 Event 메시지의 괄호 안)
+    steps:
+    - 시크릿이 없으면 그 네임스페이스에 kubernetes.io/dockerconfigjson 형식으로 만듭니다. 이름이 틀렸으면 파드·ServiceAccount의 imagePullSecrets를 고칩니다. 비공개 이미지는 이어서 pull 실패가 납니다.
+- id: K8S-4051
+  title: kubelet에 클러스터 DNS 주소가 없어 파드가 노드 DNS로 대체됨 (MissingClusterDNS)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - MissingClusterDNS
+  signatures:
+  - source: k8s-events
+    pattern: reason="MissingClusterDNS"
+  details: |
+    Event reason: MissingClusterDNS
+    분류: 노드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/kubelet/network/dns/dns.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/network/dns/dns.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/network/dns/dns.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 그 노드 kubelet 설정의 clusterDNS 값을 확인합니다.
+    check:
+    - kubectl get --raw /api/v1/nodes/<노드>/proxy/configz | grep -o '"clusterDNS":[^]]*]'
+    steps:
+    - kubelet 설정(KubeletConfiguration의 clusterDNS)에 kube-dns Service의 ClusterIP를 넣고 kubelet을 재시작합니다. 그 전에 뜬 파드는 Service 이름을 풀지 못하므로 다시 만듭니다.
+- id: K8S-4052
+  title: 파드 resolv.conf가 한도를 넘어 일부가 잘림 (DNSConfigForming)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - DNSConfigForming
+  signatures:
+  - source: k8s-events
+    pattern: reason="DNSConfigForming"
+  details: |
+    Event reason: DNSConfigForming
+    분류: 파드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/kubelet/network/dns/dns.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/network/dns/dns.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/network/dns/dns.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 노드의 resolv.conf에 nameserver·search 항목이 몇 개인지 확인합니다.
+    check:
+    - 노드에서 cat /etc/resolv.conf   (nameserver 3개, search 32개·총 2048자가 한도)
+    steps:
+    - 노드 resolv.conf의 nameserver를 3개 이하로, search 도메인을 한도 안으로 줄입니다. systemd-resolved를 쓰면 kubelet의 resolvConf가 /run/systemd/resolve/resolv.conf를 가리키게 합니다. 잘린 항목은 파드에서 쓰이지 않습니다.
+- id: K8S-4053
+  title: kubelet이 파드 수용 중 오류로 파드를 거부함 (UnexpectedAdmissionError)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - UnexpectedAdmissionError
+  signatures:
+  - source: k8s-events
+    pattern: reason="UnexpectedAdmissionError"
+  details: |
+    Event reason: UnexpectedAdmissionError
+    분류: 파드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/kubelet/lifecycle/predicate.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/lifecycle/predicate.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/lifecycle/predicate.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: Event 메시지에서 어떤 자원 할당이 실패했는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> describe pod <파드>   (Allocate failed … 뒤의 자원 이름과 오류)
+    steps:
+    - device plugin 자원(nvidia.com/gpu 등)이면 그 노드의 device plugin 파드가 정상인지, 장치가 unhealthy가 아닌지 봅니다. 파드는 Failed로 남으므로 원인을 고친 뒤 다시 만듭니다. 컨트롤러가 반복해서 만들면 실패 파드가 쌓이니 정리합니다.
+- id: K8S-4054
+  title: NUMA 정렬을 맞출 수 없어 kubelet이 파드를 거부함 (TopologyAffinityError)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - TopologyAffinityError
+  signatures:
+  - source: k8s-events
+    pattern: reason="TopologyAffinityError"
+  details: |
+    Event reason: TopologyAffinityError
+    분류: 파드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/kubelet/cm/topologymanager/topology_manager.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/cm/topologymanager/topology_manager.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/cm/topologymanager/topology_manager.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 그 노드의 Topology Manager 정책과 NUMA별 남은 CPU·장치를 확인합니다.
+    check:
+    - kubectl get --raw /api/v1/nodes/<노드>/proxy/configz | grep -o '"topologyManagerPolicy":"[^"]*"'
+    steps:
+    - 요청한 CPU·GPU·메모리를 한 NUMA 노드에서 줄 수 없었습니다. 요청을 줄이거나 다른 노드로 보냅니다. 스케줄러는 NUMA를 모르므로 같은 노드에 다시 배치될 수 있습니다. 정책이 single-numa-node·restricted면 완화를 검토합니다.
+- id: K8S-4055
+  title: 파드 샌드박스가 바뀌어 컨테이너를 모두 다시 만듦 (SandboxChanged)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - SandboxChanged
+  signatures:
+  - source: k8s-events
+    pattern: reason="SandboxChanged"
+  details: |
+    Event reason: SandboxChanged
+    분류: 파드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/kubelet/events/event.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 샌드박스(pause 컨테이너)가 왜 사라졌는지 노드 쪽 기록을 확인합니다.
+    check:
+    - 노드에서 journalctl -u containerd -u kubelet --since <시각>   (런타임 재시작, OOM, 네트워크 플러그인 오류)
+    steps:
+    - 노드 재부팅·컨테이너 런타임 재시작 직후 한 번이면 정상 복구입니다. 반복되면 노드 메모리 부족(pause가 OOM으로 죽음)이나 CNI 오류를 고칩니다. 파드의 모든 컨테이너가 재시작되고 파드 IP가 바뀔 수 있습니다.
+- id: K8S-4056
+  title: 우선순위가 더 높은 파드에 밀려 파드가 쫓겨남 (Preempted)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - Preempted
+  signatures:
+  - source: k8s-events
+    pattern: reason="Preempted"
+  details: |
+    Event reason: Preempted
+    분류: 파드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/scheduler/framework/preemption/preemption.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/scheduler/framework/preemption/preemption.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/scheduler/framework/preemption/preemption.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 어느 파드가 밀어냈는지와 두 파드의 PriorityClass를 확인합니다.
+    check:
+    - kubectl get pods -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,PRIO:.spec.priority,NODE:.spec.nodeName
+    steps:
+    - '자원이 모자라 스케줄러가 낮은 우선순위 파드를 지운 것입니다. 의도한 우선순위면 노드·GPU를 늘립니다. 쫓겨나면 안 되는 워크로드면 PriorityClass를 올리거나, 밀어내는 쪽 PriorityClass에 preemptionPolicy: Never를 씁니다.'
+- id: K8S-4057
+  title: DaemonSet 파드가 Failed 상태라 지우고 다시 만듦 (FailedDaemonPod)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedDaemonPod
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedDaemonPod"
+  details: |
+    Event reason: FailedDaemonPod
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/daemon/daemon_controller.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/daemon/daemon_controller.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/daemon/daemon_controller.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 어느 노드의 DaemonSet 파드가 왜 Failed가 됐는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> get pods -o wide --field-selector status.phase=Failed   (STATUS·NODE, 이어서 describe)
+    steps:
+    - Evicted면 그 노드의 디스크·메모리 압박을 풉니다. kubelet이 거부했으면(UnexpectedAdmissionError, NodeAffinity 등) 그 원인을 고칩니다. 컨트롤러가 지우고 다시 만들기를 반복하므로 한 노드에서 계속되면 그 노드를 봅니다.
+- id: K8S-4058
+  title: Deployment가 새 ReplicaSet을 만들지 못함 (ReplicaSetCreateError)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - ReplicaSetCreateError
+  signatures:
+  - source: k8s-events
+    pattern: reason="ReplicaSetCreateError"
+  details: |
+    Event reason: ReplicaSetCreateError
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/deployment/util/deployment_util.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/deployment/util/deployment_util.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/deployment/util/deployment_util.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: Deployment의 Event 메시지에서 생성이 거부된 이유를 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> describe deployment <이름>   (Failed to create new replica set … 뒤의 오류)
+    steps:
+    - 쿼터 초과(count/replicasets.apps)면 쿼터를 늘리거나 오래된 ReplicaSet을 지웁니다(revisionHistoryLimit 확인). 승인 웹훅이 거부했으면 웹훅 상태와 정책을 봅니다. 롤아웃은 그동안 진행되지 않습니다.
+- id: K8S-4059
+  title: CronJob이 실행 시각을 놓쳐 그 회차를 건너뜀 (MissSchedule)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - MissSchedule
+  signatures:
+  - source: k8s-events
+    pattern: reason="MissSchedule"
+  details: |
+    Event reason: MissSchedule
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/cronjob/cronjob_controllerv2.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: CronJob의 startingDeadlineSeconds와 마지막 실행 시각을 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> get cronjob <이름> -o jsonpath='{.spec.startingDeadlineSeconds} {.status.lastScheduleTime}'
+    steps:
+    - '예정 시각에서 startingDeadlineSeconds가 지나도록 Job을 못 만들었습니다. 그 시각에 kube-controller-manager가 멈췄거나 concurrencyPolicy: Forbid에서 앞 Job이 안 끝난 경우입니다. 필요한 회차면 kubectl create job --from=cronjob/<이름> 으로 직접 돌리고, 마감을
+      넉넉히 잡습니다.'
+- id: K8S-4060
+  title: CronJob의 schedule을 해석할 수 없음 (UnparseableSchedule)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - UnparseableSchedule
+  signatures:
+  - source: k8s-events
+    pattern: reason="UnparseableSchedule"
+  details: |
+    Event reason: UnparseableSchedule
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/cronjob/cronjob_controllerv2.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: CronJob의 schedule 값을 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> get cronjob <이름> -o jsonpath='{.spec.schedule}'
+    steps:
+    - cron 식(분 시 일 월 요일, 5칸)을 고칩니다. 고칠 때까지 이 CronJob은 한 번도 실행되지 않습니다.
+- id: K8S-4061
+  title: CronJob의 timeZone을 알 수 없음 (UnknownTimeZone)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - UnknownTimeZone
+  signatures:
+  - source: k8s-events
+    pattern: reason="UnknownTimeZone"
+  details: |
+    Event reason: UnknownTimeZone
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/cronjob/cronjob_controllerv2.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: CronJob의 timeZone 값을 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> get cronjob <이름> -o jsonpath='{.spec.timeZone}'
+    steps:
+    - 'IANA 시간대 이름(예: Asia/Seoul)으로 고칩니다. 이름이 맞는데도 나면 kube-controller-manager가 쓰는 시간대 데이터가 오래된 것이므로 컨트롤 플레인 버전을 확인합니다. 고칠 때까지 Job이 만들어지지 않습니다.'
+- id: K8S-4062
+  title: HPA가 CPU·메모리 지표를 읽지 못함 (FailedGetResourceMetric)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedGetResourceMetric
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedGetResourceMetric"
+  details: |
+    Event reason: FailedGetResourceMetric
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/podautoscaler/horizontal.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: metrics-server가 동작하는지 확인합니다.
+    check:
+    - kubectl get apiservice v1beta1.metrics.k8s.io ; kubectl -n <네임스페이스> top pods
+    steps:
+    - APIService가 Available이 아니면 metrics-server 파드와 그 로그를 봅니다. 지표는 나오는데 "missing request"면 대상 파드의 모든 컨테이너에 그 자원의 requests를 넣습니다. 지표를 못 읽는 동안 HPA는 늘리지도 줄이지도 않습니다.
+- id: K8S-4063
+  title: HPA가 커스텀 지표를 읽지 못함 (FailedGetPodsMetric·FailedGetObjectMetric)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - HpaCustomMetricUnavailable
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedGetPodsMetric"
+  - source: k8s-events
+    pattern: reason="FailedGetObjectMetric"
+  details: |
+    Event reason: FailedGetPodsMetric · FailedGetObjectMetric
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/podautoscaler/horizontal.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 커스텀 지표 API(custom.metrics.k8s.io)가 그 지표를 내놓는지 확인합니다.
+    check:
+    - kubectl get apiservice | grep custom.metrics ; kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1 | head -c 600
+    steps:
+    - APIService가 없거나 Available이 아니면 지표 어댑터(prometheus-adapter, KEDA 등)를 고칩니다. 지표 이름이 목록에 없으면 어댑터 규칙이나 HPA의 metric 이름을 맞춥니다. 그동안 HPA는 이 지표로 조정하지 않습니다.
+- id: K8S-4064
+  title: HPA가 외부 지표를 읽지 못함 (FailedGetExternalMetric)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedGetExternalMetric
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedGetExternalMetric"
+  details: |
+    Event reason: FailedGetExternalMetric
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/podautoscaler/horizontal.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 외부 지표 API(external.metrics.k8s.io)가 동작하는지 확인합니다.
+    check:
+    - kubectl get apiservice | grep external.metrics ; kubectl -n <네임스페이스> describe hpa <이름>
+    steps:
+    - APIService가 Available이 아니면 지표 어댑터 파드와 로그를 봅니다. 어댑터가 외부 시스템(큐, 모니터링)에 인증·접속하지 못하는 경우가 많습니다. HPA의 지표 이름·selector가 어댑터가 내놓는 것과 같은지도 맞춥니다.
+- id: K8S-4065
+  title: HPA가 조정 대상을 찾지 못함 (FailedGetScale)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedGetScale
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedGetScale"
+  details: |
+    Event reason: FailedGetScale
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/podautoscaler/horizontal.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: HPA의 scaleTargetRef가 실제로 있는 대상을 가리키는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> get hpa <이름> -o jsonpath='{.spec.scaleTargetRef}'
+    steps:
+    - 대상 Deployment·StatefulSet의 이름·kind·apiVersion을 고칩니다. 대상을 지웠으면 HPA도 지웁니다. 커스텀 리소스면 그 CRD에 scale 서브리소스가 있어야 합니다.
+- id: K8S-4066
+  title: HPA가 대상의 레플리카 수를 바꾸지 못함 (FailedRescale)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedRescale
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedRescale"
+  details: |
+    Event reason: FailedRescale
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/podautoscaler/horizontal.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: Event 메시지의 error 부분에서 변경이 거부된 이유를 확인합니다.
+    check:
+    - 'kubectl -n <네임스페이스> describe hpa <이름>   (New size: N; reason: …; error: …)'
+    steps:
+    - 승인 웹훅·정책이 거부했으면 그쪽을 고칩니다. conflict가 반복되면 다른 컨트롤러(GitOps 도구 등)가 replicas를 같이 관리하는지 보고 한쪽만 관리하게 합니다. 그동안 레플리카 수는 그대로입니다.
+- id: K8S-4067
+  title: 여러 HPA가 같은 파드를 조정하려 함 (AmbiguousSelector)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - AmbiguousSelector
+  signatures:
+  - source: k8s-events
+    pattern: reason="AmbiguousSelector"
+  details: |
+    Event reason: AmbiguousSelector
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/podautoscaler/horizontal.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 같은 파드를 잡는 HPA가 무엇인지 Event 메시지에서 확인합니다.
+    check:
+    - 'kubectl -n <네임스페이스> get hpa   (메시지의 controlled by multiple HPAs: […] 목록과 대조)'
+    steps:
+    - 한 워크로드에는 HPA를 하나만 둡니다. 겹치는 HPA를 지우거나, 서로 다른 워크로드의 파드 라벨·selector가 겹치지 않게 고칩니다. 겹친 동안 이 HPA들은 조정을 멈춥니다.
+- id: K8S-4068
+  title: 노드에 줄 파드 CIDR이 남지 않음 (CIDRNotAvailable)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - CIDRNotAvailable
+  signatures:
+  - source: k8s-events
+    pattern: reason="CIDRNotAvailable"
+  details: |
+    Event reason: CIDRNotAvailable
+    분류: 노드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/nodeipam/ipam/range_allocator.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/nodeipam/ipam/range_allocator.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/nodeipam/ipam/range_allocator.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 클러스터 파드 CIDR 크기와 노드 수를 확인합니다.
+    check:
+    - kubectl get nodes -o custom-columns=NAME:.metadata.name,CIDR:.spec.podCIDR   (비어 있는 노드가 대상)
+    steps:
+    - cluster-cidr를 node-cidr-mask-size로 나눈 개수만큼만 노드에 줄 수 있습니다. 안 쓰는 Node 객체를 지워 CIDR을 돌려받거나, 클러스터 CIDR을 늘립니다(ClusterCIDR 추가는 CNI·버전에 따라 다릅니다). 그 노드는 CNI에 따라 파드 네트워크가 준비되지 않습니다.
+- id: K8S-4069
+  title: 노드에 파드 CIDR을 기록하지 못함 (CIDRAssignmentFailed)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - CIDRAssignmentFailed
+  signatures:
+  - source: k8s-events
+    pattern: reason="CIDRAssignmentFailed"
+  details: |
+    Event reason: CIDRAssignmentFailed
+    분류: 노드
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/nodeipam/ipam/range_allocator.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/nodeipam/ipam/range_allocator.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/nodeipam/ipam/range_allocator.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: kube-controller-manager 로그에서 노드 갱신이 실패한 이유를 확인합니다.
+    check:
+    - kubectl -n kube-system logs <kube-controller-manager 파드> | grep -i 'Failed to update node PodCIDR'
+    steps:
+    - API 서버 오류나 권한 문제로 Node의 spec.podCIDR 갱신이 여러 번 실패했습니다. API 서버·etcd 상태를 먼저 봅니다. 노드에 이미 다른 CIDR이 들어 있어 충돌하는지도 확인합니다.
+- id: K8S-4070
+  title: PVC가 묶여 있던 PersistentVolume이 사라짐 (ClaimLost)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - ClaimLost
+  signatures:
+  - source: k8s-events
+    pattern: reason="ClaimLost"
+  details: |
+    Event reason: ClaimLost
+    분류: 볼륨
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/volume/persistentvolume/pv_controller.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/persistentvolume/pv_controller.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/persistentvolume/pv_controller.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: PVC가 가리키는 PV가 아직 있는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> get pvc <PVC> -o jsonpath='{.spec.volumeName} {.status.phase}' ; kubectl get pv
+    steps:
+    - PV 객체가 지워졌거나 PV의 claimRef가 바뀌었습니다. 실제 스토리지(디스크, 공유)가 남아 있으면 같은 이름으로 PV를 다시 만들고 claimRef를 이 PVC에 맞춥니다. 스토리지까지 지워졌으면 백업에서 복구합니다. PVC는 Lost 상태로 남습니다.
+- id: K8S-4071
+  title: 두 PVC가 같은 볼륨에 묶임 (ClaimMisbound)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - ClaimMisbound
+  signatures:
+  - source: k8s-events
+    pattern: reason="ClaimMisbound"
+  details: |
+    Event reason: ClaimMisbound
+    분류: 볼륨
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/volume/persistentvolume/pv_controller.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/persistentvolume/pv_controller.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/persistentvolume/pv_controller.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: 그 PV의 claimRef가 어느 PVC를 가리키는지 확인합니다.
+    check:
+    - kubectl get pv <PV> -o jsonpath='{.spec.claimRef.namespace}/{.spec.claimRef.name}'
+    steps:
+    - PV는 claimRef의 PVC 하나에만 속합니다. 이 Event가 붙은 PVC는 잘못 묶인 쪽이므로 spec.volumeName을 손으로 넣었는지 보고, 새 PV를 받도록 PVC를 다시 만듭니다. 데이터가 섞이지 않게 두 워크로드를 먼저 멈춥니다.
+- id: K8S-4072
+  title: PVC가 지정한 PV와 조건이 맞지 않아 묶지 못함 (VolumeMismatch)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - VolumeMismatch
+  signatures:
+  - source: k8s-events
+    pattern: reason="VolumeMismatch"
+  details: |
+    Event reason: VolumeMismatch
+    분류: 볼륨
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/volume/events/event.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/events/event.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/events/event.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: Event 메시지에서 어떤 조건이 안 맞는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> describe pvc <PVC>   (Cannot bind to requested volume … 뒤의 이유)
+    steps:
+    - PV와 PVC의 용량, accessModes, storageClassName, volumeMode(Filesystem·Block)를 맞춥니다. PVC의 이 항목들은 바꿀 수 없는 것이 많아 PVC를 다시 만들어야 할 수 있습니다. 그동안 PVC는 Pending입니다.
+- id: K8S-4073
+  title: LoadBalancer Service의 로드밸런서를 만들거나 갱신하지 못함 (SyncLoadBalancerFailed)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - SyncLoadBalancerFailed
+  signatures:
+  - source: k8s-events
+    pattern: reason="SyncLoadBalancerFailed"
+  details: |
+    Event reason: SyncLoadBalancerFailed
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: Service의 Event 메시지에서 클라우드 쪽 오류를 확인합니다.
+    check:
+    - 'kubectl -n <네임스페이스> describe svc <Service>   (Error syncing load balancer: … 뒤의 오류)'
+    steps:
+    - 클라우드 권한·쿼터(LB 수, IP), 서브넷 태그, annotation 값을 메시지에 맞춰 고칩니다. 온프레미스면 MetalLB 등 LB 구현의 주소 풀이 남았는지 봅니다. 컨트롤러가 재시도하지만 그동안 EXTERNAL-IP가 <pending>이거나 옛 설정으로 남습니다.
+- id: K8S-4074
+  title: 로드밸런서 뒤에 붙일 노드가 하나도 없음 (UnAvailableLoadBalancer)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - UnAvailableLoadBalancer
+  signatures:
+  - source: k8s-events
+    pattern: reason="UnAvailableLoadBalancer"
+  details: |
+    Event reason: UnAvailableLoadBalancer
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: Ready이면서 로드밸런서 대상에서 빠지지 않은 노드가 있는지 확인합니다.
+    check:
+    - kubectl get nodes -l '!node.kubernetes.io/exclude-from-external-load-balancers'
+    steps:
+    - 모든 노드가 NotReady이거나 exclude-from-external-load-balancers 라벨·taint로 빠져 있습니다. 노드를 복구하거나 라벨을 정리합니다. 그동안 이 Service로 들어오는 외부 트래픽은 갈 곳이 없습니다.
+- id: K8S-4075
+  title: PodDisruptionBudget이 기준 파드 수를 계산하지 못함 (CalculateExpectedPodCountFailed)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - CalculateExpectedPodCountFailed
+  signatures:
+  - source: k8s-events
+    pattern: reason="CalculateExpectedPodCountFailed"
+  details: |
+    Event reason: CalculateExpectedPodCountFailed
+    분류: 컨트롤러
+    확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+    · pkg/controller/disruption/disruption.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/disruption/disruption.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/disruption/disruption.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-15'
+  workaround_spec:
+    now: PDB가 잡는 파드의 소유 컨트롤러를 확인합니다.
+    check:
+    - 'kubectl -n <네임스페이스> describe pdb <PDB>   (Failed to calculate the number of expected pods: … 뒤의 이유)'
+    steps:
+    - 비율(%)이나 maxUnavailable을 쓰는 PDB는 파드가 scale을 지원하는 컨트롤러(Deployment, StatefulSet 등) 하나에 속해야 합니다. 컨트롤러 없는 파드나 여러 컨트롤러가 섞였으면 selector를 좁히거나 minAvailable을 정수로 씁니다. 그동안 이 PDB는 eviction을 허용하지 않아 노드 드레인이 막힐
+      수 있습니다.

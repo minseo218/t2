@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4066
+title: HPA가 대상의 레플리카 수를 바꾸지 못함 (FailedRescale)
+status: verified
+decided_by:
+- signature
+aliases:
+- FailedRescale
+signatures:
+- source: k8s-events
+  pattern: reason="FailedRescale"
+details: |
+  Event reason: FailedRescale
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/podautoscaler/horizontal.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  Event 메시지의 error 부분에서 변경이 거부된 이유를 확인합니다.
+  kubectl -n <네임스페이스> describe hpa <이름>   (New size: N; reason: …; error: …)
+  승인 웹훅·정책이 거부했으면 그쪽을 고칩니다. conflict가 반복되면 다른 컨트롤러(GitOps 도구 등)가 replicas를 같이 관리하는지 보고 한쪽만 관리하게 합니다. 그동안 레플리카 수는 그대로입니다.

@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4073
+title: LoadBalancer Service의 로드밸런서를 만들거나 갱신하지 못함 (SyncLoadBalancerFailed)
+status: verified
+decided_by:
+- signature
+aliases:
+- SyncLoadBalancerFailed
+signatures:
+- source: k8s-events
+  pattern: reason="SyncLoadBalancerFailed"
+details: |
+  Event reason: SyncLoadBalancerFailed
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  Service의 Event 메시지에서 클라우드 쪽 오류를 확인합니다.
+  kubectl -n <네임스페이스> describe svc <Service>   (Error syncing load balancer: … 뒤의 오류)
+  클라우드 권한·쿼터(LB 수, IP), 서브넷 태그, annotation 값을 메시지에 맞춰 고칩니다. 온프레미스면 MetalLB 등 LB 구현의 주소 풀이 남았는지 봅니다. 컨트롤러가 재시도하지만 그동안 EXTERNAL-IP가 <pending>이거나 옛 설정으로 남습니다.

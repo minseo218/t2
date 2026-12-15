@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4058
+title: Deployment가 새 ReplicaSet을 만들지 못함 (ReplicaSetCreateError)
+status: verified
+decided_by:
+- signature
+aliases:
+- ReplicaSetCreateError
+signatures:
+- source: k8s-events
+  pattern: reason="ReplicaSetCreateError"
+details: |
+  Event reason: ReplicaSetCreateError
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/deployment/util/deployment_util.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/deployment/util/deployment_util.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/deployment/util/deployment_util.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  Deployment의 Event 메시지에서 생성이 거부된 이유를 확인합니다.
+  kubectl -n <네임스페이스> describe deployment <이름>   (Failed to create new replica set … 뒤의 오류)
+  쿼터 초과(count/replicasets.apps)면 쿼터를 늘리거나 오래된 ReplicaSet을 지웁니다(revisionHistoryLimit 확인). 승인 웹훅이 거부했으면 웹훅 상태와 정책을 봅니다. 롤아웃은 그동안 진행되지 않습니다.

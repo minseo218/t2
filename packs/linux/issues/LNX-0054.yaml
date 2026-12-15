@@ -1,0 +1,21 @@
+id: LNX-0054
+title: "브리지가 자기 MAC 을 출발지로 한 패킷을 받았습니다 (L2 루프 의심)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "received packet on %s with own address as source address (addr:%pM, vlan:%u)"
+signatures:
+  - source: dmesg
+    pattern: "with own address as source address"
+
+details: |
+  브리지에 붙은 포트로 브리지 자신의 MAC 주소가 출발지인 프레임이 돌아왔습니다.
+  네트워크에 L2 루프가 있거나 같은 MAC 을 쓰는 장치가 또 있습니다. 브로드캐스트 폭주로 이어질 수 있습니다.
+
+workaround: |
+  줄의 포트 이름과 MAC 을 보고 bridge link, bridge fdb show 로 그 MAC 이 어느 포트에서 보이는지 확인합니다.
+  스위치 쪽 루프(이중 연결, STP 꺼짐)와 본딩 설정 불일치를 고칩니다. 복제한 VM·컨테이너가 같은 MAC 을 쓰면 MAC 을 바꿉니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/bridge/br_fdb.c

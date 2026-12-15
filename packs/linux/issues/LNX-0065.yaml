@@ -1,0 +1,23 @@
+id: LNX-0065
+title: "ext4 가 미뤄 둔 블록 할당에 실패해 데이터를 잃습니다 (delalloc)"
+status: verified
+severity: critical
+decided_by: [signature]
+
+# 커널: "Delayed block allocation failed for inode %llu at logical offset … with error %d" 와 "This should not happen!! Data will be lost"
+signatures:
+  - source: dmesg
+    pattern: "Delayed block allocation failed for inode"
+  - source: dmesg
+    pattern: "This should not happen!! Data will be lost"
+
+details: |
+  이미 받아 둔 쓰기를 디스크에 내리려고 블록을 할당하다가 실패했습니다. 그 페이지의 데이터는 버려집니다.
+  error 값이 -28 이면 공간 부족, -5 면 I/O 오류, -117 이면 파일시스템 구조 손상입니다.
+
+workaround: |
+  df -h 와 df -i 로 공간·inode 를, 같은 시각의 EXT4-fs error·I/O error 줄로 장치 문제인지 확인합니다.
+  공간 부족이면 비우거나 늘립니다(thin 볼륨이면 pool 도). I/O 오류·손상이면 디스크를 고친 뒤 언마운트하고 e2fsck -f 를 돌립니다. 그 시각에 쓴 파일은 다시 만듭니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/fs/ext4/inode.c

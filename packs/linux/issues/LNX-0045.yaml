@@ -1,0 +1,22 @@
+id: LNX-0045
+title: "커널이 잘못된 주소를 건드렸습니다 (general protection fault)"
+status: verified
+severity: critical
+decided_by: [signature]
+
+# 커널: traps.c: "general protection fault" 뒤에 ", probably for non-canonical address 0x…" 가 붙습니다.
+# 사용자 프로세스가 죽을 때 찍히는 "traps: 이름[pid] general protection fault ip:…" 에는 이 문구가 없습니다.
+signatures:
+  - source: dmesg
+    pattern: "probably for non-canonical address"
+
+details: |
+  커널 코드가 쓸 수 없는 주소를 참조해 general protection fault 가 났습니다. 뒤에 Oops 덤프가
+  이어지고, 그 순간 돌던 작업은 죽습니다. 커널·드라이버 버그이거나 메모리가 깨진 것입니다.
+
+workaround: |
+  바로 뒤 Call Trace 맨 위 함수와 모듈 이름(예: nvidia, mlx5_core)을 봅니다. Tainted 표시와 커널 버전을 함께 적어 둡니다.
+  같은 호스트에서만 반복되면 메모리(EDAC·MCE 로그)를, 여러 호스트에서 같은 트레이스면 커널·드라이버 버전을 의심하고 올립니다. Oops 뒤에는 상태를 믿을 수 없으니 재부팅합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/kernel/traps.c

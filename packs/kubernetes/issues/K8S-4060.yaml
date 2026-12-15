@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4060
+title: CronJob의 schedule을 해석할 수 없음 (UnparseableSchedule)
+status: verified
+decided_by:
+- signature
+aliases:
+- UnparseableSchedule
+signatures:
+- source: k8s-events
+  pattern: reason="UnparseableSchedule"
+details: |
+  Event reason: UnparseableSchedule
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/cronjob/cronjob_controllerv2.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  CronJob의 schedule 값을 확인합니다.
+  kubectl -n <네임스페이스> get cronjob <이름> -o jsonpath='{.spec.schedule}'
+  cron 식(분 시 일 월 요일, 5칸)을 고칩니다. 고칠 때까지 이 CronJob은 한 번도 실행되지 않습니다.

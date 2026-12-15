@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4055
+title: 파드 샌드박스가 바뀌어 컨테이너를 모두 다시 만듦 (SandboxChanged)
+status: verified
+decided_by:
+- signature
+aliases:
+- SandboxChanged
+signatures:
+- source: k8s-events
+  pattern: reason="SandboxChanged"
+details: |
+  Event reason: SandboxChanged
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/events/event.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/events/event.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  샌드박스(pause 컨테이너)가 왜 사라졌는지 노드 쪽 기록을 확인합니다.
+  노드에서 journalctl -u containerd -u kubelet --since <시각>   (런타임 재시작, OOM, 네트워크 플러그인 오류)
+  노드 재부팅·컨테이너 런타임 재시작 직후 한 번이면 정상 복구입니다. 반복되면 노드 메모리 부족(pause가 OOM으로 죽음)이나 CNI 오류를 고칩니다. 파드의 모든 컨테이너가 재시작되고 파드 IP가 바뀔 수 있습니다.

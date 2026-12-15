@@ -1,0 +1,21 @@
+id: LNX-0070
+title: "디스크 매체 오류로 블록 I/O 가 실패했습니다 (critical medium error)"
+status: verified
+severity: critical
+decided_by: [signature]
+
+# 커널: block/blk-core.c 의 오류 이름 "critical medium" 이 "%s error, dev %s, sector %llu …" 의 %s 자리에 들어갑니다
+signatures:
+  - source: dmesg
+    pattern: "critical medium"
+
+details: |
+  장치가 그 섹터를 읽거나 쓸 수 없다고 답했습니다(SCSI MEDIUM ERROR, NVMe media error).
+  재시도해도 소용없는 오류라 커널이 바로 실패 처리합니다. 디스크 표면·셀이 상한 것입니다.
+
+workaround: |
+  줄의 dev 와 sector 를 적어 두고 smartctl -a <장치> 로 재할당·대기 섹터(Reallocated, Pending) 나 NVMe media errors 를 봅니다.
+  RAID·분산 스토리지 멤버면 그 디스크를 빼고 교체합니다. 단독 디스크면 읽을 수 있는 데이터를 먼저 옮기고 교체합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/block/blk-core.c

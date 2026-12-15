@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4062
+title: HPA가 CPU·메모리 지표를 읽지 못함 (FailedGetResourceMetric)
+status: verified
+decided_by:
+- signature
+aliases:
+- FailedGetResourceMetric
+signatures:
+- source: k8s-events
+  pattern: reason="FailedGetResourceMetric"
+details: |
+  Event reason: FailedGetResourceMetric
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/podautoscaler/horizontal.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  metrics-server가 동작하는지 확인합니다.
+  kubectl get apiservice v1beta1.metrics.k8s.io ; kubectl -n <네임스페이스> top pods
+  APIService가 Available이 아니면 metrics-server 파드와 그 로그를 봅니다. 지표는 나오는데 "missing request"면 대상 파드의 모든 컨테이너에 그 자원의 requests를 넣습니다. 지표를 못 읽는 동안 HPA는 늘리지도 줄이지도 않습니다.

@@ -1,0 +1,31 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4063
+title: HPA가 커스텀 지표를 읽지 못함 (FailedGetPodsMetric·FailedGetObjectMetric)
+status: verified
+decided_by:
+- signature
+aliases:
+- HpaCustomMetricUnavailable
+signatures:
+- source: k8s-events
+  pattern: reason="FailedGetPodsMetric"
+- source: k8s-events
+  pattern: reason="FailedGetObjectMetric"
+details: |
+  Event reason: FailedGetPodsMetric · FailedGetObjectMetric
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/podautoscaler/horizontal.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  커스텀 지표 API(custom.metrics.k8s.io)가 그 지표를 내놓는지 확인합니다.
+  kubectl get apiservice | grep custom.metrics ; kubectl get --raw /apis/custom.metrics.k8s.io/v1beta1 | head -c 600
+  APIService가 없거나 Available이 아니면 지표 어댑터(prometheus-adapter, KEDA 등)를 고칩니다. 지표 이름이 목록에 없으면 어댑터 규칙이나 HPA의 metric 이름을 맞춥니다. 그동안 HPA는 이 지표로 조정하지 않습니다.

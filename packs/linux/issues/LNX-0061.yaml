@@ -1,0 +1,21 @@
+id: LNX-0061
+title: "워크큐가 오랫동안 일을 처리하지 못했습니다 (workqueue lockup)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "BUG: workqueue lockup - pool" 뒤에 cpus=, node=, "stuck for %us!" 가 이어집니다
+signatures:
+  - source: dmesg
+    pattern: "BUG: workqueue lockup - pool"
+
+details: |
+  커널 워커 풀에 쌓인 작업이 30초 넘게(기본 workqueue.watchdog_thresh) 하나도 진행되지 않았습니다.
+  그 CPU 가 다른 일에 붙잡혀 있거나 워커가 교착된 상태입니다. I/O 완료·타이머 처리가 같이 밀립니다.
+
+workaround: |
+  같은 시각의 soft lockup, RCU stall, hung task 줄이 있는지 보고 줄의 cpus= 값으로 어느 CPU 인지 확인합니다.
+  함께 덤프된 워크큐 상태에서 in-flight 작업의 함수 이름을 찾아 그 드라이버·서브시스템을 살핍니다. 풀리지 않으면 재부팅하고 커널 버전을 올립니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/workqueue.c

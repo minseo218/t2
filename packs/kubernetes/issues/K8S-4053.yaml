@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4053
+title: kubelet이 파드 수용 중 오류로 파드를 거부함 (UnexpectedAdmissionError)
+status: verified
+decided_by:
+- signature
+aliases:
+- UnexpectedAdmissionError
+signatures:
+- source: k8s-events
+  pattern: reason="UnexpectedAdmissionError"
+details: |
+  Event reason: UnexpectedAdmissionError
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/lifecycle/predicate.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/lifecycle/predicate.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/lifecycle/predicate.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  Event 메시지에서 어떤 자원 할당이 실패했는지 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (Allocate failed … 뒤의 자원 이름과 오류)
+  device plugin 자원(nvidia.com/gpu 등)이면 그 노드의 device plugin 파드가 정상인지, 장치가 unhealthy가 아닌지 봅니다. 파드는 Failed로 남으므로 원인을 고친 뒤 다시 만듭니다. 컨트롤러가 반복해서 만들면 실패 파드가 쌓이니 정리합니다.

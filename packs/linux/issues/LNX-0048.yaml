@@ -1,0 +1,21 @@
+id: LNX-0048
+title: "cgroup 의 프로세스 수 한도에 걸려 fork 가 거부됐습니다 (pids controller)"
+status: verified
+severity: medium
+decided_by: [signature]
+
+# 커널: "cgroup: fork rejected by pids controller in " 뒤에 cgroup 경로가 이어집니다
+signatures:
+  - source: dmesg
+    pattern: "cgroup: fork rejected by pids controller in"
+
+details: |
+  그 cgroup(컨테이너·서비스)의 pids.max 에 닿아 새 프로세스·스레드를 못 만들었습니다.
+  애플리케이션에서는 "Resource temporarily unavailable", "can't start new thread" 로 보입니다.
+
+workaround: |
+  줄 끝의 cgroup 경로로 어느 파드·서비스인지 찾고, 그 cgroup 의 pids.current 와 pids.max 를 비교합니다.
+  스레드가 새는 것이면 애플리케이션을 고칩니다. 정상 부하면 한도를 올립니다(kubelet podPidsLimit, systemd TasksMax, 컨테이너 런타임 pids limit).
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/cgroup/pids.c

@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4065
+title: HPA가 조정 대상을 찾지 못함 (FailedGetScale)
+status: verified
+decided_by:
+- signature
+aliases:
+- FailedGetScale
+signatures:
+- source: k8s-events
+  pattern: reason="FailedGetScale"
+details: |
+  Event reason: FailedGetScale
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/podautoscaler/horizontal.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  HPA의 scaleTargetRef가 실제로 있는 대상을 가리키는지 확인합니다.
+  kubectl -n <네임스페이스> get hpa <이름> -o jsonpath='{.spec.scaleTargetRef}'
+  대상 Deployment·StatefulSet의 이름·kind·apiVersion을 고칩니다. 대상을 지웠으면 HPA도 지웁니다. 커스텀 리소스면 그 CRD에 scale 서브리소스가 있어야 합니다.

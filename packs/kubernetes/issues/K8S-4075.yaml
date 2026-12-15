@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4075
+title: PodDisruptionBudget이 기준 파드 수를 계산하지 못함 (CalculateExpectedPodCountFailed)
+status: verified
+decided_by:
+- signature
+aliases:
+- CalculateExpectedPodCountFailed
+signatures:
+- source: k8s-events
+  pattern: reason="CalculateExpectedPodCountFailed"
+details: |
+  Event reason: CalculateExpectedPodCountFailed
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/disruption/disruption.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/disruption/disruption.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/disruption/disruption.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  PDB가 잡는 파드의 소유 컨트롤러를 확인합니다.
+  kubectl -n <네임스페이스> describe pdb <PDB>   (Failed to calculate the number of expected pods: … 뒤의 이유)
+  비율(%)이나 maxUnavailable을 쓰는 PDB는 파드가 scale을 지원하는 컨트롤러(Deployment, StatefulSet 등) 하나에 속해야 합니다. 컨트롤러 없는 파드나 여러 컨트롤러가 섞였으면 selector를 좁히거나 minAvailable을 정수로 씁니다. 그동안 이 PDB는 eviction을 허용하지 않아 노드 드레인이 막힐 수 있습니다.

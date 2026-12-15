@@ -1,0 +1,21 @@
+id: LNX-0071
+title: "저장 장치가 공간이 없다고 쓰기를 거부했습니다 (critical space allocation error)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: block/blk-core.c 의 오류 이름 "critical space allocation" 이 "%s error, dev %s, sector %llu …" 의 %s 자리에 들어갑니다
+signatures:
+  - source: dmesg
+    pattern: "critical space allocation"
+
+details: |
+  블록 장치가 쓰기에 ENOSPC 로 답했습니다. 파일시스템이 아니라 그 아래 장치가 찬 것입니다.
+  thin provisioning 된 LUN·thin pool 의 실제 공간이 바닥났을 때 납니다. 위 파일시스템은 여유가 있어 보여도 쓰기가 실패합니다.
+
+workaround: |
+  줄의 dev 가 어느 thin 볼륨·LUN 인지 lsblk 로 찾고, LVM 이면 lvs -a 의 data_percent, 외장 스토리지면 그 풀의 사용량을 봅니다.
+  풀을 늘리거나 안 쓰는 볼륨·스냅샷을 지웁니다. 공간을 돌려준 뒤 파일시스템 오류가 남았으면 점검(fsck)합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/block/blk-core.c

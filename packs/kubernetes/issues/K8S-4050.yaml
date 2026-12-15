@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4050
+title: 파드가 지정한 imagePullSecret을 찾지 못함
+status: verified
+decided_by:
+- signature
+aliases:
+- FailedToRetrieveImagePullSecret
+signatures:
+- source: k8s-events
+  pattern: reason="FailedToRetrieveImagePullSecret"
+details: |
+  Event reason: FailedToRetrieveImagePullSecret
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/kubelet_pods.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kubelet_pods.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kubelet_pods.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  파드가 가리키는 imagePullSecret이 네임스페이스에 있는지 확인합니다.
+  kubectl -n <네임스페이스> get secret <시크릿>   (이름은 Event 메시지의 괄호 안)
+  시크릿이 없으면 그 네임스페이스에 kubernetes.io/dockerconfigjson 형식으로 만듭니다. 이름이 틀렸으면 파드·ServiceAccount의 imagePullSecrets를 고칩니다. 비공개 이미지는 이어서 pull 실패가 납니다.

@@ -1,0 +1,21 @@
+id: LNX-0066
+title: "XFS 메타데이터 I/O 가 실패했습니다"
+status: verified
+severity: critical
+decided_by: [signature]
+
+# 커널: "metadata I/O error in \"%pS\" at daddr 0x%llx len %d error %d"
+signatures:
+  - source: dmesg
+    pattern: "metadata I/O error in"
+
+details: |
+  XFS 가 메타데이터 버퍼를 읽거나 쓰다가 실패했습니다. 쓰기 실패가 이어지면 파일시스템이
+  스스로 shutdown 하고, 그 뒤 모든 접근이 Input/output error 가 됩니다.
+
+workaround: |
+  같은 시각의 I/O error·SCSI·NVMe·멀티패스 줄에서 어느 장치가 실패했는지 찾습니다. error 5 는 I/O 오류, 117·74 는 손상입니다.
+  장치·경로를 먼저 복구합니다. 파일시스템이 shutdown 됐으면 언마운트 후 다시 마운트해 로그를 재생하고, 안 되면 xfs_repair 를 돌립니다(-L 은 최후 수단).
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/fs/xfs/xfs_buf.c

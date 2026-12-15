@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4068
+title: 노드에 줄 파드 CIDR이 남지 않음 (CIDRNotAvailable)
+status: verified
+decided_by:
+- signature
+aliases:
+- CIDRNotAvailable
+signatures:
+- source: k8s-events
+  pattern: reason="CIDRNotAvailable"
+details: |
+  Event reason: CIDRNotAvailable
+  분류: 노드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/nodeipam/ipam/range_allocator.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/nodeipam/ipam/range_allocator.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/nodeipam/ipam/range_allocator.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  클러스터 파드 CIDR 크기와 노드 수를 확인합니다.
+  kubectl get nodes -o custom-columns=NAME:.metadata.name,CIDR:.spec.podCIDR   (비어 있는 노드가 대상)
+  cluster-cidr를 node-cidr-mask-size로 나눈 개수만큼만 노드에 줄 수 있습니다. 안 쓰는 Node 객체를 지워 CIDR을 돌려받거나, 클러스터 CIDR을 늘립니다(ClusterCIDR 추가는 CNI·버전에 따라 다릅니다). 그 노드는 CNI에 따라 파드 네트워크가 준비되지 않습니다.

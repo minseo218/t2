@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4067
+title: 여러 HPA가 같은 파드를 조정하려 함 (AmbiguousSelector)
+status: verified
+decided_by:
+- signature
+aliases:
+- AmbiguousSelector
+signatures:
+- source: k8s-events
+  pattern: reason="AmbiguousSelector"
+details: |
+  Event reason: AmbiguousSelector
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/podautoscaler/horizontal.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  같은 파드를 잡는 HPA가 무엇인지 Event 메시지에서 확인합니다.
+  kubectl -n <네임스페이스> get hpa   (메시지의 controlled by multiple HPAs: […] 목록과 대조)
+  한 워크로드에는 HPA를 하나만 둡니다. 겹치는 HPA를 지우거나, 서로 다른 워크로드의 파드 라벨·selector가 겹치지 않게 고칩니다. 겹친 동안 이 HPA들은 조정을 멈춥니다.

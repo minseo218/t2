@@ -1,0 +1,21 @@
+id: LNX-0053
+title: "IPVS 가상 서버에 보낼 백엔드가 없습니다 (no destination available)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: ip_vs_scheduler_err(svc, "no destination available") → "IPVS: rr: TCP 10.96.0.10:53 - no destination available"
+signatures:
+  - source: dmesg
+    pattern: "no destination available"
+
+details: |
+  IPVS 로 들어온 연결을 넘길 실제 서버가 하나도 없어 패킷을 버립니다. kube-proxy 가 ipvs 모드면
+  Service 의 준비된 엔드포인트가 0 일 때 이 줄이 납니다. 스케줄러 종류(rr, wrr, lc 등)와 무관하게 문구가 같습니다.
+
+workaround: |
+  줄에 찍힌 가상 IP:포트를 ipvsadm -Ln 에서 찾아 실제 서버 목록이 비었는지 봅니다. Kubernetes 면 kubectl get svc -A 로 그 ClusterIP 의 Service 를 찾습니다.
+  해당 Service 의 파드가 Ready 인지(kubectl get endpointslices) 확인하고 파드 쪽 문제를 고칩니다. 지워진 Service 로 계속 요청이 오는 것이면 호출하는 쪽 설정을 고칩니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/netfilter/ipvs/ip_vs_rr.c

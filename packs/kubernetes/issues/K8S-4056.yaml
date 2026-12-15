@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4056
+title: 우선순위가 더 높은 파드에 밀려 파드가 쫓겨남 (Preempted)
+status: verified
+decided_by:
+- signature
+aliases:
+- Preempted
+signatures:
+- source: k8s-events
+  pattern: reason="Preempted"
+details: |
+  Event reason: Preempted
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/scheduler/framework/preemption/preemption.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/scheduler/framework/preemption/preemption.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/scheduler/framework/preemption/preemption.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  어느 파드가 밀어냈는지와 두 파드의 PriorityClass를 확인합니다.
+  kubectl get pods -A -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name,PRIO:.spec.priority,NODE:.spec.nodeName
+  자원이 모자라 스케줄러가 낮은 우선순위 파드를 지운 것입니다. 의도한 우선순위면 노드·GPU를 늘립니다. 쫓겨나면 안 되는 워크로드면 PriorityClass를 올리거나, 밀어내는 쪽 PriorityClass에 preemptionPolicy: Never를 씁니다.

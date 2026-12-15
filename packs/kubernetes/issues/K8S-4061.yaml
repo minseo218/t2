@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4061
+title: CronJob의 timeZone을 알 수 없음 (UnknownTimeZone)
+status: verified
+decided_by:
+- signature
+aliases:
+- UnknownTimeZone
+signatures:
+- source: k8s-events
+  pattern: reason="UnknownTimeZone"
+details: |
+  Event reason: UnknownTimeZone
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/cronjob/cronjob_controllerv2.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/cronjob/cronjob_controllerv2.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  CronJob의 timeZone 값을 확인합니다.
+  kubectl -n <네임스페이스> get cronjob <이름> -o jsonpath='{.spec.timeZone}'
+  IANA 시간대 이름(예: Asia/Seoul)으로 고칩니다. 이름이 맞는데도 나면 kube-controller-manager가 쓰는 시간대 데이터가 오래된 것이므로 컨트롤 플레인 버전을 확인합니다. 고칠 때까지 Job이 만들어지지 않습니다.

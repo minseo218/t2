@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4052
+title: 파드 resolv.conf가 한도를 넘어 일부가 잘림 (DNSConfigForming)
+status: verified
+decided_by:
+- signature
+aliases:
+- DNSConfigForming
+signatures:
+- source: k8s-events
+  pattern: reason="DNSConfigForming"
+details: |
+  Event reason: DNSConfigForming
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/network/dns/dns.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/network/dns/dns.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/network/dns/dns.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  노드의 resolv.conf에 nameserver·search 항목이 몇 개인지 확인합니다.
+  노드에서 cat /etc/resolv.conf   (nameserver 3개, search 32개·총 2048자가 한도)
+  노드 resolv.conf의 nameserver를 3개 이하로, search 도메인을 한도 안으로 줄입니다. systemd-resolved를 쓰면 kubelet의 resolvConf가 /run/systemd/resolve/resolv.conf를 가리키게 합니다. 잘린 항목은 파드에서 쓰이지 않습니다.

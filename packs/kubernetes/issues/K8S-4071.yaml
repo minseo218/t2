@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4071
+title: 두 PVC가 같은 볼륨에 묶임 (ClaimMisbound)
+status: verified
+decided_by:
+- signature
+aliases:
+- ClaimMisbound
+signatures:
+- source: k8s-events
+  pattern: reason="ClaimMisbound"
+details: |
+  Event reason: ClaimMisbound
+  분류: 볼륨
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/volume/persistentvolume/pv_controller.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/persistentvolume/pv_controller.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/volume/persistentvolume/pv_controller.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  그 PV의 claimRef가 어느 PVC를 가리키는지 확인합니다.
+  kubectl get pv <PV> -o jsonpath='{.spec.claimRef.namespace}/{.spec.claimRef.name}'
+  PV는 claimRef의 PVC 하나에만 속합니다. 이 Event가 붙은 PVC는 잘못 묶인 쪽이므로 spec.volumeName을 손으로 넣었는지 보고, 새 PV를 받도록 PVC를 다시 만듭니다. 데이터가 섞이지 않게 두 워크로드를 먼저 멈춥니다.

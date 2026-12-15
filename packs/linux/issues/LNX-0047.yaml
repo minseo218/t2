@@ -1,0 +1,21 @@
+id: LNX-0047
+title: "메모리 페이지 상태가 깨졌습니다 (Bad page state)"
+status: verified
+severity: critical
+decided_by: [signature]
+
+# 커널: "BUG: Bad page state in process %s  pfn:%05lx"
+signatures:
+  - source: dmesg
+    pattern: "BUG: Bad page state in process"
+
+details: |
+  페이지를 내놓거나 받을 때 관리 정보(flags, refcount, mapcount)가 있을 수 없는 값이었습니다.
+  메모리 비트 오류이거나 드라이버가 해제한 페이지를 다시 쓴 경우입니다.
+
+workaround: |
+  같은 호스트의 MCE·EDAC 로그(ras-mc-ctl --errors, dmesg 의 Hardware Error)로 메모리 오류가 같이 있는지 봅니다.
+  메모리 오류가 있으면 해당 DIMM 을 교체합니다. 없고 같은 Call Trace 가 반복되면 그 드라이버·커널 버전을 올립니다. 그 전에 노드를 비우고 재부팅합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/mm/page_alloc.c

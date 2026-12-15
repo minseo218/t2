@@ -1,0 +1,21 @@
+id: LNX-0063
+title: "같은 IPv6 주소를 쓰는 장치가 또 있습니다 (DAD 실패)"
+status: verified
+severity: medium
+decided_by: [signature]
+
+# 커널: "IPv6: %s: IPv6 duplicate address %pI6c used by %pM detected!"
+signatures:
+  - source: dmesg
+    pattern: "IPv6 duplicate address"
+
+details: |
+  인터페이스에 IPv6 주소를 붙이며 중복 검사(DAD)를 했더니 이미 쓰는 장치가 있었습니다.
+  그 주소는 이 호스트에서 쓰이지 않습니다(dadfailed). 링크 로컬 주소가 중복이면 IPv6 자체가 안 됩니다.
+
+workaround: |
+  ip -6 addr show 에서 dadfailed 표시가 붙은 주소를 찾고, 줄에 찍힌 MAC 이 누구인지 확인합니다.
+  수동 설정이 겹쳤으면 한쪽을 바꿉니다. 복제한 VM 이면 MAC·machine-id 를 새로 만듭니다. 본딩·브리지 루프 때문에 자기 패킷이 돌아온 것이면 L2 구성을 고칩니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/net/ipv6/addrconf.c

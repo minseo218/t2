@@ -170,6 +170,32 @@ ids:
     DeadlineExceeded: K8S-4047
     IngressNginxReloadFailed: K8S-4048
     IngressNginxAnnotationDenied: K8S-4049
+    FailedToRetrieveImagePullSecret: K8S-4050
+    MissingClusterDNS: K8S-4051
+    DNSConfigForming: K8S-4052
+    UnexpectedAdmissionError: K8S-4053
+    TopologyAffinityError: K8S-4054
+    SandboxChanged: K8S-4055
+    Preempted: K8S-4056
+    FailedDaemonPod: K8S-4057
+    ReplicaSetCreateError: K8S-4058
+    MissSchedule: K8S-4059
+    UnparseableSchedule: K8S-4060
+    UnknownTimeZone: K8S-4061
+    FailedGetResourceMetric: K8S-4062
+    HpaCustomMetricUnavailable: K8S-4063
+    FailedGetExternalMetric: K8S-4064
+    FailedGetScale: K8S-4065
+    FailedRescale: K8S-4066
+    AmbiguousSelector: K8S-4067
+    CIDRNotAvailable: K8S-4068
+    CIDRAssignmentFailed: K8S-4069
+    ClaimLost: K8S-4070
+    ClaimMisbound: K8S-4071
+    VolumeMismatch: K8S-4072
+    SyncLoadBalancerFailed: K8S-4073
+    UnAvailableLoadBalancer: K8S-4074
+    CalculateExpectedPodCountFailed: K8S-4075
   LNX-1:
     OOMKilling: LNX-1001
     TaskHung: LNX-1002

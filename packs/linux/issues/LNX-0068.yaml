@@ -1,0 +1,21 @@
+id: LNX-0068
+title: "펌웨어가 하드웨어 오류를 보고했습니다 (APEI GHES)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "{%u}[Hardware Error]: Hardware error from APEI Generic Hardware Error Source: %d"
+signatures:
+  - source: dmesg
+    pattern: "Hardware error from APEI Generic Hardware Error Source"
+
+details: |
+  BIOS·BMC 가 잡은 하드웨어 오류를 ACPI(APEI)로 커널에 넘겼습니다. 메모리, PCIe, CPU 어느 쪽이든 됩니다.
+  다음 줄의 event severity 가 corrected 면 정정된 것이고, recoverable·fatal 이면 조치가 필요합니다.
+
+workaround: |
+  이어지는 [Hardware Error] 줄에서 event severity 와 section_type(memory error, PCIe error 등), DIMM 위치나 PCI 주소를 읽습니다.
+  corrected 가 가끔이면 추세만 봅니다. 같은 부품에서 반복되거나 recoverable·fatal 이면 BMC 의 SEL 로그(ipmitool sel elist)와 맞춰 보고 그 부품을 교체합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/acpi/apei/ghes.c

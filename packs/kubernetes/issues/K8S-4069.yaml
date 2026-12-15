@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4069
+title: 노드에 파드 CIDR을 기록하지 못함 (CIDRAssignmentFailed)
+status: verified
+decided_by:
+- signature
+aliases:
+- CIDRAssignmentFailed
+signatures:
+- source: k8s-events
+  pattern: reason="CIDRAssignmentFailed"
+details: |
+  Event reason: CIDRAssignmentFailed
+  분류: 노드
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/nodeipam/ipam/range_allocator.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/nodeipam/ipam/range_allocator.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/nodeipam/ipam/range_allocator.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  kube-controller-manager 로그에서 노드 갱신이 실패한 이유를 확인합니다.
+  kubectl -n kube-system logs <kube-controller-manager 파드> | grep -i 'Failed to update node PodCIDR'
+  API 서버 오류나 권한 문제로 Node의 spec.podCIDR 갱신이 여러 번 실패했습니다. API 서버·etcd 상태를 먼저 봅니다. 노드에 이미 다른 CIDR이 들어 있어 충돌하는지도 확인합니다.

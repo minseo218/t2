@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4074
+title: 로드밸런서 뒤에 붙일 노드가 하나도 없음 (UnAvailableLoadBalancer)
+status: verified
+decided_by:
+- signature
+aliases:
+- UnAvailableLoadBalancer
+signatures:
+- source: k8s-events
+  pattern: reason="UnAvailableLoadBalancer"
+details: |
+  Event reason: UnAvailableLoadBalancer
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/staging/src/k8s.io/cloud-provider/controllers/service/controller.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  Ready이면서 로드밸런서 대상에서 빠지지 않은 노드가 있는지 확인합니다.
+  kubectl get nodes -l '!node.kubernetes.io/exclude-from-external-load-balancers'
+  모든 노드가 NotReady이거나 exclude-from-external-load-balancers 라벨·taint로 빠져 있습니다. 노드를 복구하거나 라벨을 정리합니다. 그동안 이 Service로 들어오는 외부 트래픽은 갈 곳이 없습니다.

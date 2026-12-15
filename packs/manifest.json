@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T10:07:10+00:00",
+  "generated_at": "2026-12-15T11:54:37+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -31,8 +31,8 @@
       "version": "0.1.0",
       "schema_version": 1,
       "engine": ">=0.0.1,<0.2.0",
-      "record_count": 124,
-      "sha256": "dfb581219ad54e4b19d91ff957d3078825183cf843594b303e5cd73eb0b03e74",
+      "record_count": 150,
+      "sha256": "b889dbdd57524c0c52148291c084b1fdd82eec98b4ef88c805e4b42c58afbe28",
       "files": {
         "kubernetes/components.yaml": "1321ccf80bc1a331c952bd96eae67f1f767bdf0add3034b1aa3d162f25db740f",
         "kubernetes/grounds.yaml": "8ae9f8950661d74af0d907d7f140e950af149de6d4ab3272c3d9d7c193936b3c",
@@ -161,15 +161,41 @@
         "kubernetes/issues/K8S-4046.yaml": "a9847822714c8046cf00a357592d0f5bf06311bece2b1aa374931dc779349f1d",
         "kubernetes/issues/K8S-4047.yaml": "90ae65a1cb58dddb9e86430f90c0d1fdbe32b547d1757cfb8ddf52854713c218",
         "kubernetes/issues/K8S-4048.yaml": "8093565d6326c713fd3951f3103b5c701c372d54fa958c0434eccf827e24abc4",
-        "kubernetes/issues/K8S-4049.yaml": "0980ddd79de923d5d0c1045c1e2e09be918ddeb1aa164da840ae431db9aacbba"
+        "kubernetes/issues/K8S-4049.yaml": "0980ddd79de923d5d0c1045c1e2e09be918ddeb1aa164da840ae431db9aacbba",
+        "kubernetes/issues/K8S-4050.yaml": "b9397eb1a426de280ea771f2cd4f905b7d314b57739fcf39948bfd088a2f8897",
+        "kubernetes/issues/K8S-4051.yaml": "a7c1d4163a732f0fbc3dbd229558a686fbc3b28101feb15c2495b8ba31331dd1",
+        "kubernetes/issues/K8S-4052.yaml": "6df51e72bd330c663518bb622391e0330e073d4f2e5b67d56b9f170f711349e2",
+        "kubernetes/issues/K8S-4053.yaml": "28f27389a50f77509efc7a76a5b54e1fa64bb5889ac5421d6c86bfb83fa863b9",
+        "kubernetes/issues/K8S-4054.yaml": "f6ee558a6cf5f9509bbc96d17efcdceac4f7d030beb17f26db6ce6ac59849bbc",
+        "kubernetes/issues/K8S-4055.yaml": "e6fe616998381ff0bed2daaf987f92d7dd063d1838befd08c876845b975da4eb",
+        "kubernetes/issues/K8S-4056.yaml": "e617bac08bc0d6fd18217b026ffe59020d68650fe15308c0d394df518ee45f5d",
+        "kubernetes/issues/K8S-4057.yaml": "b1c21c64d6068123b903466e9616ae7fabc9de46d10606d5ce353f1bcf37ba88",
+        "kubernetes/issues/K8S-4058.yaml": "9154ed8b7dbfb7cbb23d230c6bde2eb581c158389a578979a39347eed79f6887",
+        "kubernetes/issues/K8S-4059.yaml": "25f5f612e36c6a6d7c64c334b05aed12788f604f39c10ba5929925780dc5f511",
+        "kubernetes/issues/K8S-4060.yaml": "c8c4633f03da12867c93b49a9de3087d9c0284d8fef2bd682b9c8612d3507323",
+        "kubernetes/issues/K8S-4061.yaml": "a387920cb81981dd4a22e79bb9d2215d9f46d9078b28e7aa9d43db821e36853f",
+        "kubernetes/issues/K8S-4062.yaml": "e79870cb1dcd144d0384a50e24ab349b1ba6482f2ff8279f42838690ae054dfa",
+        "kubernetes/issues/K8S-4063.yaml": "dda766778e2dca87ddc40c004ffb9f39d02cf14fe0b9c74ac8f802ed5165403c",
+        "kubernetes/issues/K8S-4064.yaml": "db48641b866a70bfec6f14bfa5c5c601ff7516d4ba66e9f5503e5244ea61f4f9",
+        "kubernetes/issues/K8S-4065.yaml": "5227f1d0e7e85d50e146837888030b2cbe15ddc4e44c213d9aebbf569c9ba787",
+        "kubernetes/issues/K8S-4066.yaml": "5b5d291d570ea7181f00ce14196ec73da87682a7a3183b1f5c6299d591112342",
+        "kubernetes/issues/K8S-4067.yaml": "bfe3235a3f7ba10387600acde1ab072ebc99d683329102f5c60a63d435f8122d",
+        "kubernetes/issues/K8S-4068.yaml": "0865a63f2b1c5d8b855da59fbfe042bfa4ad3ea87cf00361200905efef8afe2f",
+        "kubernetes/issues/K8S-4069.yaml": "fddaa69e1a3ad2311f83f4cd455de271c2023284f9f0879b5664fba653237bc8",
+        "kubernetes/issues/K8S-4070.yaml": "8bdf8b1d1f854ca234c15e8f81e67a4d3b946496437d1097b88f3c8832de645d",
+        "kubernetes/issues/K8S-4071.yaml": "dba17056fee4c06988304560430dbb016566a0451ee78514058650dd68d6d923",
+        "kubernetes/issues/K8S-4072.yaml": "f8aeeb20d618b46780a65dd93ad5660eb3616fb3f0fa7b71af3f7bc6158f448e",
+        "kubernetes/issues/K8S-4073.yaml": "271f54c824a7184c026686357a1bde4230aa2853f7d5db594686cdc39a0aa81f",
+        "kubernetes/issues/K8S-4074.yaml": "37e8458c5422cd9f5495c3005c104de8f0ced32874e5a8d4f3f023a94366203c",
+        "kubernetes/issues/K8S-4075.yaml": "efe9e7214d1e1cb09b3b8aa6f310bac89c53c733696ee78289e610ed9d324ac5"
       }
     },
     "linux": {
       "version": "0.0.0",
       "schema_version": 1,
       "engine": ">=0.0.1",
-      "record_count": 160,
-      "sha256": "d69ba487058d2a75748db8be8f17428493f5b372423624f2a5ae99e0b38c4bca",
+      "record_count": 187,
+      "sha256": "5f1ed7f5e3a08b71d6e845dafca139bdddd41470a6ec97cd0a7b7323d8026ff7",
       "files": {
         "linux/components.yaml": "31cb70bd8c36408eab244ef4a01418a4b3c83efb2f9be9c94551babd90e93a3e",
         "linux/grounds.yaml": "fcac1862103bb7e63d2aee1b44b8442ede7e71932ccbfb6a0b9754bb45e5c90b",
@@ -220,6 +246,33 @@
         "linux/issues/LNX-0042.yaml": "8f1555e9eaf3049a48c9d1ea79be03374afdae46a69212bc3112a4a592117a62",
         "linux/issues/LNX-0043.yaml": "355d75042311681e2f7cef7650f340f2443f1cbccfa3405a0f4e82520d9f82bd",
         "linux/issues/LNX-0044.yaml": "a8c3919f25d164ac9c3acfec7840b44585cac60f8b77dc8616bb03a65abed5b0",
+        "linux/issues/LNX-0045.yaml": "89316ea07be554f63c1a0f7677df5c980d4f51058cb1c32b7ba5afc3b7c1db5b",
+        "linux/issues/LNX-0046.yaml": "f0de3c683e3460e804411e9636c59067a8b6ff472c17720aa91239642ba7de3f",
+        "linux/issues/LNX-0047.yaml": "835e50510f46f02103ef1355ed518fe5516a0ab6d85391b6bdaebd7cbb606418",
+        "linux/issues/LNX-0048.yaml": "9077511542adaab4cf0b95355d084327230d3f1533a20e88e3a1c5398991dd64",
+        "linux/issues/LNX-0049.yaml": "a060e2aacb422af6ecf8831f62482b61ceec308892c151c3e00826a75399cb00",
+        "linux/issues/LNX-0050.yaml": "5e5608bffdd86b53717919af96e490d7abbb24abb30cafb689c5608da2819a5f",
+        "linux/issues/LNX-0051.yaml": "d33a88305bc295133a07079d28f2e22241dcf08eaa00d86f8448ca2411f88409",
+        "linux/issues/LNX-0052.yaml": "a687267c73729c5bf62f9d19cbde2076fdd15ada1fb4e18fa941d106ec2d5de5",
+        "linux/issues/LNX-0053.yaml": "ca91944bd8e540ba2e52fa3bc1ae2b5486e9dc2c12960b3ce42593b892bed0b0",
+        "linux/issues/LNX-0054.yaml": "a3a72fc696f5c2eb45bfd33f6d4841f0d91ff8acb3a6aafc7c8c6795f315936c",
+        "linux/issues/LNX-0055.yaml": "f8d22f1d10bd07cfc76f9abe5c7f78c561dab12d7b47575b2aaf59b7d141c4a8",
+        "linux/issues/LNX-0056.yaml": "a2c6b3ae562b155fda7a26dc9a1da5f61103d85332b9746db23d7825b993e228",
+        "linux/issues/LNX-0057.yaml": "25e7d85c9102fcc61bfa1c28574b4adae263ec5a7a2f57814c71401e2a2bbce2",
+        "linux/issues/LNX-0058.yaml": "218fef4c4adb6d4e1d04a35bd00844e00bc226441c03379a5fe2afe8e480b341",
+        "linux/issues/LNX-0059.yaml": "39edb18a5058db3443295ad718fa04d126b665b0f83da0c53d8ddd67d185efca",
+        "linux/issues/LNX-0060.yaml": "6aa6ebc69e8d0f09a3dee06b0b7045a626c618528e205369cdf8f8cf2acf1be9",
+        "linux/issues/LNX-0061.yaml": "03a201aa50633b24257bb01e6623feb3df6e0cfa9c92f3d1a53ef373faa84f7e",
+        "linux/issues/LNX-0062.yaml": "e3f1cd8f12ede8cd9b268eb39320ecf7e813c9c2c822dbeb85afbba2f277124b",
+        "linux/issues/LNX-0063.yaml": "f02634d95eb98464ce7ac8cb0536cb6dd025c66e5f82f4b9d5d3e5956e59cdd5",
+        "linux/issues/LNX-0064.yaml": "d1e094b6068d65b51f96eafce3214e33e26e34830c3638de3e0ab524047c090d",
+        "linux/issues/LNX-0065.yaml": "0f33c38b34b4ae607853d9700eef2a53f4d18323fcd678441ce37bcdcf94652d",
+        "linux/issues/LNX-0066.yaml": "c8eb72590e80434a879191c63191f2407aba5b4d28d9cc1bbc07a94152a55326",
+        "linux/issues/LNX-0067.yaml": "99ceacf0731267c19a6badefb85f7d70c793f8d6a49bbb67220d428d0f838791",
+        "linux/issues/LNX-0068.yaml": "5cc32305b6fda2de53fbcf59764ecc2e75bc8d77df5acab1bbb1fba829d7cb0d",
+        "linux/issues/LNX-0069.yaml": "db5a29d358288c0b28dbcfe5d547aca38f0bd7e02f7066651b61e9852391f58e",
+        "linux/issues/LNX-0070.yaml": "8bfb024d3d2a9db5f665982ff2090f47b1fba995629bed0a4ed02056d6568b39",
+        "linux/issues/LNX-0071.yaml": "251ae82b20d8c3d5f5bb71fe4f05936d9836cb8e1236ef79695bf69194588cae",
         "linux/issues/LNX-NVME-0001.yaml": "5b4daf55f3e39703ac3b421dafa08145f1673c2398e99fba6a83cbe2eab71ee4",
         "linux/issues/LNX-NVME-0002.yaml": "357ec3d3101a66aaed508063022e06fc14dea93630923aa05b0467098e51c9cf",
         "linux/issues/LNX-NVME-0003.yaml": "d6bd882306269987e2ba60620715f18d8e000e95c3d6461accc9c32572321419",
@@ -1950,6 +2003,136 @@
       "path": "kubernetes/issues/K8S-4049.yaml",
       "sha256": "0980ddd79de923d5d0c1045c1e2e09be918ddeb1aa164da840ae431db9aacbba"
     },
+    "K8S-4050": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4050.yaml",
+      "sha256": "b9397eb1a426de280ea771f2cd4f905b7d314b57739fcf39948bfd088a2f8897"
+    },
+    "K8S-4051": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4051.yaml",
+      "sha256": "a7c1d4163a732f0fbc3dbd229558a686fbc3b28101feb15c2495b8ba31331dd1"
+    },
+    "K8S-4052": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4052.yaml",
+      "sha256": "6df51e72bd330c663518bb622391e0330e073d4f2e5b67d56b9f170f711349e2"
+    },
+    "K8S-4053": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4053.yaml",
+      "sha256": "28f27389a50f77509efc7a76a5b54e1fa64bb5889ac5421d6c86bfb83fa863b9"
+    },
+    "K8S-4054": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4054.yaml",
+      "sha256": "f6ee558a6cf5f9509bbc96d17efcdceac4f7d030beb17f26db6ce6ac59849bbc"
+    },
+    "K8S-4055": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4055.yaml",
+      "sha256": "e6fe616998381ff0bed2daaf987f92d7dd063d1838befd08c876845b975da4eb"
+    },
+    "K8S-4056": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4056.yaml",
+      "sha256": "e617bac08bc0d6fd18217b026ffe59020d68650fe15308c0d394df518ee45f5d"
+    },
+    "K8S-4057": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4057.yaml",
+      "sha256": "b1c21c64d6068123b903466e9616ae7fabc9de46d10606d5ce353f1bcf37ba88"
+    },
+    "K8S-4058": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4058.yaml",
+      "sha256": "9154ed8b7dbfb7cbb23d230c6bde2eb581c158389a578979a39347eed79f6887"
+    },
+    "K8S-4059": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4059.yaml",
+      "sha256": "25f5f612e36c6a6d7c64c334b05aed12788f604f39c10ba5929925780dc5f511"
+    },
+    "K8S-4060": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4060.yaml",
+      "sha256": "c8c4633f03da12867c93b49a9de3087d9c0284d8fef2bd682b9c8612d3507323"
+    },
+    "K8S-4061": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4061.yaml",
+      "sha256": "a387920cb81981dd4a22e79bb9d2215d9f46d9078b28e7aa9d43db821e36853f"
+    },
+    "K8S-4062": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4062.yaml",
+      "sha256": "e79870cb1dcd144d0384a50e24ab349b1ba6482f2ff8279f42838690ae054dfa"
+    },
+    "K8S-4063": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4063.yaml",
+      "sha256": "dda766778e2dca87ddc40c004ffb9f39d02cf14fe0b9c74ac8f802ed5165403c"
+    },
+    "K8S-4064": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4064.yaml",
+      "sha256": "db48641b866a70bfec6f14bfa5c5c601ff7516d4ba66e9f5503e5244ea61f4f9"
+    },
+    "K8S-4065": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4065.yaml",
+      "sha256": "5227f1d0e7e85d50e146837888030b2cbe15ddc4e44c213d9aebbf569c9ba787"
+    },
+    "K8S-4066": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4066.yaml",
+      "sha256": "5b5d291d570ea7181f00ce14196ec73da87682a7a3183b1f5c6299d591112342"
+    },
+    "K8S-4067": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4067.yaml",
+      "sha256": "bfe3235a3f7ba10387600acde1ab072ebc99d683329102f5c60a63d435f8122d"
+    },
+    "K8S-4068": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4068.yaml",
+      "sha256": "0865a63f2b1c5d8b855da59fbfe042bfa4ad3ea87cf00361200905efef8afe2f"
+    },
+    "K8S-4069": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4069.yaml",
+      "sha256": "fddaa69e1a3ad2311f83f4cd455de271c2023284f9f0879b5664fba653237bc8"
+    },
+    "K8S-4070": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4070.yaml",
+      "sha256": "8bdf8b1d1f854ca234c15e8f81e67a4d3b946496437d1097b88f3c8832de645d"
+    },
+    "K8S-4071": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4071.yaml",
+      "sha256": "dba17056fee4c06988304560430dbb016566a0451ee78514058650dd68d6d923"
+    },
+    "K8S-4072": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4072.yaml",
+      "sha256": "f8aeeb20d618b46780a65dd93ad5660eb3616fb3f0fa7b71af3f7bc6158f448e"
+    },
+    "K8S-4073": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4073.yaml",
+      "sha256": "271f54c824a7184c026686357a1bde4230aa2853f7d5db594686cdc39a0aa81f"
+    },
+    "K8S-4074": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4074.yaml",
+      "sha256": "37e8458c5422cd9f5495c3005c104de8f0ced32874e5a8d4f3f023a94366203c"
+    },
+    "K8S-4075": {
+      "pack": "kubernetes",
+      "path": "kubernetes/issues/K8S-4075.yaml",
+      "sha256": "efe9e7214d1e1cb09b3b8aa6f310bac89c53c733696ee78289e610ed9d324ac5"
+    },
     "LNX-0001": {
       "pack": "linux",
       "path": "linux/issues/LNX-0001.yaml",
@@ -2164,6 +2347,141 @@
       "pack": "linux",
       "path": "linux/issues/LNX-0044.yaml",
       "sha256": "a8c3919f25d164ac9c3acfec7840b44585cac60f8b77dc8616bb03a65abed5b0"
+    },
+    "LNX-0045": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0045.yaml",
+      "sha256": "89316ea07be554f63c1a0f7677df5c980d4f51058cb1c32b7ba5afc3b7c1db5b"
+    },
+    "LNX-0046": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0046.yaml",
+      "sha256": "f0de3c683e3460e804411e9636c59067a8b6ff472c17720aa91239642ba7de3f"
+    },
+    "LNX-0047": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0047.yaml",
+      "sha256": "835e50510f46f02103ef1355ed518fe5516a0ab6d85391b6bdaebd7cbb606418"
+    },
+    "LNX-0048": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0048.yaml",
+      "sha256": "9077511542adaab4cf0b95355d084327230d3f1533a20e88e3a1c5398991dd64"
+    },
+    "LNX-0049": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0049.yaml",
+      "sha256": "a060e2aacb422af6ecf8831f62482b61ceec308892c151c3e00826a75399cb00"
+    },
+    "LNX-0050": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0050.yaml",
+      "sha256": "5e5608bffdd86b53717919af96e490d7abbb24abb30cafb689c5608da2819a5f"
+    },
+    "LNX-0051": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0051.yaml",
+      "sha256": "d33a88305bc295133a07079d28f2e22241dcf08eaa00d86f8448ca2411f88409"
+    },
+    "LNX-0052": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0052.yaml",
+      "sha256": "a687267c73729c5bf62f9d19cbde2076fdd15ada1fb4e18fa941d106ec2d5de5"
+    },
+    "LNX-0053": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0053.yaml",
+      "sha256": "ca91944bd8e540ba2e52fa3bc1ae2b5486e9dc2c12960b3ce42593b892bed0b0"
+    },
+    "LNX-0054": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0054.yaml",
+      "sha256": "a3a72fc696f5c2eb45bfd33f6d4841f0d91ff8acb3a6aafc7c8c6795f315936c"
+    },
+    "LNX-0055": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0055.yaml",
+      "sha256": "f8d22f1d10bd07cfc76f9abe5c7f78c561dab12d7b47575b2aaf59b7d141c4a8"
+    },
+    "LNX-0056": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0056.yaml",
+      "sha256": "a2c6b3ae562b155fda7a26dc9a1da5f61103d85332b9746db23d7825b993e228"
+    },
+    "LNX-0057": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0057.yaml",
+      "sha256": "25e7d85c9102fcc61bfa1c28574b4adae263ec5a7a2f57814c71401e2a2bbce2"
+    },
+    "LNX-0058": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0058.yaml",
+      "sha256": "218fef4c4adb6d4e1d04a35bd00844e00bc226441c03379a5fe2afe8e480b341"
+    },
+    "LNX-0059": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0059.yaml",
+      "sha256": "39edb18a5058db3443295ad718fa04d126b665b0f83da0c53d8ddd67d185efca"
+    },
+    "LNX-0060": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0060.yaml",
+      "sha256": "6aa6ebc69e8d0f09a3dee06b0b7045a626c618528e205369cdf8f8cf2acf1be9"
+    },
+    "LNX-0061": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0061.yaml",
+      "sha256": "03a201aa50633b24257bb01e6623feb3df6e0cfa9c92f3d1a53ef373faa84f7e"
+    },
+    "LNX-0062": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0062.yaml",
+      "sha256": "e3f1cd8f12ede8cd9b268eb39320ecf7e813c9c2c822dbeb85afbba2f277124b"
+    },
+    "LNX-0063": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0063.yaml",
+      "sha256": "f02634d95eb98464ce7ac8cb0536cb6dd025c66e5f82f4b9d5d3e5956e59cdd5"
+    },
+    "LNX-0064": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0064.yaml",
+      "sha256": "d1e094b6068d65b51f96eafce3214e33e26e34830c3638de3e0ab524047c090d"
+    },
+    "LNX-0065": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0065.yaml",
+      "sha256": "0f33c38b34b4ae607853d9700eef2a53f4d18323fcd678441ce37bcdcf94652d"
+    },
+    "LNX-0066": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0066.yaml",
+      "sha256": "c8eb72590e80434a879191c63191f2407aba5b4d28d9cc1bbc07a94152a55326"
+    },
+    "LNX-0067": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0067.yaml",
+      "sha256": "99ceacf0731267c19a6badefb85f7d70c793f8d6a49bbb67220d428d0f838791"
+    },
+    "LNX-0068": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0068.yaml",
+      "sha256": "5cc32305b6fda2de53fbcf59764ecc2e75bc8d77df5acab1bbb1fba829d7cb0d"
+    },
+    "LNX-0069": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0069.yaml",
+      "sha256": "db5a29d358288c0b28dbcfe5d547aca38f0bd7e02f7066651b61e9852391f58e"
+    },
+    "LNX-0070": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0070.yaml",
+      "sha256": "8bfb024d3d2a9db5f665982ff2090f47b1fba995629bed0a4ed02056d6568b39"
+    },
+    "LNX-0071": {
+      "pack": "linux",
+      "path": "linux/issues/LNX-0071.yaml",
+      "sha256": "251ae82b20d8c3d5f5bb71fe4f05936d9836cb8e1236ef79695bf69194588cae"
     },
     "LNX-NVME-0001": {
       "pack": "linux",
@@ -7246,5 +7564,5 @@
       "sha256": "9aeae322eaf8e03299e7ff5d82c262a08320ae7754477878f19e09d45ff316b7"
     }
   },
-  "kb_sha256": "a2a948aed0d751a001ceaa330963fc163adc2c6e91670a611109f504a118c034"
+  "kb_sha256": "7417b8aed37706863b564d2b48d57d25243f220c5ae1c7da4dfee0da77b49449"
 }

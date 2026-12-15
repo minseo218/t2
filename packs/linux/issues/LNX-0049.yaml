@@ -1,0 +1,21 @@
+id: LNX-0049
+title: "커널 슬랩 메모리 할당이 실패했습니다 (SLUB)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "SLUB: Unable to allocate memory on CPU %u (of node %d) on node %d, gfp=%#x(%pGg)" — 예전 커널은 "on node %d" 가 바로 옵니다
+signatures:
+  - source: dmesg
+    pattern: "SLUB: Unable to allocate memory on"
+
+details: |
+  커널이 자기 자료구조에 쓸 메모리를 못 얻었습니다. 메모리가 바닥났거나 조각났거나,
+  메모리 cgroup 의 커널 메모리 계정이 한도에 닿은 경우입니다. 뒤에 캐시 이름과 object size 가 나옵니다.
+
+workaround: |
+  free -m 과 /proc/meminfo 의 MemAvailable·Slab·SUnreclaim 을 보고, slabtop 으로 어느 캐시가 큰지 확인합니다.
+  특정 슬랩이 계속 자라면 누수이므로 그 사용처(커널·드라이버 버전)를 봅니다. 순간적인 압박이면 vm.min_free_kbytes 를 올리거나 워크로드를 줄입니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/mm/slub.c

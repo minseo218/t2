@@ -1,0 +1,21 @@
+id: LNX-0050
+title: "버퍼 캐시의 블록 읽기·쓰기가 실패했습니다 (Buffer I/O error)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "Buffer I/O error on dev %pg, logical block %llu%s" — 끝에 ", lost async page write" 나 ", async page read" 가 붙습니다
+signatures:
+  - source: dmesg
+    pattern: "Buffer I/O error on dev"
+
+details: |
+  파일시스템 메타데이터나 블록 장치를 버퍼 캐시로 읽고 쓰다가 I/O 가 실패했습니다.
+  "lost async page write" 면 써야 할 데이터가 디스크에 못 내려갔습니다.
+
+workaround: |
+  같은 시각의 앞 줄에서 어느 장치인지와 하위 계층 오류(I/O error, SCSI sense, NVMe status)를 찾습니다.
+  디스크·경로(케이블, HBA, 멀티패스) 문제를 먼저 고칩니다. 쓰기가 유실된 파일시스템은 언마운트한 뒤 fsck·xfs_repair 로 점검합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/fs/buffer.c

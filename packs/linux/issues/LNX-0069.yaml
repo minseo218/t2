@@ -1,0 +1,21 @@
+id: LNX-0069
+title: "메모리 손상으로 프로세스에 SIGBUS 를 보냈습니다 (memory failure)"
+status: verified
+severity: critical
+decided_by: [signature]
+
+# 커널: "Memory failure: %#lx: Sending SIGBUS to %s:%d due to hardware memory corruption"
+signatures:
+  - source: dmesg
+    pattern: "due to hardware memory corruption"
+
+details: |
+  정정할 수 없는 메모리 오류가 난 페이지를 쓰고 있던 프로세스를 커널이 SIGBUS 로 죽였습니다.
+  그 페이지는 격리(HWPoison)됩니다. 호스트는 살아 있지만 그 DIMM 은 다시 오류를 낼 가능성이 큽니다.
+
+workaround: |
+  줄에 찍힌 프로세스가 무엇인지 확인해 서비스 영향을 봅니다. ras-mc-ctl --errors 나 EDAC·MCE 로그로 어느 DIMM 인지 찾습니다.
+  노드를 비우고 그 DIMM 을 교체합니다. 교체 전까지는 grep HardwareCorrupted /proc/meminfo 값이 늘어나는지 지켜봅니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/mm/memory-failure.c

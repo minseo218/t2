@@ -1,0 +1,21 @@
+id: LNX-0052
+title: "TSC 시계를 믿을 수 없다고 판정했습니다 (Marking TSC unstable)"
+status: verified
+severity: medium
+decided_by: [signature]
+
+# 커널: "Marking TSC unstable due to %s" — 이유는 "clocksource watchdog", "check_tsc_sync_source failed" 등
+signatures:
+  - source: dmesg
+    pattern: "Marking TSC unstable due to"
+
+details: |
+  커널이 TSC 를 시계 소스로 쓰지 않기로 하고 HPET 등 느린 소스로 바꿉니다.
+  시각을 자주 읽는 워크로드(DB, 네트워크 처리)의 성능이 눈에 띄게 떨어질 수 있습니다.
+
+workaround: |
+  cat /sys/devices/system/clocksource/clocksource0/current_clocksource 로 지금 소스를 봅니다. tsc 가 아니면 영향을 받고 있습니다.
+  BIOS·마이크로코드를 최신으로 올리고 재부팅합니다. 가상 머신이면 하이퍼바이저의 TSC 설정(invariant TSC 전달)을 확인합니다. 한 소켓만 어긋나면 하드웨어 점검을 요청합니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/kernel/tsc.c

@@ -1,0 +1,21 @@
+id: LNX-0046
+title: "잠들면 안 되는 곳에서 스케줄이 일어났습니다 (scheduling while atomic)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "BUG: scheduling while atomic: %s/%d/0x%08x"
+signatures:
+  - source: dmesg
+    pattern: "BUG: scheduling while atomic"
+
+details: |
+  스핀락을 잡았거나 인터럽트 문맥인 코드가 스케줄러를 불렀습니다. 커널·드라이버 버그입니다.
+  한 번으로 끝날 수도 있지만 교착이나 데이터 손상으로 이어질 수 있습니다.
+
+workaround: |
+  같이 찍힌 Call Trace 에서 어느 모듈인지 봅니다. 트리 밖 모듈(GPU·NIC·스토리지 드라이버)이면 그 드라이버 버전을 올립니다.
+  반복되면 그 노드를 비우고 재부팅한 뒤 커널·드라이버 조합을 다른 노드와 맞춥니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/sched/core.c

@@ -1,0 +1,21 @@
+id: LNX-0058
+title: "감사 로그 대기열이 넘쳐 이벤트를 잃었습니다 (kauditd)"
+status: verified
+severity: medium
+decided_by: [signature]
+
+# 커널: audit_log_lost("kauditd hold queue overflow") → "audit: kauditd hold queue overflow"
+signatures:
+  - source: dmesg
+    pattern: "kauditd hold queue overflow"
+
+details: |
+  auditd 가 감사 이벤트를 받아가지 못해 커널이 붙들고 있던 대기열이 가득 찼습니다.
+  넘친 감사 기록은 사라집니다. 감사 로그가 규정상 필요하면 누락 사고입니다.
+
+workaround: |
+  systemctl status auditd 로 데몬이 살아 있는지, auditctl -s 의 lost·backlog 값이 늘고 있는지 봅니다.
+  auditd 가 죽었으면 살립니다(로그 디스크가 찼는지 확인). 규칙이 너무 많은 이벤트를 만들면 규칙을 줄이고, 필요하면 auditctl -b 로 backlog 한도를 올립니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/audit.c

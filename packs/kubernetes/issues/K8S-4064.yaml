@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4064
+title: HPA가 외부 지표를 읽지 못함 (FailedGetExternalMetric)
+status: verified
+decided_by:
+- signature
+aliases:
+- FailedGetExternalMetric
+signatures:
+- source: k8s-events
+  pattern: reason="FailedGetExternalMetric"
+details: |
+  Event reason: FailedGetExternalMetric
+  분류: 컨트롤러
+  확인한 소스: kubernetes/kubernetes@v1.30.0, kubernetes/kubernetes@v1.34.0
+  · pkg/controller/podautoscaler/horizontal.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-15'
+workaround: |
+  외부 지표 API(external.metrics.k8s.io)가 동작하는지 확인합니다.
+  kubectl get apiservice | grep external.metrics ; kubectl -n <네임스페이스> describe hpa <이름>
+  APIService가 Available이 아니면 지표 어댑터 파드와 로그를 봅니다. 어댑터가 외부 시스템(큐, 모니터링)에 인증·접속하지 못하는 경우가 많습니다. HPA의 지표 이름·selector가 어댑터가 내놓는 것과 같은지도 맞춥니다.

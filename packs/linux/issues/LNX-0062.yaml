@@ -1,0 +1,23 @@
+id: LNX-0062
+title: "처리되지 않는 인터럽트가 쏟아져 IRQ 를 껐습니다 (nobody cared)"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널: "irq %d: nobody cared (try booting with the \"irqpoll\" option)" 뒤에 "Disabling IRQ #%d"
+signatures:
+  - source: dmesg
+    pattern: "nobody cared (try booting with the"
+  - source: dmesg
+    pattern: "Disabling IRQ #"
+
+details: |
+  어떤 IRQ 가 계속 올라오는데 등록된 핸들러 누구도 자기 것이라고 하지 않았습니다.
+  커널이 그 IRQ 선을 꺼 버립니다. 그 선을 쓰는 장치(디스크 컨트롤러, NIC, USB)는 멈추거나 매우 느려집니다.
+
+workaround: |
+  줄의 IRQ 번호를 /proc/interrupts 에서 찾아 어느 장치들이 그 선을 쓰는지 봅니다.
+  그 장치의 드라이버·펌웨어와 BIOS 를 올립니다. 장치가 불량이면 교체하거나 슬롯을 바꿉니다. 꺼진 IRQ 는 재부팅해야 다시 켜집니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/irq/spurious.c
