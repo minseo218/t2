@@ -1,0 +1,26 @@
+sources:
+  - type: kubernetes_cves
+    feed: https://kubernetes.io/docs/reference/issues-security/official-cve-feed/index.json
+    cve: https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves/{year}/{bucket}xxx/{id}.json
+    catalog: ../../tools/import
+    workarounds: k8s_cve.yaml
+
+  - type: prometheus_alerts
+    raw: https://raw.githubusercontent.com/prometheus-operator/kube-prometheus/main/{path}
+    blob: https://github.com/prometheus-operator/kube-prometheus/blob/main/{path}
+    manifests:
+      - manifests/kubernetesControlPlane-prometheusRule.yaml
+      - manifests/kubePrometheus-prometheusRule.yaml
+    catalog: ../../tools/import
+    workarounds: alerts.yaml
+    # 이 경보는 Linux 팩의 기존 ID가 소유합니다.
+    exclude: [NodeNetworkInterfaceFlapping]
+
+  - type: upstream_rule_check
+    rules: ../../tools/import/k8s_events.yaml
+    compare_ref: HEAD
+    default_pack: kubernetes
+
+  - type: upstream_rule_check
+    etcd_mixin: https://raw.githubusercontent.com/etcd-io/etcd/main/contrib/mixin/alerts/alerts.libsonnet
+    catalog: ../../tools/import

@@ -15,6 +15,10 @@ components:
     version_cmd: ["nvcc", "--version"]
     version_re: 'release ([0-9]+\.[0-9]+)'
 
+  - name: gpu-operator
+    version_cmd: ["kubectl", "get", "deployments", "-A", "-l", "app=gpu-operator", "-o", 'jsonpath={range .items[*]}{range .spec.template.spec.containers[?(@.name=="gpu-operator")]}{.image}{"\n"}{end}{end}']
+    version_re: '\A(?:[^\s]+/)?gpu-operator:v?([0-9]+\.[0-9]+\.[0-9]+)(?:@sha256:[a-f0-9]{64})?\Z'
+
 observations:
   - source: k8s-events
     cmd:

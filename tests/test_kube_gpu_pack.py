@@ -46,6 +46,7 @@ def test_kube_gpu_collection_plan_covers_cluster_and_gpu_evidence() -> None:
         "containerd",
         "nvidia-driver",
         "cuda",
+        "gpu-operator",
     }
     assert all(item.get("version_cmd") for item in plan["components"])
     assert {item["source"] for item in plan["observations"]} == {

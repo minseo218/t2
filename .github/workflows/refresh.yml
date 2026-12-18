@@ -49,6 +49,7 @@ jobs:
             # 2 는 도구가 죽은 것입니다. 1 은 "달라진 게 있다" 입니다.
             test "$code" -le 1 || exit 1
           done
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
 
       # 받아 온 레코드로 해시를 다시 뽑습니다. **이게 없으면 아래 테스트가
       # 반드시 죽습니다** — 방금 레코드를 바꿔 놓고 manifest 는 그대로니까

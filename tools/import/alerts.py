@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from common import check_workaround, ids_for, load_workarounds, remove_stale, workaround_block  # noqa: E402
+from t2.kube_sources import collect_alerts  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "prometheus-operator/kube-prometheus"
@@ -128,24 +129,7 @@ def load(src: str | None) -> dict[str, dict]:
 
 
 def collect(docs: dict[str, dict]) -> dict[str, dict]:
-    """경보 이름 → 정보. 같은 이름이 심각도·조건별로 여러 규칙이면 하나로 묶습니다."""
-    alerts: dict[str, dict] = {}
-    for path, doc in docs.items():
-        for group in doc["spec"]["groups"]:
-            for rule in group.get("rules", []):
-                name = rule.get("alert")
-                severity = (rule.get("labels") or {}).get("severity")
-                if not name or severity not in SEVERITIES:
-                    continue
-                pack, block = MANIFESTS[path]
-                ann = rule.get("annotations") or {}
-                a = alerts.setdefault(name, {
-                    "name": name, "pack": pack, "block": block, "id": None, "manifest": path,
-                    "group": group["name"], "summary": ann.get("summary", ""),
-                    "runbook": ann.get("runbook_url", ""), "rules": [],
-                })
-                a["rules"].append({"severity": severity, "for": rule.get("for", "0s")})
-    return alerts
+    return collect_alerts(docs, MANIFESTS)
 
 
 def _q(text: str) -> str:

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-12T10:07:10+00:00",
+  "generated_at": "2026-12-18T18:36:58+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -8,11 +8,12 @@
       "schema_version": 1,
       "engine": ">=0.0.1,<0.2.0",
       "record_count": 12,
-      "sha256": "f6b33fdfb3f5164230f5825459f4695fce1035e67514ac00043b5500f96835a3",
+      "sha256": "02ee159bb3cec17d43492525fc65265aaa7f1b97e4ad38467fe6e0a34fc6c280",
       "files": {
-        "kube-gpu/components.yaml": "db3504defef1fdb1db96080e4b99bb1a36ba123b855772b46da0ac730a457e19",
+        "kube-gpu/components.yaml": "e76d412c44fee52691df4c503962183e2f14c049892d1caacbfebbd2762f481c",
         "kube-gpu/normalize.yaml": "060659361cc46fb092ebfb9e7f6f1d8fcdcb7045df4b6a37a742431bd252ddcf",
         "kube-gpu/pack.yaml": "307fdc636e1a77fe7d6ffcc2630fc38cebfa865b33789efdfd12429dcf04c3f5",
+        "kube-gpu/sources.yaml": "1a763eec37fc85174eec9025a8ccadfac8e685cd1f663c722085b7af7bd07dee",
         "kube-gpu/issues/K8S-4017.yaml": "fef6a624867f8e823f690b1cc5299c812cb229e6223a180fb07b8b2448234502",
         "kube-gpu/issues/KGPU-1001.yaml": "fd151637fb3e3f5e9d8ce1eca60f71312657b232a3ccbd943114fa7ea06e03ae",
         "kube-gpu/issues/KGPU-1002.yaml": "f47712630c8a4ae74550f8efaa4a26eb595ca3acc4ed765533c547bb79b843cb",
@@ -32,12 +33,13 @@
       "schema_version": 1,
       "engine": ">=0.0.1,<0.2.0",
       "record_count": 124,
-      "sha256": "dfb581219ad54e4b19d91ff957d3078825183cf843594b303e5cd73eb0b03e74",
+      "sha256": "85be2990be6da0e7468103b66a91ce0d32c4db83efb01e4d8344d162f7f58662",
       "files": {
         "kubernetes/components.yaml": "1321ccf80bc1a331c952bd96eae67f1f767bdf0add3034b1aa3d162f25db740f",
         "kubernetes/grounds.yaml": "8ae9f8950661d74af0d907d7f140e950af149de6d4ab3272c3d9d7c193936b3c",
         "kubernetes/normalize.yaml": "aec55be792e271ca655580c2c713115fb7b89ec1c3b42f06f4db9131b4295d79",
         "kubernetes/pack.yaml": "912099b445449bafc889800db40dd363de2fca35728d01227a1cc0b3965ca0d4",
+        "kubernetes/sources.yaml": "ead4191e52d2993ca642c05eb956698d2e463c6425d0fa9cbef2293c17d32d16",
         "kubernetes/issues/K8S-1001.yaml": "a7125863e4634633e3189c8fa295af51c4d42287c0f2b7f3aedeeb577dedcdbc",
         "kubernetes/issues/K8S-1002.yaml": "dfe9f42ba81ba86f48fa4591dc05560fb3a8fe8796cf18a80761f873a117917c",
         "kubernetes/issues/K8S-1003.yaml": "719b8150f57161c6abef977e0699547af3c0362173500dabb41eb7d1eb082cbc",
@@ -7246,5 +7248,5 @@
       "sha256": "9aeae322eaf8e03299e7ff5d82c262a08320ae7754477878f19e09d45ff316b7"
     }
   },
-  "kb_sha256": "a2a948aed0d751a001ceaa330963fc163adc2c6e91670a611109f504a118c034"
+  "kb_sha256": "631485a051ae9e72411e4c0193a4753f9acadc42e582af068898f3f6035b60d8"
 }

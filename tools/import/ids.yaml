@@ -21,7 +21,11 @@ blocks:
   GPU-1: nvidia-gpu · 커널·드라이버 로그 · gpud/NVSentinel 규칙 + NVIDIA 드라이버 소스 (kmsg.py)
   GPU-2: nvidia-gpu · DCGM 공식 지표 기반 장애 규칙 (dcgm_metrics.py)
   KGPU-1: kube-gpu · NVIDIA device plugin·GPU Operator·DRA·HAMi 고정 메시지 (kube_gpu.py)
+  KGPU-2: kube-gpu · NVIDIA GPU Operator 공개 보안 공지
 ids:
+  KGPU-2:
+    GHSA-95rf-r6p4-44h7: KGPU-2001
+    GHSA-wqq7-v22c-gpfp: KGPU-2002
   GPU-1:
     PeermemInvalidContext: GPU-1001
     NcclSegfault: GPU-1002

@@ -1,0 +1,12 @@
+GHSA-95rf-r6p4-44h7:
+  now: GPU Operator와 실제 배포된 Toolkit 버전을 확인합니다.
+  check:
+    - GPU Operator 릴리스 및 Toolkit 이미지가 공지에 나오는 영향 범위인지 대조합니다.
+  steps:
+    - NVIDIA 공지의 수정 버전으로 업그레이드하고 배포된 Toolkit 이미지도 확인합니다.
+GHSA-wqq7-v22c-gpfp:
+  now: GPU Operator의 Toolkit 설정과 실제 배포 버전을 확인합니다.
+  check:
+    - Toolkit 버전과 CDI 사용 여부를 NVIDIA 공지의 적용 조건과 대조합니다.
+  steps:
+    - 영향 환경은 공지의 수정 버전으로 업그레이드하고 롤아웃 상태를 확인합니다.

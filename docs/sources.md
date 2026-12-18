@@ -706,3 +706,20 @@ RuntimeError: CUDA error: the provided PTX was compiled with an unsupported tool
 
 - Debian / NVD·CVE 라이선스 — 허용 목록에 넣기 전까지는 **안 가져옵니다**
 - 사내 배포 시 WhaTap 법무 확인이 필요한지
+
+
+### Kubernetes와 Kubernetes GPU 팩 갱신
+
+`t2 ingest --pack packs/kubernetes --into packs/kubernetes`는 공식 Kubernetes CVE 피드와
+CVE JSON, kube-prometheus 경보 규칙을 읽습니다. `t2 ingest --pack packs/kube-gpu --into
+packs/kube-gpu`는 NVIDIA GPU Operator 공개 보안 공지를 읽습니다. 두 팩 모두 기존 이벤트
+및 고정 메시지를 고정 커밋과 upstream HEAD에 대조하고, Kubernetes 팩은 etcd mixin의 경보 이름도 확인합니다.
+
+기존 ID는 `tools/import/ids.yaml`을 사용합니다. 새 항목은 ID와 대응 절차가 준비되기
+전까지 갱신 작업 요약에 후보로 나타납니다. 필요한 대응 절차 파일은 각 팩의
+`sources.yaml`에 적혀 있습니다. 일부 원본을 받지 못한 소스는 기존 레코드 철회를
+보류합니다. 원본 코드 대조는 자료와 규칙의 차이를 보고하며 해당 규칙을 수정하지 않습니다.
+
+GPU Operator 공지의 버전은 클러스터에서 읽은 Operator Deployment 이미지와 대조합니다.
+Operator 외 패키지의 버전이나 CDI 설정은 Operator 버전으로 추정하지 않으며, 공지
+레코드는 검토가 필요한 초안으로 저장합니다.

@@ -1,0 +1,21 @@
+sources:
+  - type: gpu_operator_advisories
+    url: https://api.github.com/repos/NVIDIA/gpu-operator/security-advisories
+    components:
+      NVIDIA GPU Operator: gpu-operator
+    catalog: ../../tools/import
+    workarounds: gpu_operator_advisories.yaml
+
+  - type: upstream_rule_check
+    rules: ../../tools/import/k8s_events.yaml
+    compare_ref: HEAD
+    default_pack: kubernetes
+
+  - type: upstream_rule_check
+    rules: ../../tools/import/kube_gpu_rules.yaml
+    compare_ref: HEAD
+    default_pack: kube-gpu
+    extra:
+      # UnexpectedAdmissionError is emitted by kubelet when Allocate fails.
+      KGPU-1002:
+        - https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/lifecycle/predicate.go

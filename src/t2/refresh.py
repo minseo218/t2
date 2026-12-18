@@ -16,12 +16,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from .ingest import Skipped
-from .loader import load_record
+import yaml
+
+from .ingest import PRODUCES, Skipped
+from .loader import load_record, record_from
 from .models import IssueRecord
 
 
@@ -93,7 +96,7 @@ def apply(
         if not path.is_file():
             path.write_text(text, encoding="utf-8")
             changes.added.append(record.id)
-        elif _same(path.read_text(encoding="utf-8"), text):
+        elif _same_record(path.read_text(encoding="utf-8"), text, record):
             # **안 씁니다.** 날짜만 바뀐 것을 쓰면 906건이 날마다 달라지고,
             # 아무 내용 없는 PR 이 매일 열립니다. 그리고 "언제 받은 내용인가"
             # 가 "마지막으로 돌린 날" 이 되어 버려서 아무 말도 안 하게 됩니다.
@@ -135,6 +138,32 @@ def apply(
         changes.withdrawn.append(old.id)
 
     return changes
+
+
+def _same_record(before: str, after: str, incoming: IssueRecord) -> bool:
+    if _same(before, after):
+        return True
+    # 기존 Kubernetes 생성기는 출처를 provenance에 기록했습니다. 같은 내용을
+    # 새 직렬화 형식으로 옮기는 것만으로 갱신 PR을 만들지 않습니다.
+    if incoming.source not in {PRODUCES["kubernetes_cves"], PRODUCES["prometheus_alerts"]}:
+        return False
+    raw = yaml.safe_load(before)
+    if not isinstance(raw, dict) or raw.get("source"):
+        return False
+    if (raw.get("provenance") or {}).get("source") != incoming.source:
+        return False
+
+    def reference_path(url: str) -> str:
+        parts = urlsplit(url)
+        repo, split, rest = parts.path.partition("/blob/")
+        if parts.netloc == "github.com" and split:
+            return f"{repo}/{rest.partition('/')[2]}"
+        return url
+
+    old = record_from(raw)
+    if [reference_path(r.url) for r in old.references] != [reference_path(r.url) for r in incoming.references]:
+        return False
+    return replace(old, source=incoming.source, retrieved=incoming.retrieved, references=incoming.references) == incoming
 
 
 def _same(before: str, after: str) -> bool:

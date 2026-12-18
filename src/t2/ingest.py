@@ -110,6 +110,9 @@ PRODUCES = {
     "osv": "osv.dev",
     "release_notes": "NVIDIA driver release notes",
     "github_issues": "GitHub issues",
+    "kubernetes_cves": "Kubernetes Official CVE Feed + CVE List (cvelistV5)",
+    "prometheus_alerts": "prometheus-operator/kube-prometheus",
+    "gpu_operator_advisories": "NVIDIA GPU Operator security advisories",
 }
 
 
@@ -408,6 +411,18 @@ def _one(source: dict, kind: str | None, taken: list, skipped: list, pack_dir: P
                 skipped.append(Skipped(
                     repo, f"이슈 {len(got)}건에서 쓸 만한 예외 줄을 못 찾았습니다"
                 ))
+        elif kind in {"kubernetes_cves", "prometheus_alerts", "gpu_operator_advisories", "upstream_rule_check"}:
+            from . import kube_ingest
+
+            adapter = {
+                "kubernetes_cves": kube_ingest.kubernetes_cves,
+                "prometheus_alerts": kube_ingest.prometheus_alerts,
+                "gpu_operator_advisories": kube_ingest.gpu_advisories,
+                "upstream_rule_check": kube_ingest.check_rules,
+            }[kind]
+            records, messages = adapter(pack_dir, source)
+            taken += records
+            skipped += messages
         elif kind == "osv":
             got, miss = ingest(source["ecosystem"], source["package"], source.get("as"))
             taken += got

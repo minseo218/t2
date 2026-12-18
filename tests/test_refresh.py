@@ -199,6 +199,8 @@ def test_the_produced_names_are_the_names_records_really_carry() -> None:
             r'"?source"?\s*[=:]\s*"([^"]+)"', path.read_text(encoding="utf-8")
         )
     }
+    adapter_import = src / "kube_ingest.py"
+    written.update(re.findall(r'^\w+_SOURCE\s*=\s*"([^"]+)"', adapter_import.read_text(encoding="utf-8"), re.M))
     stray = sorted(set(PRODUCES.values()) - written)
     assert not stray, "어떤 어댑터도 안 쓰는 이름이 PRODUCES 에 있습니다: " + ", ".join(stray)
 

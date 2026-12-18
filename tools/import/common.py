@@ -15,10 +15,13 @@ ID
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from t2.kube_sources import render_workaround  # noqa: E402
 IDS_FILE = HERE / "ids.yaml"
 ACTIONS_FILE = HERE / "actions.yaml"
 WORKAROUND_DIR = HERE / "workarounds"
@@ -158,24 +161,6 @@ def check_workaround(key: str, entry: dict | None, codes: dict[str, str] | None 
     if "TODO" in text or "\n\n" in text:
         wrong.append(f"{key}: TODO나 빈 줄이 있습니다")
     return wrong
-
-
-def render_workaround(entry: dict) -> list[str]:
-    """첫 확인, 핵심 조치, 복구 확인을 최대 네 줄로 압축합니다."""
-    checks = [line.strip() for line in entry["check"] if line.strip()]
-    steps = [line.strip() for line in entry["steps"] if line.strip()]
-
-    recovery = None
-    if len(steps) > 1 and any(
-        token in steps[-1]
-        for token in ("고친 뒤", "적용 뒤", "적용 후", "재부팅 뒤", "끝나면", "복구 뒤", "복구 후")
-    ):
-        recovery = steps.pop()
-
-    lines = [first_line(entry), checks[0], " ".join(steps)]
-    if recovery:
-        lines.append(recovery)
-    return lines
 
 
 def workaround_block(entry: dict) -> list[str]:
