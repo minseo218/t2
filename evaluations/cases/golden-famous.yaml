@@ -1,0 +1,292 @@
+# 누구나 한 번은 겪는 장애 10건 — linux 3, kubernetes 4, gpu 2, 정상 1.
+#
+# 레코드의 시그니처를 붙여 넣은 것이 아니라, 그 장애가 났을 때 실제로 찍히는 줄을
+# 앞뒤 줄째로 적었습니다. 걸리면 안 되는 줄(정상 Event, 스택 덤프, 안내 문구)이 섞여 있습니다.
+# 기대값은 "이 상황에서 사람이 받아야 하는 답"으로 정했습니다 — 엔진 출력을 보고 맞춘 것이 아닙니다.
+#
+# 출처는 전부 synthetic 입니다. 커널·kubelet·NVIDIA 드라이버가 찍는 형식대로 손으로 썼고,
+# 호스트·파드·이미지 이름은 지어낸 것입니다. 실제 사고 로그로 바꾸면 external 로 올리세요.
+schema_version: 1
+cases:
+  # ── linux ────────────────────────────────────────────────────────────────
+  - id: golden-linux-oom-killer
+    origin: {kind: synthetic}
+    description: "메모리가 바닥나 OOM Killer 가 DB 를 죽였다 — 가장 흔한 '프로세스가 갑자기 사라졌어요'"
+    environment:
+      observations:
+        - source: dmesg
+          text: |
+            [1814203.551204] nginx invoked oom-killer: gfp_mask=0x100cca(GFP_HIGHUSER_MOVABLE), order=0, oom_score_adj=0
+            [1814203.551211] CPU: 3 PID: 21034 Comm: nginx Not tainted 5.15.0-91-generic #101-Ubuntu
+            [1814203.551214] Hardware name: Dell Inc. PowerEdge R650/0PYXKY, BIOS 1.9.2 11/17/2022
+            [1814203.551301] Mem-Info:
+            [1814203.551305] active_anon:1840112 inactive_anon:112034 isolated_anon:0
+            [1814203.551390] Tasks state (memory values in pages):
+            [1814203.551720] oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/system.slice/mysql.service,task=mysqld,pid=1893,uid=114
+            [1814203.551748] Out of memory: Killed process 1893 (mysqld) total-vm:9214532kB, anon-rss:7340212kB, file-rss:0kB, shmem-rss:0kB, UID:114 pgtables:15020kB oom_score_adj:0
+            [1814203.812455] oom_reaper: reaped process 1893 (mysqld), now anon-rss:0kB, file-rss:0kB, shmem-rss:0kB
+    expected:
+      verdict: known
+      records: [LNX-0001]
+
+  - id: golden-linux-hung-task
+    origin: {kind: synthetic}
+    description: "디스크가 느려 저널 스레드가 120초 넘게 멈췄다 — 'blocked for more than 120 seconds'"
+    environment:
+      observations:
+        - source: dmesg
+          text: |
+            [ 4350.118834] INFO: task jbd2/sda1-8:312 blocked for more than 120 seconds.
+            [ 4350.118901]       Not tainted 5.4.0-150-generic #167-Ubuntu
+            [ 4350.118944] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+            [ 4350.119001] jbd2/sda1-8     D    0   312      2 0x80004000
+            [ 4350.119005] Call Trace:
+            [ 4350.119018]  __schedule+0x2e3/0x740
+            [ 4350.119022]  schedule+0x42/0xb0
+            [ 4350.119025]  io_schedule+0x16/0x40
+            [ 4350.119031]  wait_on_page_bit+0x11c/0x200
+            [ 4350.119040]  jbd2_journal_commit_transaction+0x2f1/0x17e0
+            [ 4350.119052]  kjournald2+0xb6/0x280
+    expected:
+      verdict: known
+      records: [LNX-0016]
+
+  - id: golden-linux-disk-dying-readonly
+    origin: {kind: synthetic}
+    description: "디스크가 죽어가며 쓰기가 실패하고 파일시스템이 읽기 전용이 됐다 — 'Read-only file system'"
+    environment:
+      observations:
+        - source: dmesg
+          text: |
+            [77120.402118] sd 2:0:1:0: [sdb] tag#21 FAILED Result: hostbyte=DID_OK driverbyte=DRIVER_OK cmd_age=31s
+            [77120.402131] sd 2:0:1:0: [sdb] tag#21 CDB: Write(10) 2a 00 3a 38 60 00 00 04 00 00
+            [77120.402139] blk_update_request: I/O error, dev sdb, sector 976773120 op 0x1:(WRITE) flags 0x800 phys_seg 128 prio class 0
+            [77120.402802] blk_update_request: I/O error, dev sdb, sector 976774144 op 0x1:(WRITE) flags 0x800 phys_seg 128 prio class 0
+            [77120.403377] blk_update_request: I/O error, dev sdb, sector 976775168 op 0x1:(WRITE) flags 0x800 phys_seg 96 prio class 0
+            [77120.411205] Aborting journal on device sdb1-8.
+            [77120.418830] EXT4-fs error (device sdb1): ext4_journal_check_start:83: Detected aborted journal
+            [77120.418902] EXT4-fs (sdb1): Remounting filesystem read-only
+    expected:
+      verdict: known
+      # LNX-0004(ext4 읽기 전용)는 I/O 오류가 같이 있으면 빠지게 돼 있습니다 — 원인은 디스크입니다.
+      records: [LNX-0009, LNX-0029]
+
+  # ── kubernetes ───────────────────────────────────────────────────────────
+  - id: golden-k8s-imagepullbackoff
+    origin: {kind: synthetic}
+    description: "이미지 태그를 잘못 적어 파드가 ImagePullBackOff 에 갇혔다"
+    environment:
+      observations:
+        - source: k8s-events
+          text: |
+            shop/Pod/web-7d9c6b5f4-x2x8k type="Normal" reason="Scheduled" message="Successfully assigned shop/web-7d9c6b5f4-x2x8k to worker-03"
+            shop/Pod/web-7d9c6b5f4-x2x8k type="Normal" reason="Pulling" message="Pulling image "registry.example.com/shop/web:v2.4.1""
+            shop/Pod/web-7d9c6b5f4-x2x8k type="Warning" reason="Failed" message="Failed to pull image "registry.example.com/shop/web:v2.4.1": rpc error: code = NotFound desc = failed to pull and unpack image "registry.example.com/shop/web:v2.4.1": failed to resolve reference "registry.example.com/shop/web:v2.4.1": registry.example.com/shop/web:v2.4.1: not found"
+            shop/Pod/web-7d9c6b5f4-x2x8k type="Warning" reason="Failed" message="Error: ErrImagePull"
+            shop/Pod/web-7d9c6b5f4-x2x8k type="Normal" reason="BackOff" message="Back-off pulling image "registry.example.com/shop/web:v2.4.1""
+            shop/Pod/web-7d9c6b5f4-x2x8k type="Warning" reason="Failed" message="Error: ImagePullBackOff"
+    expected:
+      verdict: known
+      records: [K8S-4002, K8S-4003]
+
+  - id: golden-k8s-crashloopbackoff
+    origin: {kind: synthetic}
+    description: "컨테이너가 뜨자마자 죽기를 반복한다 — CrashLoopBackOff"
+    environment:
+      observations:
+        - source: k8s-events
+          text: |
+            pay/Pod/api-5c8f9d7b6-qk4zt type="Normal" reason="Scheduled" message="Successfully assigned pay/api-5c8f9d7b6-qk4zt to worker-01"
+            pay/Pod/api-5c8f9d7b6-qk4zt type="Normal" reason="Pulled" message="Container image "registry.example.com/pay/api:1.18.0" already present on machine"
+            pay/Pod/api-5c8f9d7b6-qk4zt type="Normal" reason="Created" message="Created container api"
+            pay/Pod/api-5c8f9d7b6-qk4zt type="Normal" reason="Started" message="Started container api"
+            pay/Pod/api-5c8f9d7b6-qk4zt type="Warning" reason="BackOff" message="Back-off restarting failed container api in pod api-5c8f9d7b6-qk4zt_pay(0d2b6f0e-5a3c-4c1e-9d55-7b1f3e2a9c10)"
+    expected:
+      verdict: known
+      records: [K8S-4004]
+
+  - id: golden-k8s-gpu-pending
+    origin: {kind: synthetic}
+    description: "GPU 가 모자라 학습 파드가 Pending 에서 안 움직인다 — Insufficient nvidia.com/gpu"
+    environment:
+      observations:
+        - source: k8s-events
+          text: |
+            ml/Pod/train-llm-0 type="Warning" reason="FailedScheduling" message="0/8 nodes are available: 3 node(s) had untolerated taint {node-role.kubernetes.io/control-plane: }, 5 Insufficient nvidia.com/gpu. preemption: 0/8 nodes are available: 3 Preemption is not helpful for scheduling, 5 No preemption victims found for incoming pod."
+    expected:
+      verdict: known
+      records: [K8S-4001]
+
+  - id: golden-k8s-diskpressure-eviction
+    origin: {kind: synthetic}
+    description: "노드 디스크가 차서 kubelet 이 파드를 쫓아냈다 — Evicted, DiskPressure"
+    environment:
+      observations:
+        - source: k8s-events
+          text: |
+            default/Node/worker-05 type="Warning" reason="EvictionThresholdMet" message="Attempting to reclaim ephemeral-storage"
+            default/Node/worker-05 type="Normal" reason="NodeHasDiskPressure" message="Node worker-05 status is now: NodeHasDiskPressure"
+            logs/Pod/fluentd-agg-2 type="Warning" reason="Evicted" message="The node was low on resource: ephemeral-storage. Threshold quantity: 10%, available: 4871396Ki. Container fluentd was using 38291244Ki, request is 0, has larger consumption of ephemeral-storage."
+            logs/Pod/fluentd-agg-2 type="Normal" reason="Killing" message="Stopping container fluentd"
+    expected:
+      verdict: known
+      records: [K8S-4018, K8S-4039, K8S-4040]
+
+  # ── gpu ──────────────────────────────────────────────────────────────────
+  # GPU 두 건은 dcgm-exporter 지표로 판정합니다. 실제 카드 없이도 가짜 GPU(nvml-mock, "mokka")
+  # 위에서 같은 지표가 나오므로 장비 없이 재현해 증빙할 수 있습니다. 로그로만 판정하는
+  # Xid 119·드라이버 버전 불일치는 실제 카드가 있어야 낼 수 있어 뺐습니다.
+  - id: golden-gpu-ecc-double-bit
+    origin: {kind: synthetic}
+    description: "GPU 메모리에서 정정할 수 없는 ECC 오류(DBE)가 났다 — 네 장 중 1번 카드만. 정정된 오류(SBE)는 걸리면 안 됩니다"
+    environment:
+      collected_at: "2026-12-16T17:00:00+09:00"
+      hardware: {gpu: "NVIDIA H100 80GB HBM3"}
+      metrics:
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "0", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+          value: 2
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "1", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "2", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "3", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "0", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
+          value: 5
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "1", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "2", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
+          value: 1
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "3", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "0", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "1", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "2", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "3", modelName: "NVIDIA H100 80GB HBM3"}
+    expected:
+      verdict: known
+      records: [GPU-0003]
+
+  - id: golden-gpu-row-remap-failure
+    origin: {kind: synthetic}
+    description: "고장 난 메모리 행을 예비 행으로 바꾸지 못했다 — 2번 카드의 행 리매핑 실패 플래그. ECC 합계는 0입니다"
+    environment:
+      collected_at: "2026-12-16T17:00:00+09:00"
+      hardware: {gpu: "NVIDIA H100 80GB HBM3"}
+      metrics:
+        - source: dcgm
+          name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "0", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "1", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+          value: 1
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "2", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ROW_REMAP_FAILURE
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "3", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "0", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "1", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "2", modelName: "NVIDIA H100 80GB HBM3"}
+        - source: dcgm
+          name: DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+          value: 0
+          at: "2026-12-16T16:59:45+09:00"
+          entity: {gpu: "3", modelName: "NVIDIA H100 80GB HBM3"}
+    expected:
+      verdict: known
+      records: [GPU-0010]
+
+  # ── 정상 ─────────────────────────────────────────────────────────────────
+  - id: golden-healthy-node-and-rollout
+    origin: {kind: synthetic}
+    description: "아무 일도 없는 날 — 평범한 부팅 로그와 정상 롤아웃 Event. 한 건도 걸리면 안 됩니다"
+    environment:
+      observations:
+        - source: dmesg
+          text: |
+            [    0.000000] Linux version 5.15.0-91-generic (buildd@lcy02-amd64-045) (gcc (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0) #101-Ubuntu SMP
+            [    0.412230] ACPI: Added _OSI(Linux-Dell-Video)
+            [    1.204418] ata3: SATA link down (SStatus 0 SControl 300)
+            [    1.850331] nvme nvme0: 32/0/0 default/read/poll queues
+            [    2.113907] EXT4-fs (nvme0n1p2): mounted filesystem with ordered data mode. Opts: (null). Quota mode: none.
+            [    6.320114] igb 0000:04:00.0 eno1: igb: eno1 NIC Link is Up 1000 Mbps Full Duplex, Flow Control: RX
+            [    6.902251] bond0: (slave eno1): Enslaving as a backup interface with an up link
+            [    9.118320] nvidia: loading out-of-tree module taints kernel.
+            [    9.305518] NVRM: loading NVIDIA UNIX x86_64 Kernel Module  535.183.01  Sun May 12 19:39:15 UTC 2024
+            [   14.771209] IPv6: ADDRCONF(NETDEV_CHANGE): bond0: link becomes ready
+        - source: k8s-events
+          text: |
+            shop/Deployment/web type="Normal" reason="ScalingReplicaSet" message="Scaled up replica set web-6b7f8c9d5 to 3"
+            shop/ReplicaSet/web-6b7f8c9d5 type="Normal" reason="SuccessfulCreate" message="Created pod: web-6b7f8c9d5-hx2mn"
+            shop/Pod/web-6b7f8c9d5-hx2mn type="Normal" reason="Scheduled" message="Successfully assigned shop/web-6b7f8c9d5-hx2mn to worker-02"
+            shop/Pod/web-6b7f8c9d5-hx2mn type="Normal" reason="Pulling" message="Pulling image "registry.example.com/shop/web:v2.4.2""
+            shop/Pod/web-6b7f8c9d5-hx2mn type="Normal" reason="Pulled" message="Successfully pulled image "registry.example.com/shop/web:v2.4.2" in 3.21s (3.21s including waiting)"
+            shop/Pod/web-6b7f8c9d5-hx2mn type="Normal" reason="Created" message="Created container web"
+            shop/Pod/web-6b7f8c9d5-hx2mn type="Normal" reason="Started" message="Started container web"
+            shop/Pod/web-7d9c6b5f4-x2x8k type="Normal" reason="Killing" message="Stopping container web"
+            shop/Deployment/web type="Normal" reason="ScalingReplicaSet" message="Scaled down replica set web-7d9c6b5f4 to 0 from 1"
+    expected:
+      verdict: unknown
+      records: []
