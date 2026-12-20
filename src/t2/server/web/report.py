@@ -317,6 +317,9 @@ def _done(x: dict, now) -> str:
         c = people["종료"]
         lines.append(f"종료 <span class='when'>{escape(kit.short(c['시각'], now))}</span> · {escape(c['누가'] or '')}"
                      + (f" · {escape(c['메모'])}" if c["메모"] else ""))
+        if x["영향도"].get("종료_뒤_다시_남"):  # 종료 뒤에도 같은 장치에서 줄이 옴 (notes.current)
+            lines.append(f'<span class="tag flag">종료 뒤 재발</span> 마지막 발생 '
+                         f"<span class='when'>{escape(kit.short(x['영향도']['마지막'], now))}</span>")
     if lines:
         return "".join(f"<div>{line}</div>" for line in lines) + f"<div>{PERSON}</div>"
     go = kit.link("detect", host=x["host"], q=x["record_id"])

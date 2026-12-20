@@ -92,3 +92,14 @@ def test_no_incidents_says_so(tmp_path):
     html = page(Hub(PACKS, Store(tmp_path / "t.db")))
     assert "2. 장애별 처리" in html
     assert "감지 안됨" in html
+
+
+def test_a_close_followed_by_new_lines_says_it_came_back(tmp_path):
+    """종료를 적은 뒤에도 줄이 왔으면 보고서도 종료로 끝내지 않습니다(notes.current)."""
+    h = seeded(tmp_path)
+    key = notes.key_of(h.store.episodes()[0])
+    h.store.note_add(key=key, kind="closed", text="", who="민서", at=at(-16), written=at(-16))
+    assert "종료 뒤 재발" in page(h)
+
+    h.store.note_add(key=key, kind="closed", text="", who="민서", at=at(-5), written=at(-5))
+    assert "종료 뒤 재발" not in page(h)
