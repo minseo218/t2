@@ -138,6 +138,10 @@ def _chart(g: Gauge, rows, since: int, minutes: int, ctx: Ctx) -> str:
             svg.append(f'<polygon class="band" points="{poly}"/>')
     for k, (_name, vals) in enumerate(lines):
         svg.append(f'<path class="ln s{k + 1}" d="{path(vals)}"/>')
+        # 앞뒤가 비어 있는 한 점은 선이 안 생깁니다. 점으로 찍습니다.
+        for i, v in enumerate(vals):
+            if v is not None and (i == 0 or vals[i - 1] is None) and (i == len(vals) - 1 or vals[i + 1] is None):
+                svg.append(f'<circle class="dot s{k + 1}" cx="{x(i):.1f}" cy="{y(v):.1f}" r="4"/>')
     svg.append(f'<line class="cross" x1="0" x2="0" y1="{PAD_T}" y2="{H - PAD_B}" hidden/>')
 
     data = {
@@ -230,6 +234,7 @@ CSS = """
 .g-legend i.s1 { background: var(--s1); } .g-legend i.s2 { background: var(--s2); }
 .g-legend i.s3 { background: var(--s3); } .g-legend i.s4 { background: var(--s4); }
 .g-legend i.band-key { background: var(--s1); opacity: .25; height: 10px; }
+.dot.s1 { fill: var(--s1); } .dot.s2 { fill: var(--s2); } .dot.s3 { fill: var(--s3); } .dot.s4 { fill: var(--s4); }
 .ln.s1 { stroke: var(--s1); } .ln.s2 { stroke: var(--s2); } .ln.s3 { stroke: var(--s3); } .ln.s4 { stroke: var(--s4); }
 :root { --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; }
 @media (prefers-color-scheme: dark) { :root { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; } }
