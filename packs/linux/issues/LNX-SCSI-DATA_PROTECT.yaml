@@ -11,8 +11,10 @@ signatures:
 - source: dmesg
   pattern: 'Sense Key : Data Protect'
 details: '커널 SCSI 센스 키입니다. 커널이 적은 뜻: Access to the data is blocked'
-workaround: 쓰기가 막혀 있습니다. 쓰기 보호 설정을 봅니다.
+workaround: "쓰기가 막혀 있습니다. 쓰기 보호 설정을 봅니다.\n\n확인:\n  journalctl -k | grep -B2 -A2 'Sense Key' | tail -40\
+  \   # 어느 sd 장치, ASC/ASCQ\n  lsblk -o NAME,HCTL,MODEL,SERIAL,STATE\n  sudo smartctl -a /dev/<장치>   #\
+  \ 재할당, 결함 목록, 오류 기록\n"
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_logging.c
-retrieved: '2026-11-11'
+retrieved: '2026-12-20'

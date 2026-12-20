@@ -27,10 +27,13 @@ details: 'NVIDIA Xid 94. 니모닉 ROBUST_CHANNEL_CONTAINED_ERROR. 발생 조건
   for coverage of ECC-triggered containment errors. Xid 45 will be seen in relation to this error. 조사
   조치: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA
   카탈로그를 보세요.'
-workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+workaround: "해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*:\
+  \ 94,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른\
+  \ Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU 번호\
+  \ 찾기\n  nvidia-smi -q -d ECC,ROW_REMAPPER   # 오류 수, Pending: Yes 면 리셋 필요\n"
 vendor:
   RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
   IGNORE: No Action required
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

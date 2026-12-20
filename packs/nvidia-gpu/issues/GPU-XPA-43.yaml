@@ -35,9 +35,11 @@ details: 'NVIDIA XID Parsing Policy 규칙 43 — NVLink / Intentional Link Down
   ------010110--------------------; # 149.16/Down_by_management_command ------101000--------------------;
   # 149.28/Down_due_to_HW_force_event 149 with link=-1 considered side-effects here and ignored. only
   valid link numbers cosidered in core part of rule. 규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
-workaround: NVIDIA 지원에 문의합니다.
+workaround: "NVIDIA 지원에 문의합니다.\n\n확인:\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 Xid 번호와\
+  \ PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\n  nvidia-smi -q\
+  \ -d ECC,ROW_REMAPPER\n"
 vendor:
   CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

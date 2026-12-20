@@ -28,6 +28,8 @@ from .models import Affected, IssueRecord, Package
 from .dcgm import fetch as fetch_dcgm
 from .dcgm import to_records as dcgm_records
 from .loader import load_masks
+from .checks import load as load_checks
+from .checks import with_checks
 from .normalize import normalize
 from .bulletin import fetch_year as fetch_bulletins
 from .bulletin import merge as merge_bulletins
@@ -266,10 +268,13 @@ def from_pack(pack_dir: Path) -> tuple[list[IssueRecord], list[Skipped]]:
             )
 
     masks = load_masks(pack_dir)
+    # 확인 명령도 마스크처럼 받는 자리에서 붙입니다. 파일에 손으로 적으면
+    # 다음 갱신에 사라집니다(checks.py).
+    checks = load_checks(pack_dir)
     # 받은 날짜는 **여기 한 군데서만** 겁니다. 어댑터마다 걸면 한 군데를
     # 빼먹어도 아무도 모릅니다.
     day = datetime.now(UTC).strftime("%Y-%m-%d")
-    return [replace(_masked(r, masks), retrieved=day) for r in taken], skipped
+    return [replace(with_checks(_masked(r, masks), checks), retrieved=day) for r in taken], skipped
 
 
 def _one(source: dict, kind: str | None, taken: list, skipped: list, pack_dir: Path) -> None:

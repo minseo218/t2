@@ -23,8 +23,12 @@ details: 'NVIDIA Xid 48. 니모닉 ROBUST_CHANNEL_GPU_ECC_DBE. 발생 조건: Th
   errors. If the ECC error is reported for SRAM (excludes "framebuffer"), check for SRAM DBE thresholds
   exceeded flag and CONTACT_SUPPORT if set - (nvidia-smi <sram_threshold_exceeded> or NSM Msg Type 0x3,
   Cmd Code 0x7D, bit 0). Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: 카탈로그의 XID Parsing Policy 규칙에 맞는 것이 있으면 그쪽을 먼저 따릅니다. 없으면 Xid 154가 있으면 그 안내를, 없으면 nvidia-smi
-  의 GPU Recovery Action 을, 그것도 없으면 GPU를 리셋합니다. SRAM 임계 플래그(sram_threshold_exceeded)가 서 있으면 지원 쪽에 문의합니다.
+workaround: "카탈로그의 XID Parsing Policy 규칙에 맞는 것이 있으면 그쪽을 먼저 따릅니다. 없으면 Xid 154가 있으면 그 안내를, 없으면 nvidia-smi\
+  \ 의 GPU Recovery Action 을, 그것도 없으면 GPU를 리셋합니다. SRAM 임계 플래그(sram_threshold_exceeded)가 서 있으면 지원 쪽에 문의합니다.\n\
+  \n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*: 48,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl\
+  \ -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version\
+  \ --format=csv   # PCI 주소로 GPU 번호 찾기\n  nvidia-smi -q -d ECC,ROW_REMAPPER   # 오류 수, Pending: Yes 면 리셋\
+  \ 필요\n"
 vendor:
   WORKFLOW_XID_DBE: 'Apply actions from specific XID Parsing Policy rules first. For unmatched DBE cases:
     • SRAM threshold: Check nvidia-smi -q -x -i <GPU> -> <sram_threshold_exceeded> (Ref: GPU-ECC-SRAM-THRESHOLD-CROSSED).
@@ -36,4 +40,4 @@ vendor:
     -> rerun; recurrence -> CONTACT_SUPPORT.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

@@ -1,0 +1,69 @@
+# 받아 온 레코드의 조치 끝에 붙이는 확인 명령. src/t2/checks.py 가 읽습니다.
+# 위에서부터 처음 맞는 규칙 하나만 씁니다. {n} 은 id 끝 번호, {versions} 는
+# components.yaml 의 version_cmd(레코드가 범위를 적은 구성 요소만)입니다.
+# 명령은 읽기만 하는 것으로 고릅니다. 뒤의 # 설명은 복사해 돌려도 셸이 무시합니다.
+
+checks:
+  # 메모리 계열 Xid. 오류 수와 리매핑 대기(Pending)가 조치를 가릅니다.
+  - match: [GPU-XID-048, GPU-XID-063, GPU-XID-064, GPU-XID-092, GPU-XID-094, GPU-XID-095]
+    commands:
+      - "journalctl -k | grep -E 'NVRM: Xid .*: {n},' | tail -20   # 언제, 어느 GPU(PCI 주소)에서"
+      - "journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른 Xid"
+      - "nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU 번호 찾기"
+      - "nvidia-smi -q -d ECC,ROW_REMAPPER   # 오류 수, Pending: Yes 면 리셋 필요"
+
+  # NVLink 오류.
+  - match: GPU-XID-074
+    commands:
+      - "journalctl -k | grep -E 'NVRM: Xid .*: 74,' | tail -20"
+      - "nvidia-smi nvlink -s   # 링크별 속도, 꺼진 링크"
+      - "nvidia-smi nvlink -e   # 링크별 오류 카운터"
+      - "nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv"
+
+  # 버스에서 떨어짐. nvidia-smi 가 안 될 수 있어 PCIe 쪽을 같이 봅니다.
+  - match: GPU-XID-079
+    commands:
+      - "journalctl -k | grep -E 'NVRM: Xid .*: 79,|PCIe Bus Error|AER' | tail -20"
+      - "sudo lspci -vv -s <PCI 주소> | grep -E 'LnkSta|UESta'"
+      - "nvidia-smi --query-gpu=index,pci.bus_id,name --format=csv"
+
+  # GSP 시간 초과 · 오류.
+  - match: [GPU-XID-119, GPU-XID-120]
+    commands:
+      - "journalctl -k | grep -E 'NVRM: Xid .*: {n},' | tail -20"
+      - "nvidia-smi -q | grep -iE 'GSP Firmware|Driver Version'"
+      - "nvidia-smi --query-gpu=index,pci.bus_id,name --format=csv"
+
+  # 두 Xid 가 같이 난 경우와 Xid 규칙표. 번호 하나로 좁히지 않습니다.
+  - match: [GPU-XID-*-WITH-*, GPU-XPA-*]
+    commands:
+      - "journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 Xid 번호와 PCI 주소"
+      - "nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv"
+      - "nvidia-smi -q -d ECC,ROW_REMAPPER"
+
+  - match: GPU-XID-*
+    commands:
+      - "journalctl -k | grep -E 'NVRM: Xid .*: {n},' | tail -20   # 언제, 어느 GPU(PCI 주소)에서"
+      - "journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른 Xid"
+      - "nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU 번호 찾기"
+
+  # NVSwitch. 스위치 오류는 Fabric Manager 상태와 같이 봅니다.
+  - match: GPU-SXID-*
+    commands:
+      - "journalctl -k | grep -E 'SXid .*: {n},' | tail -20   # 어느 스위치(PCI 주소), Fatal 여부"
+      - "journalctl -k | grep 'SXid' | tail -20   # 같이 난 다른 SXid"
+      - "systemctl status nvidia-fabricmanager --no-pager"
+      - "journalctl -u nvidia-fabricmanager -n 50 --no-pager"
+      - "nvidia-smi -q | grep -iA2 fabric   # GPU 별 Fabric State, Status"
+
+  # DCGM 진단 · 헬스 오류. T2 가 dcgm 줄을 받는 명령(diag -r 1)과 같습니다.
+  - match: GPU-DCGM-*
+    commands:
+      - "dcgmi discovery -l"
+      - "dcgmi diag -r 1   # 빠른 진단, 수 초"
+      - "nvidia-smi -q -d ECC,TEMPERATURE,PERFORMANCE"
+
+  # 버전으로 거는 레코드. 지금 깔린 판을 봅니다.
+  - match: [GPU-CVE-*, GPU-CUDA-*, GPU-FM-VERSION-MISMATCH]
+    commands:
+      - "{versions}"

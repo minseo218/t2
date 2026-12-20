@@ -14,7 +14,9 @@ policy: NVIDIA XID Parsing Policy
 order: 26
 details: 'NVIDIA XID Parsing Policy 규칙 26 — NVLink / NvLink4 Issue. 작업 중단 여부: Yes. 설명: NvLink 4 issues
   규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
-workaround: Xid 메시지의 레지스터를 비트별로 봐야 합니다. 카탈로그의 안내를 보세요 (Hopper 이전이라 t2 decode 범위 밖입니다).
+workaround: "Xid 메시지의 레지스터를 비트별로 봐야 합니다. 카탈로그의 안내를 보세요 (Hopper 이전이라 t2 decode 범위 밖입니다).\n\n확인:\n  journalctl\
+  \ -k | grep 'NVRM: Xid' | tail -20   # 같이 난 Xid 번호와 PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version\
+  \ --format=csv\n  nvidia-smi -q -d ECC,ROW_REMAPPER\n"
 vendor:
   WORKFLOW_NVLINK_ERR: 'Extract the 7 hexadecimal fields from the XID message. Unused fields normally
     appear as 0x0 rather than a full DWORD of zeros. Registers 1, 3, 4 and 5 are valid for Hopper-based
@@ -37,4 +39,4 @@ vendor:
     Continue operation. Optional: CONTACT_SUPPORT to check link integrity.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

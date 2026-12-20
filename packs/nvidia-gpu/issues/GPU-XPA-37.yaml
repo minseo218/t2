@@ -27,7 +27,9 @@ details: 'NVIDIA XID Parsing Policy 규칙 37 — NVLink / Page Table Lookup Err
   due to page tables look up. Note: no corresponding caution rule for this becuase an Page table lookup
   error implies there was a memory access that failed. Includes RLW_REMAP status 0x400. 규칙표는 위에서부터 보고,
   먼저 맞은 규칙 하나만 씁니다.'
-workaround: NVIDIA 지원에 문의합니다.
+workaround: "NVIDIA 지원에 문의합니다.\n\n확인:\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 Xid 번호와\
+  \ PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\n  nvidia-smi -q\
+  \ -d ECC,ROW_REMAPPER\n"
 vendor:
   CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:

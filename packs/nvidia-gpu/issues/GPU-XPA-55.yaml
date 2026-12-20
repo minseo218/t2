@@ -383,9 +383,11 @@ order: 55
 details: 'NVIDIA XID Parsing Policy 규칙 55 — Power / Power Smoothing Timeout. 작업 중단 여부: No. 설명: Power Smoothing
   HW circuitry disengaged due to a timeout. XID 162 may follow when the circuitry reengages. 규칙표는 위에서부터
   보고, 먼저 맞은 규칙 하나만 씁니다.'
-workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+workaround: "조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.\n\n확인:\n  journalctl -k | grep 'NVRM: Xid' | tail -20\
+  \   # 같이 난 Xid 번호와 PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\n\
+  \  nvidia-smi -q -d ECC,ROW_REMAPPER\n"
 vendor:
   IGNORE: No Action required
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

@@ -372,7 +372,9 @@ details: 'NVIDIA XID Parsing Policy 규칙 3 — User-App / Illegal Memory Acces
   app must terminate (43) May include PRIV/contained-poison companions (137/94/108, 145 RXPIPE/0x8); co-occurrence
   alone does not establish an application bug. 조사 조치: 같은 SM에서 반복되면 DCGM 진단을, 통과하면 필드 진단을 돌립니다. 한 번뿐이면
   애플리케이션 쪽을 봅니다. 규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
-workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+workaround: "해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.\n\n확인:\n  journalctl -k | grep 'NVRM: Xid' | tail\
+  \ -20   # 같이 난 Xid 번호와 PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\n\
+  \  nvidia-smi -q -d ECC,ROW_REMAPPER\n"
 vendor:
   RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
   WORKFLOW_XID_13: 'Repeat TPC and GPC, diff SMs: RUN_DCGMEUD (possible HW issue); if pass CONTACT_SUPPORT
@@ -381,4 +383,4 @@ vendor:
     good APP and Solo: REPORT_ISSUE'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

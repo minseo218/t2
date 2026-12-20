@@ -24,9 +24,11 @@ details: 'NVIDIA Xid 79. 니모닉 ROBUST_CHANNEL_GPU_HAS_FALLEN_OFF_THE_BUS. �
   event logs may provide additional indications of the source of the link failures. This event may also
   be cause by failing GPU hardware or other driver issues. Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한
   내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: NVIDIA 지원에 문의합니다.
+workaround: "NVIDIA 지원에 문의합니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*: 79,|PCIe Bus Error|AER'\
+  \ | tail -20\n  sudo lspci -vv -s <PCI 주소> | grep -E 'LnkSta|UESta'\n  nvidia-smi --query-gpu=index,pci.bus_id,name\
+  \ --format=csv\n"
 vendor:
   CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

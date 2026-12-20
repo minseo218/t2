@@ -19,7 +19,10 @@ details: 'NVIDIA Xid 163. 니모닉 PSHC_DISENGAGED. 발생 조건: No GPU reset
   is desired, the customer needs to resolve the thermal events (thermal throttling or power brake). If
   disabled due to timeout, reload the driver or reset the GPU. 조사 조치: 전력 평활(power smoothing) 상태를 봅니다.
   꺼졌거나 수명이 낮거나 0이면 지원 쪽에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: GPU는 계속 돌지만 해당 기능이 제대로 안 됩니다. 기능이 필요하면 원인을 고치고 GPU를 리셋하고, 아니면 그대로 써도 됩니다.
+workaround: "GPU는 계속 돌지만 해당 기능이 제대로 안 됩니다. 기능이 필요하면 원인을 고치고 GPU를 리셋하고, 아니면 그대로 써도 됩니다.\n\n확인:\n  journalctl\
+  \ -k | grep -E 'NVRM: Xid .*: 163,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM:\
+  \ Xid' | tail -20   # 같이 난 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\
+  \   # PCI 주소로 GPU 번호 찾기\n"
 vendor:
   RECOVER_FEATURE_RESET_GPU: GPU will continue to operate, but feature in question will not be working
     properly. If full functionality is desired, remedy issue and RESET_GPU. Otherwise, GPU can continue
@@ -30,4 +33,4 @@ vendor:
     disabled; CONTACT_SUPPORT to assess the impact.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

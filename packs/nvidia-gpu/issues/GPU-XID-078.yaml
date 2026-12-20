@@ -18,11 +18,13 @@ models:
 - GB?00
 - Rubin
 details: NVIDIA Xid 78. 니모닉 VGPU_START_ERROR. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.
-workaround: 드라이버와 펌웨어를 최신으로 올립니다.
+workaround: "드라이버와 펌웨어를 최신으로 올립니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*: 78,' | tail -20  \
+  \ # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른 Xid\n  nvidia-smi\
+  \ --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU 번호 찾기\n"
 vendor:
   UPDATE_SWFW: 'Update driver/software to latest provider-supported versions. XID 78: check guest/host
     driver compatibility and whether the vGPU type supports the guest OS and GPU. CONTACT_SUPPORT for
     host-driver, firmware or vGPU-configuration changes.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'
