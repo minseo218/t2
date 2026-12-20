@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T03:47:52+00:00",
+  "generated_at": "2026-12-20T03:53:47+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -171,7 +171,7 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 160,
-      "sha256": "9159dda75defcf3242193a9b0021eb567ee92045ffde75f58b852280245a15fd",
+      "sha256": "212afa71c06205819757fdf8df5adbc2679f33e5b7c7974177c7838c47ed5bf8",
       "files": {
         "linux/components.yaml": "31cb70bd8c36408eab244ef4a01418a4b3c83efb2f9be9c94551babd90e93a3e",
         "linux/grounds.yaml": "fcac1862103bb7e63d2aee1b44b8442ede7e71932ccbfb6a0b9754bb45e5c90b",
@@ -204,8 +204,8 @@
         "linux/issues/LNX-0024.yaml": "79dc8047f4ca8afcb55e833f8d41be398d6d567723b2c20f63aa2d13d6a655d0",
         "linux/issues/LNX-0025.yaml": "7ca77e98d1080fb976ad95b87184b8805a2958f01511013973b8cd0644f58647",
         "linux/issues/LNX-0026.yaml": "a721a67bbf4c3df765f65e0b0f169d5b66e508e52ccf04672ba5e382877dddc5",
-        "linux/issues/LNX-0027.yaml": "5831425cd7bc01fce9f54274716fe24cd338c548443d0bd8dd9e67a62bf1156d",
-        "linux/issues/LNX-0028.yaml": "e7a0131dbef53c07975a55a3f67c4e566f0e0853606067b34dd97b5d9ac22010",
+        "linux/issues/LNX-0027.yaml": "2192135ffab1f67159c6b5e6c3abedfde0ad930a32deb3236a3740d218602c39",
+        "linux/issues/LNX-0028.yaml": "dc09344fa7b3ca98f53afe92a77b18694888ea9ee4d5d752a1908775fc87ea3f",
         "linux/issues/LNX-0029.yaml": "b77773296eb5bfdcc1013aa0ecbee7b8e1888684a19b19845283b0373653a6b5",
         "linux/issues/LNX-0030.yaml": "b43edd5736185f72cd3a19e58d138835c209e2d05598bd2e9cc7a0e26ba5f202",
         "linux/issues/LNX-0031.yaml": "b1e74b9099ebcea97e00688212a31725d6fefd52ea67e64d4eaca582443f3f60",
@@ -2080,12 +2080,12 @@
     "LNX-0027": {
       "pack": "linux",
       "path": "linux/issues/LNX-0027.yaml",
-      "sha256": "5831425cd7bc01fce9f54274716fe24cd338c548443d0bd8dd9e67a62bf1156d"
+      "sha256": "2192135ffab1f67159c6b5e6c3abedfde0ad930a32deb3236a3740d218602c39"
     },
     "LNX-0028": {
       "pack": "linux",
       "path": "linux/issues/LNX-0028.yaml",
-      "sha256": "e7a0131dbef53c07975a55a3f67c4e566f0e0853606067b34dd97b5d9ac22010"
+      "sha256": "dc09344fa7b3ca98f53afe92a77b18694888ea9ee4d5d752a1908775fc87ea3f"
     },
     "LNX-0029": {
       "pack": "linux",
@@ -7248,5 +7248,5 @@
       "sha256": "9aeae322eaf8e03299e7ff5d82c262a08320ae7754477878f19e09d45ff316b7"
     }
   },
-  "kb_sha256": "21215a46d96a276c197705002dcd96a8d7de49b3dfa11e002b8dba355bf317c8"
+  "kb_sha256": "007539260e37347bf25714848ffb8c15bfc3de8601cb6456b06e0e9bd74745da"
 }

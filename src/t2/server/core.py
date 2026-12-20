@@ -31,7 +31,7 @@ from ..judge import (
 )
 from ..loader import environment_from, load_pack
 from ..models import AxisState, Environment, MetricSample, Observation, Status, Verdict
-from ..normalize import captured, normalize
+from ..normalize import device_of, normalize
 
 UNEXPANDED = re.compile(r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*")
 """수집기 설정에서 **안 펴진 변수**. `${VECTOR_SELF_NODE_NAME:-unknown}` 같은 것."""
@@ -256,7 +256,7 @@ class Hub:
             for r in self.on_symptom
             if any(s.source == source and s.pattern in here for s in (*r.signatures, *r.all_of))
         ]
-        entity = captured(line, self.masks, source)
+        entity = device_of(line, self.masks, source)
         env = replace(
             self.standing_env(host),
             # 줄마다 관측 하나로 넘깁니다. 한 줄짜리 관측의 `at` 은 엔진이 **그 줄의
