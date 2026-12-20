@@ -67,13 +67,27 @@ def _host_order(h: Host) -> tuple:
     return (order.get(h.worst, 5) if h.metrics else 6, 0 if h.standing == "never" else 1, h.name)
 
 
+def quiet_tag(ctx, h) -> str:
+    """**오다가 멎은 로그 소스**를 호스트 줄에 적습니다.
+
+    제일 최근 소스만 보고 "마지막 수신 20분 전" 이라고 쓰면, 사흘째 안 오는
+    소스가 그 뒤에 숨습니다. 새벽에 그 호스트를 멀쩡하다고 넘깁니다.
+    """
+    gone = h.quiet_logs(ctx.now)
+    if not gone:
+        return ""
+    says = " · ".join(f"{x.source} {kit.ago(x.last_at, ctx.now)}" for x in gone)
+    return f' <span class="tag flag" title="{escape(says)}">끊김 {len(gone)}</span>'
+
+
 def _line_state(ctx: Ctx, h: Host) -> str:
     if not h.lines:
         return '<span class="sub">없음</span>'
     last = max(h.lines, key=lambda x: x.last_at)
     delta = kit.since(last.last_at, ctx.now)
     fresh = delta is not None and delta.total_seconds() < 3600
-    return kit.feed_dot("quiet" if fresh else "idle", f"마지막 수신 {kit.ago(last.last_at, ctx.now)}")
+    return (kit.feed_dot("quiet" if fresh else "idle", f"마지막 수신 {kit.ago(last.last_at, ctx.now)}")
+            + quiet_tag(ctx, h))
 
 
 def _standing_state(ctx: Ctx, h: Host) -> str:

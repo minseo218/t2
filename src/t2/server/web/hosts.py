@@ -5,6 +5,7 @@ from __future__ import annotations
 from html import escape
 
 from . import kit
+from .collect import quiet_tag
 from .context import Ctx
 
 ORDER = {"down": 0, "late": 1, "partial": 2, "never": 3, "ok": 4}
@@ -62,7 +63,9 @@ def board(ctx: Ctx) -> str:
             last = max(h.lines, key=lambda x: x.last_at)
             d = kit.since(last.last_at, ctx.now)
             state = "quiet" if d is not None and d.total_seconds() < 3600 else "idle"
-            lines = kit.feed_dot(state, kit.ago(last.last_at, ctx.now)) + f'<div class="sub">{kit.n(sum(x.lines for x in h.lines))}줄</div>'
+            lines = (kit.feed_dot(state, kit.ago(last.last_at, ctx.now))
+                     + quiet_tag(ctx, h)
+                     + f'<div class="sub">{kit.n(sum(x.lines for x in h.lines))}줄</div>')
         else:
             lines = '<span class="sub">없음</span>'
         sev = hits.get(h.name, {})

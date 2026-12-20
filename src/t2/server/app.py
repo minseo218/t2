@@ -266,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(hosts_page.render(self._ctx(), auto=auto, here=here))
         if path == "/metrics":
             return self._html(metrics_page.render(self._ctx(), span=one("span") or "6h", host=one("host"),
-                                                  auto=auto, here=here))
+                                                  at=one("at"), auto=auto, here=here))
         if path == "/detect":
             return self._page(query, auto=auto, here=here)
         if path == "/export.csv":

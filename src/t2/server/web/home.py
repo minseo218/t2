@@ -46,7 +46,10 @@ def _kpis(ctx: Ctx) -> str:
     bad_feeds = sum(1 for m in feeds if m.state in {"down", "late"})
     groups = open_groups(ctx)
     return kit.tiles(
-        kit.tile("감지", kit.n(total), unit="건", tone="bad" if ctx.hot else ("warn" if total else ""), href="detect"),
+        # 급한 것과 전체를 **한 칸에** 적습니다. 왼쪽 배지는 급한 것만 세는데
+        # 여기서 전체만 보이면, 둘을 나란히 본 사람이 하나를 틀렸다고 읽습니다.
+        kit.tile("감지", kit.n(total), f"심각·높음 {kit.n(ctx.hot)}건" if ctx.hot else "",
+                 unit="건", tone="bad" if ctx.hot else ("warn" if total else ""), href="detect"),
         kit.tile("수집 이상", f"{bad_feeds}/{len(feeds)}", tone="bad" if bad_feeds else "", href="collect"),
         kit.tile("패치 미검토", kit.n(groups), unit="개 판", tone="accent" if groups else "",
                  href="review?state=open"),
@@ -162,19 +165,39 @@ def _timeline(ctx: Ctx, span: str) -> str:
     )
 
 
+SHOW = 5
+"""첫 화면에 늘어놓을 묶음 수. 더 보려면 감지 화면입니다."""
+
+
 def _recent(ctx: Ctx) -> str:
-    eps = sorted(ctx.episodes, key=lambda e: kit.parse(e.last_at) or ctx.now, reverse=True)[:6]
-    if not eps:
+    """**최근에 난 일** 몇 건. 낱건이 아니라 묶음입니다.
+
+    예전에는 제일 최근 감지 여섯 줄이었습니다. 한 장애가 열 줄로 나는
+    바람에 그 여섯 줄이 전부 같은 일이었고, 그 앞에 난 다른 장애는 첫
+    화면에 아예 안 올라왔습니다.
+
+    묶는 규칙은 감지 화면과 **같은 것**을 씁니다. 두 화면이 다르게 묶으면
+    둘 중 하나가 틀린 겁니다.
+    """
+    from .detect import bursts
+
+    groups = bursts(list(ctx.episodes), list(ctx.findings))
+    if not groups:
         return ""
     titles = ctx.hub.titles()
+    groups.sort(key=lambda g: max((x.last_at or "") for x in g), reverse=True)
     rows = []
-    for e in eps:
-        state = ('<span class="live">진행중</span>' if _live(ctx, e.last_at)
-                 else f'<span class="quiet">{escape(kit.ago(e.last_at, ctx.now))}</span>')
+    for group in groups[:SHOW]:
+        head = sorted(group, key=lambda x: kit.sev_rank(x.severity))[0]
+        last = max((x.last_at or "") for x in group)
+        state = ('<span class="live">진행중</span>' if _live(ctx, last)
+                 else f'<span class="quiet">{escape(kit.ago(last, ctx.now))}</span>')
+        more = (f'<span class="sub"> 외 {len(group) - 1}건</span>' if len(group) > 1 else "")
         rows.append(
-            f'<li><a href="{escape(kit.link("detect", host=e.host))}">'
-            f'{kit.sev_chip(e.severity)}<span class="r-main"><b class="id">{escape(e.record_id)}</b>'
-            f'<span class="sub">{escape(titles.get(e.record_id, ""))}</span></span>'
-            f'<span class="r-side"><span class="mono">{escape(e.host)}</span>{state}</span></a></li>'
+            f'<li><a href="{escape(kit.link("detect", host=head.host))}">'
+            f'{kit.sev_chip(head.severity)}<span class="r-main">'
+            f'<b class="id">{escape(head.record_id)}</b>{more}'
+            f'<span class="sub">{escape(titles.get(head.record_id, ""))}</span></span>'
+            f'<span class="r-side"><span class="mono">{escape(head.host)}</span>{state}</span></a></li>'
         )
-    return kit.card(f'<ul class="recent">{"".join(rows)}</ul>', title="최근 감지")
+    return kit.card(f'<ul class="recent">{"".join(rows)}</ul>', title="최근에 난 일")

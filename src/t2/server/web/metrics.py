@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from html import escape
 
 from ..gauges import GAUGES, Gauge
@@ -17,32 +18,74 @@ MANY = 4
 W, H, PAD_L, PAD_R, PAD_T, PAD_B = 600, 200, 44, 12, 12, 24
 
 
-def render(ctx: Ctx, *, span: str = "6h", host: str | None = None,
+def moment(text: str | None) -> int | None:
+    """`at=` 로 받은 시각을 분 단위로. 못 읽으면 None — 그냥 지금을 봅니다."""
+    if not text:
+        return None
+    when = kit.parse(text)
+    return int(when.timestamp() // 60) if when else None
+
+
+def window(at_min: int | None, now_min: int, minutes: int) -> tuple[int, int]:
+    """그릴 구간 (처음, 끝). 분 단위입니다.
+
+    시각을 주면 **그 시각을 가운데** 두고 앞뒤로 벌립니다 — 장애 직전이
+    어땠는지가 직후만큼 중요해서입니다. 끝이 지금을 넘으면 폭은 그대로
+    두고 뒤로 당깁니다. 안 그리면 차트 절반이 아직 오지 않은 시간입니다.
+    """
+    if at_min is None:
+        return now_min - minutes + 1, now_min
+    until = min(now_min, at_min + minutes // 2)
+    return until - minutes + 1, until
+
+
+def render(ctx: Ctx, *, span: str = "6h", host: str | None = None, at: str | None = None,
            auto: int | None = None, here: str = "metrics") -> str:
     key, label, minutes = next((s for s in SPANS if s[0] == span), SPANS[1])
     now_min = int(ctx.now.timestamp() // 60)
-    since = now_min - minutes + 1
-    rows = ctx.hub.store.readings(since)
+    at_min = moment(at)
+    at = at if at_min is not None else None
+    since, until = window(at_min, now_min, minutes)
+    rows = ctx.hub.store.readings(since, until_minute=until if at_min is not None else None)
     hosts = sorted({r["host"] for r in rows})
-    tools = kit.chips("범위", [(lbl, kit.link("metrics", span=k, host=host), k == key, None)
+    tools = kit.chips("범위", [(lbl, kit.link("metrics", span=k, host=host, at=at), k == key, None)
                               for k, lbl, _ in SPANS])
     if len(hosts) > 1:
-        tools += kit.chips("호스트", [("전체", kit.link("metrics", span=key), not host, None)] + [
-            (h, kit.link("metrics", span=key, host=h), h == host, None) for h in hosts])
+        tools += kit.chips("호스트", [("전체", kit.link("metrics", span=key, at=at), not host, None)] + [
+            (h, kit.link("metrics", span=key, host=h, at=at), h == host, None) for h in hosts])
     body = [f'<div class="filters">{tools}</div>']
+    if at_min is not None:
+        body.append(_back(at_min, ctx, key, host))
     if not rows or (host and host not in hosts):
+        gone = "그 시각 앞뒤로" if at_min is not None else f"최근 {label} 동안"
         body.append(kit.nothing("받은 지표 값 없음",
-                                f"최근 {label} 동안 그릴 값이 없습니다. 수집 대상이 붙어 있으면 1~2분 뒤부터 쌓입니다."))
+                                f"{gone} 그릴 값이 없습니다. 수집 대상이 붙어 있으면 1~2분 뒤부터 쌓입니다."))
     for h in hosts:
         if host and h != host:
             continue
         mine = [r for r in rows if r["host"] == h]
-        charts = [_chart(g, [r for r in mine if r["gauge"] == g.key], since, minutes, ctx)
+        charts = [_chart(g, [r for r in mine if r["gauge"] == g.key], since, minutes, ctx, at_min)
                   for g in GAUGES.values() if any(r["gauge"] == g.key for r in mine)]
         body.append(kit.section(h, body=f'<div class="g-grid">{"".join(charts)}</div>'))
     body.append(f"<style>{CSS}</style><script>{JS}</script>")
     return kit.shell(active="metrics", title="지표", lede="", body="\n".join(body),
                      now=ctx.now, nav=ctx.nav, auto=auto, here=here)
+
+
+def _back(at_min: int, ctx: Ctx, span: str, host: str | None) -> str:
+    """지나간 때를 보고 있다고 **화면에 적습니다.**
+
+    이걸 안 적으면 제일 오른쪽 값이 지금 값인 줄 압니다. 새벽에 3일 전
+    그래프를 보고 "GPU 가 지금 멀쩡하네" 하고 덮는 게 제일 위험합니다.
+    """
+    when = datetime.fromtimestamp(at_min * 60, tz=ctx.now.tzinfo)
+    return (
+        '<div class="panel at-note">'
+        f'<b>{escape(when.strftime("%m-%d %H:%M"))} 전후</b>'
+        '<span class="sub">지금 값이 아닙니다. 세로선이 그 시각입니다.</span>'
+        f'<a class="btn" href="{escape(kit.link("metrics", span=span, host=host))}">지금 보기</a>'
+        "</div>"
+    )
 
 
 def fmt(value: float | None, unit: str) -> str:
@@ -70,11 +113,30 @@ def _buckets(rows, since: int, minutes: int) -> tuple[int, dict[str, list[float 
     return step, {t: [sum(v) / len(v) if v else None for v in b] for t, b in sums.items()}
 
 
-def _chart(g: Gauge, rows, since: int, minutes: int, ctx: Ctx) -> str:
+def _near(values: list, i: int):
+    """**i 에 제일 가까운** 값. 딱 그 칸이 비면 양옆으로 넓혀 갑니다.
+
+    1분마다 긁는 값도 한두 칸은 빕니다. 표시한 시각에 값이 없다고 칸을
+    비워 두면, 정작 보러 온 그 순간만 못 보게 됩니다.
+    """
+    for away in range(len(values)):
+        for j in (i - away, i + away):
+            if 0 <= j < len(values) and values[j] is not None:
+                return values[j]
+    return None
+
+
+def _chart(g: Gauge, rows, since: int, minutes: int, ctx: Ctx, at_min: int | None = None) -> str:
     step, series = _buckets(rows, since, minutes)
     names = sorted(series, key=_natural)
     count = len(next(iter(series.values())))
-    latest = {t: next((v for v in reversed(series[t]) if v is not None), None) for t in names}
+    # 지나간 때를 보고 있으면 큰 숫자는 **그 시각 값**입니다. 창 오른쪽 끝
+    # 값을 "그때" 라고 적으면 장애 한참 뒤의 멀쩡한 값을 보고 덮습니다.
+    if at_min is None:
+        latest = {t: next((v for v in reversed(series[t]) if v is not None), None) for t in names}
+    else:
+        spot = int(round((at_min - since) / step))
+        latest = {t: _near(series[t], spot) for t in names}
     many = len(names) > MANY
     if many:
         cols = list(zip(*(series[t] for t in names)))
@@ -142,6 +204,12 @@ def _chart(g: Gauge, rows, since: int, minutes: int, ctx: Ctx) -> str:
         for i, v in enumerate(vals):
             if v is not None and (i == 0 or vals[i - 1] is None) and (i == len(vals) - 1 or vals[i + 1] is None):
                 svg.append(f'<circle class="dot s{k + 1}" cx="{x(i):.1f}" cy="{y(v):.1f}" r="4"/>')
+    if at_min is not None:
+        i = (at_min - since) / step
+        if 0 <= i <= count - 1:
+            xx = x(int(round(i)))
+            svg.append(f'<line class="mark" x1="{xx:.1f}" x2="{xx:.1f}" '
+                       f'y1="{PAD_T}" y2="{H - PAD_B}"/>')
     svg.append(f'<line class="cross" x1="0" x2="0" y1="{PAD_T}" y2="{H - PAD_B}" hidden/>')
 
     data = {
@@ -165,14 +233,14 @@ def _chart(g: Gauge, rows, since: int, minutes: int, ctx: Ctx) -> str:
         legend = ('<span class="lg"><i class="s1"></i>평균</span>'
                   '<span class="lg"><i class="band-key"></i>최소–최대</span>')
     elif len(names) == 1:
-        hero, sub, legend = fmt(latest[names[0]], g.unit), "지금", ""
+        hero, sub, legend = fmt(latest[names[0]], g.unit), ("그때" if at_min is not None else "지금"), ""
     else:
         hero, sub = "", ""
         legend = "".join(f'<span class="lg"><i class="s{k + 1}"></i>{escape(t)} '
                          f'<b>{escape(fmt(latest[t], g.unit))}</b></span>' for k, t in enumerate(names))
 
     table = kit.as_table(
-        ["대상", "지금", "최소", "평균", "최대"],
+        ["대상", ("그때" if at_min is not None else "지금"), "최소", "평균", "최대"],
         [[escape(t or "-"), escape(fmt(latest[t], g.unit)), *[escape(fmt(f(vs), g.unit)) for f in (
             lambda s: min(s, default=None), lambda s: sum(s) / len(s) if s else None,
             lambda s: max(s, default=None))]]
@@ -211,6 +279,10 @@ def _clock(minute: int, ctx: Ctx, step: int, full: bool = False) -> str:
 
 
 CSS = """
+.at-note { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+           padding: .7rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warn); }
+.at-note .sub { flex: 1; }
+.g-plot .mark { stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 3 3; opacity: .9; }
 .g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 1rem; }
 .g-card { padding: 1rem 1.1rem; }
 .g-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }

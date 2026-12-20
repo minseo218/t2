@@ -633,7 +633,9 @@ def shell(
     nav = nav or Nav()
     marks = {
         "collect": _badge(nav.collect_bad, "bad") or _badge(nav.collect_warn, "warn"),
-        "detect": _badge(nav.detect_hot, "bad") or _badge(nav.detect_all, "plain"),
+        "detect": (_badge(nav.detect_hot, "bad",
+                          f"심각·높음 {n(nav.detect_hot)}건 · 전체 {n(nav.detect_all)}건")
+                   or _badge(nav.detect_all, "plain", f"전체 {n(nav.detect_all)}건")),
         "review": _badge(nav.review_open, "accent"),
     }
     items = []
@@ -681,10 +683,17 @@ def shell(
 </body></html>"""
 
 
-def _badge(count: int, tone: str) -> str:
+def _badge(count: int, tone: str, says: str = "") -> str:
+    """옆 글씨 옆의 작은 숫자. **무엇을 센 것인지**는 `says` 가 말합니다.
+
+    감지 배지는 급한 것만 셉니다. 그런데 화면 안에는 전체 건수가 적혀
+    있어서, 둘을 나란히 본 사람은 하나가 틀렸다고 생각합니다. 숫자가 서로
+    안 맞는 화면은 그 순간부터 아무도 안 믿습니다.
+    """
     if not count:
         return ""
-    return f'<span class="b {tone}">{n(count)}</span>'
+    title = f' title="{escape(says)}"' if says else ""
+    return f'<span class="b {tone}"{title}>{n(count)}</span>'
 
 
 def _with_auto(here: str, seconds: int = 30) -> str:
@@ -1403,6 +1412,9 @@ tr.grp td { padding: .55rem 1rem .4rem; background: var(--sunken); font-size: .8
 tr.grp td b::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem;
                       border-radius: 2px; background: var(--c, var(--none)); }
 tr.grp .sub { margin-left: .6rem; }
+tr.grp .grp-go { margin-left: .6rem; color: var(--accent); font-weight: 500;
+                 border-bottom: 1px solid var(--accent-soft); }
+tr.grp .grp-go:hover { border-bottom-color: var(--accent); }
 .ev-head { display: flex; gap: .4rem; align-items: center; margin-bottom: .4rem; }
 .ev-title { font-weight: 600; margin-bottom: .2rem; }
 .modal-body .line { margin: .7rem 0; }

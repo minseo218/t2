@@ -96,6 +96,14 @@ class Line:
     agent: str = ""
 
 
+LOG_QUIET = timedelta(hours=24)
+"""로그 소스가 **이만큼** 아무것도 안 보내면 끊긴 것으로 봅니다.
+
+하루는 넉넉한 값입니다. dmesg 는 조용한 게 정상이라 몇 시간 비는 걸로
+놀라면 안 되고, k8s 이벤트가 하루를 통째로 안 오면 그건 멎은 겁니다.
+"""
+
+
 @dataclass
 class Host:
     name: str
@@ -103,6 +111,21 @@ class Host:
     standing: str  # ok · late · never
     metrics: list[Metric] = field(default_factory=list)
     lines: list[Line] = field(default_factory=list)
+
+    def quiet_logs(self, now: datetime) -> list[Line]:
+        """**오다가 멎은** 로그 소스들.
+
+        한 호스트에서 dmesg 는 1분 전, k8s 이벤트는 사흘 전일 수 있습니다.
+        화면은 제일 최근 것만 적어서 "마지막 수신 1분 전" 으로 보입니다 —
+        멎은 쪽은 아무 데도 안 나옵니다. 안 오는 걸 알려주는 게 T2 를 쓰는
+        이유인데 가장 최근 소스가 그걸 가립니다.
+
+        한 번도 안 온 소스는 여기 없습니다. 그건 수집 누락 쪽 이야기이고,
+        여기 있는 것은 오던 게 멎은 것뿐입니다 — 손댈 곳이 다릅니다.
+        """
+        out = [one for one in self.lines
+               if (age := _age(one.last_at, now)) is not None and age > LOG_QUIET]
+        return sorted(out, key=lambda x: x.last_at)
 
     @property
     def worst(self) -> str:

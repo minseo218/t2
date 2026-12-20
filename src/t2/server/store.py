@@ -783,10 +783,17 @@ class Store:
             if minute % 10 == 0:
                 db.execute("DELETE FROM reading WHERE minute < ?", (minute - 8 * 1440,))
 
-    def readings(self, since_minute: int, host: str | None = None) -> list[sqlite3.Row]:
-        """(host, gauge, target, minute, value) 줄들. 시각 순."""
+    def readings(self, since_minute: int, host: str | None = None,
+                 until_minute: int | None = None) -> list[sqlite3.Row]:
+        """(host, gauge, target, minute, value) 줄들. 시각 순.
+
+        `until_minute` 는 **지나간 때를 들여다볼 때** 씁니다. 안 주면 지금까지.
+        """
         sql = "SELECT * FROM reading WHERE minute >= ?"
         args: list = [since_minute]
+        if until_minute is not None:
+            sql += " AND minute <= ?"
+            args.append(until_minute)
         if host:
             sql += " AND host = ?"
             args.append(host)

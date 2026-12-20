@@ -441,6 +441,34 @@ def bursts(episodes: list[Episode], findings: list[Finding]) -> list[list]:
     return out
 
 
+def gauge_span(width: timedelta) -> str:
+    """이만큼을 담을 수 있는 **제일 좁은** 범위. 좁을수록 자세히 보입니다."""
+    for key, limit in (("1h", timedelta(minutes=40)), ("6h", timedelta(hours=4)),
+                       ("24h", timedelta(hours=16))):
+        if width <= limit:
+            return key
+    return "7d"
+
+
+def gauge_link(host: str, first_at: str, last_at: str | None = None) -> str:
+    """**그 시각 지표로 가는 길.**
+
+    장애를 보다가 제일 먼저 하는 말이 "그때 온도가 어땠는데" 입니다. 이게
+    없으면 지표 화면에 가서 7일을 켜고 눈으로 그 지점을 찾아야 했습니다.
+    시각을 못 읽으면 길을 안 냅니다 — 엉뚱한 때를 열어 주느니 없는 게 낫습니다.
+    """
+    lo = _parse(first_at)
+    if lo is None:
+        return ""
+    hi = _parse(last_at or first_at) or lo
+    return kit.link("metrics", span=gauge_span(hi - lo), host=host, at=lo.isoformat())
+
+
+def _gauge_button(host: str, first_at: str, last_at: str | None = None) -> str:
+    where = gauge_link(host, first_at, last_at)
+    return f'<p><a class="btn" href="{escape(where)}">그때 지표 보기</a></p>' if where else ""
+
+
 def _burst_rank(group: list) -> tuple:
     """묶음의 자리. **제일 급한 것**과 **제일 최근**으로 세웁니다."""
     worst = min(_severity_rank(x.severity) for x in group)
@@ -465,10 +493,15 @@ def _burst_head(group: list, now: datetime, ident: str) -> str:
             when += f' <span class="sub">{escape(_span(hi - lo))} 동안</span>'
     live = [x for x in group if _state(x.last_at, now)[0] == "live"]
     flag = f' <span class="tag flag">진행중 {len(live)}건</span>' if live else ""
+    gauges = ""
+    if starts and ends:
+        where = gauge_link(group[0].host, min(starts).isoformat(), max(ends).isoformat())
+        if where:
+            gauges = f' <a class="grp-go" href="{escape(where)}">그때 지표</a>'
     return (
         f'<tr class="grp" id="{ident}" style="--c:var(--{tone})"><td colspan="6">'
         f'<b>{escape(group[0].host)}</b> <span class="sub">{when}</span>'
-        f'<span class="sub"> · {len(group)}건</span>{flag}</td></tr>'
+        f'<span class="sub"> · {len(group)}건</span>{flag}{gauges}</td></tr>'
     )
 
 
@@ -737,6 +770,7 @@ def _episode_modal(e: Episode, titles, now, ident, moments, record, cap, family)
                    + " " + kit.via_chip(e.source, e.via),
                    titles.get(e.record_id, ""), where),
              f'<div class="line">{escape(e.sample)}</div>']
+    parts.append(_gauge_button(e.host, e.first_at, e.last_at))
     if record is not None:
         parts.append(_action(record))
     parts.append(_notes(e, now, ident))
@@ -754,6 +788,7 @@ def _state_modal(f: Finding, titles, ident, record) -> str:
     if f.status != "verified":
         chips += ' <span class="draft">초안</span>'
     parts = [_head(chips, titles.get(f.record_id, ""), where), f'<div class="line">{escape(f.sample)}</div>']
+    parts.append(_gauge_button(f.host, f.first_at, f.last_at))
     if record is not None:
         parts.append(_action(record))
     parts.append(_notes(f, None, ident))

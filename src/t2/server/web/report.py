@@ -48,7 +48,10 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
         f'{escape(since.strftime("%Y-%m-%d %H:%M"))} ~ {escape(now.strftime("%Y-%m-%d %H:%M"))} ({escape(kit.zone(now))}) · '
         f'레코드 {kit.n(ctx.hub.record_count)}건 · 팩 {len(ctx.hub.packs)}개 · 호스트 {len(ctx.hosts)}대</p></div>',
         kit.tiles(
-            kit.tile("감지", kit.n(len(items)), f"심각 {count['critical']} · 높음 {count['high']}", unit="건"),
+            # 다른 화면의 "감지" 는 지금까지 전부입니다. 여기 숫자는 고른
+            # 기간 안의 것이라, 이름이 같으면 둘 중 하나가 틀려 보입니다.
+            kit.tile("이 기간 감지", kit.n(len(items)),
+                     f"심각 {count['critical']} · 높음 {count['high']}", unit="건"),
             kit.tile("감지 불가", kit.n(len(w.blind_records)), "지표가 안 옴", unit="건"),
             kit.tile("수집 중단", kit.n(w.bad), f"전체 {len(w.metric_feeds)}길", unit="개"),
             kit.tile("패치 미검토", kit.n(len(opened)), f"전체 {len(active)}건", unit="건"),
