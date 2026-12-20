@@ -646,7 +646,7 @@ def _handled(x, cls: str) -> str:
         who = next(r["who"] for r in rows if r["kind"] == "ack")
         return f' <span class="tag">확인 · {escape(who)}</span>'
     if cls == "live":
-        return ' <span class="tag flag">미확인</span>'
+        return ' <span class="tag flag">확인 전</span>'
     return ""
 
 

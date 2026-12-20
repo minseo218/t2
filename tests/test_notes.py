@@ -177,3 +177,23 @@ def test_back_cannot_point_outside(live):
                               {"Origin": base})
     assert status == 303
     assert "evil" not in headers["Location"]
+
+
+def test_the_list_says_before_ack_until_someone_writes(tmp_path):
+    """진행중인데 아무도 안 적은 장애는 `확인 전`. "판정이 불확실" 로 읽히지 않게 사람 쪽 말을 씁니다."""
+    from t2.server.web import detect
+
+    x = seeded(tmp_path).store.episodes()[0]
+    mark = notes.PAGE.set(({}, "", "detect"))
+    try:
+        assert "확인 전" in detect._handled(x, "live")
+        assert "미확인" not in detect._handled(x, "live")
+        assert detect._handled(x, "quiet") == ""          # 조용해지면 표시도 없습니다
+    finally:
+        notes.PAGE.reset(mark)
+
+    mark = notes.PAGE.set(({notes.key_of(x): [{"kind": "ack", "who": "민서"}]}, "", "detect"))
+    try:
+        assert "확인 · 민서" in detect._handled(x, "live")
+    finally:
+        notes.PAGE.reset(mark)
