@@ -18,6 +18,11 @@ workaround: |
   같은 블록의 콜 스택 맨 위 모듈 이름을 봅니다. 서드파티 모듈이면 빼고 재현해 봅니다.
   순정 커널 모듈이면 커널 버전과 함께 기록해 둡니다.
 
+  확인:
+    journalctl -k -b -1 | grep -A40 -E 'BUG: unable to handle|Oops'   # 재부팅 뒤 이전 부팅
+    cat /proc/sys/kernel/tainted   # 0 이 아니면 서드파티 · 서명 안 된 모듈
+    uname -r
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/kernel/panic.c
   - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/mm/fault.c

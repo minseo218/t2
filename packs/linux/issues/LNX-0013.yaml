@@ -30,6 +30,11 @@ details: |
 workaround: |
   mcelog 나 rasdaemon 기록으로 어느 뱅크인지 봅니다. 반복되면 해당 부품 교체입니다.
 
+  확인:
+    sudo ras-mc-ctl --summary; sudo ras-mc-ctl --errors
+    journalctl -k | grep -i 'mce'
+    sudo ipmitool sel elist | tail -20
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/include/linux/printk.h
   - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/kernel/cpu/mce/internal.h

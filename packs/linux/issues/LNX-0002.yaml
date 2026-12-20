@@ -17,5 +17,9 @@ workaround: |
   같은 시각의 콜 스택에서 어느 모듈인지 봅니다. 특정 드라이버가 반복해서 나오면
   그 드라이버 버전을 먼저 의심합니다.
 
+  확인:
+    journalctl -k | grep -A30 'soft lockup'   # 스택 맨 위 모듈
+    uname -r; modinfo <모듈> | grep -E '^(version|filename)'
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/kernel/watchdog.c

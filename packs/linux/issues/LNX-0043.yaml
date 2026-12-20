@@ -16,5 +16,10 @@ workaround: |
   BMC 에서 팬, 흡기 온도, 히트싱크 상태를 봅니다. 팬 고장이면 교체하고,
   랙 전체가 뜨거우면 냉방을 확인합니다.
 
+  확인:
+    sensors
+    sudo ipmitool sdr type Temperature; sudo ipmitool sdr type Fan
+    sudo ipmitool sel elist | tail -20
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/thermal/thermal_core.c

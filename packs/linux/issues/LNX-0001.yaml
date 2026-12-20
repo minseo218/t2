@@ -44,5 +44,11 @@ workaround: |
   cgroup 쪽 줄이면 그 서비스의 MemoryMax 와 실제 사용량을 같이 봅니다.
   반복되면 vm.overcommit_memory 설정을 같이 봅니다.
 
+  확인:
+    journalctl -k --since -1h | grep -E 'Out of memory|oom-kill|Killed process'
+    free -h; cat /proc/pressure/memory
+    ps -eo pid,comm,rss --sort=-rss | head
+    systemctl show <서비스> -p MemoryMax -p MemoryCurrent   # cgroup 쪽 줄일 때
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/mm/oom_kill.c

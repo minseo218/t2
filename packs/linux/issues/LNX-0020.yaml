@@ -17,5 +17,10 @@ workaround: |
   multipath -ll 로 남은 경로 수를 봅니다. HBA, 광케이블, SAN 스위치 포트 순으로 확인합니다.
   경로가 하나만 남았으면 바로 손봅니다.
 
+  확인:
+    sudo multipath -ll   # 경로마다 active · failed
+    journalctl -k | grep -E 'Failing path|reinstating path'
+    cat /sys/class/fc_host/host*/port_state
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/md/dm-mpath.c

@@ -16,5 +16,10 @@ workaround: |
   net.core.somaxconn 과 애플리케이션의 backlog 설정을 같이 봅니다. 둘 중 작은
   값이 실제 한계입니다. 그 전에 왜 accept가 밀리는지를 봅니다.
 
+  확인:
+    ss -ltn 'sport = :<포트>'   # Recv-Q 가 Send-Q(backlog)에 닿았는지
+    sysctl net.core.somaxconn net.ipv4.tcp_max_syn_backlog net.ipv4.tcp_syncookies
+    nstat -az TcpExtListenOverflows TcpExtListenDrops
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/net/ipv4/tcp_input.c

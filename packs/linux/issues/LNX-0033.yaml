@@ -17,5 +17,9 @@ workaround: |
   줄의 파일 이름과 줄 번호, 아래 스택으로 어느 모듈인지 봅니다. 재부팅하고, 같은 자리에서
   반복되면 배포판 버그 트래커에서 그 위치로 찾아 커널 업데이트를 검토합니다.
 
+  확인:
+    journalctl -k -b -1 | grep -A40 'kernel BUG at'   # 재부팅 뒤 이전 부팅
+    uname -r; cat /proc/sys/kernel/tainted
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/lib/bug.c

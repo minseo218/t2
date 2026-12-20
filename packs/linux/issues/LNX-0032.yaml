@@ -15,5 +15,10 @@ details: |
 workaround: |
   쓰지 않는 conntrack 헬퍼가 붙어 있는지 봅니다. 필요하면 net.netfilter.nf_conntrack_expect_max 를 올립니다.
 
+  확인:
+    cat /proc/sys/net/netfilter/nf_conntrack_expect_max
+    sudo conntrack -L expect 2>/dev/null | wc -l
+    lsmod | grep -E 'nf_(conntrack|nat)_(ftp|sip|h323|tftp|irc|pptp|amanda|snmp)'   # 붙어 있는 헬퍼
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/net/netfilter/nf_conntrack_expect.c

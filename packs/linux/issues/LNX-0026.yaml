@@ -18,5 +18,10 @@ workaround: |
   BMC(iDRAC, iLO 등) SEL 로그에서 같은 시각 항목을 찾습니다. 특정 PCI 장치나 메모리가 나오면
   그 부품을 점검합니다. 반복되면 펌웨어·BIOS 업데이트를 검토합니다.
 
+  확인:
+    sudo ipmitool sel elist | tail -20
+    journalctl -k | grep -iE 'NMI|SERR'
+    sudo ras-mc-ctl --errors
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/kernel/nmi.c

@@ -21,5 +21,11 @@ workaround: |
   재마운트로 덮지 말고 원인을 먼저 봅니다. 장치가 멀쩡하면 fsck를, 장치 오류가
   같이 찍혔으면 그쪽을 먼저 처리합니다.
 
+  확인:
+    journalctl -k | grep -E 'EXT4-fs error|I/O error'
+    findmnt -o TARGET,SOURCE,OPTIONS | grep -w ro
+    sudo smartctl -H /dev/<장치>
+    sudo dumpe2fs -h /dev/<장치> | grep -iE 'state|errors'
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/fs/ext4/super.c

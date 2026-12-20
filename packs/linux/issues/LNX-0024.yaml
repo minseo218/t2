@@ -17,5 +17,10 @@ workaround: |
   같은 블록의 Mem-Info 와 order 를 봅니다. order 가 높고 반복되면 vm.min_free_kbytes 를
   올리거나 메모리 압축(echo 1 > /proc/sys/vm/compact_memory)을 검토합니다.
 
+  확인:
+    journalctl -k | grep -A40 'page allocation failure'
+    cat /proc/buddyinfo   # 큰 order 칸이 0 이면 단편화
+    sysctl vm.min_free_kbytes; free -h
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/mm/page_alloc.c

@@ -18,6 +18,11 @@ workaround: |
   systemctl status nvidia-fabricmanager 로 확인하고 올립니다. 드라이버를 올린 뒤
   Fabric Manager 버전이 안 맞으면 안 뜹니다 — 두 버전을 같이 맞춥니다.
 
+  확인:
+    systemctl status nvidia-fabricmanager
+    journalctl -u nvidia-fabricmanager -n 50
+    modinfo nvidia | grep ^version; nv-fabricmanager --version   # 두 버전이 같아야 함
+
 references:
   - https://raw.githubusercontent.com/systemd/systemd/main/src/core/unit.c
   - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/

@@ -18,6 +18,11 @@ workaround: |
   mokutil --sb-state 로 Secure Boot 상태를 보고, MOK 키로 모듈을 다시 서명하거나
   배포판이 서명한 드라이버 패키지를 씁니다.
 
+  확인:
+    mokutil --sb-state
+    journalctl -k | grep -iE 'nvidia.*(verification|signature|key)'
+    modinfo nvidia | grep -E '^(version|signer|sig_key)'
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/kernel/module/main.c
   - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/kernel-open/nvidia/nv.c

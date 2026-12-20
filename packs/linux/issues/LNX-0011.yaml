@@ -16,5 +16,10 @@ workaround: |
   팬과 흡배기, 랙 온도를 봅니다. 한 대만 그러면 그 장비의 서멀과 히트싱크 체결을,
   랙 전체가 그러면 공조를 봅니다.
 
+  확인:
+    grep . /sys/devices/system/cpu/cpu*/thermal_throttle/package_throttle_count
+    sensors
+    sudo ipmitool sdr type Temperature; sudo ipmitool sdr type Fan
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/thermal/intel/therm_throt.c
