@@ -170,6 +170,16 @@ CREATE TABLE IF NOT EXISTS pulse (
     PRIMARY KEY (host, source, slot)
 );
 
+-- 화면에 그릴 지표 값. 1분 칸에 마지막 값 하나. 8일 넘은 것은 지웁니다.
+CREATE TABLE IF NOT EXISTS reading (
+    host   TEXT NOT NULL,
+    gauge  TEXT NOT NULL,
+    target TEXT NOT NULL,
+    minute INTEGER NOT NULL,
+    value  REAL NOT NULL,
+    PRIMARY KEY (host, gauge, target, minute)
+);
+
 CREATE TABLE IF NOT EXISTS record_seen (
     record_id  TEXT PRIMARY KEY,
     sha        TEXT NOT NULL,
@@ -663,6 +673,31 @@ class Store:
         whole = (not missing) if complete is None else complete
         self.pulse(host=host, source=source, at=at, kind="ok" if whole else "partial")
 
+    def keep_readings(self, host: str, at: str, rows: list[tuple[str, str, float]]) -> None:
+        """그릴 값들을 1분 칸에 덮어씁니다."""
+        minute = _minute(at)
+        if minute is None or not rows:
+            return
+        with self._db() as db:
+            db.executemany(
+                "INSERT INTO reading (host, gauge, target, minute, value) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(host, gauge, target, minute) DO UPDATE SET value=excluded.value",
+                [(host, g, t, minute, v) for g, t, v in rows],
+            )
+            # 열 칸에 한 번만 지웁니다. 매번 지우면 수집마다 표를 훑습니다.
+            if minute % 10 == 0:
+                db.execute("DELETE FROM reading WHERE minute < ?", (minute - 8 * 1440,))
+
+    def readings(self, since_minute: int, host: str | None = None) -> list[sqlite3.Row]:
+        """(host, gauge, target, minute, value) 줄들. 시각 순."""
+        sql = "SELECT * FROM reading WHERE minute >= ?"
+        args: list = [since_minute]
+        if host:
+            sql += " AND host = ?"
+            args.append(host)
+        with self._db() as db:
+            return db.execute(sql + " ORDER BY minute", args).fetchall()
+
     def scrapes(self) -> list[Scrape]:
         with self._db() as db:
             rows = db.execute("SELECT * FROM scrape ORDER BY host, source").fetchall()
@@ -880,6 +915,25 @@ def _slot(at: str | None) -> int | None:
     if when.tzinfo is None:
         when = when.replace(tzinfo=UTC)
     return int(when.timestamp() // SLOT)
+
+
+def _minute(at: str | None) -> int | None:
+    slot_s = _seconds(at)
+    return None if slot_s is None else int(slot_s // 60)
+
+
+def _seconds(at: str | None) -> float | None:
+    from datetime import UTC, datetime
+
+    if not at:
+        return None
+    try:
+        when = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when.timestamp()
 
 
 def _json_list(text: str | None) -> list:

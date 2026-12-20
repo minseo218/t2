@@ -70,6 +70,7 @@ FEED_LABEL = {
 
 PAGES = (
     ("hosts", "hosts", "호스트", ""),
+    ("metrics", "metrics", "지표", ""),
     ("collect", "collect", "수집", "1"),
     ("detect", "detect", "감지", "2"),
     ("review", "review", "버전 검토", "3"),

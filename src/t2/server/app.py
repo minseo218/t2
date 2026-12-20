@@ -8,7 +8,7 @@
 
     GET  /                 화면 (main) — ?tab= &by= &host= &pack= &verdict= &since= &q=
     GET  /export.csv       그 화면과 같은 조건의 목록 (CSV)
-    GET  /second/          두 번째 화면 — 요약 · hosts · collect · detect · review · settings · report
+    GET  /second/          두 번째 화면 — 요약 · hosts · metrics · collect · detect · review · settings · report
                            (detect?…&q=&by=record, export.csv, review.json, review.md, intake)
     GET  /second/report.json   보고서 원문 (JSON, ?days=1|7|30)
     GET  /second/report.md     보고서 초안 (Markdown, 같은 재료)
@@ -43,6 +43,7 @@ from .web.detect import View, export_csv, render
 from .web import collect as collect_page
 from .web import home as home_page
 from .web import hosts as hosts_page
+from .web import metrics as metrics_page
 from .web import report as report_page
 from .web import review as review_page
 from .web import source as source_page
@@ -227,6 +228,9 @@ class Handler(BaseHTTPRequestHandler):
                                                verdict=one("v")))
         if path == "/hosts":
             return self._html(hosts_page.render(self._ctx(), auto=auto, here=here))
+        if path == "/metrics":
+            return self._html(metrics_page.render(self._ctx(), span=one("span") or "6h", host=one("host"),
+                                                  auto=auto, here=here))
         if path == "/detect":
             return self._page(query, auto=auto, here=here)
         if path == "/export.csv":

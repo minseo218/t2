@@ -40,6 +40,7 @@ WINDOW_LINES = 2000
 """
 from ..prom import declared as prom_declared
 from ..prom import samples as prom_samples
+from .gauges import Reader
 from .store import Store
 
 
@@ -82,6 +83,7 @@ class Hub:
 
     def __init__(self, packs_dir: str | Path, store: Store) -> None:
         self.packs_dir = Path(packs_dir)
+        self.gauges = Reader()
         # `load_packs()` 를 그대로 쓰지 않고 팩마다 따로 읽습니다. 합쳐진
         # 목록만 받으면 **어느 레코드가 어느 팩에서 왔는지**가 사라져서,
         # 화면이 팩별로 나눠 보여줄 수가 없습니다. 읽는 순서와 결과는
@@ -333,6 +335,11 @@ class Hub:
 
         packs = sorted(d for d in self.packs_dir.iterdir() if d.is_dir())
         raw = metrics_from(packs, text, source, at)
+        # 화면에 그릴 값은 판정과 따로 남깁니다. 남기다 실패해도 판정은 계속합니다.
+        try:
+            self.store.keep_readings(host, at, self.gauges.read(host, text, at))
+        except Exception:  # noqa: BLE001
+            pass
 
         # **무엇이 안 왔는지 셉니다.** dcgm-exporter 는 기본 설정에서 우리가 보는
         # 필드를 대부분 주석 처리해 둡니다(etc/default-counters.csv). 그러면
