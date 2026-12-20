@@ -189,15 +189,29 @@ def _when(sig: Signature, cleaned: dict, env: Environment, freshness: dict | Non
     return seen
 
 
-def _newest(raws: list[str], stamps: dict[str, str], reference: str | None) -> str | None:
-    """줄들에 찍힌 시각 중 가장 최근 것. 찍힌 게 없으면 None."""
+def _latest(raws: list[str], stamps: dict[str, str], reference: str | None) -> str | None:
+    """시각이 찍힌 줄 중 **가장 최근 줄**. 찍힌 게 없으면 None."""
     best: tuple[int, str] | None = None
     for raw in raws:
         when = stamps.get(raw)
         age = fresh.age_seconds(when, reference) if when else None
         if age is not None and (best is None or age < best[0]):
-            best = (age, when)
+            best = (age, raw)
     return best[1] if best else None
+
+
+def _newest(raws: list[str], stamps: dict[str, str], reference: str | None) -> str | None:
+    """줄들에 찍힌 시각 중 가장 최근 것. 찍힌 게 없으면 None."""
+    raw = _latest(raws, stamps, reference)
+    return stamps[raw] if raw is not None else None
+
+
+def _later(one: str | None, other: str | None) -> str | None:
+    """둘 중 나중 시각. 한쪽만 있으면 그쪽, 견줄 수 없으면 `one`(새로 들어온 쪽)."""
+    if not one or not other:
+        return one or other
+    gap = fresh.age_seconds(one, other)  # `other` 에서 볼 때 `one` 이 몇 초 전인가
+    return other if gap is not None and gap > 0 else one
 
 
 def line_time(raw: str, masks: list[Mask], source: str) -> str | None:
@@ -258,8 +272,12 @@ def masked(env: Environment, masks: list[Mask]) -> Masked:
         stamps = dict(stamps)
         for _, raw, when, _ in lines:
             if when:
-                stamps[raw] = when
-        out[obs.source] = (before + lines, obs.at or at, stamps, {})  # 가장 최근 시각을 씁니다
+                # 글자까지 같은 줄이 여러 번 오면 **가장 최근 시각**을 둡니다.
+                stamps[raw] = _later(when, stamps.get(raw))
+        # 떠온 때도 **가장 최근 것**입니다. 나중에 뜬 덩어리가 앞에 올 수 있습니다 —
+        # 마지막 덩어리를 쓰면 방금 뜬 줄에 "묵었습니다" 가 붙고, 같은 판정의
+        # `stale` 은 멎지 않았다고 말합니다(12/20).
+        out[obs.source] = (before + lines, _later(obs.at, at), stamps, {})
     return out
 
 
@@ -375,12 +393,11 @@ def _per_entity(
             observed += [x for x in o if x not in observed]
         return AxisState.SATISFIED, hits, notes, [], [], observed, [one for one, _ in met]
 
-    # 맞은 장치가 없습니다. 못 본 게 있으면 그걸, 아니면 첫 장치의 "안 맞음" 을 냅니다.
-    for state in (AxisState.UNKNOWN, AxisState.UNSATISFIED):
-        for one, got in results:
-            if got[0] is state:
-                return (got[0], got[1], [f"[{name} {one}] {line}" for line in got[2]], *got[3:], [])
-    return (*results[0][1], [])
+    # 맞은 장치가 없습니다. 못 본 게 있는 장치를, 없으면 **가장 많이 걸린** 장치를 냅니다.
+    # 줄 순서로 고르지 않습니다 — 예전에는 먼저 나온 장치를 내서, 같은 줄을 순서만 바꿔
+    # 넣으면 반쯤 걸린 레코드가 나왔다 사라졌습니다(12/20). 동점이면 장치 이름순입니다.
+    one, got = min(results, key=lambda pair: (pair[1][0] is not AxisState.UNKNOWN, -len(pair[1][1]), pair[0]))
+    return (got[0], got[1], [f"[{name} {one}] {line}" for line in got[2]], *got[3:], [])
 
 
 def _signature_core(
@@ -402,7 +419,8 @@ def _signature_core(
 
     def missed(sig: Signature, why: str) -> None:
         nonlocal unseen
-        notes.append(why)
+        if why not in notes:
+            notes.append(why)
         need = _unseen(sig, cleaned)
         if need not in needs:
             needs.append(need)
@@ -413,9 +431,16 @@ def _signature_core(
 
     def keep(sig: Signature) -> None:
         found = [raw for raw in (_matches(sig, cleaned) or []) if raw and raw not in observed]
-        observed.extend(found[:SHOW])
-        if len(found) > SHOW:
-            observed.append(f"… 같은 시그니처 {len(found) - SHOW}줄 더")
+        shown = found[:SHOW]
+        # **가장 최근 줄은 늘 싣습니다.** 앞에서 다섯 줄만 자르면 사흘 전 줄만 남고 방금
+        # 난 줄이 빠집니다. 그러면 근거는 "방금" 이라 하는데 "오래전 줄" 표시가
+        # 붙습니다(`_all_old` 가 실린 줄로 셉니다). 12/20 에 Xid 79 로 나왔습니다.
+        latest = _latest(found, cleaned[sig.source][2], env.collected_at) if sig.source in cleaned else None
+        if latest is not None and latest not in shown:
+            shown = [*found[: SHOW - 1], latest]
+        observed.extend(shown)
+        if len(found) > len(shown):
+            observed.append(f"… 같은 시그니처 {len(found) - len(shown)}줄 더")
 
     # none 먼저. 하나라도 보이면 이 레코드가 아니라서 더 볼 필요가 없습니다.
     for sig in record.none_of:
@@ -461,27 +486,29 @@ def _signature_core(
                 notes.append(f"시그니처 일치: {sig.pattern}{_when(sig, cleaned, env, freshness)}")
                 keep(sig)
         else:
-            sources = {sig.source for sig in record.signatures}
-            absent = sorted(s for s in sources if s not in cleaned)
-            if len(absent) == len(sources):
-                for sig in record.signatures:
-                    missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
-            elif uncounted:
+            short = [
+                f"{sig.pattern} — {_counted(sig, cleaned)}"
+                for sig in record.signatures
+                if sig.times > 1 and sig.source in cleaned
+            ]
+            absent = [sig for sig in record.signatures if sig.source not in cleaned]
+            if not (absent or uncounted):
+                notes += short or ["시그니처 일치: 없음"]
+                return AxisState.UNSATISFIED, hits, notes, [], [], observed
+            # **하나라도 보이면 되는 묶음입니다.** 본 쪽에 없어도 못 본 쪽에 있을 수
+            # 있으면 "안 맞음" 이 아니라 "모름" 입니다. 예전에는 소스가 **전부** 없을
+            # 때만 모름이었고, 하나라도 받았으면 안 맞음이었습니다 — `all` 과 `none` 은
+            # 못 본 것을 모름으로 두는데 여기만 달랐습니다(12/20).
+            notes += short
+            for sig in uncounted:
                 # 줄은 있는데 시각이 없어 "몇 분 안에" 를 못 셌습니다. 안 맞은 게 아닙니다.
                 # 줄 자체는 걸렸으니 **관련 있는 레코드**입니다. 후보에서 빼면 "걸리는
                 # 레코드가 없습니다" 가 나오는데, 실제로는 시각만 있으면 답이 나옵니다.
-                for sig in uncounted:
-                    hits.append(sig.pattern)
-                    keep(sig)
-                    missed(sig, f"{sig.pattern} — {_unseen(sig, cleaned)}")
-            else:
-                short = [
-                    f"{sig.pattern} — {_counted(sig, cleaned)}"
-                    for sig in record.signatures
-                    if sig.times > 1 and sig.source in cleaned
-                ]
-                notes += short or ["시그니처 일치: 없음"]
-                return AxisState.UNSATISFIED, hits, notes, [], [], observed
+                hits.append(sig.pattern)
+                keep(sig)
+                missed(sig, f"{sig.pattern} — {_unseen(sig, cleaned)}")
+            for sig in absent:
+                missed(sig, f"{sig.source} 로그가 수집되지 않았습니다")
 
     if unseen:
         return AxisState.UNKNOWN, hits, notes, needs, [], observed
@@ -502,7 +529,6 @@ def _version_axis(
         why = f"{record.id}: 버전을 판정 축으로 쓰는데 affected가 비어 있습니다"
         return AxisState.UNKNOWN, VersionMatch.UNKNOWN, [why], [], [why]
 
-    best = VersionMatch.NOT_AFFECTED
     notes: list[str] = []
     needs: list[str] = []
     problems: list[str] = []
@@ -516,9 +542,32 @@ def _version_axis(
         other = aff.alternative_to
         return bool(other) and env.components.get(other) is not None
 
+    def unread(aff, installed) -> None:
+        """못 견준 이유를 적습니다. 더 수집하면 풀리는 것과, 레코드나 도구를 고쳐야
+        하는 것을 가립니다. 고쳐야 하는 것을 "더 주세요"라고 하면 사람이 할 수 있는 게
+        없습니다. `affected` 와 `affected_all` 이 **같은 말**을 하도록 한 군데서 정합니다."""
+        if aff.scheme not in SCHEMES:
+            why = f"{record.id}: {aff.scheme} 버전 체계는 아직 비교하지 못합니다"
+            problems.append(why)
+        elif installed is None:
+            why = f"{aff.component} 버전이 수집되지 않았습니다"
+            needs.append(why)
+        elif _unreadable_spec(aff.versions, aff.scheme):
+            why = f"{record.id}: 버전 범위를 읽지 못했습니다 — {aff.versions!r}"
+            problems.append(why)
+        else:
+            why = f"{aff.component} 버전을 읽지 못했습니다: {installed!r}"
+            needs.append(why)
+        notes.append(why)
+
     # affected_all 은 **전부** 맞아야 합니다. 구성 요소 둘이 맞물려야 문제가 되는
     # 것들이 있습니다 — CUDA 12.x 이면서 드라이버가 525 미만일 때처럼. 하나만
     # 보면 아무 말도 못 하고, OR 로 적으면 멀쩡한 장비가 전부 걸립니다.
+    #
+    # **봤는데 아닌 칸이 하나라도 있으면 아닙니다** — 나머지를 못 봤어도요. 못 본 칸에서
+    # 멈추면, 드라이버가 이미 범위 밖인 장비에 "cuda 버전을 수집하세요" 를 요구합니다.
+    # 컨테이너에만 CUDA 가 있는 노드는 그 요구를 영영 못 채웁니다(12/20).
+    unknown = False
     for aff in record.affected_all:
         installed = env.components.get(aff.component)
 
@@ -526,23 +575,30 @@ def _version_axis(
         if aff.differs_from:
             other = env.components.get(aff.differs_from)
             if installed is None or other is None:
-                # **하나라도 못 보면 나머지가 맞아도 모르는 것입니다.**
-                # 여기서 이어 가면 아래 "affected_all 은 다 맞았다" 로 떨어져서,
+                # **하나라도 못 보면 모르는 것입니다.** "다 맞았다" 로 넘기면
                 # Fabric Manager 가 아예 없는 장비에 "FM 버전이 다릅니다" 가
                 # 뜹니다. NVSwitch 없는 장비에는 FM 이 없습니다.
                 missing = aff.component if installed is None else aff.differs_from
                 why = f"{missing} 버전이 수집되지 않았습니다"
                 needs.append(why)
                 notes.append(why)
-                return AxisState.UNKNOWN, VersionMatch.UNKNOWN, notes, needs, problems
+                unknown = True
+                continue
             if installed == other:
                 notes.append(
                     f"{aff.component} {installed} == {aff.differs_from} {other} — 같으므로 이 레코드가 아닙니다"
                 )
                 return AxisState.UNSATISFIED, VersionMatch.NOT_AFFECTED, notes, [], []
             notes.append(f"{aff.component} {installed} ≠ {aff.differs_from} {other} — 달라야 할 것이 아닙니다")
-            best = VersionMatch.AFFECTED
             continue
+
+        if installed is None and instead_of(aff):
+            # 이 칸 대신 깔리는 것이 수집됐습니다. 같이 맞아야 하는 조건인데 그 한쪽이
+            # 이 장비에 없으니 이 레코드가 아닙니다.
+            notes.append(
+                f"{aff.component} 은(는) 이 장비에 없습니다 ({aff.alternative_to} 쪽) — 이 레코드가 아닙니다"
+            )
+            return AxisState.UNSATISFIED, VersionMatch.NOT_AFFECTED, notes, [], []
 
         state = version_state(installed, aff.versions, aff.scheme)
         shown = f"{aff.component} {installed} ({aff.versions})"
@@ -551,20 +607,13 @@ def _version_axis(
             notes.append(f"{shown} — 범위 밖이라 이 레코드가 아닙니다")
             return AxisState.UNSATISFIED, VersionMatch.NOT_AFFECTED, notes, [], []
         if state is VersionMatch.UNKNOWN:
-            if installed is None and not instead_of(aff):
-                why = f"{aff.component} 버전이 수집되지 않았습니다"
-                needs.append(why)
-            elif _unreadable_spec(aff.versions, aff.scheme):
-                why = f"{record.id}: 버전 범위를 읽지 못했습니다 — {aff.versions!r}"
-                problems.append(why)
-            else:
-                why = f"{aff.component} 버전을 읽지 못했습니다: {installed!r}"
-                needs.append(why)
-            notes.append(why)
-            # 하나라도 못 보면 **나머지가 맞아도** 모르는 것입니다.
-            return AxisState.UNKNOWN, VersionMatch.UNKNOWN, notes, needs, problems
+            unread(aff, installed)
+            unknown = True  # 나머지가 맞아도 모르는 것입니다. 다만 아닌 칸이 있는지는 끝까지 봅니다
+            continue
         notes.append(f"{shown} — 영향 범위 안 (필수){build_note(installed, aff.scheme)}")
 
+    if unknown:
+        return AxisState.UNKNOWN, VersionMatch.UNKNOWN, notes, needs, problems
     if record.affected_all and not record.affected:
         return AxisState.SATISFIED, VersionMatch.AFFECTED, notes, [], []
 
@@ -578,32 +627,19 @@ def _version_axis(
             return AxisState.SATISFIED, VersionMatch.AFFECTED, notes, [], []
 
         if state is VersionMatch.UNKNOWN:
-            # 더 수집하면 풀리는 것과, 레코드나 도구를 고쳐야 하는 것을 가릅니다.
-            # 고쳐야 하는 것을 "더 주세요"라고 하면 사람이 할 수 있는 게 없습니다.
-            if aff.scheme not in SCHEMES:
-                why = f"{record.id}: {aff.scheme} 버전 체계는 아직 비교하지 못합니다"
-                problems.append(why)
-            elif installed is None:
-                why = f"{aff.component} 버전이 수집되지 않았습니다"
-                if instead_of(aff):
-                    # 대신 깔리는 것이 수집됐습니다. 이 장비는 그쪽입니다.
-                    notes.append(f"{aff.component} 은(는) 이 장비에 없습니다 ({aff.alternative_to} 쪽)")
-                    continue
-                needs.append(why)
-            elif _unreadable_spec(aff.versions, aff.scheme):
-                why = f"{record.id}: 버전 범위를 읽지 못했습니다 — {aff.versions!r}"
-                problems.append(why)
-            else:
-                why = f"{aff.component} 버전을 읽지 못했습니다: {installed!r}"
-                needs.append(why)
-            notes.append(why)
-            best = VersionMatch.UNKNOWN
+            if installed is None and aff.scheme in SCHEMES and instead_of(aff):
+                # 대신 깔리는 것이 수집됐습니다. 이 장비는 그쪽입니다.
+                notes.append(f"{aff.component} 은(는) 이 장비에 없습니다 ({aff.alternative_to} 쪽)")
+                continue
+            unread(aff, installed)
+            unknown = True
         else:
             notes.append(f"{shown} — 영향 범위 밖")
 
-    if best is VersionMatch.UNKNOWN:
-        return AxisState.UNKNOWN, best, notes, needs, problems
-    return AxisState.UNSATISFIED, best, notes, [], []
+    if unknown:
+        return AxisState.UNKNOWN, VersionMatch.UNKNOWN, notes, needs, problems
+    # 범위 안인 칸이 하나도 없습니다. `affected_all` 이 다 맞았어도 대조 결과는 "범위 밖" 입니다.
+    return AxisState.UNSATISFIED, VersionMatch.NOT_AFFECTED, notes, [], []
 
 
 def _metric_axis(
@@ -646,6 +682,7 @@ def _metric_axis(
 
         met: list[str] = []
         clean = 0
+        blank = 0
         for sample in found:
             where = f"{sample.label} · " if sample.label else ""
             when = sample.at or env.collected_at
@@ -663,11 +700,22 @@ def _metric_axis(
                 continue
 
             shown = f"{check.name} {sample.value} ({check.condition})"
-            if metric_state(sample.value, check.condition) is AxisState.SATISFIED:
+            state = metric_state(sample.value, check.condition)
+            if state is AxisState.SATISFIED:
                 # 다른 카드도 걸릴 수 있으니 멈추지 않고 전부 모읍니다.
                 met.append(f"{shown} — 조건 맞음 [{where}{fresh.label(when)}]")
-            else:
+            elif state is AxisState.UNSATISFIED:
                 clean += 1
+            else:
+                # 값이 없습니다(NaN). **"봤고 안 맞음" 으로 세지 않습니다** — 예전에는
+                # 멀쩡한 카드로 셌고, "!= 0" 같은 조건에는 NaN 이 맞아 버렸습니다.
+                blank += 1
+
+        if blank and not met:
+            why = f"{check.name} 값이 비어 있습니다 — {len(found)}개 중 {blank}개. {found[0].source} 수집을 확인하세요"
+            needs.append(why)
+            notes.append(why)
+            unknown = True
 
         if met:
             # **걸린 것만** 보여줍니다. 멀쩡한 카드까지 줄줄이 적으면 안 읽힙니다.
@@ -752,6 +800,17 @@ def match(
     observed: list[str] = []
     devices: list[str] = []
     version = VersionMatch.AFFECTED
+    stuck = False
+    """못 본 축 중에 **더 받아도 안 풀리는** 것(레코드 문제만 있는 축)이 있는가."""
+
+    def took(axis: Axis, state: AxisState, lines: list[str], missing: list[str], broken: list[str]) -> None:
+        nonlocal stuck
+        states[axis] = state
+        notes.extend(lines)
+        needs.extend(missing)
+        problems.extend(broken)
+        if state is AxisState.UNKNOWN and not missing:
+            stuck = True
 
     if Axis.SIGNATURE in record.decided_by:
         if cleaned is None:
@@ -759,25 +818,16 @@ def match(
         state, hits, lines, missing, broken, seen, devices = _signature_axis(
             record, env, masks, freshness, cleaned
         )
-        states[Axis.SIGNATURE] = state
-        notes += lines
-        needs += missing
-        problems += broken
+        took(Axis.SIGNATURE, state, lines, missing, broken)
         observed += seen
 
     if Axis.VERSION in record.decided_by:
         state, version, lines, missing, broken = _version_axis(record, env)
-        states[Axis.VERSION] = state
-        notes += lines
-        needs += missing
-        problems += broken
+        took(Axis.VERSION, state, lines, missing, broken)
 
     if Axis.METRIC in record.decided_by:
         state, lines, missing, broken = _metric_axis(record, env, freshness or {})
-        states[Axis.METRIC] = state
-        notes += lines
-        needs += missing
-        problems += broken
+        took(Axis.METRIC, state, lines, missing, broken)
 
     # 축이 하나도 안 걸리면 이 레코드는 아무 관련이 없습니다.
     # 정보가 없다는 이유만으로는 레코드를 끌어오지 않습니다. 그랬다가는 수집되지 않은
@@ -786,8 +836,32 @@ def match(
     # 다만 **실제로 걸린 시그니처가 하나라도 있으면** 관련 있는 레코드입니다.
     # all(AND)을 쓰면 "Xid 48은 봤는데 dcgm을 못 받은" 상태가 생기는데, 그건
     # 관련 없음이 아니라 한 줄만 더 받으면 답이 나오는 상태입니다.
-    if AxisState.SATISFIED not in states.values() and not hits:
+    #
+    # 그리고 사건 축을 쓰는 레코드는 **사건 축을 봤는데 없으면** 버전이 맞아도 후보가
+    # 아닙니다. 버전은 장애가 나든 말든 그대로라 "방금 난 일" 을 말해 주지 못합니다(§3-2).
+    # 예전에는 축 하나라도 맞으면 후보라서, 로그를 봤는데 아무 일도 없는 서버에서 버전
+    # 하나로 Possible 이 나왔습니다 — 버전만 보는 레코드에서 막은 오탐이 축을 섞은
+    # 레코드로 새고 있었습니다(12/20).
+    #
+    # 사건 축을 **못 봤을** 뿐이면 그대로 후보입니다. 그 로그만 받으면 답이 나오니
+    # 판정을 보류하고 요구합니다(tests/test_judge.py 의 pod_log 사례).
+    symptoms = [a for a in record.decided_by if a.symptom]
+    if not symptoms:
+        relevant = AxisState.SATISFIED in states.values()
+    elif hits or any(states.get(a) is AxisState.SATISFIED for a in symptoms):
+        relevant = True
+    else:
+        relevant = (
+            AxisState.SATISFIED in states.values() and AxisState.UNSATISFIED not in states.values()
+        )
+    if not relevant:
         return None, problems
+
+    if stuck:
+        # 레코드를 고쳐야만 풀리는 축이 있으면, 나머지를 다 받아도 Known 이 안 됩니다.
+        # 그런데 요구하면 사람은 받아 오고, 다시 돌려도 그대로입니다. 요구하지 않습니다.
+        # 무엇을 못 봤는지는 근거(notes)에 그대로 남습니다.
+        needs = []
 
     mismatch = model_note(record, env)
     if mismatch:
@@ -865,6 +939,15 @@ def _all_met(e: Evidence) -> bool:
     return all(s is AxisState.SATISFIED for s in e.states.values())
 
 
+def _happened(e: Evidence) -> bool:
+    """**사건 축이 맞았나** — 무슨 일이 실제로 있었다는 증거가 있나.
+
+    시그니처가 반만 걸린 것(48 은 왔는데 같이 와야 할 63 이 없음)이나 버전만 맞은
+    것은 아닙니다. "혼자 났나" 를 셀 때와, 판정 서버가 줄을 남길 때 씁니다.
+    """
+    return any(e.states.get(a) is AxisState.SATISFIED for a in e.axes if a.symptom)
+
+
 def _blocked_only_by_missing_info(e: Evidence) -> bool:
     """못 본 것만 없으면 Known이었을 레코드인가.
 
@@ -877,7 +960,39 @@ def _blocked_only_by_missing_info(e: Evidence) -> bool:
     return AxisState.UNKNOWN in values and AxisState.UNSATISFIED not in values
 
 
-def _first_rule_only(evidence: list[Evidence], by_id: dict[str, IssueRecord]) -> list[Evidence]:
+def _only_on(e: Evidence, won: list[str], record: IssueRecord, masks: list[Mask]) -> Evidence:
+    """규칙이 **이긴 장치**의 근거만 남깁니다.
+
+    규칙 57 이 5e 에서는 이기고 3b 에서는 20 에 졌으면, 57 의 근거에 3b 가 남으면
+    안 됩니다 — 3b 에 답이 둘 붙고, 20 은 "57 을 접었다" 고 말하는데 57 이 3b 를
+    달고 또 나옵니다(12/20). 장치별 근거 줄은 `[PCI_ADDR 0000:3b:00]` 처럼 머리가
+    붙어 있고, 원본 줄은 마스크로 어느 장치인지 다시 뽑습니다.
+    """
+    lost = [d for d in e.devices if d not in won]
+    if not lost:
+        return e
+    tags = tuple(f"[{record.per} {d}] " for d in lost)
+    notes = [n for n in e.notes if not n.startswith(tags)]
+    sources = list(dict.fromkeys(s.source for s in record.every_signature))
+    observed: list[str] = []
+    dropped = False
+    for raw in e.observed:
+        if raw.startswith("… "):  # "같은 시그니처 n줄 더" 는 바로 앞 줄의 장치를 따릅니다
+            if not dropped:
+                observed.append(raw)
+            continue
+        who = next(
+            (d for s in sources if (d := _identity(raw, s, record.per, masks)) is not None), None
+        )
+        dropped = who in lost
+        if not dropped:
+            observed.append(raw)
+    return replace(e, devices=list(won), notes=notes, observed=observed)
+
+
+def _first_rule_only(
+    evidence: list[Evidence], by_id: dict[str, IssueRecord], masks: list[Mask] | None = None
+) -> list[Evidence]:
     """같은 규칙표(`policy`)에서는 **장치마다 먼저 맞은 규칙 하나만** 답으로 둡니다.
 
     벤더가 그렇게 정했습니다 — *Once a match is found, additional processing will not
@@ -909,14 +1024,17 @@ def _first_rule_only(evidence: list[Evidence], by_id: dict[str, IssueRecord]) ->
             for device in e.devices or [""]:
                 winner.setdefault(device, e.record_id)
         for e in found:
-            mine = e.devices or [""]
-            if not any(winner[d] == e.record_id for d in mine):
+            # 이 규칙이 **이긴** 장치만. 다른 장치에서 맞았어도 거기서 졌으면 거기 답이 아닙니다.
+            mine = [d for d in (e.devices or [""]) if winner[d] == e.record_id]
+            if not mine:
                 continue
             beaten = sorted(
                 {o.record_id for o in found if o is not e and set(o.devices or [""]) & set(mine)
                  and rank(o) > rank(e)},
                 key=lambda rid: rank(next(x for x in found if x.record_id == rid)),
             )
+            if e.devices:
+                e = _only_on(e, mine, by_id[e.record_id], masks or [])
             notes = list(e.notes)
             if beaten:
                 notes.append(f"같은 규칙표에서 뒤라서 접은 규칙: {', '.join(beaten)}")
@@ -936,10 +1054,14 @@ def _acted(answers: list[Evidence], by_id: dict[str, IssueRecord]) -> list[Evide
     """
     # 규칙표 레코드(`policy`)는 같은 줄을 **해석**하는 것이지 다른 사건이 아닙니다.
     # 그걸 세면 Xid 79 한 줄에 "규칙 46" 이 같이 떠서 혼자가 아니게 됩니다.
-    solo = len([e for e in answers if not by_id[e.record_id].policy]) == 1
+    #
+    # 반쯤 걸린 레코드도 세지 않습니다. 45 한 줄에 "45 와 63" 레코드가 반쯤 걸렸다고
+    # 혼자가 아니게 되면, 혼자 난 45 에 "다른 Xid 를 따르라" 가 나옵니다(12/20).
+    events = [e for e in answers if not by_id[e.record_id].policy and _happened(e)]
     out: list[Evidence] = []
     for e in answers:
         record = by_id[e.record_id]
+        solo = len(events) == 1 and events[0] is e
         chosen = record.alone if (solo and record.alone) else record.workaround
         out.append(replace(e, action=chosen))
     return out
@@ -983,7 +1105,11 @@ def judge(
 
     # 급한 것을 위로. 심각도는 **레코드가 선언**하고 엔진은 순서만 매깁니다.
     # 판정은 안 바뀝니다 — 걸린 건 다 나오고 순서만 정합니다.
-    evidence = _first_rule_only(evidence, by_id)
+    evidence = [
+        # 규칙표는 이긴 장치의 줄만 남으므로, "전부 오래전 줄" 인지도 남은 줄로 다시 봅니다.
+        replace(e, old=_all_old(e.observed, cleaned, env, freshness)) if by_id[e.record_id].policy else e
+        for e in _first_rule_only(evidence, by_id, masks)
+    ]
     evidence.sort(key=lambda e: (e.severity.rank, e.record_id))
     answers = _acted([e for e in evidence if any(a.symptom for a in e.axes)], by_id)
     context = [

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 
 from .models import AxisState
@@ -43,7 +44,10 @@ def metric_state(value: float | None, condition: str) -> AxisState:
     terms = _terms(condition)
     if terms is None:
         return AxisState.UNKNOWN  # 레코드 쪽 식이 깨진 것
-    if value is None:
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        # NaN 은 "값이 없다" 입니다. 숫자로 견주면 `!= 0` 은 맞고 `> 0` 은 안 맞는,
+        # 이상한 답이 납니다. 프로메테우스 글을 읽는 쪽(prom.py)이 이미 거르지만,
+        # env.yaml 을 손으로 쓰거나 다른 입구로 들어오면 거기를 안 거칩니다.
         return AxisState.UNKNOWN
     met = all(_OPS[op](value, wanted) for op, wanted in terms)
     return AxisState.SATISFIED if met else AxisState.UNSATISFIED

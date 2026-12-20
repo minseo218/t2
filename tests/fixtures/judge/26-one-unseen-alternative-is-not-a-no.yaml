@@ -1,0 +1,29 @@
+about: 하나라도 보이면 되는 시그니처(signatures) 중에 못 본 소스가 있으면, 본 쪽에 없다는 것만으로 "안 맞음" 이 아니라 "모름" 입니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-0048-REMAP
+    title: Xid 48 에 리매핑 흔적이 같이 남은 것
+    status: verified
+    decided_by: [signature]
+    all:
+      - {source: dmesg, pattern: "Xid (<PCI_ADDR>): 48"}
+    signatures:                       # 둘 중 하나만 보여도 됩니다
+      - {source: dmesg, pattern: "Xid (<PCI_ADDR>): 63"}
+      - {source: nvidia-smi, pattern: "Remapping Failure Occurred : Yes"}
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  observations:
+    - source: dmesg                   # 48 은 있고 63 은 없습니다. nvidia-smi 는 안 받았습니다
+      at: "2026-11-12T08:59:00+09:00"
+      text: "NVRM: Xid (PCI:0000:65:00.0): 48, An uncorrectable double bit error"
+
+expect:
+  verdict: incomplete
+  evidence: [GPU-0048-REMAP]
+  needs:
+    - nvidia-smi 로그가 수집되지 않았습니다

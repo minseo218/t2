@@ -1,0 +1,33 @@
+about: 더 받아도 Known 이 될 수 없으면 요구하지 않습니다. 레코드의 버전 범위 식이 깨져 있으면 무엇을 더 받아도 버전 축이 "모름" 으로 남습니다.
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-0042
+    title: Xid 48 과 페이지 은퇴가 같이 남는 것
+    status: verified
+    decided_by: [signature, version]
+    affected:
+      - component: nvidia-driver
+        versions: "550.54 이후"      # 식이 아닙니다. 레코드를 고쳐야 합니다
+    all:
+      - {source: dmesg, pattern: "Xid (<PCI_ADDR>): 48"}
+      - {source: nvidia-smi, pattern: "Retired Pages Pending : Yes"}
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  components:
+    nvidia-driver: "535.129.03"
+  observations:
+    - source: dmesg
+      at: "2026-11-12T08:59:00+09:00"
+      text: "NVRM: Xid (PCI:0000:65:00.0): 48, An uncorrectable double bit error"
+
+expect:
+  verdict: possible
+  evidence: [GPU-0042]
+  needs: []
+  problems:
+    - 버전 범위를 읽지 못했습니다
