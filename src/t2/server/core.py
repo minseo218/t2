@@ -24,13 +24,14 @@ from ..judge import (
     _all_met,
     _blocked_only_by_missing_info,
     _first_rule_only,
+    _happened,
     _identity,
     masked,
     match,
     stale_sources,
 )
 from ..loader import environment_from, load_pack
-from ..models import AxisState, Environment, MetricSample, Observation, Status, Verdict
+from ..models import Environment, MetricSample, Observation, Status, Verdict
 from ..normalize import device_of, normalize
 
 UNEXPANDED = re.compile(r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*")
@@ -286,7 +287,9 @@ class Hub:
                     ])
                     view = masked(mine, self.masks)
             evidence, _ = match(record, mine, self.masks, self.freshness, view)
-            if evidence is None or AxisState.SATISFIED not in evidence.states.values():
+            # **증상이 맞아야** 발생입니다. 축 하나라도 맞으면 남기던 때는, 반만 걸린
+            # 시그니처가 상시 사실(버전) 덕에 발생으로 쌓였습니다(12/20). 판정도 그렇게 봅니다.
+            if evidence is None or not _happened(evidence):
                 continue
             if any(e.record_id == record.id for e, _ in kept):
                 continue
@@ -294,7 +297,7 @@ class Hub:
 
         # 규칙표는 판정과 같이 **장치마다 먼저 맞은 규칙 하나만** 남깁니다. 안 그러면
         # 48 한 줄에 "규칙 20" 과 "규칙 57" 이 둘 다 쌓여, 무엇을 할지 두 번 말합니다.
-        chosen = {e.record_id for e in _first_rule_only([e for e, _ in kept], self.by_id)}
+        chosen = {e.record_id for e in _first_rule_only([e for e, _ in kept], self.by_id, self.masks)}
         kept = [(e, v) for e, v in kept if e.record_id in chosen]
 
         # `context` 는 안 남깁니다. 버전만 보는 레코드는 상시 사실만으로 걸려서

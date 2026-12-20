@@ -1,0 +1,21 @@
+about: NaN 은 값이 없다는 뜻입니다. "!= 0" 같은 조건이 NaN 에 맞았다고 Known 을 내지 않습니다. 어느 입구로 들어왔든 엔진이 거릅니다.
+
+records:
+  - id: GPU-0050
+    title: Xid 카운터가 0 이 아님
+    status: verified
+    decided_by: [metric]
+    metrics:
+      - {name: DCGM_FI_DEV_XID_ERRORS, condition: "!= 0", kind: gauge}
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  metrics:
+    - source: dcgm
+      name: DCGM_FI_DEV_XID_ERRORS
+      value: .nan                       # 내보내는 쪽이 값을 못 읽었을 때 찍는 것
+      at: "2026-11-12T09:00:00+09:00"
+
+expect:
+  verdict: unknown
+  evidence: []

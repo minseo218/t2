@@ -1,0 +1,31 @@
+about: 로그를 봤는데 증상이 없으면, 버전이 범위 안이어도 답이 아닙니다. 버전 하나로 후보가 되면 조용한 서버가 "비슷한 게 있다" 로 나옵니다. (로그를 아예 못 받았으면 보류하고 요구합니다 — tests/test_judge.py 의 pod_log 사례)
+
+masks:
+  - name: PCI_ADDR
+    pattern: '(?:PCI:)?[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-9a-fA-F]'
+
+records:
+  - id: GPU-XID-048
+    title: Xid 48 — 특정 드라이버 판에서만
+    status: verified
+    decided_by: [signature, version]
+    affected:
+      - component: nvidia-driver
+        versions: ">=535.0,<550.54"
+    signatures:
+      - source: dmesg
+        pattern: "Xid (<PCI_ADDR>): 48"
+
+env:
+  collected_at: "2026-11-12T09:00:00+09:00"
+  components:
+    nvidia-driver: "535.129.03"      # 범위 안입니다
+  observations:
+    - source: dmesg
+      text: "nvidia-nvlink: Nvlink Core is being initialized"   # 봤고, Xid 48 은 없습니다
+
+expect:
+  verdict: unknown
+  evidence: []
+  context: []      # 버전만 보는 레코드가 아닙니다. 범위 안인 것은 점검(t2 scan)이 "조건부" 로 말합니다
+  needs: []
