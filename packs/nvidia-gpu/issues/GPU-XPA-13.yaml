@@ -377,9 +377,11 @@ details: 'NVIDIA XID Parsing Policy 규칙 13 — DRAM(HBM) / Row Remapping + Ch
   Yes. 설명: ECC uncorrected(48) Unsuccessful channel retirement(161) Unsuccessful row remapping(64). Impact
   contained(94)/uncontained(95) Optional 119/120 if access was from GSP. 171 if newer drivers to indicate
   DRAM. 규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
-workaround: 장비를 공급사에 돌려보내 점검받습니다.
+workaround: "장비를 공급사에 돌려보내 점검받습니다.\n\n확인:\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 Xid\
+  \ 번호와 PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\n  nvidia-smi\
+  \ -q -d ECC,ROW_REMAPPER\n"
 vendor:
   RETURN_TO_PROVIDER: Return the system to the provider for troubleshooting
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

@@ -19,11 +19,14 @@ models:
 - Rubin
 details: 'NVIDIA Xid 75. 니모닉 ROBUST_CHANNEL_CE6_ERROR. 조사 조치: 나면 안 되는 오류입니다. NVIDIA에 알립니다. 자세한 내용은 참조의
   NVIDIA 카탈로그를 보세요.'
-workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+workaround: "해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*:\
+  \ 75,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른\
+  \ Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU 번호\
+  \ 찾기\n"
 vendor:
   RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
   UNEXPECTED_ERR_REPORT_ISSUE: This error is never expected to be seen and should be reported to NVIDIA
     if seen.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

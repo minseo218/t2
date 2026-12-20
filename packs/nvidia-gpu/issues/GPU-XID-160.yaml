@@ -17,7 +17,10 @@ models:
 - Rubin
 details: 'NVIDIA Xid 160. 니모닉 CHANNEL_RETIREMENT_EVENT. 조사 조치: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요. Xid
   154 연동: CUDA 12.9; GPU driver R575. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+workaround: "GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM:\
+  \ Xid .*: 160,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20 \
+  \  # 같이 난 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI\
+  \ 주소로 GPU 번호 찾기\n"
 vendor:
   RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
     For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
@@ -25,4 +28,4 @@ vendor:
   IGNORE: No Action required
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

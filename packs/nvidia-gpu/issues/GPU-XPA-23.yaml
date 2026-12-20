@@ -376,7 +376,9 @@ details: 'NVIDIA XID Parsing Policy 규칙 23 — Remote DRAM/SRAM / Remote Issu
   memory is on remote side. Optional 119/120 if access was from GSP. 조사 조치: 오염(poison) 데이터가 어디서 왔는지 찾습니다.
   다른 노드 GPU 의 Xid 48·171·172, 시스템 메모리의 EDAC 정정 불가(UE)·CPER 기록을 보고, 없으면 GPU 의 Xid 140 을 봅니다. 규칙표는 위에서부터
   보고, 먼저 맞은 규칙 하나만 씁니다.'
-workaround: 같이 난 것이 94면 작업을 다시 시작하고, 95면 GPU를 리셋합니다.
+workaround: "같이 난 것이 94면 작업을 다시 시작하고, 95면 GPU를 리셋합니다.\n\n확인:\n  journalctl -k | grep 'NVRM: Xid' | tail\
+  \ -20   # 같이 난 Xid 번호와 PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\n\
+  \  nvidia-smi -q -d ECC,ROW_REMAPPER\n"
 vendor:
   WORKFLOW_ECC_CONTAINMENT: 'Based on whether 94 or 95 is seen in the burst: 94: RESTART_APP 95: RESET_GPU'
   WORKFLOW_INVESTIGATE_POISON_SOURCE: 'Identify the poison source using these signature checks: GPU HBM/SRAM
@@ -393,4 +395,4 @@ vendor:
     on all GPUs in the fabric. Contact your datacenter admin to obtain source attribution.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

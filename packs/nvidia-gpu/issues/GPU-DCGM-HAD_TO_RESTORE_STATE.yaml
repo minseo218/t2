@@ -11,7 +11,8 @@ signatures:
 - source: dcgm
   pattern: 'Had to restore GPU state on NVML GPU(s):'
 details: 'DCGM 진단·헬스 검사가 보고하는 오류입니다. 분야: software other.'
-workaround: 원인을 더 봐야 합니다. nvidia-bug-report를 받아둡니다.
+workaround: "원인을 더 봐야 합니다. nvidia-bug-report를 받아둡니다.\n\n확인:\n  dcgmi discovery -l\n  dcgmi diag -r 1 \
+  \  # 빠른 진단, 수 초\n  nvidia-smi -q -d ECC,TEMPERATURE,PERFORMANCE\n"
 references:
 - https://docs.nvidia.com/datacenter/dcgm/latest/user-guide/dcgm-diagnostics.html
-retrieved: '2026-11-11'
+retrieved: '2026-12-20'

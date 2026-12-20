@@ -22,7 +22,9 @@ details: 'NVIDIA Xid 119. 니모닉 GSP_RPC_TIMEOUT. 발생 조건: These events
   core of the GPU to respond to an RPC message. If this condition persists or recurs, CONTACT_SUPPORT.
   XID 154 is generated if 3 RPC timeout happens in a row. 조사 조치: 플랫폼 담당이나 지원 쪽에 알립니다. 필요하면 NVIDIA까지 올라갑니다.
   Xid 154 연동: yes. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+workaround: "GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM:\
+  \ Xid .*: 119,' | tail -20\n  nvidia-smi -q | grep -iE 'GSP Firmware|Driver Version'\n  nvidia-smi --query-gpu=index,pci.bus_id,name\
+  \ --format=csv\n"
 vendor:
   RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
     For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
@@ -31,4 +33,4 @@ vendor:
     to NVIDIA as needed. For guidance on reporting a GPU issue to NVIDIA, see https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html#reporting-gpu-issue
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

@@ -22,9 +22,12 @@ details: 'NVIDIA Xid 154. 니모닉 GPU_RECOVERY_ACTION_CHANGED. 발생 조건: 
   to ""Xid 154 GPU recovery action changed from 0x0 (None) to 0x2 (Node Reboot Required)"" where the expected
   values of the text are: ""None"", ""Drain P2P"", ""Drain and Reset"", ""GPU Reset Required"", ""Node
   Reboot Required"". " 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: Xid 154 줄 끝에 적힌 복구 조치를 따릅니다(GPU Reset Required · Node Reboot Required 등).
+workaround: "Xid 154 줄 끝에 적힌 복구 조치를 따릅니다(GPU Reset Required · Node Reboot Required 등).\n\n확인:\n  journalctl\
+  \ -k | grep -E 'NVRM: Xid .*: 154,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM:\
+  \ Xid' | tail -20   # 같이 난 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\
+  \   # PCI 주소로 GPU 번호 찾기\n"
 vendor:
   XID_154: Follow XID 154 reported guidance
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

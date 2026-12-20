@@ -25,7 +25,9 @@ details: 'NVIDIA Xid 137. 니모닉 NVLINK_PRIV_ERR. 발생 조건: This event i
   then attach later with cuda-gdb, or #. File a bug if the previous two come back inconclusive to eliminate
   potential NVIDIA driver or hardware bug. 조사 조치: NVLink 피어 접근이 잘못된 경우입니다. cuda-gdb나 compute-sanitizer로
   돌려 보세요. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+workaround: "조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*: 137,'\
+  \ | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른 Xid\n\
+  \  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU 번호 찾기\n"
 vendor:
   IGNORE: No Action required
   XID_137_FLOW: 'This event is logged when a fault is reported by the remote MMU, such as when an illegal
@@ -37,4 +39,4 @@ vendor:
     other possible causes.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

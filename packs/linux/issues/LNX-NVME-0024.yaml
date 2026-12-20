@@ -10,7 +10,10 @@ signatures:
 - source: dmesg
   pattern: Admin Command Media Not Ready (sct 0x0 / sc 0x24)
 details: NVMe 상태 코드 0x24 (NVME_SC_ADMIN_COMMAND_MEDIA_NOT_READY). 분류 0.
+workaround: "확인:\n  journalctl -k | grep -E 'nvme.*\\(sct 0x' | tail -20   # 어느 장치, 어떤 명령, 같은 LBA 반복인지\n\
+  \  sudo nvme list   # 모델, FW Rev\n  sudo nvme smart-log /dev/<nvmeX>   # critical_warning, media_errors,\
+  \ percentage_used\n  sudo nvme error-log /dev/<nvmeX> | head -40\n"
 references:
 - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/constants.c
 - https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nvme.h
-retrieved: '2026-11-11'
+retrieved: '2026-12-20'

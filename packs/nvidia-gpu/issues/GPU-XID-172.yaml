@@ -27,7 +27,10 @@ models:
 details: 'NVIDIA Xid 172. 니모닉 UNCORRECTABLE_SRAM_ERROR. 조사 조치: 카탈로그의 XID Parsing Policy 규칙에 맞는 것이 있으면
   그쪽을 먼저 따릅니다. 없으면 Xid 154가 있으면 그 안내를, 없으면 nvidia-smi 의 GPU Recovery Action 을, 그것도 없으면 GPU를 리셋합니다. SRAM
   임계 플래그(sram_threshold_exceeded)가 서 있으면 지원 쪽에 문의합니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: 리셋은 선택입니다. 리셋하면 일시 결함이 풀리고 작업이 끊길 위험이 줄어듭니다. SYSLTC 면 무시합니다.
+workaround: "리셋은 선택입니다. 리셋하면 일시 결함이 풀리고 작업이 끊길 위험이 줄어듭니다. SYSLTC 면 무시합니다.\n\n확인:\n  journalctl -k | grep\
+  \ -E 'NVRM: Xid .*: 172,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' |\
+  \ tail -20   # 같이 난 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\
+  \   # PCI 주소로 GPU 번호 찾기\n"
 vendor:
   WORKFLOW_XID_172: 'SYSLTC: IGNORE. Otherwise, solo: RESET_GPU is optional; resetting clears transient
     faults and reduces the risk of job interruption. With XID 156 or 160: drain affected workloads, then
@@ -42,4 +45,4 @@ vendor:
     -> rerun; recurrence -> CONTACT_SUPPORT.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

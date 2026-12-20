@@ -22,7 +22,10 @@ details: 'NVIDIA Xid 109. 니모닉 ROBUST_CHANNEL_CTXSW_TIMEOUT_ERROR. 발생 �
   an application fault, an NVIDIA driver or CUDA software issue, or a hardware/system malfunction. Xid
   109 alone does not identify the root cause. 조사 조치: Xid 154가 같이 있으면 그 안내를, 없으면 작업을 다시 시작합니다. 같은 GPU에서
   되풀이되면 지원 쪽에 문의합니다. Xid 154 연동: CUDA 12.7; GPU driver R570. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: Xid 154가 같이 보이면 그쪽을 따르고, 없으면 작업을 다시 시작합니다.
+workaround: "Xid 154가 같이 보이면 그쪽을 따르고, 없으면 작업을 다시 시작합니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*:\
+  \ 109,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난\
+  \ 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU\
+  \ 번호 찾기\n"
 vendor:
   XID_154_EVAL: If an XID 154 is seen along with this error, take that action. If no XID 154 present,
     RESTART_APP
@@ -35,4 +38,4 @@ vendor:
     REPORT_ISSUE.'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

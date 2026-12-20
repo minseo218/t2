@@ -1,0 +1,10 @@
+# 받아 온 레코드의 조치 끝에 붙이는 확인 명령. src/t2/checks.py 가 읽습니다.
+# 파드 이름표는 components.yaml 의 로그 수집(app=vllm)과 같습니다.
+
+checks:
+  - match: VLLM-GH-*
+    commands:
+      - "kubectl logs -l app=vllm --tail=2000 | grep -n -B5 -A20 Traceback | tail -60   # 어디서 죽었는지"
+      - "kubectl exec <vLLM 파드> -- python -c \"import vllm, torch; print(vllm.__version__, torch.__version__)\""
+      - "kubectl get pod -l app=vllm -o jsonpath='{.items[*].spec.containers[*].args}'   # 띄운 인자(모델, tp, max-model-len)"
+      - "kubectl exec <vLLM 파드> -- nvidia-smi --query-gpu=index,name,memory.used,memory.total --format=csv"

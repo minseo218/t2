@@ -14,7 +14,8 @@ affected_all:
   versions: <450
   scheme: pep440
 details: CUDA 툴킷 릴리즈노트가 CUDA 11.x 에 드라이버 450 이상을 요구합니다. 낮으면 CUDA 가 돌지 않습니다. 표의 Min 칸입니다.
-workaround: 드라이버를 450 이상으로 올립니다.
+workaround: "드라이버를 450 이상으로 올립니다.\n\n확인:\n  nvcc --version   # cuda 버전\n  nvidia-smi --query-gpu=driver_version\
+  \ --format=csv,noheader   # nvidia-driver 버전\n"
 references:
 - https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html
-retrieved: '2026-11-11'
+retrieved: '2026-12-20'

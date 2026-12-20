@@ -1,0 +1,18 @@
+# 받아 온 레코드의 조치 끝에 붙이는 확인 명령. src/t2/checks.py 가 읽습니다.
+# 위에서부터 처음 맞는 규칙 하나만 씁니다. 명령은 읽기만 하는 것으로 고릅니다.
+
+checks:
+  # NVMe 상태 코드. 같은 장치 · 같은 LBA 에서 반복되는지가 교체를 가릅니다.
+  - match: LNX-NVME-*
+    commands:
+      - "journalctl -k | grep -E 'nvme.*\\(sct 0x' | tail -20   # 어느 장치, 어떤 명령, 같은 LBA 반복인지"
+      - "sudo nvme list   # 모델, FW Rev"
+      - "sudo nvme smart-log /dev/<nvmeX>   # critical_warning, media_errors, percentage_used"
+      - "sudo nvme error-log /dev/<nvmeX> | head -40"
+
+  # SCSI 센스 키. ASC/ASCQ 까지 봐야 무엇인지 압니다.
+  - match: LNX-SCSI-*
+    commands:
+      - "journalctl -k | grep -B2 -A2 'Sense Key' | tail -40   # 어느 sd 장치, ASC/ASCQ"
+      - "lsblk -o NAME,HCTL,MODEL,SERIAL,STATE"
+      - "sudo smartctl -a /dev/<장치>   # 재할당, 결함 목록, 오류 기록"

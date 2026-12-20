@@ -18,7 +18,10 @@ models:
 details: 'NVIDIA Xid 159. 니모닉 ROBUST_CHANNEL_CHI_NON_DATA_ERROR. 발생 조건: May be seen on any C2C link-connected
   GPU. 조사 조치: 다른 문제에 딸려 나오는 것입니다. 혼자 났을 때만 신고합니다. Xid 154 연동: yes; support with Xid introduction. 자세한
   내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: UVM이나 vGPU를 쓰면 GPU를 리셋하고, 아니면 무시해도 됩니다.
+workaround: "UVM이나 vGPU를 쓰면 GPU를 리셋하고, 아니면 무시해도 됩니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*:\
+  \ 159,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난\
+  \ 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU\
+  \ 번호 찾기\n"
 vendor:
   CHECK_UVM: If UVM/vGPU is being utilized, RESET_GPU; otherwise IGNORE
   SYMPATHETIC_REPORT_SOLO: This is a sympathetic error that is expected to be seen with other conditions.
@@ -26,4 +29,4 @@ vendor:
     all other resolutions aren't sufficient then REPORT_ISSUE.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

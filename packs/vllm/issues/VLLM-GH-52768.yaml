@@ -14,6 +14,11 @@ signatures:
     across layers. Access it via the individual layer configs instead (e.g. config.per_layer_config[i].head_dim).
     To'
 details: vllm-project/vllm 에 올라온 이슈에서 받은 초안입니다. 원문 주소는 참조에 있습니다. 조치는 아직 안 적혀 있습니다.
+workaround: "확인:\n  kubectl logs -l app=vllm --tail=2000 | grep -n -B5 -A20 Traceback | tail -60   # 어디서\
+  \ 죽었는지\n  kubectl exec <vLLM 파드> -- python -c \"import vllm, torch; print(vllm.__version__, torch.__version__)\"\
+  \n  kubectl get pod -l app=vllm -o jsonpath='{.items[*].spec.containers[*].args}'   # 띄운 인자(모델, tp,\
+  \ max-model-len)\n  kubectl exec <vLLM 파드> -- nvidia-smi --query-gpu=index,name,memory.used,memory.total\
+  \ --format=csv\n"
 references:
 - https://github.com/vllm-project/vllm/issues/52768
 retrieved: '2026-12-08'

@@ -11,7 +11,11 @@ signatures:
   pattern: 'SXid (<PCI_ADDR>): 19002,'
 details: NVSwitch SXid 19002. 식별자 NVSWITCH_ERR_HW_NVLTLC_TXDATACREDITOVFERR. 멀티 GPU 장비(HGX·DGX)의 스위치에서
   나는 오류입니다. 이 번호는 Fabric Manager 가이드의 분류 표에 없습니다 — 헤더의 열거에만 있습니다. 조치는 같은 시각의 다른 SXid·Xid 를 보세요.
+workaround: "확인:\n  journalctl -k | grep -E 'SXid .*: 19002,' | tail -20   # 어느 스위치(PCI 주소), Fatal 여부\n\
+  \  journalctl -k | grep 'SXid' | tail -20   # 같이 난 다른 SXid\n  systemctl status nvidia-fabricmanager\
+  \ --no-pager\n  journalctl -u nvidia-fabricmanager -n 50 --no-pager\n  nvidia-smi -q | grep -iA2 fabric\
+  \   # GPU 별 Fabric State, Status\n"
 references:
 - https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/common/nvswitch/interface/ctrl_dev_nvswitch.h
 - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
-retrieved: '2026-11-11'
+retrieved: '2026-12-20'

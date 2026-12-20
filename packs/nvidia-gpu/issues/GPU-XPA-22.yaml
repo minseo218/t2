@@ -378,11 +378,13 @@ order: 22
 details: 'NVIDIA XID Parsing Policy 규칙 22 — DRAM(HBM) / Bank Remapping. 작업 중단 여부: No. 설명: Uncorrectable
   HBM ECC; bank marked for remapping. Reset activates the remap; no local poison-consumption XID observed.
   규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
-workaround: 다음에 틈이 날 때 GPU를 리셋합니다. 지금 돌고 있는 작업을 끊을 필요는 없습니다.
+workaround: "다음에 틈이 날 때 GPU를 리셋합니다. 지금 돌고 있는 작업을 끊을 필요는 없습니다.\n\n확인:\n  journalctl -k | grep 'NVRM: Xid'\
+  \ | tail -20   # 같이 난 Xid 번호와 PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version\
+  \ --format=csv\n  nvidia-smi -q -d ECC,ROW_REMAPPER\n"
 vendor:
   RESET_GPU_DEFERRED: Reset the GPU at the next available opportunity. The GPU reset is not required immediately
     and can be deferred until the current workload completes or the node is otherwise available for maintenance.
     No active job termination is needed.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

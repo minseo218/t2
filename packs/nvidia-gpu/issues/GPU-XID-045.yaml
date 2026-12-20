@@ -23,11 +23,14 @@ details: 'NVIDIA Xid 45. 니모닉 ROBUST_CHANNEL_PREEMPTIVE_REMOVAL. 발생 조
   GPU resets, sigkill are all examples where the application is aborted and this event is created. In
   many cases, this is not indicative of a bug but rather a user or system action. 자세한 내용은 참조의 NVIDIA 카탈로그를
   보세요.'
-workaround: 혼자 났으면 작업을 다시 시작하고, 원인 조사는 지원 쪽에 알립니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다.
+workaround: "혼자 났으면 작업을 다시 시작하고, 원인 조사는 지원 쪽에 알립니다. 다른 Xid와 같이 났으면 그쪽을 따릅니다.\n\n확인:\n  journalctl -k |\
+  \ grep -E 'NVRM: Xid .*: 45,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid'\
+  \ | tail -20   # 같이 난 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv\
+  \   # PCI 주소로 GPU 번호 찾기\n"
 alone: 작업을 다시 시작합니다. 원인 조사는 지원 쪽에 알립니다.
 vendor:
   WORKFLOW_XID_45: 'Solo: RESTART_APP (Recovery); REPORT_ISSUE (Investigatory) Not Solo: IGNORE (follow
     guidance in other Xid)'
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

@@ -14,7 +14,9 @@ policy: NVIDIA XID Parsing Policy
 order: 54
 details: 'NVIDIA XID Parsing Policy 규칙 54 — GSP / GSP Crash. 작업 중단 여부: Yes. 설명: GSP Crash 조사 조치: NVIDIA
   지원에 문의합니다. 규칙표는 위에서부터 보고, 먼저 맞은 규칙 하나만 씁니다.'
-workaround: GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.
+workaround: "GPU를 리셋합니다. 작업을 내리고 nvidia-smi -r 또는 노드를 드레인합니다.\n\n확인:\n  journalctl -k | grep 'NVRM: Xid'\
+  \ | tail -20   # 같이 난 Xid 번호와 PCI 주소\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version\
+  \ --format=csv\n  nvidia-smi -q -d ECC,ROW_REMAPPER\n"
 vendor:
   RESET_GPU: See GPU reset capabilities and limitations, Table 2, for prerequisites and platform/VM restrictions.
     For SXIDs 14001, 14002, 14014, 14018, 24007, 24008, 24009 or 24010, all GPUs in the partition require
@@ -22,4 +24,4 @@ vendor:
   CONTACT_SUPPORT: Please contact your support organization for further investigation.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

@@ -26,7 +26,10 @@ details: 'NVIDIA Xid 31. 니모닉 ROBUST_CHANNEL_FIFO_ERROR_MMU_ERR_FLT. 발생
   potential NVIDIA driver or hardware bug. NOTE: The Compute Sanitizer memcheck tool instruments the running
   application and reports which line of code performed the illegal read. 조사 조치: 같은 GPU에 MMU 오류가 반복되면 DCGM
   진단을, 통과하면 필드 진단을 돌립니다. 다른 GPU에 흩어지면 애플리케이션 쪽입니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: 해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.
+workaround: "해당 작업을 다시 시작하면 됩니다. GPU 리셋이나 재부팅은 필요 없습니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*:\
+  \ 31,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른\
+  \ Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU 번호\
+  \ 찾기\n"
 vendor:
   RESTART_APP: The application should be restarted RESET_GPU or RESTART_BM is not deemed necessary.
   WORKFLOW_XID_31: 'Multiple runs needed to establish pattern Repeat MMU faults to same GPU (via PCI-ID;

@@ -24,11 +24,14 @@ details: 'NVIDIA Xid 63. 니모닉 INFOROM_DRAM_RETIREMENT_EVENT. 발생 조건:
   On earlier GPUs that support dynamic page retirement, these events provide details on dynamic page retirement
   activity. For more information on dynamic page retirement Xids, refer to https://docs.nvidia.com/deploy/dynamic-page-retirement/index.html.
   Xid 154 연동: CUDA 12.7; GPU driver R565. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: 다음에 틈이 날 때 GPU를 리셋합니다. 지금 돌고 있는 작업을 끊을 필요는 없습니다.
+workaround: "다음에 틈이 날 때 GPU를 리셋합니다. 지금 돌고 있는 작업을 끊을 필요는 없습니다.\n\n확인:\n  journalctl -k | grep -E 'NVRM:\
+  \ Xid .*: 63,' | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20  \
+  \ # 같이 난 다른 Xid\n  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI\
+  \ 주소로 GPU 번호 찾기\n  nvidia-smi -q -d ECC,ROW_REMAPPER   # 오류 수, Pending: Yes 면 리셋 필요\n"
 vendor:
   RESET_GPU_DEFERRED: Reset the GPU at the next available opportunity. The GPU reset is not required immediately
     and can be deferred until the current workload completes or the node is otherwise available for maintenance.
     No active job termination is needed.
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'

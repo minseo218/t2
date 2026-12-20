@@ -19,11 +19,13 @@ models:
 - Rubin
 details: 'NVIDIA Xid 44. 니모닉 ROBUST_CHANNEL_GR_FAULT_DURING_CTXSW. 조사 조치: 플랫폼 담당이나 지원 쪽에 알립니다. 필요하면 NVIDIA까지
   올라갑니다. 자세한 내용은 참조의 NVIDIA 카탈로그를 보세요.'
-workaround: 조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.
+workaround: "조치가 필요 없습니다. 다른 Xid가 같이 있으면 그쪽을 보세요.\n\n확인:\n  journalctl -k | grep -E 'NVRM: Xid .*: 44,'\
+  \ | tail -20   # 언제, 어느 GPU(PCI 주소)에서\n  journalctl -k | grep 'NVRM: Xid' | tail -20   # 같이 난 다른 Xid\n\
+  \  nvidia-smi --query-gpu=index,pci.bus_id,name,driver_version --format=csv   # PCI 주소로 GPU 번호 찾기\n"
 vendor:
   IGNORE: No Action required
   REPORT_ISSUE: Report the issue to your platform owner or support provider for investigation and escalation
     to NVIDIA as needed. For guidance on reporting a GPU issue to NVIDIA, see https://docs.nvidia.com/deploy/gpu-debug-guidelines/index.html#reporting-gpu-issue
 references:
 - https://docs.nvidia.com/deploy/xid-errors/latest/analyzing-xid-catalog.html
-retrieved: '2026-11-24'
+retrieved: '2026-12-20'
