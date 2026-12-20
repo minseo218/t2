@@ -12,6 +12,7 @@ from html import escape
 
 from ..review import STATE_LABEL, fixed_in, groups
 from . import kit
+from . import source as source_page
 from .context import Ctx
 from .kit import SEVERITIES
 
@@ -79,7 +80,10 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
            '<th>처음</th><th>마지막</th><th class="num">건수</th><th>조치</th></tr></thead>'
            f"<tbody>{''.join(rows)}</tbody></table></div>" if rows else kit.nothing("감지 안됨", f"레코드 {ctx.hub.record_count}건과 대조했습니다."))))
 
-    # 2. 수집
+    # 2. 장애별 처리
+    body.append(kit.section("2. 장애별 처리", "", _incidents(source_page.as_json(ctx, days=days), now)))
+
+    # 3. 수집
     gap_rows = "".join(
         f"<tr><td class='mono'>{escape(g.name)}</td><td>{escape(g.kind)} · {escape(g.headline)}</td>"
         f"<td class='mono'>{escape(', '.join(g.hosts))}</td>"
@@ -92,13 +96,13 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
         for m in w.metric_feeds
     )
     body.append(kit.section(
-        "2. 수집 누락", "미수집 지표, 감지 불가 레코드, 지표 수집 상태",
+        "3. 수집 누락", "미수집 지표, 감지 불가 레코드, 지표 수집 상태",
         _matrix(ctx) + ('<div class="panel flush"><table><thead><tr><th>미수집 지표</th><th>원인</th><th>호스트</th><th>감지 불가 레코드</th></tr></thead>'
          f"<tbody>{gap_rows}</tbody></table></div>" if gap_rows else kit.callout("ok", "팩 지표 모두 수신" if w.metric_feeds else "지표 수집 없음"))
         + ('<div class="panel flush" style="margin-top:.8rem"><table><thead><tr><th>호스트</th><th>소스</th><th>상태</th><th>설명</th></tr></thead>'
            f"<tbody>{feed_rows}</tbody></table></div>" if feed_rows else "")))
 
-    # 3. 버전 검토
+    # 4. 버전 검토
     sections = []
     for g in sorted(groups(active, ctx.hub.by_id), key=lambda g: (g["component"], g["installed"])):
         lines = "".join(
@@ -123,15 +127,15 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
         for x in logs
     )
     body.append(kit.section(
-        "3. 버전 검토", "환경에 해당하는 결함·취약점과 담당자 결정",
+        "4. 버전 검토", "환경에 해당하는 결함·취약점과 담당자 결정",
         ("".join(sections) or kit.nothing("해당 항목 없음"))
         + (f'<h3 style="margin:1.2rem 0 .4rem;font-size:.95rem">기간 안의 결정 {len(logs)}건</h3>'
            '<div class="panel flush"><table><thead><tr><th>때</th><th>누가</th><th>항목</th><th>결정</th><th>메모</th></tr></thead>'
            f"<tbody>{log_rows}</tbody></table></div>" if log_rows else "")))
 
-    # 4. 판정 근거
+    # 5. 판정 근거
     body.append(kit.section(
-        "4. 판정 근거", "이 판정이 어느 팩 판의 어느 레코드로 났는지와 그 레코드의 출처",
+        "5. 판정 근거", "이 판정이 어느 팩 판의 어느 레코드로 났는지와 그 레코드의 출처",
         _origin(ctx, [x for _, x in items])))
 
     body.append('<p class="note">"마지막" 은 마지막 수신 시각입니다. 종료 여부는 표시하지 않습니다. 판정은 규칙 기반입니다.</p>')
@@ -139,7 +143,7 @@ def render(ctx: Ctx, *, days: int = 7, here: str = "report") -> str:
     return kit.shell(
         active="report",
         title="보고서",
-        lede="인쇄용 보고서 · 감지, 수집 누락, 버전 검토 순",
+        lede="인쇄용 보고서 · 감지, 장애별 처리, 수집 누락, 버전 검토 순",
         body="\n".join(body),
         now=now,
         nav=ctx.nav,
@@ -214,3 +218,122 @@ def _action(ctx: Ctx, record_id: str) -> str:
     if record is None or not record.workaround:
         return ""
     return record.workaround.strip().splitlines()[0]
+
+
+# 사람이 처리 기록 창에서 적은 칸에 붙입니다. T2 가 확인한 사실과 같은 줄에
+# 서 있어도 종이에서 구별돼야 합니다(source.LIMITS).
+PERSON = '<span class="tag">사람 기록</span>'
+EMPTY = '<span class="sub">미기록</span>'
+NOW_LABEL = {"live": "진행중", "unknown": "모름"}
+
+
+def _incidents(data: dict, now) -> str:
+    """장애마다 원인 · 영향도 · 조치 방법 · 조치한 시각.
+
+    재료는 report.json 과 **같은 덩어리**(source.as_json)입니다. 화면용으로 따로
+    모으면 인쇄한 종이와 내려받은 원문이 다른 말을 할 수 있습니다. 빈 칸은
+    채우지 않고 "미기록" 으로 둡니다.
+    """
+    if not data["장애"]:
+        return kit.nothing("감지 안됨", f"레코드 {kit.n(data['대조한_것']['레코드'])}건과 대조했습니다.")
+    blocks = []
+    for i, x in enumerate(data["장애"], 1):
+        rows = [
+            ("원인", _cause(x["원인"])),
+            ("영향도", _impact(x["영향도"], now)),
+            ("조치 방법", _fix(x["조치_방법"])),
+            ("조치한 시각", _done(x, now)),
+        ]
+        where = escape(x["host"]) + (f" · {escape(x['device'])}" if x["device"] else "")
+        blocks.append(
+            '<div class="panel flush inc">'
+            f'<div class="inc-head"><span class="inc-no">{i}</span>{kit.sev_chip(x["severity"])}'
+            f'<strong>{escape(x["title"] or x["record_id"])}</strong>'
+            f'<span class="id">{escape(x["record_id"])}</span><span class="mono sub">{where}</span></div>'
+            "<table><tbody>"
+            + "".join(f'<tr><th scope="row">{label}</th><td>{cell}</td></tr>' for label, cell in rows)
+            + "</tbody></table></div>"
+        )
+    return (
+        f"<style>{INC_CSS}</style>" + "".join(blocks)
+        + '<p class="note">"사람 기록" 은 감지 화면의 처리 기록 창에서 입력한 내용. '
+        '"미기록" 은 입력 없음. 종료 여부는 사람 기록으로만 표시.</p>'
+    )
+
+
+def _text(value: str | None) -> str:
+    """여러 줄 글. 줄바꿈은 살립니다. 레코드의 조치는 순서가 있는 단계입니다."""
+    return "<br>".join(escape(line) for line in str(value or "").strip().splitlines())
+
+
+def _cause(cause: dict) -> str:
+    out = []
+    if cause["설명"]:
+        out.append(f"<div>{_text(cause['설명'])}</div>")
+    if cause["무엇을_보고"]:
+        out.append(f'<div class="sub">판정 근거 · {escape(" · ".join(cause["무엇을_보고"]))}</div>')
+    if cause["실제로_들어온_줄"]:
+        out.append(f'<code class="inc-line">{escape(cause["실제로_들어온_줄"])}</code>')
+    return "".join(out) or EMPTY
+
+
+def _impact(imp: dict, now) -> str:
+    hits = imp["건수"]
+    state = NOW_LABEL.get(imp["지금"]) or (
+        f"마지막 발생 {imp['조용해진_지']} 전" if imp["조용해진_지"] else "모름")
+    span = imp["이어진_시간"] or "모름"
+    lines = [
+        f"{kit.sev_label(imp['심각도'])} · 현재 {escape(state)}",
+        f"처음 <span class='when'>{escape(kit.short(imp['처음'], now))}</span> · "
+        f"마지막 <span class='when'>{escape(kit.short(imp['마지막'], now))}</span> · "
+        + ("단발" if span == "한 번" else f"지속 {escape(span)}"),
+        f"건수 {kit.n(hits) if hits is not None else '상태'} · "
+        f"같은 문제 호스트 {imp['같은_레코드가_걸린_호스트_수']}대",
+        "사업 영향 · " + (f"{escape(imp['사업_영향'])} {PERSON}" if imp["사업_영향"] else EMPTY),
+    ]
+    return "".join(f"<div>{line}</div>" for line in lines)
+
+
+def _fix(fix: dict) -> str:
+    out = []
+    if fix["레코드가_적어_둔_것"]:
+        out.append(f"<div>{_text(fix['레코드가_적어_둔_것'])}</div>")
+    if fix["이것만_걸렸을_때"]:
+        out.append(f'<div class="sub">단독 발생 시 · {_text(fix["이것만_걸렸을_때"])}</div>')
+    return "".join(out) or '<span class="sub">레코드에 조치 없음</span>'
+
+
+def _done(x: dict, now) -> str:
+    """사람이 적은 것만. 아무도 안 적었으면 비워 두고 적을 곳을 가리킵니다."""
+    people = x["사람이_적은_것"]
+    lines = []
+    if people["인지"]:
+        a = people["인지"]
+        lines.append(f"확인 <span class='when'>{escape(kit.short(a['시각'], now))}</span> · {escape(a['누가'] or '')}")
+    for a in people["조치"]:
+        lines.append(f"조치 <span class='when'>{escape(kit.short(a['시각'], now))}</span> · "
+                     f"{escape(a['적은_사람'] or '')} · {escape(a['한_일'] or '')}")
+    if people["종료"]:
+        c = people["종료"]
+        lines.append(f"종료 <span class='when'>{escape(kit.short(c['시각'], now))}</span> · {escape(c['누가'] or '')}"
+                     + (f" · {escape(c['메모'])}" if c["메모"] else ""))
+    if lines:
+        return "".join(f"<div>{line}</div>" for line in lines) + f"<div>{PERSON}</div>"
+    go = kit.link("detect", host=x["host"], q=x["record_id"])
+    return f'{EMPTY} <a class="no-print" href="{escape(go)}">감지 화면에서 기록</a>'
+
+
+INC_CSS = """
+.inc { margin: 0 0 .9rem; }
+.inc-head { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap;
+            padding: .75rem 1rem; border-bottom: 1px solid var(--hairline); }
+.inc-head .inc-no { color: var(--faint); font-variant-numeric: tabular-nums; min-width: 1.2rem; }
+.inc table { table-layout: fixed; }
+.inc th { width: 6.5rem; padding: .7rem 1rem; font-size: .8rem; color: var(--muted);
+          border-bottom: 0; border-top: 1px solid var(--hairline); vertical-align: top; }
+.inc tr:first-child th { border-top: 0; }
+.inc td { padding: .7rem 1rem; line-height: 1.6; }
+.inc td > div + div { margin-top: .15rem; }
+.inc-line { display: block; margin-top: .35rem; padding: .35rem .5rem; border-radius: 6px;
+            background: var(--sunken); font-size: .76rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+"""
