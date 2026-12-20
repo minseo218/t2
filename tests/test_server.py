@@ -1078,3 +1078,33 @@ def test_the_collect_tab_lists_line_sources_that_are_pushed_in(tmp_path):
     assert "OpenTelemetry · 누적 3줄" in text
     assert "수신 중" in text  # 5분 전
     assert "최근 줄 없음" in text  # 나흘 전
+
+
+def test_a_line_stamped_hours_ahead_is_kept_at_arrival(live):
+    """시계가 앞선 노드의 줄이 미래 시각으로 남으면 장애가 끝나도 `진행중` 입니다."""
+    from datetime import UTC, datetime, timedelta
+
+    future = (datetime.now(UTC) + timedelta(hours=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    status, body = live(
+        "POST", "/lines",
+        json.dumps({"host": "web-01", "source": "journal", "at": future, "line": OOM}).encode(),
+    )
+    assert status == 200
+    assert json.loads(body)["clock_ahead"] == 1
+
+    _, body = live("GET", "/episodes")
+    last = json.loads(body)["episodes"][0]["last_at"]
+    assert last < future
+    assert abs((datetime.now(UTC) - datetime.fromisoformat(last)).total_seconds()) < 60
+
+
+def test_a_late_line_keeps_its_own_time(live):
+    """늦게 온 줄은 그대로 둡니다. 파이프라인이 밀린 것이지 시계가 틀린 게 아닙니다."""
+    status, body = live(
+        "POST", "/lines",
+        json.dumps({"host": "web-01", "source": "journal", "at": at(), "line": OOM}).encode(),
+    )
+    assert status == 200
+    assert "clock_ahead" not in json.loads(body)
+    _, body = live("GET", "/episodes")
+    assert json.loads(body)["episodes"][0]["last_at"] == at()
