@@ -29,3 +29,4 @@ sudo sysctl -w net.netfilter.nf_conntrack_max=524288
 
 ### 현재 상태
 줄이 더 안 오면 `마지막 발생 N분 전`. 사람이 `종료` 를 적으면 report.json 의 `사람이_적은_것.종료` 에 남음.
+종료 뒤 conntrack 줄이 다시 오면 목록 `재발 · 확인 전` · 창 현재 줄 `종료 뒤 재발` · report.json `영향도.종료_뒤_다시_남: true`. 처리 기록은 확인부터 다시.
