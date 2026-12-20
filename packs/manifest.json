@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T03:53:47+00:00",
+  "generated_at": "2026-12-20T05:47:43+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -171,7 +171,7 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 160,
-      "sha256": "212afa71c06205819757fdf8df5adbc2679f33e5b7c7974177c7838c47ed5bf8",
+      "sha256": "58b58d40ae0f4fcf4b9965ceaa4627ad7e54faf664b48e72ba1ecbf548e76a88",
       "files": {
         "linux/components.yaml": "31cb70bd8c36408eab244ef4a01418a4b3c83efb2f9be9c94551babd90e93a3e",
         "linux/grounds.yaml": "fcac1862103bb7e63d2aee1b44b8442ede7e71932ccbfb6a0b9754bb45e5c90b",
@@ -183,7 +183,7 @@
         "linux/issues/LNX-0002.yaml": "92481ad2be3d0407ee159d99f7fc88f19467d923dbbdaa0861b2549341afb015",
         "linux/issues/LNX-0003.yaml": "e820878e1dd091936f75d0b71a37696247adb5a3033f48e2a5715d9580e1866f",
         "linux/issues/LNX-0004.yaml": "4f74dbfdcfe11e371da8a61befa9038ab1c1760350a9fd1e48d4233811c4ea94",
-        "linux/issues/LNX-0006.yaml": "b49f14e220c89df5c25da3ece3c2338b6202b5282555bdb86c08fbda75ce34b7",
+        "linux/issues/LNX-0006.yaml": "f0e00cbb8ef31d4a8e69d83d840d3b639dfc456a94a4b0b3c293e34a2b5d1b4e",
         "linux/issues/LNX-0007.yaml": "6399e2aa7718579471779efc2025ce3bad29c329c6314878a7ac5129ce265320",
         "linux/issues/LNX-0008.yaml": "ed2e707b6a027ff7b5de9061e68589fb25c8de780c48b67666e4787d3415195a",
         "linux/issues/LNX-0009.yaml": "59f097159b681e1aa76ea4948dccca65d549c93e2230454cebf6151f3bd93f57",
@@ -1975,7 +1975,7 @@
     "LNX-0006": {
       "pack": "linux",
       "path": "linux/issues/LNX-0006.yaml",
-      "sha256": "b49f14e220c89df5c25da3ece3c2338b6202b5282555bdb86c08fbda75ce34b7"
+      "sha256": "f0e00cbb8ef31d4a8e69d83d840d3b639dfc456a94a4b0b3c293e34a2b5d1b4e"
     },
     "LNX-0007": {
       "pack": "linux",
@@ -7248,5 +7248,5 @@
       "sha256": "9aeae322eaf8e03299e7ff5d82c262a08320ae7754477878f19e09d45ff316b7"
     }
   },
-  "kb_sha256": "007539260e37347bf25714848ffb8c15bfc3de8601cb6456b06e0e9bd74745da"
+  "kb_sha256": "588b648bce30775b4620862319b4351570b85ebdd83719fa13e43531922eb4ba"
 }

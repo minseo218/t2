@@ -13,8 +13,22 @@ details: |
   안 된다"로 나타나서 네트워크 문제로 오해하기 쉽습니다.
 
 workaround: |
-  net.netfilter.nf_conntrack_max 를 올리고 타임아웃을 줄입니다. 다만 왜 연결이
-  그렇게 많은지를 먼저 봅니다 — 대개는 애플리케이션이 연결을 안 닫고 있습니다.
+  한계를 올리기 전에 무엇이 표를 채웠는지 봅니다.
+
+  확인:
+    cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max
+    sudo conntrack -L 2>/dev/null | grep -oE 'ESTABLISHED|TIME_WAIT|SYN_SENT|CLOSE_WAIT|UNREPLIED' | sort | uniq -c | sort -rn
+    sudo conntrack -L 2>/dev/null | grep -o 'dst=[0-9.]*' | sort | uniq -c | sort -rn | head
+    sudo ss -tanp state established | grep -o 'users:(("[^"]*"' | sort | uniq -c | sort -rn | head
+
+  읽는 법:
+    ESTABLISHED 가 한 프로세스나 한 목적지에 몰림: 연결을 안 닫음(누수, 풀 설정). 그 애플리케이션을 고칩니다.
+    TIME_WAIT 가 대부분: 연결을 너무 자주 열고 닫음. keep-alive, 풀 재사용을 봅니다.
+    SYN_SENT, UNREPLIED 가 많음: 응답 없는 곳으로 계속 시도하거나 스캔 트래픽입니다.
+    고르게 많음: 트래픽 자체가 많음. net.netfilter.nf_conntrack_max 를 올리고
+    nf_conntrack_tcp_timeout_established 같은 타임아웃을 줄입니다.
+
+  conntrack 명령은 conntrack-tools 패키지에 있습니다.
 
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/net/netfilter/nf_conntrack_core.c
