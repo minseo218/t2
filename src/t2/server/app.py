@@ -37,7 +37,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from .core import Hub
+from .core import Hub, unexpanded
 from . import page as first
 from .web.detect import View, export_csv, render
 from .web import collect as collect_page
@@ -396,6 +396,9 @@ class Handler(BaseHTTPRequestHandler):
         source = payload.get("source")
         if not host or not source:
             return self._oops(400, "host 와 source 가 있어야 합니다")
+        raw = unexpanded(str(host))
+        if raw:
+            return self._oops(400, f"호스트 이름에 안 펴진 설정 변수가 있습니다: {raw}")
 
         items = payload.get("lines")
         if items is None:
@@ -474,6 +477,11 @@ class Handler(BaseHTTPRequestHandler):
             # 적중 수. `/lines` 와 같습니다. 내용은 안 남깁니다.
             heard: dict[tuple[str, str], list[int]] = {}
             for one in taken.lines:
+                if unexpanded(one.host):
+                    # 여기선 400 을 못 냅니다 — 묶음째 다시 와서 멀쩡한 줄이
+                    # 두 번 쌓입니다. 규격대로 이 줄만 빼고 이유를 돌려줍니다.
+                    taken.drop("호스트 이름이 안 펴짐")
+                    continue
                 result = self.hub.take(one.host, one.source, one.line, one.at)
                 seen = heard.setdefault((one.host, one.source), [0, 0])
                 seen[0] += 1
@@ -484,6 +492,9 @@ class Handler(BaseHTTPRequestHandler):
         else:
             taken = metrics_in(payload, host=host, source=source, at=now)
             for one in taken.scrapes:
+                if unexpanded(one.host):
+                    taken.drop("호스트 이름이 안 펴짐")
+                    continue
                 self.hub.take_metrics(one.host, one.text, one.source, one.at)
 
         answer: dict = {}
@@ -518,6 +529,9 @@ class Handler(BaseHTTPRequestHandler):
         at = (query.get("at") or [None])[0] or _now()
         if not host:
             return self._oops(400, "host= 가 있어야 합니다")
+        raw = unexpanded(host)
+        if raw:
+            return self._oops(400, f"호스트 이름에 안 펴진 설정 변수가 있습니다: {raw}")
         body = self._body()
         if body is None:
             return
@@ -545,6 +559,9 @@ class Handler(BaseHTTPRequestHandler):
         host = unquote(path[len("/standing/"):]).strip("/")
         if not host:
             return self._oops(400, "호스트 이름이 있어야 합니다")
+        raw = unexpanded(host)
+        if raw:
+            return self._oops(400, f"호스트 이름에 안 펴진 설정 변수가 있습니다: {raw}")
         body = self._body()
         if body is None:
             return

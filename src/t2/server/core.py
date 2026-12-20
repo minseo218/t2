@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -31,6 +32,28 @@ from ..judge import (
 from ..loader import environment_from, load_pack
 from ..models import AxisState, Environment, MetricSample, Observation, Status, Verdict
 from ..normalize import captured, normalize
+
+UNEXPANDED = re.compile(r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*")
+"""수집기 설정에서 **안 펴진 변수**. `${VECTOR_SELF_NODE_NAME:-unknown}` 같은 것."""
+
+
+def unexpanded(name: str) -> str | None:
+    """이름에 안 펴진 변수가 있으면 그 조각을, 없으면 None.
+
+    vector 는 `payload_prefix` 안의 `${VAR}` 를 펴지 않습니다. 그래서 설정을
+    베껴 쓴 장비가 변수 이름 그대로를 호스트로 보냅니다. 그걸 받아 두면 **장비
+    한 대가 두 대로 보입니다** — 보고서의 호스트 수가 틀어지고, 같은 장비의
+    장애가 두 군데로 갈립니다.
+
+    받은 뒤에 지우는 건 늦습니다. 지울 때까지 화면과 보고서가 틀린 수를
+    말합니다. 그래서 **받는 자리에서 거부합니다.**
+
+    호스트 이름에 `$` 는 애초에 못 씁니다(RFC 1123). 멀쩡한 이름을 막을 일이
+    없다는 뜻입니다.
+    """
+    found = UNEXPANDED.search(name)
+    return found.group(0) if found else None
+
 
 WINDOW_LINES = 2000
 """호스트·소스 하나에 들고 있는 최근 줄의 상한. 폭주할 때 메모리를 지킵니다.
