@@ -5,15 +5,19 @@
 masks:
   - name: KTIME                       # [12345.678901] 부팅 후 경과 시간
     pattern: '\[\s*\d+\.\d+\]'
+    keyed: false                      # 줄마다 바뀝니다. 사건을 가르는 데 안 씁니다
   - name: TIMESTAMP                  # 그 줄이 찍힌 시각. dmesg --time-format iso, journalctl -o short-iso
     pattern: '\d{4}-\d{2}-\d{2}T[\d:,.]+(?:Z|[+-]\d{2}:?\d{2})?'
     time: true
   - name: ADDR                        # 커널 주소 ffff8881… 포인터
     pattern: '0x[0-9a-f]{8,16}'
+    keyed: false
   - name: ADDR
     pattern: 'ffff[0-9a-f]{12}'
+    keyed: false
   - name: PID                         # pid 1234 / (1234)
     pattern: '(?<=pid )\d+'
+    keyed: false
   - name: CPU                         # CPU#3
     pattern: '(?<=CPU#)\d+'
     example: '12'

@@ -10,7 +10,7 @@
   1. 장애 원인    무엇이 났고 왜 그렇게 판정했는가
   2. 장애 영향도  얼마나 급한지, 어디까지 번졌는지, 얼마나 이어졌는지
   3. 조치 방법    레코드가 적어 둔 조치
-  4. 조치한 시각  **사람만 아는 것.** 비워서 내보냅니다
+  4. 조치한 시각  **사람만 아는 것.** 사람이 적은 것만 넣습니다(notes.py)
 
 **빈 칸을 채우지 않습니다.** T2 는 장애가 끝났다고 말하지 않습니다(줄이 안
 오는 것과 끝난 것은 다릅니다). 매출이 얼마 빠졌는지도 모릅니다. 모르는 자리에
@@ -24,6 +24,7 @@ import json
 from datetime import timedelta
 
 from . import kit
+from . import notes as notes_box
 from .context import Ctx
 from .detect import LIVE
 
@@ -34,9 +35,11 @@ SCHEMA = 1
 LIMITS = [
     "T2 는 장애가 끝났다고 말하지 않습니다. 줄이 안 오는 것은 끝난 것일 수도, "
     "로그 길이 끊긴 것일 수도 있습니다. 'still' 이 quiet 이어도 해소로 적지 마세요.",
-    "'조치' 의 taken·taken_at 은 늘 비어 있습니다. 사람이 적는 자리입니다.",
-    "'영향도' 의 business 는 비어 있습니다. T2 는 서비스·매출·사용자 수를 모릅니다. "
-    "아는 것은 어느 호스트에서 몇 번, 언제부터 언제까지 났는가까지입니다.",
+    "'사람이_적은_것' 과 '조치한_시각' · '사업_영향' 은 사람이 화면이나 POST /second/note 로 "
+    "적은 것만 들어갑니다. T2 가 확인한 사실이 아닙니다. 비어 있으면 아무도 안 적은 것입니다.",
+    "T2 는 서비스·매출·사용자 수를 모릅니다. 아는 것은 어느 호스트에서 몇 번, "
+    "언제부터 언제까지 났는가까지입니다.",
+    "'종료' 는 사람이 끝났다고 적은 것입니다. T2 의 '지금' 은 그것과 따로 갑니다.",
     "severity 는 레코드가 정한 급한 정도이지 사업 영향이 아닙니다.",
     "grounds.still 이 changed 면 판정 뒤에 레코드가 바뀐 것입니다. "
     "지금 레코드 문구로 그때 판정을 설명하면 어긋납니다.",
@@ -103,6 +106,7 @@ def as_json(ctx: Ctx, *, days: int = 7) -> dict:
 
     eps = [e for e in ctx.episodes if recent(e.last_at)]
     found = list(ctx.findings)
+    book = hub.store.notes()
 
     # 같은 레코드가 여러 호스트에서 났으면 영향도 칸에 그 수를 적습니다.
     spread: dict[str, set[str]] = {}
@@ -118,6 +122,9 @@ def as_json(ctx: Ctx, *, days: int = 7) -> dict:
                  "gone" if here is None else
                  "same" if here == sha else "changed")
         state, quiet_for = _state(x.last_at, now)
+        people = notes_box.summary(book.get(notes_box.key_of(x), []))
+        last_action = people["조치"][-1] if people["조치"] else None
+        impacts = [i["내용"] for i in people["영향"] if i["내용"]]
         items.append({
             "key": f"{x.host}|{x.record_id}|{x.label}",
             "kind": "episode" if hasattr(x, "hits") else "finding",
@@ -146,17 +153,19 @@ def as_json(ctx: Ctx, *, days: int = 7) -> dict:
                 "건수": getattr(x, "hits", None),
                 "지금": state,
                 "조용해진_지": quiet_for,
-                "사업_영향": None,
+                "사업_영향": " / ".join(impacts) or None,
             },
             "조치_방법": {
                 "레코드가_적어_둔_것": (record.workaround if record else None),
                 "이것만_걸렸을_때": (record.alone if record else None),
             },
             "조치한_시각": {
-                "한_일": None,
-                "시각": None,
-                "적은_사람": None,
+                # 마지막 조치 한 건. 전부는 '사람이_적은_것.조치' 에 있습니다.
+                "한_일": last_action["한_일"] if last_action else None,
+                "시각": last_action["시각"] if last_action else None,
+                "적은_사람": last_action["적은_사람"] if last_action else None,
             },
+            "사람이_적은_것": people,
             "근거": {
                 "판정_때_레코드": sha or None,
                 "지금_레코드와": still,
@@ -238,14 +247,26 @@ def as_markdown(ctx: Ctx, *, days: int = 7) -> str:
                 f"- 건수: {imp['건수'] if imp['건수'] is not None else '상태로 걸린 것이라 건수 없음'}",
                 f"- 같은 문제가 걸린 호스트: {imp['같은_레코드가_걸린_호스트_수']}대",
                 f"- 지금: {'진행중' if imp['지금'] == 'live' else ('마지막 발생 ' + imp['조용해진_지'] + ' 전') if imp['조용해진_지'] else '모름'}",
-                "- 사업 영향:",
+                f"- 사업 영향: {imp['사업_영향'] or ''}".rstrip(),
                 "", "### 3. 조치 방법", ""]
         out += _block("레코드가 적어 둔 것", x["조치_방법"]["레코드가_적어_둔_것"])
         if x["조치_방법"]["이것만_걸렸을_때"]:
             out.append("")
             out += _block("이것만 걸렸을 때", x["조치_방법"]["이것만_걸렸을_때"])
-        out += ["", "### 4. 조치한 시각", "",
-                "- 한 일:", "- 시각:", "- 적은 사람:", ""]
+        people = x["사람이_적은_것"]
+        out += ["", "### 4. 조치한 시각", ""]
+        if people["인지"]:
+            out.append(f"- 확인: {people['인지']['시각']} · {people['인지']['누가']}")
+        if people["조치"]:
+            out += [f"- 조치: {a['시각']} · {a['적은_사람']} · {a['한_일']}" for a in people["조치"]]
+        else:
+            out += ["- 한 일:", "- 시각:", "- 적은 사람:"]
+        if people["종료"]:
+            close = people["종료"]
+            out.append(f"- 종료: {close['시각']} · {close['누가']}" + (f" · {close['메모']}" if close["메모"] else ""))
+        if people["인지"] or people["조치"] or people["종료"]:
+            out.append("- (사람이 적은 것)")
+        out.append("")
         g = x["근거"]
         if g["원문"]:
             out += ["### 근거", ""] + [f"- {u}" for u in g["원문"]]

@@ -1,0 +1,113 @@
+# 민서 몫 골든 5건 — linux 2, gpu 3.
+#
+# golden-famous.yaml(예찬)과 겹치지 않게 골랐습니다. 저쪽이 OOM·hung task·디스크 읽기 전용,
+# dcgm ECC·행 리매핑을 잡았으니 여기는 네트워크(conntrack), NVMe, GSP 시간 초과, MMU 오류,
+# PCIe 링크가 끊겨 GPU 가 떨어진 것(linux·gpu 둘 다)입니다. 다섯 건 모두 docs/demo/ 에 데모 흐름이 있습니다.
+#
+# 실제로 찍히는 줄을 앞뒤 줄째로 적었고, 걸리면 안 되는 줄(정상 부팅 줄, 연결 수 안내,
+# 앱 쪽 예외)을 섞었습니다. 기대값은 "이 상황에서 사람이 받아야 하는 답"으로 정했습니다.
+#
+# 출처는 전부 synthetic 입니다. 커널·NVIDIA 드라이버가 찍는 형식대로 손으로 썼고
+# 호스트·PCI 주소·프로세스 이름은 지어낸 것입니다.
+schema_version: 1
+cases:
+  # ── linux ────────────────────────────────────────────────────────────────
+  - id: golden-linux-conntrack-full
+    origin: {kind: synthetic}
+    description: "연결 추적 테이블이 차서 새 연결을 버린다 — '간헐적으로 연결이 안 돼요'. expectation 표 가득 참(LNX-0032)은 걸리면 안 됩니다"
+    environment:
+      observations:
+        - source: dmesg
+          text: |
+            [2210325.004121] IPv6: ADDRCONF(NETDEV_CHANGE): cali8f3a2b1c4d5: link becomes ready
+            [2210331.120443] nf_conntrack: nf_conntrack: table full, dropping packet
+            [2210331.120891] nf_conntrack: nf_conntrack: table full, dropping packet
+            [2210331.121337] nf_conntrack: nf_conntrack: table full, dropping packet
+            [2210336.124019] net_ratelimit: 1932 callbacks suppressed
+            [2210336.124022] nf_conntrack: nf_conntrack: table full, dropping packet
+            [2210341.130551] net_ratelimit: 2417 callbacks suppressed
+    expected:
+      verdict: known
+      records: [LNX-0006]
+
+  - id: golden-linux-nvme-timeout-reset
+    origin: {kind: synthetic}
+    description: "NVMe 가 명령에 답을 안 해 세 번 중단하고 끝내 컨트롤러를 리셋했다. 리셋 뒤 큐가 다시 잡힌 줄은 정상입니다"
+    environment:
+      observations:
+        - source: dmesg
+          text: |
+            [    1.850331] nvme nvme0: pci function 0000:03:00.0
+            [    1.902114] nvme nvme0: 63/0/0 default/read/poll queues
+            [ 8812.330112] nvme nvme0: I/O 412 QID 7 timeout, aborting
+            [ 8812.330145] nvme nvme0: I/O 413 QID 7 timeout, aborting
+            [ 8812.330160] nvme nvme0: I/O 414 QID 7 timeout, aborting
+            [ 8842.874210] nvme nvme0: I/O 412 QID 7 timeout, reset controller
+            [ 8843.102551] nvme nvme0: 63/0/0 default/read/poll queues
+    expected:
+      verdict: known
+      records: [LNX-0035, LNX-0036]
+
+  # ── gpu ──────────────────────────────────────────────────────────────────
+  - id: golden-gpu-xid119-gsp-timeout
+    origin: {kind: synthetic}
+    description: "GSP 가 RPC 에 6초째 답을 안 해 Xid 119 가 세 번, 이어서 Xid 154(리셋 필요)가 났다"
+    environment:
+      components: {nvidia-driver: "570.133.20"}
+      hardware: {gpu: "NVIDIA H100 80GB HBM3"}
+      observations:
+        - source: dmesg
+          text: |
+            [    9.305518] NVRM: loading NVIDIA UNIX x86_64 Kernel Module  570.133.20  Fri Mar 14 01:02:03 UTC 2025
+            [ 9431.551203] NVRM: GPU at PCI:0000:9d:00: GPU-7a0d2c31-5c2e-9b7e-0f1a-2c3d4e5f6a7b
+            [ 9431.551207] NVRM: Xid (PCI:0000:9d:00): 119, pid=2283, name=python3, Timeout after 6s of waiting for RPC response from GPU0 GSP! Expected function 76 (GSP_RM_CONTROL) (0x20801702 0x4).
+            [ 9437.552118] NVRM: Xid (PCI:0000:9d:00): 119, pid=2283, name=python3, Timeout after 6s of waiting for RPC response from GPU0 GSP! Expected function 76 (GSP_RM_CONTROL) (0x20801702 0x4).
+            [ 9443.553002] NVRM: Xid (PCI:0000:9d:00): 119, pid=2283, name=python3, Timeout after 6s of waiting for RPC response from GPU0 GSP! Expected function 76 (GSP_RM_CONTROL) (0x20801702 0x4).
+            [ 9443.553090] NVRM: Xid (PCI:0000:9d:00): 154, GPU recovery action changed from 0x0 (None) to 0x1 (GPU Reset Required)
+    expected:
+      verdict: known
+      records: [GPU-XID-119, GPU-XID-154]
+
+  - id: golden-gpu-xid31-app-fault
+    origin: {kind: synthetic}
+    description: "학습 코드가 잘못된 주소를 읽어 Xid 31(MMU 오류). 하드웨어가 아니라 앱 쪽이라 노드를 빼면 안 됩니다. 앱 로그의 CUDA 예외는 걸리면 안 됩니다"
+    environment:
+      components: {nvidia-driver: "550.127.05"}
+      hardware: {gpu: "NVIDIA A100-SXM4-80GB"}
+      observations:
+        - source: dmesg
+          text: |
+            [51023.118201] NVRM: GPU at PCI:0000:07:00: GPU-1f2e3d4c-5b6a-7980-a1b2-c3d4e5f60718
+            [51023.118204] NVRM: Xid (PCI:0000:07:00): 31, pid=88412, name=python, Ch 00000008, intr 00000000. MMU Fault: ENGINE GRAPHICS GPCCLIENT_T1_3 faulted @ 0x7f2a_1c000000. Fault is of type FAULT_PDE ACCESS_TYPE_VIRT_READ
+        - source: pod_log
+          text: |
+            Traceback (most recent call last):
+              File "/workspace/train.py", line 214, in <module>
+                loss = model(batch).loss
+            RuntimeError: CUDA error: an illegal memory access was encountered
+            CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+    expected:
+      verdict: known
+      records: [GPU-XID-031]
+
+  - id: golden-gpu-xid79-pcie-aer
+    origin: {kind: synthetic}
+    description: "GPU 슬롯의 PCIe 링크가 치명 오류(AER)로 끊기고 GPU 가 버스에서 떨어졌다(Xid 79). Ubuntu 22.04(5.15) 커널의 'Uncorrected' 표기입니다"
+    environment:
+      components: {nvidia-driver: "550.127.05", kernel: "5.15.0-91-generic"}
+      hardware: {gpu: "NVIDIA H100 80GB HBM3"}
+      observations:
+        - source: dmesg
+          text: |
+            [    9.305518] NVRM: loading NVIDIA UNIX x86_64 Kernel Module  550.127.05  Tue Oct  8 01:12:38 UTC 2024
+            [61207.442901] pcieport 0000:b0:01.0: AER: Uncorrected (Fatal) error received: 0000:b1:00.0
+            [61207.442915] nvidia 0000:b1:00.0: PCIe Bus Error: severity=Uncorrected (Fatal), type=Inaccessible, (Unregistered Agent ID)
+            [61207.613388] pcieport 0000:b0:01.0: AER: Root Port link has been reset
+            [61207.613402] pcieport 0000:b0:01.0: AER: device recovery failed
+            [61208.004112] NVRM: GPU at PCI:0000:b1:00: GPU-3c4d5e6f-7a8b-9c0d-1e2f-3a4b5c6d7e8f
+            [61208.004118] NVRM: Xid (PCI:0000:b1:00): 79, pid='<unknown>', name=<unknown>, GPU has fallen off the bus.
+            [61208.004151] NVRM: GPU 0000:b1:00.0: GPU has fallen off the bus.
+    expected:
+      verdict: known
+      # 원인은 링크(LNX-0027), 결과가 Xid 79 입니다. 둘 다 나와야 "GPU 교체" 가 아니라 "슬롯·라이저부터" 로 갑니다.
+      records: [LNX-0027, GPU-XID-079]

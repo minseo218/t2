@@ -1,6 +1,9 @@
 # 커널: "%s Bus Error: severity=%s" — 앞 %s 는 PCIe, 뒤 %s 는 같은 파일의 심각도 표
 # (aer_error_severity_string)에서 옵니다. 둘이 떨어져 있어 조각으로 대조합니다.
 # "Uncorrectable (" 까지만 적어 Fatal·Non-Fatal 둘 다 잡습니다.
+# 12/20: 6.1 이하 커널은 같은 표가 "Uncorrected (" 입니다(6.5 무렵 바뀜). 5.15·6.1 원문을
+# 같이 대 두고 두 글자를 다 겁니다. master 만 보고 적어서 Ubuntu 22.04·RHEL 9·Debian 12
+# 에서는 PCIe 치명 오류가 안 걸리고 있었습니다.
 id: LNX-0027
 title: "PCIe 정정 불가 오류가 났습니다 (AER)"
 status: verified
@@ -10,10 +13,13 @@ decided_by: [signature]
 signatures:
   - source: dmesg
     pattern: "Bus Error: severity=Uncorrectable ("
+  - source: dmesg
+    pattern: "Bus Error: severity=Uncorrected ("
 
 assembled_from:
   - 'Bus Error: severity='
   - '"Uncorrectable ('
+  - '"Uncorrected ('
 
 details: |
   PCIe 링크나 장치가 정정할 수 없는 오류를 냈습니다. Fatal 이면 링크를 리셋해야 하고
@@ -25,3 +31,4 @@ workaround: |
 
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/pci/pcie/aer.c
+  - https://raw.githubusercontent.com/torvalds/linux/v6.1/drivers/pci/pcie/aer.c

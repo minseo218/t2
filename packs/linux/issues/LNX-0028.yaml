@@ -1,4 +1,5 @@
-# 심각도 표의 글자는 "Correctable" 입니다("Corrected" 가 아닙니다).
+# 심각도 표의 글자는 6.5 무렵부터 "Correctable", 그 전(5.15·6.1)은 "Corrected" 입니다.
+# 12/20: master 만 보고 "Correctable" 하나만 걸었다가 옛 커널을 놓치고 있어서 둘 다 겁니다.
 id: LNX-0028
 title: "PCIe 정정 오류가 반복됩니다 (AER)"
 status: verified
@@ -9,10 +10,14 @@ signatures:
   - source: dmesg
     pattern: "Bus Error: severity=Correctable"
     times: 10           # 정정 오류는 가끔 납니다. 몰려서 나와야 봅니다.
+  - source: dmesg
+    pattern: "Bus Error: severity=Corrected"
+    times: 10
 
 assembled_from:
   - 'Bus Error: severity='
   - '"Correctable"'
+  - '"Corrected"'
 
 details: |
   PCIe 링크에서 오류가 나 하드웨어가 고쳤습니다. 서비스는 그대로지만 몰려 나오면
@@ -24,3 +29,4 @@ workaround: |
 
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/pci/pcie/aer.c
+  - https://raw.githubusercontent.com/torvalds/linux/v6.1/drivers/pci/pcie/aer.c

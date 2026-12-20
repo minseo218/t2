@@ -79,8 +79,13 @@ def captured(text: str, masks: list[Mask], source: str | None = None) -> dict[st
     """
     out: dict[str, str] = {}
     working = text
-    for pattern, placeholder in compile_masks(for_source(masks, source)):
+    for mask in for_source(masks, source):
+        pattern, placeholder = re.compile(mask.pattern), mask.placeholder
         hit = pattern.search(working)
+        if hit and (mask.time or not mask.keyed):
+            # 시각·경과 시간·pid 는 장치가 아닙니다. 가리기만 하고 가르지는 않습니다.
+            working = pattern.sub(placeholder, working)
+            continue
         if hit:
             # **먼저 건 마스크가 이깁니다.** `normalize()` 가 글을 고쳐 가며
             # 차례로 적용하니, 앞 마스크가 가린 자리는 뒤 마스크에 안 걸립니다.
