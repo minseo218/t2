@@ -98,7 +98,7 @@ def box(key: str, rows: list[dict], *, first_at: str, state: tuple[str, str],
     items = "".join(
         f'<li><b>{escape(label)}</b><span class="when">{escape(at)}</span>'
         f'<span class="sub">{escape(by)}</span>'
-        + (f'<span class="note">{escape(body)}</span>' if body else "")
+        + (f'<span class="memo">{escape(body)}</span>' if body else "")
         + "</li>"
         for label, at, by, body in steps
     )
@@ -146,7 +146,7 @@ CSS = """
 .notes .flow { list-style: none; margin: 0 0 .6rem; padding: 0; display: grid; gap: .25rem; }
 .notes .flow li { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; font-size: .86rem; }
 .notes .flow b { min-width: 2.6rem; }
-.notes .flow .note { flex-basis: 100%; padding-left: 3.2rem; color: var(--ink, inherit); }
+.notes .flow .memo { flex-basis: 100%; padding-left: 3.2rem; color: var(--ink, inherit); }  /* .note 는 kit 의 각주 칸(위 선·여백)과 겹칩니다 */
 .note-form { display: flex; gap: .4rem; flex-wrap: wrap; }
 .note-form input[name=text] { flex: 1 1 14rem; }
 .note-form input[name=who] { width: 7rem; }
