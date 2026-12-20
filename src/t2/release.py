@@ -41,8 +41,11 @@ GUIDE = "https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/"
 DRIVER = "nvidia-driver"
 FABRIC = "fabric-manager"
 
+UNTIL = 620
+"""이 판부터는 규칙이 없습니다. `RULE` 의 "earlier than 620" 그대로입니다."""
+
 RULE = (
-    "For NVIDIA GPU driver releases earlier than 620, the Fabric Manager "
+    f"For NVIDIA GPU driver releases earlier than {UNTIL}, the Fabric Manager "
     "package version must match the driver package version."
 )
 """가이드 원문. `CLAIMS` 가 아직 거기 있는지 매번 봅니다."""
@@ -142,6 +145,9 @@ def to_records(pairs: list[dict[str, str]], guide: str = GUIDE) -> list[IssueRec
             decided_by=(Axis.VERSION,),
             affected_all=[
                 Affected(package=Package(name=FABRIC), differs_from=DRIVER),
+                # 가이드 문장의 앞 절 "earlier than 620" 입니다. 빠져 있어서 620 이후
+                # 드라이버에서도 판이 다르면 걸렸습니다(12/20, 골든셋 만들다 봄).
+                Affected(package=Package(name=DRIVER), versions=f"<{UNTIL}"),
             ],
             details=(
                 "Fabric Manager 는 드라이버와 **같은 판**이어야 합니다. "

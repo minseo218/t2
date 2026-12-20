@@ -59,7 +59,8 @@ ACTIONS = {
     "WORKFLOW_XID_31": "같은 GPU에 MMU 오류가 반복되면 DCGM 진단을, 통과하면 필드 진단을 돌립니다. 다른 GPU에 흩어지면 애플리케이션 쪽입니다.",
     "WORKFLOW_NVLINK_ERR": "Xid 메시지의 레지스터를 비트별로 봐야 합니다. 카탈로그의 안내를 보세요 (Hopper 이전이라 t2 decode 범위 밖입니다).",
     "WORKFLOW_NVLINK5_ERR": "서브코드와 IntrInfo·ErrStatus 레지스터를 풀어야 조치가 정해집니다. `t2 decode --env env.yaml` 이 풀어 줍니다.",
-    "XID_154": "같이 올라온 Xid 154의 안내를 따릅니다.",
+    # 12/20: 예전 글은 "같이 올라온 Xid 154의 안내를 따릅니다" 라 Xid 154 레코드가 자기 자신을 가리켰습니다.
+    "XID_154": "Xid 154 줄 끝에 적힌 복구 조치를 따릅니다(GPU Reset Required · Node Reboot Required 등).",
     "XID_154_EVAL": "Xid 154가 같이 보이면 그쪽을 따르고, 없으면 작업을 다시 시작합니다.",
     "XID_137_FLOW": "NVLink 피어 접근이 잘못된 경우입니다. cuda-gdb나 compute-sanitizer로 돌려 보세요.",
     "CHECK_UVM": "UVM이나 vGPU를 쓰면 GPU를 리셋하고, 아니면 무시해도 됩니다.",

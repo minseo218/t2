@@ -73,9 +73,10 @@ def test_one_record_covers_every_driver_version() -> None:
     record = got[0]
     assert record.decided_by == (Axis.VERSION,)
     assert record.status is Status.VERIFIED
-    assert [a.component for a in record.affected_all] == [FABRIC]
+    assert [a.component for a in record.affected_all] == [FABRIC, DRIVER]
     assert record.affected_all[0].differs_from == DRIVER
     assert record.affected_all[0].versions is None
+    assert record.affected_all[1].versions == "<620"
 
 
 def test_the_vendors_sentence_rides_along() -> None:
@@ -124,3 +125,9 @@ def test_a_missing_fabric_manager_is_unchecked_not_a_finding() -> None:
     **못 본 것을 안 맞았다고 하지 않습니다.** 수집하면 풀린다고 말합니다.
     """
     assert found(checked("580.82.07", None)).get("GPU-FM-VERSION-MISMATCH") != "yes"
+
+
+def test_from_620_on_a_different_version_is_not_a_finding() -> None:
+    """가이드가 "620 미만" 이라고 합니다. 그 뒤 판까지 걸면 맞게 깐 장비가 걸립니다."""
+    assert "GPU-FM-VERSION-MISMATCH" not in found(checked("620.10.01", "580.82.07"))
+    assert found(checked("595.10.01", "580.82.07")) == {"GPU-FM-VERSION-MISMATCH": "yes"}

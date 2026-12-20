@@ -186,6 +186,19 @@ CREATE TABLE IF NOT EXISTS record_seen (
     first_at   TEXT NOT NULL,
     changed_at TEXT
 );
+
+-- 사람이 적은 것. 확인·조치·영향·종료. T2 가 모르는 자리라 사람에게 받습니다.
+-- 고치지 않고 쌓기만 합니다. 틀렸으면 새로 적습니다(누가 언제 바꿨는지가 남게).
+CREATE TABLE IF NOT EXISTS incident_note (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    key     TEXT NOT NULL,
+    kind    TEXT NOT NULL,
+    text    TEXT NOT NULL,
+    who     TEXT NOT NULL,
+    at      TEXT NOT NULL,
+    written TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS incident_note_key ON incident_note (key);
 """
 
 # 예전 파일에 없던 칸. 있으면 건너뜁니다 — 이미 쌓인 기록을 건드리지 않습니다.
@@ -892,6 +905,31 @@ class Store:
     def count(self) -> int:
         with self._db() as db:
             return int(db.execute("SELECT COUNT(*) AS n FROM occurrence").fetchone()["n"])
+
+    # ── 사람이 적은 것 ─────────────────────────────────────────
+
+    def note_add(self, *, key: str, kind: str, text: str, who: str, at: str, written: str) -> int:
+        """확인·조치·영향·종료 한 줄. `at` 은 일이 있었던 때, `written` 은 적은 때입니다."""
+        with self._db() as db:
+            cur = db.execute(
+                "INSERT INTO incident_note (key, kind, text, who, at, written) VALUES (?, ?, ?, ?, ?, ?)",
+                (key, kind, text, who, at, written),
+            )
+            return int(cur.lastrowid)
+
+    def notes(self, key: str | None = None) -> dict[str, list[dict]]:
+        """{키: [줄, ...]}. 줄은 일이 있었던 때 순입니다."""
+        sql = "SELECT * FROM incident_note"
+        args: list = []
+        if key:
+            sql += " WHERE key = ?"
+            args.append(key)
+        with self._db() as db:
+            rows = db.execute(sql + " ORDER BY at, id", args).fetchall()
+        out: dict[str, list[dict]] = {}
+        for r in rows:
+            out.setdefault(r["key"], []).append(dict(r))
+        return out
 
 
 def _entity_key(entity: dict[str, str]) -> str:

@@ -32,6 +32,7 @@ masks:
     time: true
   - name: KTIME
     pattern: '\[\s*\d+\.\d+\]'
+    keyed: false                      # 줄마다 바뀌는 부팅 후 경과 시간
 
   # DCGM 메시지는 "... for GPU %u : %d" 처럼 숫자가 장비마다 박혀 나옵니다.
   # dmesg에는 걸지 않습니다 — 거기서는 Xid **번호가 의미**라 가리면 안 됩니다.

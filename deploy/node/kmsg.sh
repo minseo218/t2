@@ -7,6 +7,13 @@
 #   sudo ./kmsg.sh noise    아무 레코드에도 안 걸리는 줄
 #   sudo ./kmsg.sh all      넷 다
 #
+# 골든 5건(evaluations/cases/golden-linux-gpu.yaml, docs/demo/) — 하나씩 돌립니다.
+#   sudo ./kmsg.sh conntrack   연결 추적 표가 가득 참              → LNX-0006
+#   sudo ./kmsg.sh nvme        NVMe 시간 초과 세 번 뒤 컨트롤러 리셋 → LNX-0035, LNX-0036
+#   sudo ./kmsg.sh xid119      GSP 시간 초과 세 번 뒤 Xid 154       → GPU-XID-119, GPU-XID-154
+#   sudo ./kmsg.sh xid31       앱이 잘못된 주소를 읽음(MMU 오류)     → GPU-XID-031
+#   sudo ./kmsg.sh aer79       PCIe 치명 오류 뒤 GPU 떨어짐          → LNX-0027, GPU-XID-079
+#
 # /dev/kmsg 에 쓰면 **진짜 커널 로그가 됩니다** — journald 가 _TRANSPORT=kernel
 # 로 받고, dmesg 에도 보입니다. 그래서 Vector 가 평소와 똑같이 집어 갑니다.
 # 가짜 파일을 tail 하는 것과 달리 수집 경로를 하나도 안 건너뜁니다.
@@ -50,13 +57,59 @@ noise() {
   put 'audit: type=1400 audit(1763000000.123:456): apparmor="STATUS" operation="profile_load"'
 }
 
+conntrack() {
+  echo "[conntrack] 연결 추적 표 가득 참"
+  for _ in 1 2 3; do put 'nf_conntrack: nf_conntrack: table full, dropping packet'; done
+  put 'net_ratelimit: 1932 callbacks suppressed'
+  put 'nf_conntrack: nf_conntrack: table full, dropping packet'
+}
+
+nvme() {
+  echo "[nvme] NVMe 시간 초과 → 컨트롤러 리셋"
+  put 'nvme nvme0: I/O 412 QID 7 timeout, aborting'
+  put 'nvme nvme0: I/O 413 QID 7 timeout, aborting'
+  put 'nvme nvme0: I/O 414 QID 7 timeout, aborting'
+  sleep 2
+  put 'nvme nvme0: I/O 412 QID 7 timeout, reset controller'
+  put 'nvme nvme0: 63/0/0 default/read/poll queues'
+}
+
+xid119() {
+  echo "[xid119] GSP RPC 시간 초과 → 리셋 필요"
+  for _ in 1 2 3; do
+    put 'NVRM: Xid (PCI:0000:9d:00): 119, pid=2283, name=python3, Timeout after 6s of waiting for RPC response from GPU0 GSP! Expected function 76 (GSP_RM_CONTROL) (0x20801702 0x4).'
+    sleep 1
+  done
+  put 'NVRM: Xid (PCI:0000:9d:00): 154, GPU recovery action changed from 0x0 (None) to 0x1 (GPU Reset Required)'
+}
+
+xid31() {
+  echo "[xid31] 앱의 잘못된 메모리 접근"
+  put 'NVRM: Xid (PCI:0000:07:00): 31, pid=88412, name=python, Ch 00000008, intr 00000000. MMU Fault: ENGINE GRAPHICS GPCCLIENT_T1_3 faulted @ 0x7f2a_1c000000. Fault is of type FAULT_PDE ACCESS_TYPE_VIRT_READ'
+}
+
+aer79() {
+  echo "[aer79] PCIe 치명 오류 → GPU 떨어짐 (5.15 커널 표기)"
+  put 'pcieport 0000:b0:01.0: AER: Uncorrected (Fatal) error received: 0000:b1:00.0'
+  put 'nvidia 0000:b1:00.0: PCIe Bus Error: severity=Uncorrected (Fatal), type=Inaccessible, (Unregistered Agent ID)'
+  put 'pcieport 0000:b0:01.0: AER: Root Port link has been reset'
+  sleep 1
+  put "NVRM: Xid (PCI:0000:b1:00): 79, pid='<unknown>', name=<unknown>, GPU has fallen off the bus."
+  put 'NVRM: GPU 0000:b1:00.0: GPU has fallen off the bus.'
+}
+
 case "${1:-all}" in
   xid48) xid48 ;;
   xid79) xid79 ;;
   oom)   oom ;;
   noise) noise ;;
   all)   xid48; echo; sleep 3; xid79; echo; sleep 3; oom; echo; sleep 3; noise ;;
-  *)     echo "xid48 | xid79 | oom | noise | all"; exit 2 ;;
+  conntrack) conntrack ;;
+  nvme)      nvme ;;
+  xid119)    xid119 ;;
+  xid31)     xid31 ;;
+  aer79)     aer79 ;;
+  *)     echo "xid48 | xid79 | oom | noise | all | conntrack | nvme | xid119 | xid31 | aer79"; exit 2 ;;
 esac
 
 echo

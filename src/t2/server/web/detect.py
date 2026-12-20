@@ -25,6 +25,7 @@ from urllib.parse import quote
 
 from ..store import Episode, Finding, Moment, Scrape
 from . import kit
+from . import notes as notes_box
 from .kit import (
     SEVERITIES,
     SEVERITY_SAYS,
@@ -174,6 +175,8 @@ def render(
     blind: int = 0,
     auto: int | None = None,
     here: str = "detect",
+    notes: dict[str, list[dict]] | None = None,
+    who: str = "",
 ) -> str:
     """감지 화면 한 장.
 
@@ -184,10 +187,12 @@ def render(
     """
     now = now or datetime.now().astimezone()
     token = kit.CLOCK.set(now)
+    marks = notes_box.PAGE.set((notes, who, here) if notes is not None else None)
     try:
         return _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of,
                        view, moments, records, cap, scrapes, nav, blind, auto, here)
     finally:
+        notes_box.PAGE.reset(marks)
         kit.CLOCK.reset(token)
 
 
@@ -235,6 +240,8 @@ def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of
         parts.append(_nothing(record_count, view))
     nav = nav or kit.Nav(records=record_count, packs=len(packs), hosts=len(hosts),
                          detect_hot=hot, detect_all=len(shown) + len(found))
+    if notes_box.PAGE.get() is not None:
+        parts.append(f"<style>{notes_box.CSS}</style>")
     return kit.shell(
         active="detect",
         title="감지",
@@ -559,7 +566,7 @@ def _row(e: Episode, titles: dict[str, str], now: datetime, ident: str,
         f'<tr data-search="{escape(_hay(e, titles))}">'
         f'<td data-label="판정">{kit.verdict_chip(e.verdict)}</td>'
         f'<td class="rec"><a class="rowlink" href="#{ident}"><span class="id">{escape(e.record_id)}</span></a>'
-        f'{_spread(e, family or [])}<span class="title one">{escape(title)}</span></td>'
+        f'{_spread(e, family or [])}{_handled(e, cls)}<span class="title one">{escape(title)}</span></td>'
         f'<td data-label="호스트" class="mono-s">{where}</td>'
         f'<td data-label="상태" class="{cls}">{escape(text)}</td>'
         f'<td data-label="마지막" class="when">{escape(_short(e.last_at))}</td>'
@@ -576,6 +583,7 @@ def _state_row(f: Finding, titles: dict[str, str], ident: str) -> str:
         f'<td data-label="판정">{kit.verdict_chip(_finding_verdict(f))}</td>'
         f'<td class="rec"><a class="rowlink" href="#{ident}"><span class="id">{escape(f.record_id)}</span></a>'
         + ('<span class="draft">초안</span>' if f.status != "verified" else "")
+        + _handled(f, "")
         + f'<span class="title one">{escape(titles.get(f.record_id, ""))}</span></td>'
         f'<td data-label="호스트" class="mono-s">{where}</td>'
         '<td data-label="상태" class="sub">지속 중</td>'
@@ -599,6 +607,7 @@ def _episode_modal(e: Episode, titles, now, ident, moments, record, cap, family)
              f'<div class="line">{escape(e.sample)}</div>']
     if record is not None:
         parts.append(_action(record))
+    parts.append(_notes(e, now, ident))
     parts += [_when(e, moments, cap), _before(e, family)]
     if record is not None:
         parts += [_matched(record), _sources(record)]
@@ -613,8 +622,42 @@ def _state_modal(f: Finding, titles, ident, record) -> str:
         chips += ' <span class="draft">초안</span>'
     parts = [_head(chips, titles.get(f.record_id, ""), where), f'<div class="line">{escape(f.sample)}</div>']
     if record is not None:
-        parts += [_action(record), _matched(record), _sources(record)]
+        parts.append(_action(record))
+    parts.append(_notes(f, None, ident))
+    if record is not None:
+        parts += [_matched(record), _sources(record)]
     return kit.modal(ident, f.record_id, "".join(x for x in parts if x))
+
+
+def _handled(x, cls: str) -> str:
+    """목록 줄의 처리 표시. 아무도 안 본 진행중 장애가 눈에 띄게 합니다."""
+    page = notes_box.PAGE.get()
+    if page is None:
+        return ""
+    rows = page[0].get(notes_box.key_of(x), [])
+    kinds = [r["kind"] for r in rows]
+    if "closed" in kinds:
+        return ' <span class="tag">종료</span>'
+    if "action" in kinds:
+        return f' <span class="tag">조치 {kinds.count("action")}</span>'
+    if "ack" in kinds:
+        who = next(r["who"] for r in rows if r["kind"] == "ack")
+        return f' <span class="tag">확인 · {escape(who)}</span>'
+    if cls == "live":
+        return ' <span class="tag flag">미확인</span>'
+    return ""
+
+
+def _notes(x, now: datetime | None, ident: str) -> str:
+    """처리 기록 칸. 저장소를 안 넘긴 화면(테스트 등)에서는 안 그립니다."""
+    page = notes_box.PAGE.get()
+    if page is None:
+        return ""
+    book, who, here = page
+    key = notes_box.key_of(x)
+    state = _state(x.last_at, now) if now is not None else ("sub", "지속 중")
+    back = here.split("#", 1)[0] + f"#{ident}"
+    return notes_box.box(key, book.get(key, []), first_at=x.first_at, state=state, who=who, back=back)
 
 
 def _nothing(record_count: int, view: View) -> str:

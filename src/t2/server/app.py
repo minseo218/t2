@@ -13,6 +13,8 @@
     GET  /second/report.json   보고서 원문 (JSON, ?days=1|7|30)
     GET  /second/report.md     보고서 초안 (Markdown, 같은 재료)
     POST /second/review    결정 (폼) · POST /second/review/scan 지금 다시 점검
+    POST /second/note      처리 기록 한 줄 (폼 또는 JSON) — 확인 · 조치 · 영향 · 종료
+    GET  /second/notes.json    처리 기록 전부 (?key=)
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
     GET  /health           살아 있는지
@@ -45,6 +47,7 @@ from .web import home as home_page
 from .web import hosts as hosts_page
 from .web import metrics as metrics_page
 from .web import report as report_page
+from .web import notes as notes_page
 from .web import review as review_page
 from .web import source as source_page
 from .web import settings as settings_page
@@ -274,6 +277,9 @@ class Handler(BaseHTTPRequestHandler):
                               "text/markdown; charset=utf-8")
         if path == "/intake":
             return self._json(200, self._intake())
+        if path == "/notes.json":
+            return self._json(200, {"schema": SERVER_SCHEMA, "kinds": notes_page.KINDS,
+                                    "notes": self.hub.store.notes(one("key"))})
         self._oops(404, "그런 길은 없습니다")
 
     def _api(self, url) -> None:
@@ -352,7 +358,7 @@ class Handler(BaseHTTPRequestHandler):
             return (query.get(key) or [None])[0] or None
 
         view = _view(query)
-        ctx = Ctx(self.hub)
+        ctx = self._ctx()
         page = render(
             self.hub.store.episodes(),
             self.hub.titles(),
@@ -369,6 +375,8 @@ class Handler(BaseHTTPRequestHandler):
             blind=len(ctx.watch.blind_records),
             auto=auto,
             here=here,
+            notes=self.hub.store.notes(),
+            who=ctx.who,
         )
         self._html(page)
 
@@ -378,6 +386,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path in {SECOND + "review", SECOND + "review/scan"}:
             return self._review_post("/" + url.path[len(SECOND):])
+        if url.path == SECOND + "note":
+            return self._note_post()
         if url.path == "/metrics":
             return self._metrics(url)
         if url.path in {"/v1/logs", "/v1/metrics"}:
@@ -625,6 +635,60 @@ class Handler(BaseHTTPRequestHandler):
         if who:
             cookie = [("Set-Cookie", f"t2who={quote(who)}; Path=/; Max-Age=31536000; SameSite=Lax")]
         return self._see_other(target, cookie)
+
+    def _note_post(self) -> None:
+        """처리 기록 한 줄. 화면의 폼이면 창으로 돌려보내고, JSON 이면 JSON 으로 답합니다.
+
+        다른 도구(티켓·메신저 봇)가 조치를 넣을 수 있게 JSON 도 받습니다. 그래서
+        보고서 원문의 사람 칸이 화면을 안 거쳐도 찹니다.
+        """
+        if not self._same_origin():
+            return self._oops(403, "다른 곳에서 온 요청은 받지 않습니다")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._oops(400, "Content-Length 를 못 읽었습니다")
+        if length > MAX_FORM:
+            return self._oops(413, "폼이 너무 큽니다")
+        raw = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+        as_json = "json" in (self.headers.get("Content-Type") or "")
+        if as_json:
+            try:
+                got = json.loads(raw or "{}")
+            except ValueError:
+                return self._json(400, {"ok": False, "error": "JSON 을 못 읽었습니다"})
+            if not isinstance(got, dict):
+                return self._json(400, {"ok": False, "error": "JSON 객체 하나를 보내세요"})
+
+            def field(name: str) -> str:
+                value = got.get(name)
+                return "" if value is None else str(value)
+        else:
+            form = parse_qs(raw)
+
+            def field(name: str) -> str:
+                return (form.get(name) or [""])[0]
+
+        key = field("key").strip()
+        kind = field("kind").strip()
+        text = field("text").strip()[: notes_page.MAX_TEXT]
+        who = field("who").strip()[: notes_page.MAX_WHO]
+        now = datetime.now().astimezone().isoformat(timespec="seconds")
+        at_given = field("at").strip()
+        at = notes_page.when_ok(at_given) if at_given else now
+        why = notes_page.check(key, kind, text, who)
+        if why is None and at is None:
+            why = f"시각을 읽지 못했습니다: {at_given!r} (ISO 8601)"
+        if why:
+            return self._json(400, {"ok": False, "error": why}) if as_json else self._oops(400, why)
+        n = self.hub.store.note_add(key=key, kind=kind, text=text, who=who, at=at, written=now)
+        if as_json:
+            return self._json(201, {"ok": True, "id": n, "key": key, "kind": kind, "at": at})
+        back = field("back")
+        # 우리가 만든 주소만 받습니다. 받은 글을 그대로 Location 에 넣으면 남의 사이트로 보내는 데 쓰입니다.
+        if not back.startswith("detect") or any(c in back for c in "\r\n\\") or "//" in back:
+            back = "detect"
+        return self._see_other(back, [("Set-Cookie", f"t2who={quote(who)}; Path=/; Max-Age=31536000; SameSite=Lax")])
 
     def _intake(self) -> dict:
         """들어오는 길의 상태. 바깥 모니터링이 "T2 가 볼 숫자를 받고 있나" 를 물을 때."""

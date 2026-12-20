@@ -113,9 +113,9 @@ def test_repository_smoke_cases_pass_and_json_is_serializable(capsys) -> None:
     )
     assert code == 0
     output = json.loads(capsys.readouterr().out)
-    assert output["total"] == 18
+    assert output["total"] == 23
     assert output["known_false_positives"] == 0
-    assert output["origins"] == {"external": 4, "synthetic": 14}
+    assert output["origins"] == {"external": 4, "synthetic": 19}
     assert output["version_ablation_cases"] == 0
     assert output["unsafe_known_without_version"] == 0
 
