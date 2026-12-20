@@ -125,7 +125,9 @@ jobs:
 
           # 지표: 같은 스크랩을 여섯 번 보내도 **쌓이면 안 됩니다.** ECC 가 꺼져
           # 있는 건 스크랩마다 한 번씩 난 사건이 아니라 하루 종일 그런 상태입니다.
-          printf 'DCGM_FI_DEV_ECC_MODE{gpu="3"} 0\nDCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3"} 2\n' > "$RUNNER_TEMP/m.prom"
+          # ECC 모드는 dcgm-exporter 4.5.3 이름(ECC_CURRENT)으로 보냅니다. GPU-0015 가
+          # 12/12 에 그 이름으로 바뀌었는데 여기는 ECC_MODE 로 남아 그 뒤로 CI 가 빨갰습니다.
+          printf 'DCGM_FI_DEV_ECC_CURRENT{gpu="3"} 0\nDCGM_FI_DEV_ECC_DBE_VOL_TOTAL{gpu="3"} 2\n' > "$RUNNER_TEMP/m.prom"
           for _ in 1 2 3 4 5 6; do
             curl -sf -XPOST --data-binary "@$RUNNER_TEMP/m.prom" \
               "http://127.0.0.1:8420/metrics?host=gpu-07&source=dcgm" > /dev/null
