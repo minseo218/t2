@@ -40,6 +40,8 @@ LIMITS = [
     "T2 는 서비스·매출·사용자 수를 모릅니다. 아는 것은 어느 호스트에서 몇 번, "
     "언제부터 언제까지 났는가까지입니다.",
     "'종료' 는 사람이 끝났다고 적은 것입니다. T2 의 '지금' 은 그것과 따로 갑니다.",
+    "'종료_뒤_다시_남' 이 true 면 사람이 종료를 적은 뒤에도 같은 장치에서 줄이 왔습니다. "
+    "그 종료로 끝났다고 적지 마세요.",
     "severity 는 레코드가 정한 급한 정도이지 사업 영향이 아닙니다.",
     "grounds.still 이 changed 면 판정 뒤에 레코드가 바뀐 것입니다. "
     "지금 레코드 문구로 그때 판정을 설명하면 어긋납니다.",
@@ -122,7 +124,9 @@ def as_json(ctx: Ctx, *, days: int = 7) -> dict:
                  "gone" if here is None else
                  "same" if here == sha else "changed")
         state, quiet_for = _state(x.last_at, now)
-        people = notes_box.summary(book.get(notes_box.key_of(x), []))
+        rows = book.get(notes_box.key_of(x), [])
+        people = notes_box.summary(rows)
+        _, reopened = notes_box.current(rows, x.last_at)
         last_action = people["조치"][-1] if people["조치"] else None
         impacts = [i["내용"] for i in people["영향"] if i["내용"]]
         items.append({
@@ -153,6 +157,7 @@ def as_json(ctx: Ctx, *, days: int = 7) -> dict:
                 "건수": getattr(x, "hits", None),
                 "지금": state,
                 "조용해진_지": quiet_for,
+                "종료_뒤_다시_남": reopened,
                 "사업_영향": " / ".join(impacts) or None,
             },
             "조치_방법": {
@@ -264,6 +269,8 @@ def as_markdown(ctx: Ctx, *, days: int = 7) -> str:
         if people["종료"]:
             close = people["종료"]
             out.append(f"- 종료: {close['시각']} · {close['누가']}" + (f" · {close['메모']}" if close["메모"] else ""))
+            if imp.get("종료_뒤_다시_남"):
+                out.append(f"- 종료 뒤에 다시 났습니다. 마지막 발생 {imp['마지막']}")
         if people["인지"] or people["조치"] or people["종료"]:
             out.append("- (사람이 적은 것)")
         out.append("")

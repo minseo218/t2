@@ -763,22 +763,34 @@ def _state_modal(f: Finding, titles, ident, record) -> str:
 
 
 def _handled(x, cls: str) -> str:
-    """목록 줄의 처리 표시. 아무도 안 본 진행중 장애가 눈에 띄게 합니다."""
+    """목록 줄의 처리 표시. 아무도 안 본 진행중 장애가 눈에 띄게 합니다.
+
+    종료를 적은 뒤에 같은 장치에서 다시 났으면 그 종료는 지난 일입니다(`notes.current`).
+    그때는 `재발` 을 붙이고, 그 뒤에 적은 것만 봅니다. 아무도 안 적었으면 눈에 띄게 둡니다.
+    """
     page = notes_box.PAGE.get()
     if page is None:
         return ""
-    rows = page[0].get(notes_box.key_of(x), [])
+    rows, reopened = notes_box.current(page[0].get(notes_box.key_of(x), []), x.last_at)
     kinds = [r["kind"] for r in rows]
+    head = (_again(x) + " · ") if reopened else ""
     if "closed" in kinds:
         return ' <span class="tag">종료</span>'
     if "action" in kinds:
-        return f' <span class="tag">조치 {kinds.count("action")}</span>'
+        return f' <span class="tag">{head}조치 {kinds.count("action")}</span>'
     if "ack" in kinds:
         who = next(r["who"] for r in rows if r["kind"] == "ack")
-        return f' <span class="tag">확인 · {escape(who)}</span>'
+        return f' <span class="tag">{head}확인 · {escape(who)}</span>'
     if cls == "live":
-        return ' <span class="tag flag">확인 전</span>'
+        return f' <span class="tag flag">{head}확인 전</span>'
+    if reopened:
+        return f' <span class="tag flag">{_again(x)}</span>'
     return ""
+
+
+def _again(x) -> str:
+    """종료 뒤에 다시 걸린 것을 부르는 말. 상태로 걸린 것은 사라진 적 없이 이어진 것입니다."""
+    return "재발" if isinstance(x, Episode) else "종료 뒤 지속"
 
 
 def _notes(x, now: datetime | None, ident: str) -> str:
@@ -790,7 +802,9 @@ def _notes(x, now: datetime | None, ident: str) -> str:
     key = notes_box.key_of(x)
     state = _state(x.last_at, now) if now is not None else ("sub", "지속 중")
     back = here.split("#", 1)[0] + f"#{ident}"
-    return notes_box.box(key, book.get(key, []), first_at=x.first_at, state=state, who=who, back=back)
+    again = "종료 뒤 재발" if isinstance(x, Episode) else "종료 뒤 지속"
+    return notes_box.box(key, book.get(key, []), first_at=x.first_at, state=state, who=who, back=back,
+                         last_at=x.last_at, again=again)
 
 
 def _nothing(record_count: int, view: View) -> str:

@@ -85,10 +85,40 @@ def summary(rows: list[dict]) -> dict:
     }
 
 
+def current(rows: list[dict], last_at: str | None) -> tuple[list[dict], bool]:
+    """지금 일에 해당하는 기록, 그리고 사람이 `종료` 를 적은 뒤에 다시 났는지.
+
+    처리 기록은 그때그때의 발생이 아니라 장애 키(호스트 · 레코드 · 장치)에 붙습니다.
+    같은 장치에서 같은 일이 다시 나면 같은 키로 들어옵니다. 종료 기록만 보고
+    `종료` 로 그리면 재발을 놓칩니다. 그래서 마지막 종료보다 뒤에 줄이 왔으면
+    그 종료는 지난 일로 두고, 그 뒤에 적은 것만 지금 일로 봅니다.
+    시각을 못 읽으면 종료를 그대로 둡니다.
+    """
+    last = max((i for i, r in enumerate(rows) if r["kind"] == "closed"), default=None)
+    if last is None:
+        return rows, False
+    closed_at, seen = _aware(rows[last]["at"]), _aware(last_at)
+    if closed_at is None or seen is None or seen <= closed_at:
+        return rows, False
+    return rows[last + 1:], True
+
+
+def _aware(text: str | None) -> datetime | None:
+    when = kit.parse(text)
+    if when is not None and when.tzinfo is None:
+        when = when.astimezone()  # 시각대 없는 글은 서버 시각대로 봅니다 (when_ok 와 같은 선)
+    return when
+
+
 def box(key: str, rows: list[dict], *, first_at: str, state: tuple[str, str],
-        who: str = "", back: str = "detect") -> str:
-    """창 안의 처리 기록. 흐름 한 줄 + 적는 칸."""
+        who: str = "", back: str = "detect", last_at: str | None = None, again: str = "종료 뒤 재발") -> str:
+    """창 안의 처리 기록. 흐름 한 줄 + 적는 칸.
+
+    `again` 은 종료를 적은 뒤에 다시 났을 때 현재 줄에 붙일 말입니다.
+    상태로 걸린 것(Finding)은 사라지지 않고 이어진 것이라 '종료 뒤 지속' 으로 받습니다.
+    """
     cls, text = state
+    now_rows, reopened = current(rows, last_at)
     steps = [
         ("감지", _stamp(first_at), "T2", ""),
     ]
@@ -102,14 +132,16 @@ def box(key: str, rows: list[dict], *, first_at: str, state: tuple[str, str],
         + "</li>"
         for label, at, by, body in steps
     )
-    closed = any(r["kind"] == "closed" for r in rows)
     now = f'<span class="{cls}">{escape(text)}</span>'
-    if closed:
+    if reopened:
+        now += f' <span class="tag flag">{escape(again)}</span>'
+    elif any(r["kind"] == "closed" for r in rows):
         now += ' <span class="sub">· 종료 기록 있음</span>'
     items += f"<li><b>현재</b>{now}</li>"
 
+    pick = _next(now_rows)
     options = "".join(
-        f'<option value="{k}"{" selected" if k == _next(rows) else ""}>{v}</option>' for k, v in KINDS.items()
+        f'<option value="{k}"{" selected" if k == pick else ""}>{v}</option>' for k, v in KINDS.items()
     )
     form = (
         f'<form class="note-form" method="post" action="note">'

@@ -197,3 +197,53 @@ def test_the_list_says_before_ack_until_someone_writes(tmp_path):
         assert "확인 · 민서" in detect._handled(x, "live")
     finally:
         notes.PAGE.reset(mark)
+
+
+def test_a_line_after_closed_reopens_the_incident(tmp_path):
+    """종료를 적은 뒤에 같은 장치에서 다시 나면 `종료` 로 덮지 않습니다. 재발을 놓치면 안 됩니다.
+
+    줄은 -30 · -20 · -15 분에 왔습니다. 종료를 -16 분에 적었으니 -15 분 줄은 종료 뒤입니다.
+    """
+    from t2.server.web import detect
+
+    h = seeded(tmp_path)
+    key = key_of(h)
+    h.store.note_add(key=key, kind="ack", text="", who="민서", at=at(-25), written=at(-25))
+    h.store.note_add(key=key, kind="action", text="상한 올림", who="민서", at=at(-24), written=at(-24))
+    h.store.note_add(key=key, kind="closed", text="정상", who="민서", at=at(-16), written=at(-16))
+    x = h.store.episodes()[0]
+
+    def tag(cls: str) -> str:
+        mark = notes.PAGE.set((h.store.notes(), "", "detect"))
+        try:
+            return detect._handled(x, cls)
+        finally:
+            notes.PAGE.reset(mark)
+
+    assert "재발 · 확인 전" in tag("live") and "flag" in tag("live")
+    assert "재발" in tag("quiet") and "종료" not in tag("quiet")      # 조용해져도 아무도 안 봤으면 남깁니다
+
+    page = notes.box(key, h.store.notes()[key], first_at=x.first_at, state=("live", "진행중"),
+                     last_at=x.last_at)
+    assert "종료 뒤 재발" in page and "종료 기록 있음" not in page
+    assert '<option value="ack" selected>' in page                   # 다음 칸은 다시 확인부터
+
+    rep = source.as_json(Ctx(h, now=NOW), days=7)["장애"][0]
+    assert rep["영향도"]["종료_뒤_다시_남"] is True
+    assert rep["사람이_적은_것"]["종료"]["메모"] == "정상"              # 적은 것은 그대로 둡니다
+    assert "종료 뒤에 다시 났습니다" in source.as_markdown(Ctx(h, now=NOW), days=7)
+
+    h.store.note_add(key=key, kind="ack", text="", who="지훈", at=at(-14), written=at(-14))
+    assert "재발 · 확인 · 지훈" in tag("live")
+
+    h.store.note_add(key=key, kind="closed", text="", who="지훈", at=at(-5), written=at(-5))
+    assert tag("live") == ' <span class="tag">종료</span>'
+    assert source.as_json(Ctx(h, now=NOW), days=7)["장애"][0]["영향도"]["종료_뒤_다시_남"] is False
+
+
+def test_closed_after_the_last_line_stays_closed():
+    rows = [{"kind": "ack", "at": "2026-12-20T14:25:00+09:00"},
+            {"kind": "closed", "at": "2026-12-20T14:40:00+09:00"}]
+    assert notes.current(rows, "2026-12-20T05:29:32Z") == (rows, False)   # 14:29 KST 가 마지막 줄
+    assert notes.current(rows, "2026-12-20T05:41:00Z") == ([], True)      # 14:41 KST 에 다시 옴
+    assert notes.current(rows, None) == (rows, False)                     # 시각을 모르면 종료를 믿습니다
