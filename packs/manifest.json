@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T03:43:13+00:00",
+  "generated_at": "2026-12-20T03:47:52+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -346,7 +346,7 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 853,
-      "sha256": "c4f0a668f22a0e7882d96c27e6fb0989f9763a0cd0aaa90399f0e04349a3c6b1",
+      "sha256": "2bc86dcf0f94b504305ccf67a696f5b62aae9a02372d43d8e25efab1c66523b1",
       "files": {
         "nvidia-gpu/buckets.yaml": "b7cafdac8a831b53a6f85d029dbfc4d09226a911765ea52866b9f880a199dea8",
         "nvidia-gpu/components.yaml": "160eeb5435b2ac1703f33f7438a5c0ac3d5a67d20e565a9aad8741e992c8b95c",
@@ -1115,7 +1115,7 @@
         "nvidia-gpu/issues/GPU-XID-151.yaml": "dfe04877163c91534fb065ef727d1924bccbe63a6fd32c4edc6022131ae8eda9",
         "nvidia-gpu/issues/GPU-XID-152.yaml": "8d9e7700a0e601889f3dec6f1bae5763ca9ad54ba89dd93289ab5e6568002221",
         "nvidia-gpu/issues/GPU-XID-153.yaml": "87665c7edeaa1b0d0ae0a1c77905f9f45764430f7fcffb245811737963938f9c",
-        "nvidia-gpu/issues/GPU-XID-154.yaml": "6d30f40a4864469329ad4863c38f90b834c3de005e77471fcb3ee32934519ff8",
+        "nvidia-gpu/issues/GPU-XID-154.yaml": "df30134ed1a1bcbf925e58173b1c53f9932320b489c94ca4c9a5e02056c7b9c7",
         "nvidia-gpu/issues/GPU-XID-155.yaml": "ce1e3b1676045ffa97d8af5d7b07199654d0a6d671550ade74525f5772015110",
         "nvidia-gpu/issues/GPU-XID-156.yaml": "fcef0def0b2f4accb58dbe4a5bcf8f8bfed12170a3e86f44a32017ac821f4e13",
         "nvidia-gpu/issues/GPU-XID-157.yaml": "8e482cc098137e85526890180122039cfd062cff3374dd0675d82604b2f79d4a",
@@ -6550,7 +6550,7 @@
     "GPU-XID-154": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-XID-154.yaml",
-      "sha256": "6d30f40a4864469329ad4863c38f90b834c3de005e77471fcb3ee32934519ff8"
+      "sha256": "df30134ed1a1bcbf925e58173b1c53f9932320b489c94ca4c9a5e02056c7b9c7"
     },
     "GPU-XID-155": {
       "pack": "nvidia-gpu",
@@ -7248,5 +7248,5 @@
       "sha256": "9aeae322eaf8e03299e7ff5d82c262a08320ae7754477878f19e09d45ff316b7"
     }
   },
-  "kb_sha256": "2dd8ca39d114eaf09330a4378a216fb4e392069be50db67d31c960efaf5246b0"
+  "kb_sha256": "21215a46d96a276c197705002dcd96a8d7de49b3dfa11e002b8dba355bf317c8"
 }
