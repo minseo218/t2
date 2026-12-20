@@ -20,5 +20,9 @@ workaround: |
   같이 찍힌 스택에서 어느 함수·모듈인지 봅니다. VM 이면 호스트 쪽 steal time 을 먼저 봅니다.
   같은 모듈이 반복되면 그 드라이버 버전을 의심합니다.
 
+  확인:
+    journalctl -k | grep -A30 -E 'rcu: .*stall'
+    vmstat 1 5   # VM 이면 st 열이 steal time
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/kernel/rcu/tree_stall.h

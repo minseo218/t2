@@ -16,5 +16,11 @@ workaround: |
   서버 쪽과 네트워크를 먼저 봅니다. soft 마운트가 아니면 프로세스가 영영 안 풀립니다 —
   마운트 옵션도 같이 검토합니다.
 
+  확인:
+    journalctl -k | grep -E 'nfs: server .* (not responding|OK)'
+    findmnt -t nfs,nfs4 -o TARGET,SOURCE,OPTIONS   # soft · hard, timeo
+    nfsstat -c
+    ping -c3 <서버>; rpcinfo -p <서버>
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/net/sunrpc/clnt.c

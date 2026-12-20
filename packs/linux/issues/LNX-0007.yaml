@@ -16,5 +16,11 @@ workaround: |
   같은 시각에 "NIC Link is Up"이 따라오면 순단입니다. 반복되면 케이블과 광모듈을
   먼저 바꿔보고, 스위치 쪽 포트 카운터를 같이 봅니다.
 
+  확인:
+    journalctl -k | grep -E 'NIC Link is (Down|Up)'   # 바로 Up 이 따라오면 순단
+    ip -s link show <인터페이스>
+    sudo ethtool -S <인터페이스> | grep -iE 'err|crc|drop'
+    sudo ethtool -m <인터페이스>   # 광모듈 수광 세기 · 온도
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/ethernet/intel/e1000e/netdev.c

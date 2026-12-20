@@ -17,5 +17,10 @@ workaround: |
   같은 라이브러리에서 반복되면 그 패키지 버전을 봅니다. 여러 프로세스가 아무 데서나
   죽으면 메모리 불량일 수 있으니 EDAC(LNX-0010)과 같이 봅니다.
 
+  확인:
+    journalctl -k | grep segfault | tail   # 줄 끝 'in <라이브러리>'
+    coredumpctl list | tail
+    rpm -qf <라이브러리 경로> || dpkg -S <라이브러리 경로>
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/mm/fault.c

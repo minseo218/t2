@@ -16,5 +16,9 @@ workaround: |
   auditctl -s 로 backlog_limit 와 lost 를 봅니다. 규칙이 과하면 줄이고, 아니면
   -b 로 backlog_limit 를 올립니다.
 
+  확인:
+    sudo auditctl -s   # backlog, backlog_limit, lost
+    sudo auditctl -l | wc -l
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/kernel/audit.c

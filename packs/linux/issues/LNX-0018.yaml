@@ -17,5 +17,10 @@ workaround: |
   재부팅으로 살린 뒤 스택과 BMC(SEL) 로그를 같이 봅니다. 하드웨어 오류(MCE, NMI)가
   같이 있으면 그쪽, 없으면 펌웨어와 드라이버를 의심합니다.
 
+  확인:
+    journalctl -k -b -1 | grep -B5 -A30 'hard LOCKUP'   # 재부팅 뒤 이전 부팅
+    sudo ipmitool sel elist | tail -20
+    sudo ras-mc-ctl --errors
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/kernel/watchdog.c

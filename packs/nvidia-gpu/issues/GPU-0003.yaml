@@ -42,6 +42,11 @@ details: |
 workaround: |
   해당 GPU를 작업에서 빼고 리셋하거나 노드를 재부팅합니다.
 
+  확인:
+    nvidia-smi -q -d ECC   # Volatile · Aggregate 의 Double Bit
+    nvidia-smi -q -d ROW_REMAPPER   # Pending: Yes 면 리셋 필요
+    journalctl -k | grep -E 'Xid .*: (48|63|64|94|95),'
+
 references:
   - https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_fields.h
   - https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_errors.h

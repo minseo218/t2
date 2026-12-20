@@ -19,5 +19,10 @@ workaround: |
   ss -s 와 /proc/net/sockstat 으로 orphan 과 mem 값을 봅니다. 연결을 닫지 않는 앱이
   있는지 먼저 보고, 정상 부하라면 tcp_mem·tcp_max_orphans 를 올립니다.
 
+  확인:
+    cat /proc/net/sockstat   # orphan, mem(페이지)
+    ss -s
+    sysctl net.ipv4.tcp_mem net.ipv4.tcp_max_orphans
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/net/ipv4/tcp.c

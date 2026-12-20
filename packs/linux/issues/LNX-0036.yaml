@@ -18,6 +18,13 @@ workaround: |
   줄의 CSTS 값을 봅니다. 0xffffffff 면 PCIe 에서 장치가 떨어진 것이라 AER(LNX-0027)과 같이 봅니다.
   반복되면 펌웨어 업데이트나 교체를 잡습니다.
 
+  확인:
+    journalctl -k | grep -E 'nvme.*(timeout|reset|CSTS)'
+    sudo nvme smart-log /dev/<nvmeX>
+    sudo nvme error-log /dev/<nvmeX> | head -40
+    sudo nvme list   # FW Rev
+    sudo lspci -vv -s <PCI 주소> | grep -E 'LnkSta|UESta'
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/nvme/host/pci.c
   - https://raw.githubusercontent.com/torvalds/linux/v5.15/drivers/nvme/host/pci.c

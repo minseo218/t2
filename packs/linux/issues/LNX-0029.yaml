@@ -16,5 +16,11 @@ workaround: |
   같은 시각 블록 장치 오류(LNX-0009)를 먼저 봅니다. 장치가 멀쩡하면 언마운트 후 fsck 를 돌립니다.
   재마운트로 덮으면 같은 일이 반복됩니다.
 
+  확인:
+    journalctl -k | grep -E 'aborted journal|EXT4-fs error|I/O error'
+    sudo smartctl -H /dev/<장치>
+    sudo dumpe2fs -h /dev/<장치> | grep -iE 'state|errors'
+    sudo e2fsck -n /dev/<장치>   # 언마운트 뒤, 읽기만
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/fs/ext4/ext4_jbd2.c

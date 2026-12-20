@@ -16,5 +16,10 @@ workaround: |
   블록 장치 상태를 먼저 확인합니다. 그 뒤 언마운트하고 xfs_repair -n 으로 범위를 본 다음
   복구합니다. 백업이 최신인지 먼저 확인합니다.
 
+  확인:
+    journalctl -k | grep -E 'XFS .*(Corruption|metadata|I/O error)'
+    sudo smartctl -H /dev/<장치>
+    sudo xfs_repair -n /dev/<장치>   # 언마운트 뒤, 읽기만
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/fs/xfs/xfs_error.c

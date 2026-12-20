@@ -17,5 +17,10 @@ workaround: |
   errno 가 -5 면 장치를, -28 이면 btrfs filesystem usage 로 메타데이터 공간을 봅니다.
   언마운트 후 btrfs check 는 읽기 전용(--readonly)으로 먼저 돌립니다.
 
+  확인:
+    sudo btrfs device stats <마운트 지점>
+    sudo btrfs filesystem usage <마운트 지점>
+    sudo btrfs check --readonly /dev/<장치>   # 언마운트 뒤
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/fs/btrfs/messages.c

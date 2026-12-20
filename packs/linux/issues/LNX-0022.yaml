@@ -17,5 +17,10 @@ workaround: |
   ip neigh | wc -l 로 실제 개수를 보고 net.ipv4.neigh.default.gc_thresh1/2/3 을 올립니다.
   IPv6 면 net.ipv6.neigh 쪽도 같이 봅니다.
 
+  확인:
+    ip -4 neigh | wc -l; ip -6 neigh | wc -l
+    sysctl net.ipv4.neigh.default.gc_thresh1 net.ipv4.neigh.default.gc_thresh2 net.ipv4.neigh.default.gc_thresh3
+    ip neigh | awk '{print $3}' | sort | uniq -c | sort -rn | head   # 인터페이스별
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/net/core/neighbour.c

@@ -16,5 +16,10 @@ workaround: |
   fs.file-max 와 서비스의 LimitNOFILE 을 같이 봅니다. 그 전에 **누가 안 닫고 있는지**를
   먼저 찾습니다 — 한계를 올리는 건 대개 미루기입니다.
 
+  확인:
+    cat /proc/sys/fs/file-nr   # 할당 · 미사용 · 한계
+    for p in /proc/[0-9]*; do echo "$(sudo ls $p/fd 2>/dev/null | wc -l) $(cat $p/comm 2>/dev/null)"; done | sort -rn | head
+    systemctl show <서비스> -p LimitNOFILE
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/fs/file_table.c

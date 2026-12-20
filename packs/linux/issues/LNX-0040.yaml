@@ -16,5 +16,10 @@ details: |
 workaround: |
   같은 시각 MCE(LNX-0013)나 EDAC 줄로 어느 DIMM 인지 찾아 교체를 잡습니다.
 
+  확인:
+    journalctl -k | grep -E 'Memory failure|recovery action'
+    grep HardwareCorrupted /proc/meminfo
+    sudo ras-mc-ctl --errors
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/mm/memory-failure.c

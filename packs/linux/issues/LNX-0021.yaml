@@ -16,5 +16,10 @@ workaround: |
   /proc/net/bonding/<본딩 이름> 에서 슬레이브마다 상태를 봅니다. 스위치 쪽 포트와
   LACP 설정, 케이블을 확인합니다.
 
+  확인:
+    cat /proc/net/bonding/<본딩 이름>   # 슬레이브마다 MII Status
+    ip -br link
+    sudo ethtool <슬레이브>
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/net/bonding/bond_main.c

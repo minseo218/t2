@@ -16,5 +16,10 @@ workaround: |
   앞쪽 로그에서 왜 offline 이 됐는지(타임아웃, 리셋 실패) 봅니다. 장치가 살아 있으면
   echo running > /sys/block/<장치>/device/state 로 살려 보고, 아니면 교체합니다.
 
+  확인:
+    journalctl -k | grep -E 'rejecting I/O to offline|timing out command|Device offlined'
+    cat /sys/block/<장치>/device/state
+    sudo smartctl -H /dev/<장치>
+
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/scsi/scsi_lib.c

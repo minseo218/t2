@@ -29,5 +29,9 @@ workaround: |
   지켜봅니다. 지금 당장 할 일은 없습니다. 반복되면 냉각을 봅니다 —
   한 대만 그러면 그 장비를, 랙 전체가 그러면 공조를 봅니다.
 
+  확인:
+    nvidia-smi -q -d TEMPERATURE,PERFORMANCE   # Slowdown Temp, 클럭 제한 이유
+    nvidia-smi --query-gpu=index,temperature.gpu,fan.speed,power.draw --format=csv
+
 references:
   - https://github.com/NVIDIA/DCGM/blob/master/dcgmlib/dcgm_fields.h
