@@ -245,6 +245,27 @@ def verdict_chip(value: str) -> str:
     return f'<span class="vd vd-{escape(value)}">{escape(label)}</span>'
 
 
+def via_chip(source: str, via) -> str:
+    """**어디서 받은 것인지** 한 눈에. 소스 이름과 들어온 길을 같이 답니다.
+
+    장애를 들여다보는 사람이 제일 먼저 묻는 게 "이거 어디서 온 숫자냐" 입니다.
+    안 적어 두면 화면만 보고는 못 알아내고, 장비에 들어가 수집기 설정을 열어야
+    합니다. 길을 모르는 예전 기록은 **모른다고 적습니다** — 지어내지 않습니다.
+    """
+    from ..store import ROUTE_LABEL
+
+    route = getattr(via, "route", "") or ""
+    agent = getattr(via, "agent", "") or ""
+    if not source and not route:
+        return ""
+    label = ROUTE_LABEL.get(route, route) if route else "들어온 길 모름"
+    name = escape(source) if source else "소스 모름"
+    title = f"{label} · {agent}" if agent else label
+    return (f'<span class="via" title="{escape(title)}">'
+            f'<span class="via-src">{name}</span>'
+            f'<span class="via-way">{escape(label)}</span></span>')
+
+
 def feed_dot(state: str, text: str | None = None) -> str:
     """수집 현황의 상태. **점**입니다 — 심각도 딱지와 모양으로 갈립니다."""
     label = text if text is not None else FEED_LABEL.get(state, state)
@@ -881,6 +902,13 @@ a.kpi:hover { transform: translateY(-2px); box-shadow: var(--shadow-up); }
 .vd-known { background: var(--text); color: var(--bg); }
 .vd-possible { border-color: var(--axis); border-style: dashed; color: var(--muted); }
 .vd-incomplete, .vd-unknown { border-color: var(--hairline); color: var(--faint); }
+/* 어디서 받은 것인지. 소스 이름은 진하게, 길은 옅게 붙여 한 덩어리로 읽힙니다. */
+.via { display: inline-flex; align-items: stretch; border-radius: var(--pill);
+       overflow: hidden; font-size: .72rem; font-weight: 600; white-space: nowrap;
+       border: 1px solid var(--hairline); vertical-align: middle; }
+.via-src { padding: .1rem .45rem; background: var(--hairline); color: var(--text);
+           font-family: var(--mono, monospace); }
+.via-way { padding: .1rem .5rem; color: var(--muted); font-weight: 500; }
 .st { display: inline-flex; align-items: center; gap: .4rem; font-size: .82rem;
       white-space: nowrap; }
 .st i { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--none); }

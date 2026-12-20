@@ -602,7 +602,8 @@ def _episode_modal(e: Episode, titles, now, ident, moments, record, cap, family)
     cls, text = _state(e.last_at, now)
     where = (escape(e.host) + (f" · {escape(e.label)}" if e.entity else "")
              + f' · <span class="{cls}">{escape(text)}</span>')
-    parts = [_head(kit.sev_chip(e.severity) + " " + kit.verdict_chip(e.verdict),
+    parts = [_head(kit.sev_chip(e.severity) + " " + kit.verdict_chip(e.verdict)
+                   + " " + kit.via_chip(e.source, e.via),
                    titles.get(e.record_id, ""), where),
              f'<div class="line">{escape(e.sample)}</div>']
     if record is not None:
@@ -618,6 +619,7 @@ def _state_modal(f: Finding, titles, ident, record) -> str:
     where = (escape(f.host) + (f" · {escape(f.label)}" if f.entity else "")
              + f" · 지속 상태 · 최초 감지 {escape(_short(f.first_at))} · 최근 확인 {escape(_short(f.last_at))}")
     chips = kit.sev_chip(f.severity) + " " + kit.verdict_chip(_finding_verdict(f))
+    chips += " " + kit.via_chip(f.source, f.via)
     if f.status != "verified":
         chips += ' <span class="draft">초안</span>'
     parts = [_head(chips, titles.get(f.record_id, ""), where), f'<div class="line">{escape(f.sample)}</div>']

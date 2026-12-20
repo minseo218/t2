@@ -105,11 +105,30 @@ def _host_row(ctx: Ctx, h: Host, ident: str) -> str:
     )
 
 
+def _came_from(route: str, url: str | None, every: int | None, agent: str) -> str:
+    """**어느 길로 들어온 것인지** 한 줄.
+
+    예전에는 긁어 온 게 아니면 전부 "푸시 수신 (POST /metrics)" 이라고 적었는데,
+    OTLP 로 온 것까지 그렇게 적혀서 **틀린 주소**를 보여 줬습니다. 끊겼을 때
+    손댈 곳이 수집기냐 대상 주소냐가 갈리니, 길은 길대로 적습니다.
+
+    보낸 쪽 이름(`User-Agent`)은 그쪽이 적은 말이라 괄호에 둡니다.
+    """
+    from ...server.store import ROUTE_LABEL
+
+    said = f" · {escape(agent)}" if agent and route != "scrape" else ""
+    if route == "scrape" or (not route and url):
+        return f"{escape(url or '')}{f' · {every}초마다' if every else ''} · T2 가 긁어옴"
+    if route:
+        return escape(ROUTE_LABEL.get(route, route)) + said
+    return "들어온 길 모름"
+
+
 def _host_modal(ctx: Ctx, h: Host, ident: str) -> str:
     now = ctx.now
     parts = []
     for m in h.metrics:
-        where = f"{escape(m.url)} · {m.every}초마다" if m.url else "푸시 수신 (POST /metrics)"
+        where = _came_from(m.route, m.url, m.every, m.agent)
         when = f" · 마지막 수집 {escape(kit.ago(m.at, now))}" if m.at else ""
         rate = f" · 24시간 수집율 {m.received:.0%}" if m.received is not None else ""
         extra = ""
@@ -123,7 +142,9 @@ def _host_modal(ctx: Ctx, h: Host, ident: str) -> str:
         )
     if h.lines:
         items = "".join(
-            f'<li><b class="mono-s">{escape(x.source)}</b><span class="sub">마지막 {escape(kit.ago(x.last_at, now))}'
+            f'<li><b class="mono-s">{escape(x.source)}</b>'
+            f'<span class="sub">{_came_from(x.route, None, None, x.agent)}'
+            f" · 마지막 {escape(kit.ago(x.last_at, now))}"
             f" · 수신 {kit.n(x.lines)}줄 · 매칭 {kit.n(x.hits)}</span></li>"
             for x in h.lines
         )

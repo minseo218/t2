@@ -78,6 +78,10 @@ class Metric:
     """지난 24시간, 30분 칸 48개. (상태, 설명). 상태는 ok · partial · down · none."""
     received: float | None = None
     """지난 24시간 중 받은 칸의 비율. 처음 받은 뒤부터 셉니다."""
+    route: str = ""
+    """lines · otlp · push · scrape. 빈 값이면 이 칸을 적기 전에 쌓인 기록입니다."""
+    agent: str = ""
+    """보낸 쪽이 `User-Agent` 에 적어 보낸 이름."""
 
 
 @dataclass
@@ -88,6 +92,8 @@ class Line:
     last_at: str
     lines: int
     hits: int
+    route: str = ""
+    agent: str = ""
 
 
 @dataclass
@@ -203,7 +209,8 @@ def watch(hub, now: datetime) -> Watch:
             m.history, m.received = _history(pulses.get((name, source), {}), now_slot, now)
             host.metrics.append(m)
         host.lines = [
-            Line(x["host"], x["source"], x["first_at"], x["last_at"], x["lines"], x["hits"])
+            Line(x["host"], x["source"], x["first_at"], x["last_at"], x["lines"], x["hits"],
+                 x.get("route") or "", x.get("agent") or "")
             for x in heard
             if x["host"] == name
         ]
@@ -348,6 +355,7 @@ def _metric(hub, host, source, scrape, target, now) -> Metric:
     if scrape is not None:
         m.at, m.seen, m.names = scrape.at, scrape.seen, scrape.names
         m.missing, m.also = list(scrape.missing), dict(scrape.also)
+        m.route, m.agent = scrape.via.route, scrape.via.agent
     if target and target.get("error"):
         m.state = "down"
         m.why = f"수집 실패: {plain_error(target['error'], raw=False)}"

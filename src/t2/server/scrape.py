@@ -40,6 +40,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import urlparse
 
+from .store import Via
+
 # 프로메테우스 텍스트도 받게 둡니다. OpenMetrics 를 먼저 적어서, 둘 다 낼 수
 # 있는 exporter 는 OpenMetrics 로 내놓게 합니다.
 ACCEPT = (
@@ -197,7 +199,8 @@ class Scraper:
         except (urllib.error.URLError, OSError, ValueError, UnicodeDecodeError) as exc:
             return str(exc) or exc.__class__.__name__
         try:
-            self.hub.take_metrics(target.host, text, target.source, _now())
+            self.hub.take_metrics(target.host, text, target.source, _now(),
+                                  via=Via(route="scrape", agent=target.url))
         except Exception as exc:  # noqa: BLE001 — 판정이 터져도 서버는 삽니다
             return f"읽다가: {exc}"
         return None

@@ -40,6 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .core import Hub, unexpanded
+from .store import Via
 from . import page as first
 from .web.detect import View, export_csv, render
 from .web import collect as collect_page
@@ -116,6 +117,17 @@ class Handler(BaseHTTPRequestHandler):
         """줄마다 한 줄씩 찍으면 로그가 로그를 낳습니다. 조용히 둡니다."""
 
     # ── 받기 ─────────────────────────────────────────────────
+
+    def _via(self, route: str) -> Via:
+        """어느 길로 들어왔는지 + 보낸 쪽이 적어 보낸 이름.
+
+        `User-Agent` 는 보내는 쪽이 적는 글이라 **증명이 아닙니다.** 그래도
+        otelcol 과 vector 와 curl 을 가르는 건 이것뿐이고, 수집기를 바꿔
+        끼웠는지는 화면에서 이걸로 압니다. 길면 자릅니다 — 화면에 한 줄로
+        들어가야 하고, 긴 글을 그대로 두면 표가 밀립니다.
+        """
+        said = (self.headers.get("User-Agent") or "").strip()
+        return Via(route=route, agent=said[:80])
 
     def _body(self) -> bytes | None:
         try:
@@ -418,6 +430,7 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(items, list):
             return self._oops(400, "lines 는 배열이어야 합니다")
 
+        via = self._via("lines")
         taken, stored = [], 0
         for one in items:
             if isinstance(one, str):
@@ -426,7 +439,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._oops(400, "lines 의 각 항목에 line 이 있어야 합니다")
             # 시각을 안 주면 **받은 때**입니다. 찍힌 때가 아니라서 파이프라인이
             # 밀리면 그만큼 어긋납니다. 보내는 쪽이 주는 게 낫습니다.
-            result = self.hub.take(host, source, one["line"], one.get("at") or _now())
+            result = self.hub.take(host, source, one["line"], one.get("at") or _now(),
+                                   via=via)
             stored += result.stored
             if result.matched:
                 taken.append({"matched": result.matched,
@@ -434,7 +448,7 @@ class Handler(BaseHTTPRequestHandler):
                               "entity": result.entity})
         # 줄이 들어오긴 한다는 것만 남깁니다 — 건수와 시각. 내용은 안 남깁니다.
         self.hub.store.heard(
-            host=host, source=source, at=_now(), lines=len(items), hits=len(taken)
+            host=host, source=source, at=_now(), lines=len(items), hits=len(taken), via=via
         )
         self._json(200, {
             "schema": SERVER_SCHEMA,
@@ -481,6 +495,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._oops(400, "OTLP 는 객체 하나입니다")
 
         now = _now()
+        via = self._via("otlp")
         if url.path == "/v1/logs":
             taken = logs_in(payload, host=host, source=source, at=now)
             # 줄이 들어오긴 한다는 것만 남깁니다 — 호스트·소스마다 건수와
@@ -492,20 +507,21 @@ class Handler(BaseHTTPRequestHandler):
                     # 두 번 쌓입니다. 규격대로 이 줄만 빼고 이유를 돌려줍니다.
                     taken.drop("호스트 이름이 안 펴짐")
                     continue
-                result = self.hub.take(one.host, one.source, one.line, one.at)
+                result = self.hub.take(one.host, one.source, one.line, one.at, via=via)
                 seen = heard.setdefault((one.host, one.source), [0, 0])
                 seen[0] += 1
                 if result.matched:
                     seen[1] += 1
             for (where, which), (count, hits) in heard.items():
-                self.hub.store.heard(host=where, source=which, at=now, lines=count, hits=hits)
+                self.hub.store.heard(host=where, source=which, at=now,
+                                     lines=count, hits=hits, via=via)
         else:
             taken = metrics_in(payload, host=host, source=source, at=now)
             for one in taken.scrapes:
                 if unexpanded(one.host):
                     taken.drop("호스트 이름이 안 펴짐")
                     continue
-                self.hub.take_metrics(one.host, one.text, one.source, one.at)
+                self.hub.take_metrics(one.host, one.text, one.source, one.at, via=via)
 
         answer: dict = {}
         if taken.dropped:
@@ -550,7 +566,7 @@ class Handler(BaseHTTPRequestHandler):
         except UnicodeDecodeError:
             return self._oops(400, "UTF-8 이 아닙니다")
 
-        taken = self.hub.take_metrics(host, text, source, at)
+        taken = self.hub.take_metrics(host, text, source, at, via=self._via("push"))
         return self._json(200, {
             "schema": SERVER_SCHEMA,
             "stored": taken.stored,
@@ -764,6 +780,8 @@ class Handler(BaseHTTPRequestHandler):
                     "first_at": f.first_at,
                     "last_at": f.last_at,
                     "sample": f.sample,
+                    "source": f.source,
+                    "via": {"route": f.via.route, "agent": f.via.agent},
                     "grounds": self._grounds(f),
                 }
                 for f in self.hub.store.findings(host)
@@ -786,6 +804,8 @@ class Handler(BaseHTTPRequestHandler):
                     "last_at": e.last_at,
                     "hits": e.hits,
                     "sample": e.sample,
+                    "source": e.source,
+                    "via": {"route": e.via.route, "agent": e.via.agent},
                     "grounds": self._grounds(e),
                 }
                 for e in self.hub.store.episodes(host)

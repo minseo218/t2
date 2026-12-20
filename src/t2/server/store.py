@@ -202,6 +202,35 @@ CREATE INDEX IF NOT EXISTS incident_note_key ON incident_note (key);
 """
 
 # 예전 파일에 없던 칸. 있으면 건너뜁니다 — 이미 쌓인 기록을 건드리지 않습니다.
+@dataclass(frozen=True)
+class Via:
+    """**어느 길로 들어왔는지.** 판정에는 안 쓰고, 화면에만 적습니다.
+
+    같은 줄이라도 vector 가 `/lines` 로 밀어 넣은 것과 OTel 수집기가
+    `/v1/logs` 로 보낸 것과 T2 가 직접 긁어 온 것은 **끊겼을 때 손댈 곳이
+    다릅니다.** 안 적어 두면 화면을 보는 사람이 장비에 들어가 봐야 압니다.
+
+    `agent` 는 보낸 쪽이 `User-Agent` 에 적어 보낸 이름입니다. 그쪽이 적은
+    말이라 믿을 건 못 되지만, 수집기를 바꿔 끼웠는지는 이걸로 압니다.
+    """
+
+    route: str = ""
+    """lines · otlp · push · scrape. 빈 값이면 이 칸을 적기 전에 쌓인 기록입니다."""
+    agent: str = ""
+
+    def __bool__(self) -> bool:
+        return bool(self.route or self.agent)
+
+
+ROUTE_LABEL = {
+    "scrape": "T2 가 긁어옴",
+    "otlp": "OTLP 로 받음",
+    "push": "밀어 넣음 (POST /metrics)",
+    "lines": "밀어 넣음 (POST /lines)",
+}
+"""길 이름을 화면 말로. 모르는 값은 **그대로 보여줍니다.**"""
+
+
 COLUMNS = (
     ("scrape", "names", "INTEGER NOT NULL DEFAULT 0"),
     ("scrape", "also", "TEXT NOT NULL DEFAULT '{}'"),
@@ -213,6 +242,17 @@ COLUMNS = (
     ("occurrence", "pack", "TEXT NOT NULL DEFAULT ''"),
     ("finding", "sha", "TEXT NOT NULL DEFAULT ''"),
     ("finding", "pack", "TEXT NOT NULL DEFAULT ''"),
+    # 들어온 길. 예전 기록에는 빈 값으로 들어갑니다 — 그때 것은 길을 모른다는
+    # 뜻이고, 화면도 "모름" 이라고 적습니다. 지어내지 않습니다.
+    ("occurrence", "route", "TEXT NOT NULL DEFAULT ''"),
+    ("occurrence", "agent", "TEXT NOT NULL DEFAULT ''"),
+    ("finding", "source", "TEXT NOT NULL DEFAULT ''"),
+    ("finding", "route", "TEXT NOT NULL DEFAULT ''"),
+    ("finding", "agent", "TEXT NOT NULL DEFAULT ''"),
+    ("scrape", "route", "TEXT NOT NULL DEFAULT ''"),
+    ("scrape", "agent", "TEXT NOT NULL DEFAULT ''"),
+    ("heard", "route", "TEXT NOT NULL DEFAULT ''"),
+    ("heard", "agent", "TEXT NOT NULL DEFAULT ''"),
 )
 
 
@@ -258,6 +298,10 @@ class Episode:
     """이 묶음 안에서 레코드 내용이 몇 판이었는지. 1 보다 크면 팩이 갱신되는
     동안 쌓인 묶음이라, 처음 건과 마지막 건의 근거가 서로 다릅니다."""
     pack: str = ""
+    source: str = ""
+    """어느 소스의 줄이었는지(dmesg · k8s-events · dcgm …). 마지막 한 건 기준입니다."""
+    via: "Via" = field(default_factory=lambda: Via())
+    """들어온 길. 마지막 한 건 기준입니다."""
     verdict: str = "possible"
     """엔진이 이 묶음에 준 판정. 화면이 **확실한 것과 아닌 것을 갈라**
     보여주는 데 씁니다. 심각도와 다른 축입니다 — 심각도는 얼마나 급한지고
@@ -307,6 +351,10 @@ class Finding:
     status: str = "verified"
     """레코드가 아직 초안이면 화면에 그렇게 적습니다. **초안은 Known 이
     안 됩니다** — 숨기지도 않지만 확정처럼 보이게 두지도 않습니다."""
+    source: str = ""
+    """어느 소스의 지표였는지(dcgm · node …)."""
+    via: "Via" = field(default_factory=lambda: Via())
+    """들어온 길. 마지막 확인 때 기준입니다."""
 
     @property
     def label(self) -> str:
@@ -327,6 +375,8 @@ class Scrape:
     also: dict[str, str] = field(default_factory=dict)
     """안 온 이름 대신 **다른 이름으로** 온 것. {팩이 보는 이름: 실제로 온 이름}.
     exporter 판이 바뀌면 이름이 통째로 바뀝니다 — 설정이 아니라 판 차이입니다."""
+    via: "Via" = field(default_factory=lambda: Via())
+    """들어온 길. 긁어 온 것인지 밀어 넣은 것인지."""
 
 
 class Store:
@@ -463,6 +513,7 @@ class Store:
         verdict: str,
         sha: str = "",
         pack: str = "",
+        via: "Via | None" = None,
     ) -> None:
         """걸린 줄 하나. **고치지 않고 쌓기만 합니다.**
 
@@ -472,8 +523,9 @@ class Store:
         with self._db() as db:
             db.execute(
                 "INSERT INTO occurrence "
-                "(host, record_id, entity, at, source, line, severity, verdict, sha, pack) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "(host, record_id, entity, at, source, line, severity, verdict, sha, pack, "
+                " route, agent) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     host,
                     record_id,
@@ -485,6 +537,8 @@ class Store:
                     verdict,
                     sha,
                     pack,
+                    (via or Via()).route,
+                    (via or Via()).agent,
                 ),
             )
 
@@ -513,6 +567,21 @@ class Store:
                      WHERE x.host = o.host AND x.record_id = o.record_id
                        AND x.entity = o.entity
                      ORDER BY x.at DESC, x.id DESC LIMIT 1) AS pack,
+                   -- 소스와 들어온 길은 **마지막 한 건** 기준입니다. 묶음
+                   -- 중간에 수집기를 바꿔 끼우면 앞부분은 다른 길로 온 것인데,
+                   -- 한 칸에 둘을 적을 수 없으니 최신 것을 적습니다.
+                   (SELECT source FROM occurrence x
+                     WHERE x.host = o.host AND x.record_id = o.record_id
+                       AND x.entity = o.entity
+                     ORDER BY x.at DESC, x.id DESC LIMIT 1) AS last_source,
+                   (SELECT route FROM occurrence x
+                     WHERE x.host = o.host AND x.record_id = o.record_id
+                       AND x.entity = o.entity
+                     ORDER BY x.at DESC, x.id DESC LIMIT 1) AS route,
+                   (SELECT agent FROM occurrence x
+                     WHERE x.host = o.host AND x.record_id = o.record_id
+                       AND x.entity = o.entity
+                     ORDER BY x.at DESC, x.id DESC LIMIT 1) AS agent,
                    COUNT(DISTINCT sha) AS packs
               FROM occurrence o
              {where}
@@ -534,6 +603,8 @@ class Store:
                 sha=r["sha"] or "",
                 pack=r["pack"] or "",
                 packs=int(r["packs"] or 1),
+                source=r["last_source"] or "",
+                via=Via(route=r["route"] or "", agent=r["agent"] or ""),
                 verdict=VERDICT_RANK[min(r["vrank"], len(VERDICT_RANK) - 1)],
             )
             for r in rows
@@ -553,18 +624,23 @@ class Store:
         status: str = "verified",
         sha: str = "",
         pack: str = "",
+        source: str = "",
+        via: "Via | None" = None,
     ) -> None:
         """봤다고 적습니다. 이미 있으면 **마지막 확인 때만** 고칩니다."""
         with self._db() as db:
             db.execute(
                 "INSERT INTO finding "
-                "(host, record_id, entity, first_at, last_at, severity, sample, status, sha, pack) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+                "(host, record_id, entity, first_at, last_at, severity, sample, status, sha, pack, "
+                " source, route, agent) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(host, record_id, entity) DO UPDATE SET "
                 "  last_at=excluded.last_at, severity=excluded.severity, "
                 "  sample=excluded.sample, status=excluded.status, "
-                "  sha=excluded.sha, pack=excluded.pack",
-                (host, record_id, _entity_key(entity), at, at, severity, sample, status, sha, pack),
+                "  sha=excluded.sha, pack=excluded.pack, source=excluded.source, "
+                "  route=excluded.route, agent=excluded.agent",
+                (host, record_id, _entity_key(entity), at, at, severity, sample, status, sha, pack,
+                 source, (via or Via()).route, (via or Via()).agent),
             )
 
     def findings(self, host: str | None = None) -> list[Finding]:
@@ -587,6 +663,8 @@ class Store:
                 status=r["status"],
                 sha=r["sha"] or "",
                 pack=r["pack"] or "",
+                source=r["source"] or "",
+                via=Via(route=r["route"] or "", agent=r["agent"] or ""),
             )
             for r in rows
         ]
@@ -659,6 +737,7 @@ class Store:
         names: int = 0,
         also: dict[str, str] | None = None,
         complete: bool | None = None,
+        via: "Via | None" = None,
     ) -> None:
         """한 번 받은 결과를 덮어씁니다. **안 온 이름을 들고 있는 게 본론입니다.**
 
@@ -668,11 +747,12 @@ class Store:
         """
         with self._db() as db:
             db.execute(
-                "INSERT INTO scrape (host, source, at, seen, missing, names, also) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "INSERT INTO scrape (host, source, at, seen, missing, names, also, route, agent) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(host, source) DO UPDATE SET "
                 "  at=excluded.at, seen=excluded.seen, missing=excluded.missing, "
-                "  names=excluded.names, also=excluded.also",
+                "  names=excluded.names, also=excluded.also, "
+                "  route=excluded.route, agent=excluded.agent",
                 (
                     host,
                     source,
@@ -681,6 +761,8 @@ class Store:
                     json.dumps(missing, ensure_ascii=False),
                     names,
                     json.dumps(also or {}, ensure_ascii=False),
+                    (via or Via()).route,
+                    (via or Via()).agent,
                 ),
             )
         whole = (not missing) if complete is None else complete
@@ -733,6 +815,7 @@ class Store:
                     missing=missing,
                     names=r["names"] or 0,
                     also=also,
+                    via=Via(route=r["route"] or "", agent=r["agent"] or ""),
                 )
             )
         return out
@@ -745,7 +828,8 @@ class Store:
 
     # ── 줄이 들어오긴 하는가 ─────────────────────────────────
 
-    def heard(self, *, host: str, source: str, at: str, lines: int, hits: int) -> None:
+    def heard(self, *, host: str, source: str, at: str, lines: int, hits: int,
+              via: "Via | None" = None) -> None:
         """요청 하나에 한 번. **줄 내용은 안 남깁니다** — 건수와 시각뿐입니다.
 
         안 걸린 줄은 안 남긴다는 약속이 있습니다. 여기는 "몇 줄이 언제 왔다"
@@ -754,11 +838,13 @@ class Store:
         """
         with self._db() as db:
             db.execute(
-                "INSERT INTO heard (host, source, first_at, last_at, lines, hits) "
-                "VALUES (?, ?, ?, ?, ?, ?) "
+                "INSERT INTO heard (host, source, first_at, last_at, lines, hits, route, agent) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(host, source) DO UPDATE SET last_at=excluded.last_at, "
-                "  lines=heard.lines + excluded.lines, hits=heard.hits + excluded.hits",
-                (host, source, at, at, lines, hits),
+                "  lines=heard.lines + excluded.lines, hits=heard.hits + excluded.hits, "
+                "  route=excluded.route, agent=excluded.agent",
+                (host, source, at, at, lines, hits,
+                 (via or Via()).route, (via or Via()).agent),
             )
 
     def heards(self) -> list[dict]:

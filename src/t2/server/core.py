@@ -64,7 +64,7 @@ WINDOW_LINES = 2000
 from ..prom import declared as prom_declared
 from ..prom import samples as prom_samples
 from .gauges import Reader
-from .store import Store
+from .store import Store, Via
 
 
 @dataclass(frozen=True)
@@ -242,7 +242,8 @@ class Hub:
         )
         return self.store.recent(host, source, since=now - limit, cap=WINDOW_LINES) or [(at, line)]
 
-    def take(self, host: str, source: str, line: str, at: str) -> Taken:
+    def take(self, host: str, source: str, line: str, at: str,
+             *, via: Via | None = None) -> Taken:
         """줄 하나를 받습니다. 안 걸리면 **아무것도 안 남깁니다.**
 
         **이 줄이 걸린 레코드만** 봅니다. 시그니처(`signatures`·`all`)가 이 줄에
@@ -312,6 +313,7 @@ class Hub:
                 verdict=verdict.value,
                 sha=self.record_sha.get(e.record_id, ""),
                 pack=self.pack_of.get(e.record_id, ""),
+                via=via,
             )
             self._out(
                 host=host,
@@ -332,7 +334,8 @@ class Hub:
             stored=len(kept),
         )
 
-    def take_metrics(self, host: str, text: str, source: str, at: str) -> Taken:
+    def take_metrics(self, host: str, text: str, source: str, at: str,
+                     *, via: Via | None = None) -> Taken:
         """모니터링이 내놓은 지표 글 한 장을 받습니다.
 
         **장치마다 따로 봅니다.** 같은 이름이 카드 수만큼 오는데 한 번에 넘기면
@@ -392,6 +395,7 @@ class Hub:
             names=len(here),
             also=also,
             complete=not actionable,
+            via=via,
         )
         if not raw:
             return Taken(verdict=Verdict.UNKNOWN, missing=missing)
@@ -432,6 +436,7 @@ class Hub:
                         verdict=_verdict_of(record).value,
                         sha=self.record_sha.get(record.id, ""),
                         pack=self.pack_of.get(record.id, ""),
+                        via=via,
                     )
                     self._out(
                         host=host,
@@ -455,6 +460,8 @@ class Hub:
                         status=record.status.value,
                         sha=self.record_sha.get(record.id, ""),
                         pack=self.pack_of.get(record.id, ""),
+                        source=source,
+                        via=via,
                     )
                     self._out(
                         host=host,
