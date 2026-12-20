@@ -327,6 +327,7 @@ class Handler(BaseHTTPRequestHandler):
             self.hub.record_count,
             findings=self.hub.store.findings(),
             scrapes=self.hub.store.scrapes(),
+            heards=self.hub.store.heards(),
             packs=self.hub.packs,
             pack_of=self.hub.pack_of,
             view=view,

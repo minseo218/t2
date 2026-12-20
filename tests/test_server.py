@@ -1060,3 +1060,21 @@ def test_a_rule_table_stores_one_rule_per_card(tmp_path):
     h = hub(tmp_path)
     (got,) = _sent(h, ["NVRM: Xid (PCI:0000:3b:00): 48, DBE"])
     assert sorted(got) == ["GPU-XID-048", "GPU-XPA-20"]   # 57 은 접혀서 안 남습니다
+
+
+def test_the_collect_tab_lists_line_sources_that_are_pushed_in(tmp_path):
+    """otel 이나 t2 send 로 받는 줄 소스도 수집 상태에 섭니다. 긁는 지표만 보이면 안 됩니다."""
+    from t2.server.store import Via
+
+    h = Hub(PACKS, Store(tmp_path / "t.db"))
+    now = datetime(2026, 12, 20, 6, 0, tzinfo=UTC)
+    h.store.heard(host="gpu-07", source="dmesg", at="2026-12-20T05:55:15Z", lines=3, hits=1,
+                  via=Via(route="otlp", agent="otelcol"))
+    h.store.heard(host="gpu-07", source="k8s-events", at="2026-12-16T09:06:56Z", lines=2, hits=0)
+    text = render([], h.titles(), [], h.record_count, now=now, view=View(tab="collect"),
+                  heards=h.store.heards())
+    assert "받은 지표 없음" not in text
+    assert ">dmesg<" in text and ">k8s-events<" in text
+    assert "OpenTelemetry · 누적 3줄" in text
+    assert "수신 중" in text  # 5분 전
+    assert "최근 줄 없음" in text  # 나흘 전

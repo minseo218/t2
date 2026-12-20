@@ -50,6 +50,7 @@ def render(
     cap: int = 200,
     scrapes: list[Scrape] | None = None,
     standing: tuple[str, str] | None = None,
+    heards: list[dict] | None = None,
 ) -> str:
     """화면 한 장. **받는 건 항상 전부입니다** — 좁히는 건 `model.build` 가 합니다.
 
@@ -65,7 +66,7 @@ def render(
 
     b = build(
         episodes, titles, hosts, record_count, now, findings,
-        pack_of or {}, view, records, scrapes, packs,
+        pack_of or {}, view, records, scrapes, packs, lines=heards,
     )
 
     all_live = sum(1 for e in episodes if words.is_live(e.last_at, now))

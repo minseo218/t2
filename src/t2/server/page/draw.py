@@ -612,9 +612,30 @@ def _fix(source: str) -> str:
     return f"{source} exporter 설정에서 활성화"
 
 
+_ROUTE = {"otlp": "OpenTelemetry", "": "t2 send"}
+
+
+def _line_row(b: Board, x: dict) -> str:
+    """밖에서 보내 주는 줄 소스 한 줄. 줄은 일이 있을 때만 오므로 조용해도 끊긴 게 아닙니다."""
+    when = words.parse(x["last_at"])
+    recent = when is not None and words.since(when, b.now) <= words.LIVE
+    st = ('<span class="badge ok">수신 중</span>' if recent
+          else '<span class="badge">최근 줄 없음</span>')
+    route = _ROUTE.get(x.get("route") or "", x.get("route") or "")
+    detail = f'<p class="quiet">{_e(route)} · 누적 {x["lines"]}줄 · 판정 {x["hits"]}건</p>'
+    return (
+        f'<tr data-search="{_search(x["host"], x["source"], route)}">'
+        f'<td><a class="host-link" href="{_e(b.view.link(tab=None, host=x["host"]))}">{_e(x["host"])}</a></td>'
+        f'<td data-label="소스">{_e(x["source"])}</td>'
+        f'<td data-label="상태">{st}{detail}</td>'
+        f'<td class="when" data-label="수신">{_e(words.ago(x["last_at"], b.now))}</td>'
+        "</tr>"
+    )
+
+
 def collect(b: Board) -> str:
-    """수집 상태. 지표가 빠진 곳이 먼저, 그다음 정상인 곳."""
-    if not b.scrapes:
+    """수집 상태. 지표가 빠진 곳이 먼저, 그다음 정상인 곳, 그다음 밖에서 보내 주는 줄 소스."""
+    if not b.scrapes and not b.lines:
         return (
             '<section class="block"><div class="card empty narrow">'
             '<span class="ico" aria-hidden="true">–</span>'
@@ -643,6 +664,7 @@ def collect(b: Board) -> str:
             f'<td class="when" data-label="수신">{_e(words.ago(one.at, b.now))}</td>'
             "</tr>"
         )
+    rows += [_line_row(b, x) for x in sorted(b.lines, key=lambda x: (x["host"], x["source"]))]
     return (
         '<section class="block"><div class="card"><table><colgroup><col style="width:14rem">'
         '<col style="width:7rem"><col><col style="width:7rem"></colgroup>'

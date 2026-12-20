@@ -161,6 +161,8 @@ class Board:
     live: int
     family_all: list[Episode] = field(default_factory=list)
     found_all: list[Finding] = field(default_factory=list)
+    lines: list[dict] = field(default_factory=list)
+    """밖에서 보내 주는 줄 소스(otel, t2 send). store.heards() 그대로."""
 
     @property
     def total(self) -> int:
@@ -192,6 +194,7 @@ def build(
     records: dict,
     scrapes: list[Scrape],
     packs,
+    lines: list[dict] | None = None,
 ) -> Board:
     def in_pack(record_id: str) -> bool:
         return not view.pack or pack_of.get(record_id) == view.pack
@@ -321,5 +324,6 @@ def build(
         cat_counts=cat_counts,
         family_all=list(episodes),
         found_all=list(findings),
+        lines=[x for x in lines or [] if in_host(x["host"])],
         live=sum(1 for e in shown if words.is_live(e.last_at, now)),
     )
