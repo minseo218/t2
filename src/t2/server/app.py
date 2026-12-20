@@ -39,6 +39,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
+from ..freshness import age_seconds
 from .core import Hub, unexpanded
 from .store import Via
 from . import page as first
@@ -89,6 +90,25 @@ def _first_view(query: dict) -> first.View:
 
 def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+AHEAD_SLACK = 300
+"""보내는 쪽 시각이 받은 때보다 이만큼(초) 넘게 앞서면 받은 때로 씁니다."""
+
+
+def _settle(at: str | None, now: str) -> tuple[str, bool]:
+    """(쓸 시각, 앞서서 바꿨는가). 보내는 쪽이 적은 시각을 **미래로는** 안 믿습니다.
+
+    시계가 몇 시간 앞선 노드가 보낸 줄은 그 시각까지 "최근" 이라 장애가 끝나도
+    `진행중` 으로 남습니다(12/20, 마지막 칸이 20:30 이던 node-7). 늦게 온 줄은
+    그대로 둡니다 — 파이프라인이 밀린 것이지 시계가 틀린 게 아닙니다.
+    """
+    if not at:
+        return now, False
+    ahead = age_seconds(now, at)  # `at` 에서 볼 때 `now` 가 몇 초 전인가 = 앞선 정도
+    if ahead is not None and ahead > AHEAD_SLACK:
+        return now, True
+    return at, False
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -433,7 +453,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._oops(400, "lines 는 배열이어야 합니다")
 
         via = self._via("lines")
-        taken, stored = [], 0
+        taken, stored, ahead = [], 0, 0
+        now = _now()
         for one in items:
             if isinstance(one, str):
                 one = {"line": one}
@@ -441,8 +462,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._oops(400, "lines 의 각 항목에 line 이 있어야 합니다")
             # 시각을 안 주면 **받은 때**입니다. 찍힌 때가 아니라서 파이프라인이
             # 밀리면 그만큼 어긋납니다. 보내는 쪽이 주는 게 낫습니다.
-            result = self.hub.take(host, source, one["line"], one.get("at") or _now(),
-                                   via=via)
+            when, moved = _settle(one.get("at"), now)
+            ahead += moved
+            result = self.hub.take(host, source, one["line"], when, via=via)
             stored += result.stored
             if result.matched:
                 taken.append({"matched": result.matched,
@@ -458,6 +480,7 @@ class Handler(BaseHTTPRequestHandler):
             "stored": stored,
             "records": self.hub.record_count,
             "hits": taken,
+            **({"clock_ahead": ahead} if ahead else {}),
         })
 
     def _otlp(self, url) -> None:
@@ -509,7 +532,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 두 번 쌓입니다. 규격대로 이 줄만 빼고 이유를 돌려줍니다.
                     taken.drop("호스트 이름이 안 펴짐")
                     continue
-                result = self.hub.take(one.host, one.source, one.line, one.at, via=via)
+                when, _ = _settle(one.at, now)
+                result = self.hub.take(one.host, one.source, one.line, when, via=via)
                 seen = heard.setdefault((one.host, one.source), [0, 0])
                 seen[0] += 1
                 if result.matched:
@@ -523,7 +547,8 @@ class Handler(BaseHTTPRequestHandler):
                 if unexpanded(one.host):
                     taken.drop("호스트 이름이 안 펴짐")
                     continue
-                self.hub.take_metrics(one.host, one.text, one.source, one.at, via=via)
+                when, _ = _settle(one.at, now)
+                self.hub.take_metrics(one.host, one.text, one.source, when, via=via)
 
         answer: dict = {}
         if taken.dropped:
@@ -554,7 +579,7 @@ class Handler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         host = (query.get("host") or [None])[0]
         source = (query.get("source") or ["dcgm"])[0]
-        at = (query.get("at") or [None])[0] or _now()
+        at, _ = _settle((query.get("at") or [None])[0], _now())
         if not host:
             return self._oops(400, "host= 가 있어야 합니다")
         raw = unexpanded(host)

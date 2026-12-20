@@ -149,3 +149,16 @@ def test_a_record_kept_before_this_column_existed_still_reads(tmp_path):
     one = store.episodes()[0]
     assert one.via == Via()
     assert one.source == "journal"
+
+
+def test_an_otlp_line_from_a_clock_ahead_is_kept_at_arrival(live):
+    """수집기 시계가 앞서도 `/lines` 와 같게 받은 때로 씁니다."""
+    import time
+
+    ahead = int((time.time() + 5 * 3600) * 1e9)
+    body = otlp("web-01", XID).replace(b"1766202327000000000", str(ahead).encode())
+    live("POST", "/v1/logs", body, agent="OpenTelemetry Collector Contrib/0.167.0")
+    _, answer = live("GET", "/episodes")
+    last = json.loads(answer)["episodes"][0]["last_at"]
+    from datetime import UTC, datetime
+    assert abs((datetime.now(UTC) - datetime.fromisoformat(last)).total_seconds()) < 60
