@@ -369,15 +369,28 @@ def test_review_export_has_stable_keys(live):
 
 
 def test_the_detect_page_stacks_by_severity(tmp_path):
-    """급한 것이 위입니다. **심각이 높음보다 먼저** 섭니다."""
-    from t2.server.web.detect import render
+    """급한 것이 위입니다. **심각이 높음보다 먼저** 섭니다.
+
+    기본 보기는 같이 난 것끼리 묶은 화면이라 심각도 칸이 없습니다. 묶음도
+    제일 급한 것을 안고 있는 쪽이 먼저 섭니다 — 기준은 그대로입니다.
+    """
+    from t2.server.web.detect import View, render
 
     h = hub(tmp_path)
     h.take("db-01", "dmesg", "mce: [Hardware Error]: Machine check events logged", at())
     h.take("web-01", "dmesg", "Out of memory: Killed process 1 (python)", at())
-    text = render(h.store.episodes(), h.titles(), h.store.hosts(), h.record_count, now=NOW,
-                  packs=h.packs, pack_of=h.pack_of, records=h.by_id, moments=h.store.moments())
-    assert text.index('id="sev-critical"') < text.index('id="sev-high"')
+
+    def page(**kw):
+        return render(h.store.episodes(), h.titles(), h.store.hosts(), h.record_count, now=NOW,
+                      packs=h.packs, pack_of=h.pack_of, records=h.by_id,
+                      moments=h.store.moments(), **kw)
+
+    flat = page(view=View(by="flat"))
+    assert flat.index('id="sev-critical"') < flat.index('id="sev-high"')
+
+    rows = page()
+    rows = rows[rows.index("<tbody>"):rows.index("</tbody>")]
+    assert rows.index("db-01") < rows.index("web-01")
 
 
 # ── 수신 이력 ────────────────────────────────────────────────

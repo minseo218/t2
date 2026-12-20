@@ -42,6 +42,15 @@ LIVE = timedelta(minutes=10)
 SHOW_MOMENTS = 50
 OTHERS = 5  # 과거 이력에 늘어놓는 다른 호스트 수. 넘치면 문제별 보기로 보냅니다.
 
+TOGETHER = timedelta(minutes=30)
+"""같이 난 것으로 묶는 간격. 앞 것이 끝나고 **이만큼 안에** 다음 것이 시작하면
+한 묶음입니다.
+
+30분은 재 본 값이 아니라 고른 값입니다. 디스크가 죽을 때 커널이 I/O 오류를
+내고 kubelet 이 노드를 비우기 시작하기까지가 분 단위라 넉넉히 잡았습니다.
+좁히면 한 장애가 둘로 갈리고, 넓히면 아침에 난 일과 점심에 난 일이 붙습니다.
+"""
+
 COLS = (
     "<colgroup>"
     '<col style="width:6rem">'     # 판정
@@ -66,7 +75,12 @@ class View:
     verdict: str | None = None
     severity: str | None = None
     q: str | None = None
-    by: str | None = None  # None: 호스트별, "record": 문제별
+    by: str | None = None
+    """None: 같이 난 것(기본), "flat": 한꺼번에, "record": 문제별.
+
+    기본을 묶음으로 둡니다. 새벽에 이 화면을 처음 여는 사람에게 제일 먼저
+    보여야 하는 건 **몇 건인가**가 아니라 **무슨 일이 났는가**입니다.
+    """
 
     def pairs(self) -> list[tuple[str, str]]:
         return [
@@ -234,8 +248,10 @@ def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of
     if shown or found:
         if view.by == "record":
             parts.append(_problems(shown, found, titles, now, records))
-        else:
+        elif view.by == "flat":
             parts.append(_levels(shown, found, titles, now, view, moments, records, cap, family))
+        else:
+            parts.append(_bursts(shown, found, titles, now, moments, records, cap, family))
     else:
         parts.append(_nothing(record_count, view))
     nav = nav or kit.Nav(records=record_count, packs=len(packs), hosts=len(hosts),
@@ -279,7 +295,8 @@ def _metrics_note(scrapes: list[Scrape], blind: int) -> str:
 def _filters(view, at_pack, found_at_pack, by_verdict, found_by_verdict, episodes, findings,
              packs, pack_of) -> str:
     """필터 한 줄. 판정은 칩, 심각도·호스트·팩은 드롭다운, 좁혔으면 초기화."""
-    bits = [kit.chips("", [("호스트별", view.link(by=None), view.by != "record", None),
+    bits = [kit.chips("", [("같이 난 것", view.link(by=None), not view.by, None),
+                           ("한꺼번에", view.link(by="flat"), view.by == "flat", None),
                            ("문제별", view.link(by="record"), view.by == "record", None)]),
             _verdicts(at_pack, found_at_pack, view),
             _severities(by_verdict, found_by_verdict, view),
@@ -380,6 +397,118 @@ def _verdicts(episodes: list[Episode], findings: list[Finding], view: View) -> s
             items.append((VERDICT_LABEL[key], view.link(verdict=None if view.verdict == key else key),
                           view.verdict == key, counts[key]))
     return kit.chips("", items)
+
+
+def bursts(episodes: list[Episode], findings: list[Finding]) -> list[list]:
+    """**같은 호스트에서 잇따라 난 것**을 한 묶음으로.
+
+    디스크 하나가 죽으면 화면에 여덟 줄이 뜹니다 — I/O 오류, 저널 중단, 태스크
+    멈춤, 디스크 압박, 파드 축출. 한 줄기인데 심각도로 줄을 세우면 원인과 결과가
+    서로 다른 칸에 들어가서, 위에서부터 읽는 사람은 같은 일이라는 걸 모릅니다.
+    새벽에 그걸 종이에 옮겨 적는 일을 사람이 하고 있습니다.
+
+    **무엇이 무엇을 불렀는지는 안 적습니다.** 여기서 말하는 건 "같은 장비에서
+    이 시간대에 같이 났다" 까지입니다. 원인은 사람이 타임라인을 보고 정합니다 —
+    시각이 앞선다고 원인인 게 아니고, 우리는 그걸 알 방법이 없습니다.
+
+    묶는 법은 단순합니다. 호스트마다 시작 시각으로 줄을 세우고, 앞 묶음의
+    **마지막 시각**에서 `TOGETHER` 안에 시작하는 것을 같은 묶음에 넣습니다.
+    그래서 조금씩 이어지면 길게 하나로 붙습니다 — 장애가 실제로 그렇습니다.
+
+    시각을 못 읽은 것은 **혼자 둡니다.** 모르는 것을 아무 데나 붙이면 없는
+    인과를 만듭니다.
+    """
+    out: list[list] = []
+    by_host: dict[str, list] = {}
+    for x in [*episodes, *findings]:
+        when = _parse(x.first_at)
+        if when is None:
+            out.append([x])
+            continue
+        by_host.setdefault(x.host, []).append((when, x))
+    for host in sorted(by_host):
+        group: list = []
+        edge: datetime | None = None
+        for when, x in sorted(by_host[host], key=lambda pair: pair[0]):
+            end = _parse(x.last_at) or when
+            if group and edge is not None and when - edge > TOGETHER:
+                out.append(group)
+                group, edge = [], None
+            group.append(x)
+            edge = end if edge is None else max(edge, end)
+        if group:
+            out.append(group)
+    return out
+
+
+def _burst_rank(group: list) -> tuple:
+    """묶음의 자리. **제일 급한 것**과 **제일 최근**으로 세웁니다."""
+    worst = min(_severity_rank(x.severity) for x in group)
+    last = max((x.last_at or "") for x in group)
+    return (worst, _desc(last))
+
+
+def _burst_head(group: list, now: datetime, ident: str) -> str:
+    """묶음 머리줄. 장비 하나와 시간 폭, 그리고 몇 건인지."""
+    worst = sorted(group, key=lambda x: _severity_rank(x.severity))[0].severity
+    tone = kit.sev_class(worst) if worst in SEVERITIES else "none"
+    starts = [t for t in (_parse(x.first_at) for x in group) if t]
+    ends = [t for t in (_parse(x.last_at) for x in group) if t]
+    when = ""
+    if starts and ends:
+        lo, hi = min(starts), max(ends)
+        when = escape(_short(lo.isoformat()))
+        if hi - lo >= timedelta(minutes=1):
+            # 끝 시각도 **같은 시간대로** 옮겨 적습니다. 한쪽만 바꾸면
+            # 한 줄 안에서 시작이 끝보다 늦어 보입니다.
+            when += " ~ " + escape(_short(hi.isoformat()).split(" ", 1)[-1])
+            when += f' <span class="sub">{escape(_span(hi - lo))} 동안</span>'
+    live = [x for x in group if _state(x.last_at, now)[0] == "live"]
+    flag = f' <span class="tag flag">진행중 {len(live)}건</span>' if live else ""
+    return (
+        f'<tr class="grp" id="{ident}" style="--c:var(--{tone})"><td colspan="6">'
+        f'<b>{escape(group[0].host)}</b> <span class="sub">{when}</span>'
+        f'<span class="sub"> · {len(group)}건</span>{flag}</td></tr>'
+    )
+
+
+def _bursts(
+    episodes: list[Episode],
+    findings: list[Finding],
+    titles,
+    now: datetime,
+    moments: dict[tuple[str, str, str], list[Moment]],
+    records: dict,
+    cap: int,
+    family: dict[str, list[Episode]],
+) -> str:
+    """같이 난 것 보기. 묶음 안은 **시각순**입니다 — 심각도순이 아닙니다.
+
+    묶음 안에서까지 급한 것부터 놓으면 타임라인이 깨집니다. 무엇이 먼저
+    났는지가 이 화면의 전부라서, 안에서는 시각이 이깁니다.
+    """
+    groups = sorted(bursts(episodes, findings), key=_burst_rank)
+    rows, modals = [], []
+    k = 0
+    for g, group in enumerate(groups, 1):
+        rows.append(_burst_head(group, now, f"burst-{g}"))
+        for x in sorted(group, key=lambda x: (x.first_at or "", x.record_id)):
+            k += 1
+            if isinstance(x, Episode):
+                rows.append(_row(x, titles, now, f"ev-{k}", family.get(x.record_id, []),
+                                 first=True))
+                modals.append(_episode_modal(x, titles, now, f"ev-{k}", moments.get(x.key, []),
+                                             records.get(x.record_id), cap,
+                                             family.get(x.record_id, [])))
+            else:
+                rows.append(_state_row(x, titles, f"ev-{k}", first=True))
+                modals.append(_state_modal(x, titles, f"ev-{k}", records.get(x.record_id)))
+    return (
+        '<div class="panel flush"><table class="list fold"><thead><tr>'
+        "<th>판정</th><th>레코드</th><th>호스트</th><th>상태</th><th>처음</th>"
+        '<th class="num">건수</th></tr></thead>'
+        f"<tbody>{''.join(rows)}</tbody></table></div>" + "".join(modals)
+    )
 
 
 def _levels(
@@ -558,7 +687,7 @@ def _spread(e: Episode, family: list[Episode]) -> str:
 
 
 def _row(e: Episode, titles: dict[str, str], now: datetime, ident: str,
-         family: list[Episode] | None = None) -> str:
+         family: list[Episode] | None = None, first: bool = False) -> str:
     cls, text = _state(e.last_at, now)
     title = titles.get(e.record_id, "")
     where = escape(e.host) + (f'<span class="sub">{escape(e.label)}</span>' if e.entity else "")
@@ -569,13 +698,14 @@ def _row(e: Episode, titles: dict[str, str], now: datetime, ident: str,
         f'{_spread(e, family or [])}{_handled(e, cls)}<span class="title one">{escape(title)}</span></td>'
         f'<td data-label="호스트" class="mono-s">{where}</td>'
         f'<td data-label="상태" class="{cls}">{escape(text)}</td>'
-        f'<td data-label="마지막" class="when">{escape(_short(e.last_at))}</td>'
+        f'<td data-label="{"처음" if first else "마지막"}" class="when">'
+        f'{escape(_short(e.first_at if first else e.last_at))}</td>'
         f'<td data-label="건수" class="num hits">{e.hits}</td>'
         "</tr>"
     )
 
 
-def _state_row(f: Finding, titles: dict[str, str], ident: str) -> str:
+def _state_row(f: Finding, titles: dict[str, str], ident: str, first: bool = False) -> str:
     """스스로 안 풀리는 조건 한 줄. 진행중·조용함 대신 '유지' 입니다."""
     where = escape(f.host) + (f'<span class="sub">{escape(f.label)}</span>' if f.entity else "")
     return (
@@ -587,7 +717,8 @@ def _state_row(f: Finding, titles: dict[str, str], ident: str) -> str:
         + f'<span class="title one">{escape(titles.get(f.record_id, ""))}</span></td>'
         f'<td data-label="호스트" class="mono-s">{where}</td>'
         '<td data-label="상태" class="sub">지속 중</td>'
-        f'<td data-label="마지막 확인" class="when">{escape(_short(f.last_at))}</td>'
+        f'<td data-label="{"처음" if first else "마지막 확인"}" class="when">'
+        f'{escape(_short(f.first_at if first else f.last_at))}</td>'
         '<td data-label="건수" class="num sub">-</td>'
         "</tr>"
     )

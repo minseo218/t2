@@ -73,8 +73,9 @@ def _view(query: dict) -> View:
         value = (query.get(key) or [None])[0]
         return value.strip() or None if value else None
 
+    by = one("by")
     return View(host=one("host"), pack=one("pack"), verdict=one("verdict"), severity=one("severity"),
-                q=one("q"), by="record" if one("by") == "record" else None)
+                q=one("q"), by=by if by in {"record", "flat"} else None)
 
 
 def _first_view(query: dict) -> first.View:
