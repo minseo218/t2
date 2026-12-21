@@ -25,9 +25,11 @@ def at(minutes: float = 0, day: int = 16) -> str:
 
 def ep(record_id: str, start: float, end: float | None = None, host: str = "node-7",
        severity: str = "medium") -> Episode:
+    # 줄 글자는 레코드마다 다르게 둡니다. 같은 글자면 **한 줄에 둘이 걸린 것**이라
+    # 화면이 접습니다(test_same_line.py) — 여기서 보려는 건 묶는 쪽입니다.
     return Episode(host=host, record_id=record_id, entity={}, first_at=at(start),
                    last_at=at(end if end is not None else start), hits=1,
-                   severity=severity, sample="x")
+                   severity=severity, sample=f"{record_id} 가 걸린 줄")
 
 
 def ids(groups: list[list]) -> list[list[str]]:

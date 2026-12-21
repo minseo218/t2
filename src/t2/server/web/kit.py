@@ -1412,6 +1412,9 @@ tr.grp td { padding: .55rem 1rem .4rem; background: var(--sunken); font-size: .8
 tr.grp td b::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem;
                       border-radius: 2px; background: var(--c, var(--none)); }
 tr.grp .sub { margin-left: .6rem; }
+.twin-set { font-size: .74rem; color: var(--muted); margin-left: .35rem; white-space: nowrap; }
+.twin-set .twin { font-family: var(--mono); color: var(--accent); margin-left: .25rem; }
+.twin-set .twin:hover { text-decoration: underline; }
 tr.grp .grp-go { margin-left: .6rem; color: var(--accent); font-weight: 500;
                  border-bottom: 1px solid var(--accent-soft); }
 tr.grp .grp-go:hover { border-bottom-color: var(--accent); }

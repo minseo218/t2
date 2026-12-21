@@ -469,6 +469,45 @@ def _gauge_button(host: str, first_at: str, last_at: str | None = None) -> str:
     return f'<p><a class="btn" href="{escape(where)}">그때 지표 보기</a></p>' if where else ""
 
 
+def same_line(group: list) -> list[tuple]:
+    """**한 줄이 두 번 선 것**을 접습니다.
+
+    커널이 Xid 48 을 한 줄 뱉으면 카탈로그(`GPU-XID-048`)와 규칙표
+    (`GPU-XPA-20`)가 **둘 다** 맞습니다. 둘 다 맞는 판정이라 지울 건 아닌데,
+    목록은 그냥 두 배가 됩니다. 새벽에 읽는 사람 눈에는 장애가 두 개입니다.
+
+    같은 호스트에서 **같은 줄**이면 같은 것으로 봅니다. 줄 글자가 열쇠입니다 —
+    레코드 사이에 "이 둘은 한 짝" 이라고 적어 둔 데가 없고, 있다 해도 팩마다
+    따로 관리하면 금방 틀어집니다. 커널 한 줄이 글자까지 똑같이 겹칠 일은
+    사실상 없습니다.
+
+    머리는 **제일 급한 것**입니다. 같으면 건수, 그것도 같으면 이름 순입니다.
+    접힌 것도 지우지 않고 딱지로 남겨, 눌러서 그대로 열립니다.
+
+    돌려주는 것은 (머리, 접힌 것들) 짝의 목록이고 **들어온 순서 그대로**입니다.
+    """
+    kin: dict[tuple[str, str], list] = {}
+    for x in group:
+        if x.sample:
+            kin.setdefault((x.host, x.sample), []).append(x)
+    head: dict[int, list] = {}
+    for same in kin.values():
+        same.sort(key=lambda x: (_severity_rank(x.severity), -getattr(x, "hits", 0), x.record_id))
+        head[id(same[0])] = same[1:]
+    # 들어온 순서 그대로. 접힌 것은 제 자리에서 빠집니다.
+    return [(x, head.get(id(x), [])) for x in group if not x.sample or id(x) in head]
+
+
+def _twin_tag(folded: list, where: dict) -> str:
+    """접힌 것들을 머리 줄에 적습니다. 눌러서 그대로 열립니다."""
+    if not folded:
+        return ""
+    links = " ".join(
+        f'<a class="twin" href="#{where[id(x)]}">{escape(x.record_id)}</a>' for x in folded
+    )
+    return f' <span class="twin-set" title="같은 줄에 걸린 레코드">같은 줄 {links}</span>'
+
+
 def _burst_rank(group: list) -> tuple:
     """묶음의 자리. **제일 급한 것**과 **제일 최근**으로 세웁니다."""
     worst = min(_severity_rank(x.severity) for x in group)
@@ -493,6 +532,10 @@ def _burst_head(group: list, now: datetime, ident: str) -> str:
             when += f' <span class="sub">{escape(_span(hi - lo))} 동안</span>'
     live = [x for x in group if _state(x.last_at, now)[0] == "live"]
     flag = f' <span class="tag flag">진행중 {len(live)}건</span>' if live else ""
+    # 접은 수를 같이 적습니다. 안 적으면 "7건" 아래 네 줄만 보여서 셋이
+    # 사라진 걸로 읽습니다.
+    twins = sum(len(rest) for _, rest in same_line(group))
+    folded = f'<span class="sub"> · 같은 줄 {twins}</span>' if twins else ""
     gauges = ""
     if starts and ends:
         where = gauge_link(group[0].host, min(starts).isoformat(), max(ends).isoformat())
@@ -501,7 +544,7 @@ def _burst_head(group: list, now: datetime, ident: str) -> str:
     return (
         f'<tr class="grp" id="{ident}" style="--c:var(--{tone})"><td colspan="6">'
         f'<b>{escape(group[0].host)}</b> <span class="sub">{when}</span>'
-        f'<span class="sub"> · {len(group)}건</span>{flag}{gauges}</td></tr>'
+        f'<span class="sub"> · {len(group)}건</span>{folded}{flag}{gauges}</td></tr>'
     )
 
 
@@ -522,20 +565,31 @@ def _bursts(
     """
     groups = sorted(bursts(episodes, findings), key=_burst_rank)
     rows, modals = [], []
-    k = 0
+    # 접힌 것도 창은 그립니다 — 딱지를 누르면 그대로 열려야 합니다.
+    where = {id(x): f"ev-{i}" for i, x in enumerate(
+        (x for group in groups for x in group), 1)}
+
+    def draw(x, folded=()) -> None:
+        ident = where[id(x)]
+        if isinstance(x, Episode):
+            rows.append(_row(x, titles, now, ident, family.get(x.record_id, []), first=True,
+                             twins=_twin_tag(list(folded), where)))
+            modals.append(_episode_modal(x, titles, now, ident, moments.get(x.key, []),
+                                         records.get(x.record_id), cap,
+                                         family.get(x.record_id, [])))
+        else:
+            rows.append(_state_row(x, titles, ident, first=True,
+                                   twins=_twin_tag(list(folded), where)))
+            modals.append(_state_modal(x, titles, ident, records.get(x.record_id)))
+
     for g, group in enumerate(groups, 1):
         rows.append(_burst_head(group, now, f"burst-{g}"))
-        for x in sorted(group, key=lambda x: (x.first_at or "", x.record_id)):
-            k += 1
-            if isinstance(x, Episode):
-                rows.append(_row(x, titles, now, f"ev-{k}", family.get(x.record_id, []),
-                                 first=True))
-                modals.append(_episode_modal(x, titles, now, f"ev-{k}", moments.get(x.key, []),
-                                             records.get(x.record_id), cap,
-                                             family.get(x.record_id, [])))
-            else:
-                rows.append(_state_row(x, titles, f"ev-{k}", first=True))
-                modals.append(_state_modal(x, titles, f"ev-{k}", records.get(x.record_id)))
+        in_order = sorted(group, key=lambda x: (x.first_at or "", x.record_id))
+        for x, folded in same_line(in_order):
+            draw(x, folded)
+            for one in folded:  # 줄은 안 서도 **열리기는 해야** 합니다
+                modals.append(_only_modal(one, titles, now, where[id(one)], moments, records,
+                                          cap, family))
     return (
         '<div class="panel flush"><table class="list fold"><thead><tr>'
         "<th>판정</th><th>레코드</th><th>호스트</th><th>상태</th><th>처음</th>"
@@ -719,8 +773,16 @@ def _spread(e: Episode, family: list[Episode]) -> str:
     return ""
 
 
+def _only_modal(x, titles, now, ident, moments, records, cap, family) -> str:
+    """접힌 줄의 창. 줄은 안 서도 **열리기는 해야** 합니다."""
+    if isinstance(x, Episode):
+        return _episode_modal(x, titles, now, ident, moments.get(x.key, []),
+                              records.get(x.record_id), cap, family.get(x.record_id, []))
+    return _state_modal(x, titles, ident, records.get(x.record_id))
+
+
 def _row(e: Episode, titles: dict[str, str], now: datetime, ident: str,
-         family: list[Episode] | None = None, first: bool = False) -> str:
+         family: list[Episode] | None = None, first: bool = False, twins: str = "") -> str:
     cls, text = _state(e.last_at, now)
     title = titles.get(e.record_id, "")
     where = escape(e.host) + (f'<span class="sub">{escape(e.label)}</span>' if e.entity else "")
@@ -728,7 +790,8 @@ def _row(e: Episode, titles: dict[str, str], now: datetime, ident: str,
         f'<tr data-search="{escape(_hay(e, titles))}">'
         f'<td data-label="판정">{kit.verdict_chip(e.verdict)}</td>'
         f'<td class="rec"><a class="rowlink" href="#{ident}"><span class="id">{escape(e.record_id)}</span></a>'
-        f'{_spread(e, family or [])}{_handled(e, cls)}<span class="title one">{escape(title)}</span></td>'
+        f'{_spread(e, family or [])}{_handled(e, cls)}{twins}'
+        f'<span class="title one">{escape(title)}</span></td>'
         f'<td data-label="호스트" class="mono-s">{where}</td>'
         f'<td data-label="상태" class="{cls}">{escape(text)}</td>'
         f'<td data-label="{"처음" if first else "마지막"}" class="when">'
@@ -738,7 +801,8 @@ def _row(e: Episode, titles: dict[str, str], now: datetime, ident: str,
     )
 
 
-def _state_row(f: Finding, titles: dict[str, str], ident: str, first: bool = False) -> str:
+def _state_row(f: Finding, titles: dict[str, str], ident: str, first: bool = False,
+               twins: str = "") -> str:
     """스스로 안 풀리는 조건 한 줄. 진행중·조용함 대신 '유지' 입니다."""
     where = escape(f.host) + (f'<span class="sub">{escape(f.label)}</span>' if f.entity else "")
     return (
@@ -746,7 +810,7 @@ def _state_row(f: Finding, titles: dict[str, str], ident: str, first: bool = Fal
         f'<td data-label="판정">{kit.verdict_chip(_finding_verdict(f))}</td>'
         f'<td class="rec"><a class="rowlink" href="#{ident}"><span class="id">{escape(f.record_id)}</span></a>'
         + ('<span class="draft">초안</span>' if f.status != "verified" else "")
-        + _handled(f, "")
+        + _handled(f, "") + twins
         + f'<span class="title one">{escape(titles.get(f.record_id, ""))}</span></td>'
         f'<td data-label="호스트" class="mono-s">{where}</td>'
         '<td data-label="상태" class="sub">지속 중</td>'
