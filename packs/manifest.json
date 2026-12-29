@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-29T11:23:04+00:00",
+  "generated_at": "2026-12-29T11:23:07+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -33,9 +33,9 @@
       "schema_version": 1,
       "engine": ">=0.0.1,<0.2.0",
       "record_count": 124,
-      "sha256": "85be2990be6da0e7468103b66a91ce0d32c4db83efb01e4d8344d162f7f58662",
+      "sha256": "5effd70839f0c34692104c965d5a38a58056438fe249e53ae27fec9703ae9f25",
       "files": {
-        "kubernetes/components.yaml": "1321ccf80bc1a331c952bd96eae67f1f767bdf0add3034b1aa3d162f25db740f",
+        "kubernetes/components.yaml": "60973178cf6298d315b5c6199d772894d0c7e652ee26af11f351bc84e24bb203",
         "kubernetes/grounds.yaml": "8ae9f8950661d74af0d907d7f140e950af149de6d4ab3272c3d9d7c193936b3c",
         "kubernetes/normalize.yaml": "aec55be792e271ca655580c2c713115fb7b89ec1c3b42f06f4db9131b4295d79",
         "kubernetes/pack.yaml": "912099b445449bafc889800db40dd363de2fca35728d01227a1cc0b3965ca0d4",
@@ -7252,5 +7252,5 @@
       "sha256": "8e781518c6021d29ccb76d8609ab4767dde21f1e0334a94ffd7073e3eaea4bde"
     }
   },
-  "kb_sha256": "79c98f447fb22acee0315584347a1415e785c857aaf76635cc4c032e0ae857f2"
+  "kb_sha256": "331cf4ca2bad5bf7508aee9ba62c3b3cab328fe33926c0eeed60b22dae7a94ae"
 }

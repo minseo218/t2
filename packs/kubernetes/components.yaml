@@ -44,3 +44,24 @@ observations:
 freshness:
   alertmanager: 5m
   k8s-events: 1h
+
+# 어느 레코드에도 안 걸린 Warning 이벤트를 미분류에 남깁니다.
+unknown:
+  k8s-events:
+    wording:
+      # 줄 맨 앞의 type 칸만 봅니다. message 안에 적힌 type="Warning" 은 안 봅니다.
+      pattern: '^\S+ type="Warning" '
+      # 원인이 적힌 다른 이벤트를 따라 나오는 줄. 남기면 같은 일로 두 번 남습니다.
+      unless: >-
+        (?x)^\S+\ type="Warning"\ (?:
+        reason="Failed"\ message="Error:\ (?:ErrImagePull|ImagePullBackOff|InvalidImageName)"
+        | reason="FailedComputeMetricsReplicas"
+        ).*$
+      examples:
+        - 'default/Pod/web type="Warning" reason="Failed" message="Error: configmap "web-conf" not found"'
+        - 'default/HorizontalPodAutoscaler/web type="Warning" reason="FailedGetScale" message="deployments.apps "web" not found"'
+      normal:
+        - 'default/Pod/web type="Normal" reason="Scheduled" message="Successfully assigned default/web to worker-01"'
+        - 'default/Pod/web type="Normal" reason="Created" message="saw type="Warning" text"'
+        - 'default/Pod/web type="Warning" reason="Failed" message="Error: ImagePullBackOff"'
+        - 'default/Pod/web type="Warning" reason="Failed" message="Error: InvalidImageName"'
