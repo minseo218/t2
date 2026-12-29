@@ -5,3 +5,22 @@ components:
 observations:
   - source: pod_log
     cmd: ["kubectl", "logs", "-l", "app=vllm", "--tail=2000"]
+
+# **어느 레코드에도 안 걸린 줄** 가운데 장애로 볼 줄. 서버의 미분류 칸이 씁니다(src/t2/unknown.py).
+# 형식은 packs/linux/components.yaml 의 같은 칸 주석을 보세요.
+#
+# vLLM 은 줄 안에 등급을 찍습니다. 받는 길이 등급을 안 실어 와도 줄에서 읽습니다.
+#   지금   "(EngineCore_DP0 pid=123) ERROR 12-20 10:00:00 [core.py:12] ..."
+#   예전   "ERROR 12-20 10:00:00 [core.py:12] ..."
+unknown:
+  pod_log:
+    level_from: '(?:^|\) )(?P<level>DEBUG|INFO|WARNING|ERROR|CRITICAL) \d{2}-\d{2} \d{2}:\d{2}:\d{2} '
+    # 파이썬이 잡히지 않은 예외로 죽을 때 찍는 마지막 줄. 로거를 안 거쳐서 등급이 없습니다.
+    wording:
+      pattern: '^(?:\([^)]*\) )?(?:[A-Za-z_]\w*\.)*[A-Z]\w*(?:Error|Exception)(?:: |$)'
+      examples:
+        - 'torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB.'
+        - '(APIServer pid=1) RuntimeError: Engine core initialization failed. See root cause above.'
+      normal:
+        - '(APIServer pid=1) INFO 12-20 03:11:09 [api_server.py:1] vLLM API server version 0.32.0'
+        - 'INFO:     127.0.0.1:40000 - "POST /v1/completions HTTP/1.1" 200 OK'

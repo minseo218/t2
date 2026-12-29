@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
@@ -33,6 +34,7 @@ from ..judge import (
 from ..loader import environment_from, load_pack
 from ..models import Environment, MetricSample, Observation, Status, Verdict
 from ..normalize import device_of, normalize
+from ..unknown import KEEP_DAYS, SHAPES_PER_SOURCE, load_gates, sort_out
 
 UNEXPANDED = re.compile(r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*")
 """수집기 설정에서 **안 펴진 변수**. `${VECTOR_SELF_NODE_NAME:-unknown}` 같은 것."""
@@ -94,6 +96,9 @@ class Taken:
     entity: dict[str, str] = field(default_factory=dict)
     stale: list[str] = field(default_factory=list)
     stored: int = 0
+    unknown: str = ""
+    """안 걸린 줄을 어떻게 했는지. family · level · wording(미분류로 남김) · overflow(모양 상한에
+    막혀 세기만 함) · 빈 값(오류 신호 없음, 지나감)."""
     missing: list[str] = field(default_factory=list)
     """팩이 보겠다고 했는데 **글에 없던 지표 이름.**
 
@@ -166,6 +171,10 @@ class Hub:
                 if isinstance(guide, dict):
                     self.guides.setdefault(source, {}).update(guide)
 
+        # 안 걸린 줄 가운데 장애로 볼 줄의 기준. **팩이 말합니다**(components.yaml 의
+        # unknown). 틀린 선언이면 여기서 터집니다 — 조용히 넘기면 가족이 영영 안 걸립니다.
+        self.gates = load_gates(self.packs_dir)
+
         self.targets: list = []
         """`t2 serve --scrape` 로 받은 긁을 곳. 화면이 "어디를 긁고 있는지" 를 답합니다."""
         self.started_at: str | None = None
@@ -191,6 +200,15 @@ class Hub:
                 continue
             for s in r.every_signature:
                 self._shapes.setdefault(s.source, set()).add(s.pattern)
+
+        # 이미 쌓인 미분류를 지금 레코드와 다시 대 볼 때 쓰는 글자. `take()` 가 레코드
+        # 후보를 고를 때 보는 것과 같습니다(`none` 은 후보를 만들지 않아 뺍니다).
+        self._takes: dict[str, set[str]] = {}
+        for r in self.on_symptom:
+            for s in (*r.signatures, *r.all_of):
+                self._takes.setdefault(s.source, set()).add(s.pattern)
+        self._still: set[tuple[str, str, str]] = set()
+        """지금 레코드로 봤는데도 안 걸린 모양. 이건 다시 대조해도 안 뺍니다."""
 
     @property
     def record_count(self) -> int:
@@ -244,8 +262,12 @@ class Hub:
         return self.store.recent(host, source, since=now - limit, cap=WINDOW_LINES) or [(at, line)]
 
     def take(self, host: str, source: str, line: str, at: str,
-             *, via: Via | None = None) -> Taken:
-        """줄 하나를 받습니다. 안 걸리면 **아무것도 안 남깁니다.**
+             *, via: Via | None = None, level: int | None = None) -> Taken:
+        """줄 하나를 받습니다. 안 걸리면 **원문은 안 남깁니다.**
+
+        안 걸린 줄은 미분류 거르기(`unknown.sort_out`)로 갑니다. 오류 신호가 없으면
+        지금처럼 지나가고, 있으면 **가린 모양만** 미분류로 셉니다. `level` 은 받는 길이
+        실어 온 등급(syslog 숫자)입니다 — journald PRIORITY, OTLP severity.
 
         **이 줄이 걸린 레코드만** 봅니다. 시그니처(`signatures`·`all`)가 이 줄에
         없는 레코드는 최근 줄 때문에 걸려도 이번 줄의 발생이 아닙니다 — 이미 그
@@ -268,7 +290,8 @@ class Hub:
         )
         stale = stale_sources(env, self.freshness)
         if not candidates:
-            return Taken(verdict=Verdict.UNKNOWN, entity=entity, stale=stale)
+            return Taken(verdict=Verdict.UNKNOWN, entity=entity, stale=stale,
+                         unknown=self._unknown(host, source, line, here, at, level, via))
 
         cleaned = masked(env, self.masks)
         kept: list[tuple] = []
@@ -336,6 +359,62 @@ class Hub:
             stale=stale,
             stored=len(kept),
         )
+
+    def unknowns(self, *, today: str) -> list:
+        """미분류 목록. **그 뒤에 생긴 레코드에 걸리는 모양은 뺍니다.**
+
+        레코드를 넣으면 다음 줄부터 레코드에 걸리는데, 전에 쌓인 모양은 그대로 남아
+        이미 아는 오류가 새 오류와 섞여 보였습니다. 그래서 꺼낼 때마다 지금 레코드의
+        시그니처와 다시 대 봅니다.
+
+        **지우지 않고 안 보일 뿐입니다.** 레코드가 철회되면 다시 나옵니다. 발생으로 옮기지도
+        않습니다 — 원문이 없어서 장치도, `times`·`none` 조건도 알 수 없습니다.
+
+        확실한 것만 뺍니다.
+
+          - 숫자가 든 시그니처는 모양에서 그 숫자가 `<N>` 이라 안 맞습니다. 다른 번호일
+            수도 있으니 남깁니다. 가족(Xid)은 번호를 들고 있어 맞습니다
+          - 모양은 공백을 하나로 줄인 것이라 원문은 안 걸리는데 모양만 맞을 수 있습니다.
+            서버가 뜬 뒤에 **또 안 걸린** 모양은 `_still` 에 있으므로 도로 보입니다
+        """
+        return [
+            u for u in self.store.unknowns(today=today)
+            if (u.host, u.source, u.shape) in self._still
+            or not any(p in u.shape for p in self._takes.get(u.source, ()))
+        ]
+
+    def _unknown(self, host: str, source: str, line: str, here: str, at: str,
+                 level: int | None, via: Via | None) -> str:
+        """안 걸린 줄 하나를 가르고, 오류로 보이면 **모양만** 셉니다.
+
+        **레코드 후보가 하나라도 있었던 줄은 여기 안 옵니다.** 시그니처는 걸렸는데
+        `times`·`none` 같은 조건이 안 찬 줄은 팩이 아는 모양이라 미분류가 아닙니다.
+
+        호스트 이름은 모양에서 지웁니다. 줄에 자기 이름을 찍는 데몬이 흔하고,
+        그대로 두면 같은 오류가 호스트마다 다른 모양이 됩니다.
+        """
+        # 두 글자 이하 이름(`db`)은 지우지 않습니다. `mongodb` 의 db 까지 지워 모양이 깨집니다.
+        # `redact.known_values` 와 같은 기준입니다.
+        known = [host] if len(host) >= 3 else []
+        caught = sort_out(self.gates.get(source), source, line, here, level, known=known)
+        if caught is None:
+            return ""
+        moment = _moment(at)
+        if moment is not None and moment.tzinfo is not None:
+            day = moment.astimezone(UTC).date().isoformat()
+        elif moment is not None:
+            day = moment.date().isoformat()
+        else:
+            day = datetime.now(UTC).date().isoformat()
+        kept = self.store.unknown_seen(
+            host=host, source=source, shape=caught.shape, kind=caught.kind,
+            family=caught.family, code=caught.code, level=caught.level, at=at, day=day,
+            via=via, cap=SHAPES_PER_SOURCE, keep_days=KEEP_DAYS,
+        )
+        if not kept:
+            return "overflow"
+        self._still.add((host, source, caught.shape))
+        return caught.kind
 
     def take_metrics(self, host: str, text: str, source: str, at: str,
                      *, via: Via | None = None) -> Taken:

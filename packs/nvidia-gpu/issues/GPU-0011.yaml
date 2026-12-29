@@ -25,4 +25,5 @@ workaround: |
 
 references:
   - https://raw.githubusercontent.com/systemd/systemd/main/src/core/unit.c
+  - https://raw.githubusercontent.com/systemd/systemd/main/src/core/unit.h
   - https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/

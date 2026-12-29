@@ -136,6 +136,11 @@ class Line:
     source: str
     line: str
     at: str
+    level: int | None = None
+    """보낸 쪽이 붙인 등급(syslog 숫자, 작을수록 나쁨). 안 실려 왔으면 None.
+
+    판정에는 안 씁니다. 어느 레코드에도 안 걸린 줄을 미분류로 남길지 가르는 데만
+    씁니다(`t2.unknown`). journald 수집기는 PRIORITY 를 여기로 옮겨 실어 보냅니다."""
 
 
 @dataclass(frozen=True)
@@ -209,8 +214,26 @@ def logs_in(payload: dict, *, host: str | None = None, source: str | None = None
                     source=own.get(SOURCE_KEY) or res.get(SOURCE_KEY) or source or DEFAULT_SOURCE,
                     line=text,
                     at=when,
+                    level=_level_in(record, own),
                 ))
     return out
+
+
+def _level_in(record: dict, own: dict[str, str]) -> int | None:
+    """로그 한 건의 등급. **보낸 쪽이 적은 것만** 읽습니다.
+
+    severityNumber 가 먼저입니다 — 규격의 숫자라 말이 갈리지 않습니다. 없으면
+    severityText, 그것도 없으면 journald 필드 이름 그대로 온 PRIORITY 를 봅니다.
+    셋 다 없으면 None 입니다. 본문을 보고 짐작하지 않습니다.
+    """
+    from .unknown import level_of, otel_level
+
+    found = otel_level(record.get("severityNumber"))
+    if found is None:
+        found = level_of(record.get("severityText"))
+    if found is None:
+        found = level_of(own.get("PRIORITY") or own.get("priority"))
+    return found
 
 
 def _prom_line(name: str, labels: dict[str, str], value) -> str | None:

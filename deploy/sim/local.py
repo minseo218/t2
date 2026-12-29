@@ -20,6 +20,12 @@
     web-01       줄만 보냄, 상시 사실 없음 — OOM·conntrack
     db-01        커널만 — 하드웨어 오류(MCE, 심각), XFS 셧다운
 
+미분류(레코드에는 안 걸리는데 오류인 줄)도 셋 넣습니다.
+
+    gpu-node-02  팩에 없는 Xid 번호, Xid 79 바로 옆 (레코드 없는 번호 · 같은 시간대)
+    web-01       err 등급 줄이 한 시간에 네 번 (처음 보는 오류 · 반복)
+    db-01        err 등급 줄이 나흘 연속 (평소에도 나는 오류, 접힘)
+
 데모 기록은 매번 새로 만듭니다(`.t2/demo.db`).
 """
 
@@ -130,6 +136,13 @@ HISTORY = [
     (0.6, "gpu-node-02", "dmesg", "watchdog: BUG: soft lockup - CPU#17 stuck for 23s! [python:31847]"),
     (0.05, "gpu-node-02", "dmesg", XID.format(bus="af", code=79, pid=31847, msg="GPU has fallen off the bus.")),
 ]
+UNKNOWN = [
+    # (몇 시간 전, 호스트, 소스, 줄, 보낸 쪽 등급). 레코드에 안 걸리는 줄입니다.
+    (0.04, "gpu-node-02", "dmesg", XID.format(bus="af", code=999, pid=31847, msg="Unrecognized error"), None),
+    *[(1.0 - k * 0.2, "web-01", "dmesg", "mlx5_core 0000:5e:00.0: mlx5_cmd_out_err:838:(pid 1234): QUERY_VPORT_COUNTER(0x770) op_mod(0x0) failed, status bad parameter(0x3)", 3) for k in range(4)],
+    *[(2.0 + d * 24, "db-01", "dmesg", "ACPI Error: AE_NOT_FOUND, While resolving a named reference package element", 3)
+      for d in range(4)],
+]
 NOISE = [
     "eth0: Link is Up - 10Gbps/Full - flow control rx/tx",
     "audit: type=1400 audit(1763000000.123:456): apparmor=\"STATUS\" operation=\"profile_load\"",
@@ -143,10 +156,11 @@ LIVE = [
 ]
 
 
-def push_line(hub: Hub, host: str, source: str, line: str, at: str) -> None:
+def push_line(hub: Hub, host: str, source: str, line: str, at: str, level: int | None = None) -> None:
     """`POST /lines` 와 같은 일. 데모라 HTTP 를 건너뜁니다."""
-    taken = hub.take(host, source, line, at)
-    hub.store.heard(host=host, source=source, at=at, lines=1, hits=len(taken.matched))
+    taken = hub.take(host, source, line, at, level=level)
+    hub.store.heard(host=host, source=source, at=at, lines=1, hits=len(taken.matched),
+                    unknowns=int(taken.unknown in {"family", "level"}))
 
 
 def seed(hub: Hub, reviewer: Reviewer, now: datetime) -> None:
@@ -182,6 +196,8 @@ def seed(hub: Hub, reviewer: Reviewer, now: datetime) -> None:
         push_line(hub, host, source, line, iso(now - timedelta(hours=hours)))
     for k, line in enumerate(NOISE):
         push_line(hub, "web-01", "dmesg", line, iso(now - timedelta(hours=5 - k)))
+    for hours, host, source, line, level in UNKNOWN:
+        push_line(hub, host, source, line, iso(now - timedelta(hours=hours)), level=level)
 
     # gpu-node-05: 보내 주는 길만 쓰다가 2시간 전에 멎었습니다. 멎기 전에 온도 여유가 0 이하였습니다.
     for m in (150, 140, 130, 125):

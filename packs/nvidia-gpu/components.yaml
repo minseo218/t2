@@ -182,3 +182,20 @@ when_missing:
           통째로 안 뜹니다. 어느 판의 기본 목록에도 없어서 직접 넣어야 합니다.
         line: "DCGM_FI_DEV_ECC_CURRENT, gauge, Current ECC mode for the device"
         ref: https://github.com/NVIDIA/go-dcgm/blob/main/pkg/dcgm/const_fields.go
+
+# **어느 레코드에도 안 걸린 줄** 가운데 장애로 볼 줄. 서버의 미분류 칸이 씁니다(src/t2/unknown.py).
+# 형식은 packs/linux/components.yaml 의 같은 칸 주석을 보세요.
+#
+# Xid·SXid 는 줄 모양이 정해져 있고 뜻은 번호가 말합니다. 번호에 레코드가 없으면
+# 장애인 건 확실한데 팩이 모르는 것입니다. 드라이버가 새 번호를 내면 여기에 먼저 걸립니다.
+# `code` 묶음이 번호라서, 모르는 번호마다 따로 셉니다.
+unknown:
+  dmesg:
+    families:
+      - name: Xid
+        pattern: '\bXid \(<PCI_ADDR>\): (?P<code>\d+)\b'
+        example: 'NVRM: Xid (PCI:0000:3b:00.0): 999, pid=0, name=<unknown>, Unrecognized error'
+      # 가이드 예시에는 쉼표 앞에 칸이 둘 들어간 것("):  <SXid_Value>,")이 있습니다.
+      - name: SXid
+        pattern: '\bSXid \(<PCI_ADDR>\): +(?P<code>\d+)\b'
+        example: 'nvidia-nvswitch2: SXid (PCI:0000:c1:00.0): 99999, Non-fatal, Link 46 unrecognized'

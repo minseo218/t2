@@ -24,3 +24,24 @@ grounds:
     url: https://raw.githubusercontent.com/torvalds/linux/master/mm/oom_kill.c
     probe: '"Memory cgroup out of memory"'
     why: cgroup 한계로 죽으면 머리말이 다릅니다. 전역 OOM 패턴만으로는 안 걸립니다
+
+  # 미분류 가족(components.yaml 의 unknown). 커널이 그 머리말을 찍는 자리입니다.
+  - what: "미분류: 커널 BUG 머리말"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/mm/fault.c
+    probe: "BUG: kernel NULL pointer dereference, address: %px"
+    why: 잘못된 메모리 접근을 BUG 머리말로 찍습니다. soft lockup 도 같은 머리말입니다(kernel/watchdog.c)
+
+  - what: "미분류: 커널 WARN 머리말"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/kernel/panic.c
+    probe: "WARNING: %s:%d at %pS, CPU#%d: %s/%d"
+    why: 'WARN() 이 찍는 첫 줄입니다. 예전 판은 "WARNING: CPU: %d PID: %d at %pS" 였습니다'
+
+  - what: "미분류: 등급이 낮은 장애 줄"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/drivers/md/dm-thin.c
+    probe: 'DMINFO("%s: switching pool to %s%s mode"'
+    why: thin pool 공간이 다 찬 것도 INFO 로 찍습니다. 등급만 보면 지나가므로 실패 낱말(wording)도 봅니다
+
+  - what: "미분류: 커널 Oops 머리말"
+    url: https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/kernel/dumpstack.c
+    probe: "Oops: %s: %04lx [#%d]"
+    why: 커널이 스스로 죽을 때(die) 찍는 첫 줄입니다

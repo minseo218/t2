@@ -1,0 +1,16 @@
+# 이 팩이 쓰는 줄 모양의 근거. t2 verify --online 이 봅니다.
+grounds:
+  - what: "미분류: vLLM 로그 줄의 등급 자리"
+    url: https://raw.githubusercontent.com/vllm-project/vllm/main/vllm/logger.py
+    probe: "pid=%(process)d) %(levelname)s %(asctime)s"
+    why: 프로세스 괄호 뒤에 등급 낱말과 시각이 옵니다
+
+  - what: "미분류: vLLM 로그 줄의 시각 모양"
+    url: https://raw.githubusercontent.com/vllm-project/vllm/main/vllm/logger.py
+    probe: '_DATE_FORMAT = "%m-%d %H:%M:%S"'
+    why: 월-일 시:분:초 입니다. 등급을 읽는 정규식이 이 모양으로 끝을 잡습니다
+
+  - what: "미분류: 파이썬 예외의 마지막 줄"
+    url: https://docs.python.org/3/tutorial/errors.html
+    probe: "The last line of the error message indicates what happened"
+    why: 잡히지 않은 예외는 "예외이름, 콜론, 설명" 으로 끝납니다. 로거를 안 거쳐 등급이 없습니다
