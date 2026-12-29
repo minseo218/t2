@@ -69,6 +69,10 @@ receivers:
 통째로 본문에 들어가는데, T2 는 글이 아닌 본문을 버립니다. 켜면 MESSAGE 가
 본문으로, `_HOSTNAME` 이 `host.name` 으로 같이 옮겨 옵니다.
 
+PRIORITY 는 severity 로 옮겨 옵니다. 판정에는 안 쓰고, 어느 레코드에도 안 걸린 줄을
+미분류로 남길지 가르는 데만 씁니다([judging.md](judging.md) §6-3). T2 는
+`severityNumber` → `severityText` → `PRIORITY` 속성 순서로 읽습니다.
+
 소스 이름은 `t2.source: dmesg` 로 적어 줘야 합니다. 안 적으면 T2 가
 `kernel` 로 보는데, 그 이름으로 걸리는 레코드는 없습니다.
 

@@ -28,15 +28,18 @@ current_boot_only = true
 [sources.kernel.include_matches]
 _TRANSPORT = ["kernel"]
 
-# T2 가 받는 모양으로 깎습니다: {"line": ..., "at": ...}
+# T2 가 받는 모양으로 깎습니다: {"line": ..., "at": ..., "level": ...}
 #
 # **시각은 journald 가 찍은 때**입니다. 안 보내면 서버가 받은 때로 적는데,
 # 파이프라인이 밀리면 그만큼 어긋납니다.
+#
+# **등급은 journald 의 PRIORITY** 입니다("3" 이 err). 판정에는 안 쓰고, 어느 레코드에도
+# 안 걸린 줄을 미분류로 남길지 가르는 데만 씁니다. 없으면 null 이 가고 서버가 무시합니다.
 [transforms.shape]
 type = "remap"
 inputs = ["kernel"]
 source = '''
-. = { "line": .message, "at": format_timestamp!(.timestamp, format: "%Y-%m-%dT%H:%M:%S%.3fZ") }
+. = { "line": .message, "at": format_timestamp!(.timestamp, format: "%Y-%m-%dT%H:%M:%S%.3fZ"), "level": .PRIORITY }
 '''
 
 [sinks.t2]

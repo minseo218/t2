@@ -80,3 +80,14 @@ grounds:
     url: https://raw.githubusercontent.com/NVIDIA/open-gpu-kernel-modules/main/src/nvidia/interface/events/gpu/nvlink/nvlink_events.c
     probe: '"%s %s XC%01u i%01u Link %02d (0x%08x 0x%08x 0x%08x 0x%08x 0x%08x 0x%08x)'
     why: 서브코드·심각도·링크 번호 뒤 괄호의 첫째가 IntrInfo, 둘째가 ErrStatus 입니다
+
+  # 미분류 가족(components.yaml 의 unknown). 번호 앞까지의 모양이 근거입니다.
+  - what: "미분류: Xid 줄 모양"
+    url: https://docs.nvidia.com/deploy/xid-errors/working-with-xid-errors.html
+    probe: "Xid (0000:03:00): 14,"
+    why: "Xid (주소): 번호, 뒤에 설명이 붙습니다. 번호가 뜻입니다"
+
+  - what: "미분류: SXid 줄 모양"
+    url: https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/
+    probe: "SXid (PCI:0000:c1:00.0): 28006,"
+    why: "NVSwitch 오류는 SXid (주소): 번호 로 찍힙니다"

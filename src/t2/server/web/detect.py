@@ -26,6 +26,7 @@ from urllib.parse import quote
 from ..store import Episode, Finding, Moment, Scrape
 from . import kit
 from . import notes as notes_box
+from . import unknowns as unknown_box
 from .kit import (
     SEVERITIES,
     SEVERITY_SAYS,
@@ -191,6 +192,7 @@ def render(
     here: str = "detect",
     notes: dict[str, list[dict]] | None = None,
     who: str = "",
+    unknowns: list | None = None,
 ) -> str:
     """감지 화면 한 장.
 
@@ -204,15 +206,20 @@ def render(
     marks = notes_box.PAGE.set((notes, who, here) if notes is not None else None)
     try:
         return _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of,
-                       view, moments, records, cap, scrapes, nav, blind, auto, here)
+                       view, moments, records, cap, scrapes, nav, blind, auto, here, unknowns)
     finally:
         notes_box.PAGE.reset(marks)
         kit.CLOCK.reset(token)
 
 
 def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of,
-            view, moments, records, cap, scrapes, nav, blind, auto, here) -> str:
+            view, moments, records, cap, scrapes, nav, blind, auto, here, unknowns=None) -> str:
     view = view or View()
+    # 미분류는 좁히기 전 전체로 "같은 시간대" 를 붙입니다. 호스트로 좁혀도 그 호스트의
+    # 장애는 그대로 보이니 결과가 같고, 좁힌 뒤에 붙이면 검색어가 장애를 지웁니다.
+    strays = unknown_box.together(unknowns or [], episodes, TOGETHER)
+    stray_all = unknown_box.shown(strays, replace(view, verdict=None))
+    strays = unknown_box.shown(strays, view)
     pack_of = pack_of or {}
     findings = findings or []
     moments = moments or {}
@@ -243,7 +250,7 @@ def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of
         _metrics_note(scrapes or [], blind),
         _overview(at_pack, found_at_pack, view),
         _filters(view, at_pack, found_at_pack, by_verdict, found_by_verdict, episodes, findings,
-                 packs, pack_of),
+                 packs, pack_of, unknown_box.count(stray_all)),
     ]
     if shown or found:
         if view.by == "record":
@@ -252,8 +259,9 @@ def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of
             parts.append(_levels(shown, found, titles, now, view, moments, records, cap, family))
         else:
             parts.append(_bursts(shown, found, titles, now, moments, records, cap, family))
-    else:
+    elif not (view.verdict == "unknown" and strays):
         parts.append(_nothing(record_count, view))
+    parts.append(unknown_box.section(strays, now))
     nav = nav or kit.Nav(records=record_count, packs=len(packs), hosts=len(hosts),
                          detect_hot=hot, detect_all=len(shown) + len(found))
     if notes_box.PAGE.get() is not None:
@@ -263,7 +271,7 @@ def _render(episodes, titles, hosts, record_count, now, findings, packs, pack_of
         title="감지",
         lede=(
             f"수신한 로그·지표를 레코드 {kit.n(record_count)}건과 대조한 결과입니다. "
-            "매칭되지 않은 줄은 저장하지 않습니다."
+            "매칭되지 않은 줄은 원문을 저장하지 않습니다."
         ),
         body="\n".join(x for x in parts if x),
         now=now,
@@ -293,12 +301,12 @@ def _metrics_note(scrapes: list[Scrape], blind: int) -> str:
 
 
 def _filters(view, at_pack, found_at_pack, by_verdict, found_by_verdict, episodes, findings,
-             packs, pack_of) -> str:
+             packs, pack_of, unknown: int = 0) -> str:
     """필터 한 줄. 판정은 칩, 심각도·호스트·팩은 드롭다운, 좁혔으면 초기화."""
     bits = [kit.chips("", [("같이 난 것", view.link(by=None), not view.by, None),
                            ("한꺼번에", view.link(by="flat"), view.by == "flat", None),
                            ("문제별", view.link(by="record"), view.by == "record", None)]),
-            _verdicts(at_pack, found_at_pack, view),
+            _verdicts(at_pack, found_at_pack, view, unknown),
             _severities(by_verdict, found_by_verdict, view),
             _host_chips(episodes, findings, view)]
     names = [p.name for p in packs]
@@ -381,14 +389,16 @@ def _overview(episodes: list[Episode], findings: list[Finding], view: View) -> s
     return kit.card(bar + kit.legend(parts, zeros=False, counts=False), title="심각도") + '<div style="height:1rem"></div>'
 
 
-def _verdicts(episodes: list[Episode], findings: list[Finding], view: View) -> str:
-    """판정으로 좁히는 줄. 엔진이 가른 그대로입니다."""
+def _verdicts(episodes: list[Episode], findings: list[Finding], view: View, unknown: int = 0) -> str:
+    """판정으로 좁히는 줄. 엔진이 가른 그대로입니다. Unknown 은 미분류 칸의 수입니다."""
     counts: dict[str, int] = {}
     for e in episodes:
         counts[e.verdict] = counts.get(e.verdict, 0) + 1
     for f in findings:
         key = _finding_verdict(f)
         counts[key] = counts.get(key, 0) + 1
+    if unknown:
+        counts["unknown"] = counts.get("unknown", 0) + unknown
     if not counts:
         return ""
     items = [("전체", view.link(verdict=None), not view.verdict, sum(counts.values()))]

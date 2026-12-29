@@ -24,3 +24,64 @@ observations:
 freshness:
   dmesg: 10m
   journal: 10m
+
+# **어느 레코드에도 안 걸린 줄** 가운데 장애로 볼 줄. 서버의 미분류 칸이 씁니다(src/t2/unknown.py).
+# 엔진은 무엇이 장애의 모양인지 모릅니다. 근거는 grounds.yaml 의 "미분류:" 항목입니다.
+#
+#   level      보낸 쪽 등급이 이것보다 나쁘면 오류로 봅니다. 안 적으면 err
+#   families   이름은 아는데 그 레코드가 없는 줄. 가린 줄에 거는 정규식입니다.
+#              example 은 CI 가 봅니다 — 이 가족에 걸리고, 어느 레코드에도 안 걸려야 합니다
+#
+# 레코드가 있는 것(soft lockup, 페이지 폴트, kernel BUG at)은 레코드가 먼저 걸립니다.
+# 가족은 레코드가 하나도 안 걸린 줄에만 겁니다.
+unknown:
+  dmesg: &kernel
+    families:
+      - name: 커널 BUG
+        pattern: '\bBUG: '
+        example: 'BUG: kernel NULL pointer dereference, address: 0000000000000010'
+      # 커널 판에 따라 두 모양입니다. 6.x 이전 "WARNING: CPU: 3 PID: 1 at ...",
+      # 최신 "WARNING: drivers/x.c:12 at f+0x1/0x2, CPU#3: comm/1".
+      - name: 커널 WARN
+        pattern: '\bWARNING: (?:CPU: |at |\S+:\d+ at )'
+        example: 'WARNING: drivers/net/ethernet/intel/ice/ice_main.c:1234 at ice_reset+0x5c/0x90 [ice], CPU#3: kworker/3:1/123'
+      - name: 커널 Oops
+        pattern: '\bOops: '
+        example: 'Oops: general protection fault, probably for non-canonical address 0xdead000000000100: 0000 [#1] PREEMPT SMP NOPTI'
+    # 등급은 낮거나 없는데 실패라고 적힌 줄. thin pool 이 가득 찬 것을 커널은 INFO 로 찍고
+    # (dm-thin.c 의 DMINFO), NVIDIA 드라이버는 등급 없이 찍어 warning 이 붙습니다.
+    #
+    # 낱말은 공개된 부팅 로그 38개로 골랐습니다. 반은 고를 때, 반은 점검할 때만 썼습니다.
+    # 부팅 한 번에 남는 모양이 4~5개(전체의 0.8%)입니다. unable·cannot·invalid·denied 는
+    # 멀쩡한 부팅에도 흔해서 뺐습니다. 그 낱말뿐인 장애는 등급이 낮으면 여전히 지나갑니다.
+    wording:
+      pattern: >-
+        (?ix)\b(?:
+        fail(?:ed|ures?|s|ing)? | errors? | fatal | corrupt(?:ed|ion)? | panic | abort(?:ed|ing)?
+        | timed\ out | time-?out | stuck | hung | (?:soft|hard)\ ?lockup | stall(?:s|ed)?
+        | died | killed | not\ responding | unresponsive | overflow(?:ed)? | exhausted | exceeded
+        | too\ many | table\ full | no\ space\ left
+        | out[ -]of[ -](?:memory|space|data|metadata|resources?|sync)[\w-]*
+        | degraded | compromised | dropping | uncorrect(?:ed|able) | unrecover(?:ed|able)
+        | fallen\ off | (?:been|is)\ shut\ down | shutting\ down\ filesystem | segfault
+        )\b
+      unless: >-
+        (?ix)^.*\bcommand\ line:\ .*$
+        | \berrors=\S+ | \b(?:no|0|without|correctable)\ errors?\b
+        | \berror\ (?:record|reporting|correct\w*|handling|detection|injection)\b
+        | \blow\ memory\ corruption\b
+        | \b(?:time-?out|panic)(?:=|\ set\ to\ )\S+ | \btime-?out:?\ \d+\ ?m?s(?:ec)?\b
+        | \bout-of-memory\ \(oom\)\ killer\ socket | \bonfailure=
+      examples:
+        - 'device-mapper: thin: 253:4: switching pool to out-of-data-space (queue IO) mode'
+        - 'NVRM: GPU 0000:01:00.0: RmInitAdapter failed! (0x62:0x25:2015)'
+        - 'EXT4-fs (sda1): error count since last fsck: 3, errors=remount-ro'
+      normal:
+        - 'device-mapper: thin: 253:4: switching pool to write mode'
+        - 'EXT4-fs (sda1): re-mounted. Opts: errors=remount-ro. Quota mode: none.'
+        - 'RAS: Correctable Errors collector initialized.'
+        - 'Scanning for low memory corruption every 60 seconds'
+        - 'nvme nvme0: Shutdown timeout set to 8 seconds'
+        - 'Kernel command line: BOOT_IMAGE=/vmlinuz root=/dev/sda1 panic=10'
+        - 'eth0: Link is Up - 10Gbps/Full - flow control rx/tx'
+  journal: *kernel

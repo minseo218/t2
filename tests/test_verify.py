@@ -3,6 +3,8 @@
 **양보다 정확도입니다.** 대조가 안 되면 레코드를 늘리지 않습니다.
 """
 
+import pytest
+
 from t2.models import IssueRecord, Reference, Signature, Status
 from t2.verify import overlapping, probe_of, unconfirmed, unsourced
 
@@ -90,30 +92,115 @@ def test_probe_takes_the_longest_literal_run() -> None:
 KERNEL = 'pr_err("%s: Killed process %d (%s) total-vm:%lukB, anon-rss:%lukB", message, pid);'
 
 
-def test_a_fragment_confirms_when_the_whole_string_cannot() -> None:
-    from t2.verify import confirmed_by
+def test_a_hole_needs_its_own_words_in_the_source() -> None:
+    """`%s` 자리에 온 말도 출처에 있어야 합니다. 조각만 맞는 것은 통과가 아닙니다."""
+    from t2.wording import whole
 
-    assert confirmed_by("Out of memory: Killed process", KERNEL) == "Killed process"
+    caller = 'oom_kill_process(oc, "Out of memory");'
+    assert whole("Out of memory: Killed process", [KERNEL]) is None
+    assert whole("Out of memory: Killed process", [KERNEL + caller])
+    # 다른 파일에 있어도 됩니다. 레코드가 두 파일을 다 출처로 적으면 됩니다.
+    assert whole("Out of memory: Killed process", [KERNEL, caller])
 
 
-def test_the_whole_string_is_preferred() -> None:
-    from t2.verify import confirmed_by
+def test_the_whole_string_as_is_is_enough() -> None:
+    from t2.wording import whole
 
     body = "... Out of memory: Killed process ..."
-    assert confirmed_by("Out of memory: Killed process", body) == "Out of memory: Killed process"
+    assert whole("Out of memory: Killed process", [body]) == ["Out of memory: Killed process"]
 
 
 def test_an_unrelated_body_confirms_nothing() -> None:
-    from t2.verify import confirmed_by
+    from t2.wording import whole
 
-    assert confirmed_by("nf_conntrack: table full", "여기엔 전혀 다른 말만 있습니다") is None
+    assert whole("nf_conntrack: table full", ["여기엔 전혀 다른 말만 있습니다"]) is None
 
 
-def test_a_too_short_fragment_does_not_count() -> None:
-    """짧은 조각은 아무 데나 걸립니다. 증거로 안 칩니다."""
-    from t2.verify import confirmed_by
+DM_THIN = """
+	const char *descs[] = { "write", "read-only", "out-of-data-space" };
+	DMINFO("%s: switching pool to %s%s mode", dm_device_name(md), descs[(int)new_mode],
+	       new_mode == PM_OUT_OF_DATA_SPACE ? (enospc ? " (error IO)" : " (queue IO)") : "");
+"""
+VLLM = """
+        raise ValueError(
+            f"Free memory on device ({free}/{total} GiB) on startup "
+            f"is less than desired GPU memory utilization "
+            f"({util}, {want} GiB). Decrease GPU memory utilization."
+        )
+"""
 
-    assert confirmed_by("Log I/O Error Detected", "the Log I/O subsystem") is None
+
+@pytest.mark.parametrize("pattern, body", [
+    ("switching pool to out-of-data-space", DM_THIN),
+    ("switching pool to out-of-data-space (queue IO) mode", DM_THIN),
+    ("on startup is less than desired GPU memory utilization", VLLM),
+])
+def test_real_wording_split_over_the_source_passes(pattern, body) -> None:
+    from t2.wording import whole
+
+    assert whole(pattern, [body])
+
+
+@pytest.mark.parametrize("pattern, body", [
+    # 12/29 실험에서 앞부분이 진짜라는 이유로 통과했던 것들
+    ("switching pool to banana mode", DM_THIN),
+    ("switching pool to emergency-shutdown", DM_THIN),
+    ("on startup is less than desired GPU temperature limit", VLLM),
+    ("Corruption of in-memory cache lines", 'why = "Corruption of in-memory data";'),
+    ("KV cache is needed, but the disk is full", 'f"KV cache is needed, which is larger than "'),
+    # 번호도 지어낼 수 없습니다. %d 자리의 숫자는 출처에 없습니다.
+    ("RmInitAdapter failed! (0x99:", '"RmInitAdapter failed! (0x%x:0x%x:%d)\\n"'),
+])
+def test_invented_wording_with_a_true_beginning_is_refused(pattern, body) -> None:
+    from t2.verify import _found, confirmed, unconfirmed
+
+    fake = rec("F", pattern, refs=["https://x.test/"])
+    assert _found(fake.signatures[0], [body]) is None
+    assert confirmed([fake], lambda _: body) == {}
+    assert [p.kind for p in unconfirmed([fake], lambda _: body)] == ["원본에 없음"]
+
+
+def test_a_refusal_says_how_far_it_matched() -> None:
+    fake = rec("F", "switching pool to banana mode", refs=["https://x.test/"])
+    (problem,) = unconfirmed([fake], lambda _: DM_THIN)
+    assert "'switching pool to'" in problem.detail
+
+
+def test_a_template_of_only_holes_proves_nothing() -> None:
+    """`"%s: %s"` 는 아무 말이나 둘을 이어 줍니다."""
+    from t2.wording import whole
+
+    assert whole("queue depth: disk is full", ['f("%s: %s"); a("queue depth"); b("disk is full");']) is None
+
+
+def test_a_prefix_macro_belongs_to_its_own_file() -> None:
+    """`pr_fmt` 는 그 파일의 문자열에만 붙습니다."""
+    from t2.wording import whole
+
+    head = '#define pr_fmt(fmt) "watchdog: " fmt\n'
+    line = 'pr_emerg("BUG: soft lockup - CPU#%d stuck for %us!\\n", cpu, s);'
+    assert whole("watchdog: BUG: soft lockup - CPU#<CPU> stuck for", [head + line])
+    assert whole("watchdog: BUG: soft lockup - CPU#<CPU> stuck for", [head, line]) is None
+
+
+def test_a_wrapper_from_another_file_is_put_around() -> None:
+    """XFS 는 머리말을 다른 파일의 `%pV` 로 붙입니다."""
+    from t2.wording import whole
+
+    log = 'xfs_alert(mp, "Filesystem has been shut down due to log error (0x%x).", e);'
+    wrap = 'printk("%sXFS (%s): %pV\\n", level, id, vaf);'
+    assert whole("XFS (<DEVICE>): Filesystem has been shut down", [log]) is None
+    assert whole("XFS (<DEVICE>): Filesystem has been shut down", [log, wrap])
+
+
+def test_paired_labels_are_checked_value_by_value() -> None:
+    from t2.verify import _found
+
+    body = 'Failed = "Failed"; msg := fmt.Sprintf("Failed to pull image %q: %v", image, err)'
+    ok = Signature(source="k8s-events", pattern='reason="Failed" message="Failed to pull image')
+    fake = Signature(source="k8s-events", pattern='reason="Failed" message="Failed to peel banana')
+    assert _found(ok, [body]) == ["Failed", "Failed to pull image"]
+    assert _found(fake, [body]) is None
 
 
 # ---- 대조 통과분 자동 승격 ----
@@ -180,39 +267,26 @@ def test_promote_only_touches_drafts(tmp_path) -> None:
 BLK = 'printk("%s error, dev %s, sector %llu op 0x%x:(%s) flags 0x%x ");'
 
 
-def test_several_short_fragments_in_order_confirm_together() -> None:
-    from t2.verify import confirm
+def test_short_pieces_between_masks_are_all_needed() -> None:
+    from t2.wording import whole
 
-    assert confirm("I/O error, dev <DEVICE>, sector", BLK) == ["error, dev", ", sector"]
-
-
-def test_one_short_fragment_alone_is_not_enough() -> None:
-    """합쳐서 충분히 길어야 증거로 칩니다. 짧은 거 하나로는 안 됩니다."""
-    from t2.verify import confirm
-
-    assert confirm("I/O error, dev <DEVICE>", BLK) is None
+    names = '{ -EIO, "I/O" }'
+    assert whole("I/O error, dev <DEVICE>, sector", [BLK, names])
+    assert whole("I/O error, dev <DEVICE>, sector", [BLK]) is None
+    assert whole("I/O error, dev <DEVICE>, cylinder", [BLK, names]) is None
 
 
-def test_fragments_must_appear_in_order() -> None:
+def test_pieces_must_appear_in_order() -> None:
     """순서가 뒤바뀌면 같은 메시지라고 볼 수 없습니다."""
-    from t2.verify import confirm
+    from t2.wording import whole
 
-    assert confirm("sector <NUM>, dev <DEVICE> error here", BLK) is None
-
-
-def test_one_long_fragment_still_wins() -> None:
-    from t2.verify import confirm
-
-    body = "xfs_alert: Filesystem has been shut down."
-    assert confirm("XFS (<DEVICE>): Filesystem has been shut down", body) == [
-        "Filesystem has been shut down"
-    ]
+    assert whole("sector <NUM>, dev <DEVICE> error here", [BLK]) is None
 
 
-def test_unrelated_body_confirms_nothing_even_with_fragments() -> None:
-    from t2.verify import confirm
+def test_a_wording_too_short_is_no_evidence() -> None:
+    from t2.verify import _found
 
-    assert confirm("I/O error, dev <DEVICE>, sector", "완전히 다른 내용입니다") is None
+    assert _found(Signature(source="dmesg", pattern="failed"), ["it failed"]) is None
 
 
 def test_a_failed_fetch_is_not_blamed_on_the_record() -> None:
@@ -412,3 +486,20 @@ def test_every_pack_grounds_its_label_shapes() -> None:
 
     packs = Path(__file__).resolve().parents[1] / "packs"
     assert unshaped([d for d in packs.iterdir() if d.is_dir()]) == []
+
+
+def test_every_pack_grounds_file_reads():
+    """grounds.yaml 이 YAML 로 안 읽히면 `t2 verify --online` 이 그 팩 근거를 통째로 못 봅니다.
+
+    12/21 미분류 근거를 더하다가 `why:` 값의 따옴표 없는 `: ` 하나로 linux 팩 근거가 전부 안 읽혔는데
+    다른 검사는 다 통과했습니다. 근거는 온라인 검사에서만 읽히기 때문입니다.
+    """
+    from pathlib import Path
+
+    from t2.claims import from_pack
+
+    packs = Path(__file__).resolve().parent.parent / "packs"
+    for pack in sorted(p for p in packs.iterdir() if (p / "grounds.yaml").is_file()):
+        for claim in from_pack(pack):
+            assert claim.url.startswith("https://"), claim.what
+            assert claim.probe.strip(), claim.what

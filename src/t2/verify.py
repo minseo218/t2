@@ -19,6 +19,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
+from . import wording
 from .models import IssueRecord, Signature
 
 MIN_PROBE = 12
@@ -26,17 +27,7 @@ MIN_PROBE = 12
 
 MIN_FRAGMENT = 6
 MIN_TOTAL = 18
-"""조각을 **여러 개 합쳐서** 확인할 때의 기준.
-
-메시지가 형식 문자열과 인자로 번갈아 짜여 있으면 한 조각이 길게 안 나옵니다.
-
-    커널:  "%s error, dev %s, sector %llu op 0x%x:(%s) ..."
-    출력:  I/O error, dev sda, sector 123456 op 0x0:(READ)
-    우리:  I/O error, dev <DEVICE>, sector
-
-`I/O`도 `sda`도 인자라서, 글자 그대로인 조각이 `error, dev`(10자)와 `, sector`(8자)로
-토막 납니다. 하나씩은 짧지만 **둘 다 그 순서로 있으면** 증거가 됩니다.
-"""
+"""마스크로 토막 난 시그니처가 증거가 되려면 조각을 **합쳐서** 이만큼은 돼야 합니다."""
 
 
 @dataclass(frozen=True)
@@ -70,65 +61,54 @@ def probe_of(sig: Signature) -> str:
     return max(re.split(r"<[A-Z_]+>", sig.pattern), key=len).strip()
 
 
-def _found(sig: Signature, body: str) -> list[str] | None:
-    """이 시그니처가 원본에 있다고 볼 수 있나. `이름="값"` 이면 **값**이 글자 그대로 있어야 합니다."""
+def _found(sig: Signature, bodies: list[str]) -> list[str] | None:
+    """이 시그니처가 원본에 있다고 볼 수 있나. **문구 전체**가 확인돼야 합니다(`wording.whole`).
+
+    `이름="값"` 이면 값마다 봅니다. `reason="Failed" message="Failed to pull image` 처럼
+    둘이 이어진 것도 값은 저마다 출처에 있어야 합니다. 이름과 따옴표는 수집기가 찍는
+    모양이라 `unshaped` 가 따로 봅니다.
+    """
     label = labelled(sig.pattern)
     if label:
-        return [label[1]] if label[1] in body else None
-    return confirm(sig.pattern, body)
+        return [label[1]] if any(label[1] in body for body in bodies) else None
+    values = _values(sig.pattern)
+    if values:
+        proof = [wording.whole(value, bodies) for value in values]
+        return [p for one in proof for p in one] if all(proof) else None
+    runs = wording.runs_of(sig.pattern)
+    if not runs or (len(max(runs, key=len)) < MIN_PROBE and sum(map(len, runs)) < MIN_TOTAL):
+        return None  # 이만큼 짧으면 원본에 있어도 증거가 아닙니다
+    return wording.whole(sig.pattern, bodies)
 
 
-def confirmed_by(probe: str, body: str, minimum: int = MIN_PROBE) -> str | None:
-    """원본에 있다고 볼 수 있나. 있으면 **어느 조각으로 확인됐는지** 돌려줍니다.
+_PAIR = re.compile(r'([A-Za-z_][\w.-]*)="([^"]+)(?:"\s*|$)')
 
-    글자 그대로 있기를 바랄 수 없습니다. 소스는 형식 문자열로 찍기 때문입니다.
 
-        커널 소스:  pr_err("%s: Killed process %d (%s) total-vm:%lukB", ...)
-        실제 출력:  Out of memory: Killed process 1234 (python3) total-vm:...
+def _values(pattern: str) -> list[str]:
+    """`이름="값" 이름="값…` 으로만 된 시그니처의 값들. 마지막 값은 안 닫혀도 됩니다."""
+    out, at = [], 0
+    while at < len(pattern):
+        hit = _PAIR.match(pattern, at)
+        if hit is None:
+            return []
+        out.append(hit.group(2))
+        at = hit.end()
+    return out
 
-    우리 시그니처 `Out of memory: Killed process`는 **인자와 형식 문자열에 걸쳐 있어서**
-    어디에도 통째로 없습니다. 그래서 **가장 긴 연속 조각**으로 봅니다. 어느 조각으로
-    확인됐는지 같이 내보내므로, 증거가 약하면 사람이 바로 압니다.
+
+def nearest(probe: str, bodies: list[str], minimum: int = MIN_FRAGMENT) -> str | None:
+    """원본에 있는 **가장 긴 조각**. 떨어진 까닭을 사람에게 보여 줄 때만 씁니다.
+
+    예전에는 이 조각이 곧 통과였습니다. 그래서 `switching pool to banana mode` 가
+    `switching pool to` 만으로 통과했습니다(12/29, 지어낸 문구 6개 중 5개 통과).
     """
-    if probe in body:
-        return probe
     words = probe.split()
-    for size in range(len(words) - 1, 1, -1):
+    for size in range(len(words), 0, -1):
         for start in range(len(words) - size + 1):
             fragment = " ".join(words[start : start + size])
-            if len(fragment) >= minimum and fragment in body:
+            if len(fragment) >= minimum and any(fragment in body for body in bodies):
                 return fragment
     return None
-
-
-def confirm(pattern: str, body: str) -> list[str] | None:
-    """시그니처 전체를 **마스크로 나눈 조각들**로 확인합니다. 되면 확인된 조각들.
-
-    조각 하나가 길면 그걸로 끝이고, 토막 나 있으면 **순서대로 다 있는지** 봅니다.
-    합쳐서 충분히 길어야 증거로 칩니다.
-    """
-    runs = [r.strip() for r in re.split(r"<[A-Z_]+>", pattern) if len(r.strip()) >= MIN_FRAGMENT]
-    if not runs:
-        return None
-
-    longest = max(runs, key=len)
-    if len(longest) >= MIN_PROBE and (hit := confirmed_by(longest, body)):
-        return [hit]
-
-    found: list[str] = []
-    at = 0
-    for run in runs:
-        where = body.find(run, at)
-        if where < 0:
-            fragment = confirmed_by(run, body[at:], MIN_FRAGMENT)
-            if fragment is None:
-                return None
-            found.append(fragment)
-            at = body.index(fragment, at) + len(fragment)
-            continue
-        found.append(run)
-        at = where + len(run)
-    return found if sum(len(f) for f in found) >= MIN_TOTAL else None
 
 
 def overlapping(records: list[IssueRecord]) -> list[Problem]:
@@ -260,8 +240,12 @@ def unconfirmed(records: list[IssueRecord], get=_get, asking=gone) -> list[Probl
             probe = probe_of(sig)
             if len(probe) < MIN_FRAGMENT:
                 continue
-            if not any(_found(sig, body) for body in bodies):
-                out.append(Problem(record.id, "원본에 없음", f"{probe!r} 를 출처에서 못 찾았습니다"))
+            if _found(sig, bodies) is None:
+                near = nearest(probe, bodies)
+                hint = f" (여기까지만 있음: {near!r})" if near and near != probe else ""
+                out.append(
+                    Problem(record.id, "원본에 없음", f"{probe!r} 를 출처에서 못 찾았습니다{hint}")
+                )
     return out
 
 
@@ -564,6 +548,9 @@ def confirmed(records: list[IssueRecord], get=_get) -> dict[str, list[str]]:
 
     11/3에 정한 교차검증 자동 승격이 이겁니다 — 원문에 실제로 있으면 사람 손 없이
     올라갑니다. 다른 점은 "원문"이 이제 **소스 파일**이라는 것뿐입니다.
+
+    사람이 안 보고 올라가므로 **문구 전체**가 확인돼야 합니다. 일부만 맞으면 draft 로
+    남습니다.
     """
     out: dict[str, list[str]] = {}
     pages: dict[str, str | None] = {}
@@ -584,7 +571,7 @@ def confirmed(records: list[IssueRecord], get=_get) -> dict[str, list[str]]:
 
         proof: list[str] = []
         for sig in record.signatures:
-            hit = next((_found(sig, b) for b in bodies if _found(sig, b)), None)
+            hit = _found(sig, bodies) if bodies else None
             if hit is None:
                 break
             proof += hit

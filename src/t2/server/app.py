@@ -40,6 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from ..freshness import age_seconds
+from ..unknown import KEPT, level_name, level_of
 from .core import Hub, unexpanded
 from .store import Via
 from . import page as first
@@ -240,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._first_export(query)
         if url.path == SECOND.rstrip("/"):
             return self._see_other(SECOND.strip("/").split("/")[-1] + "/" + (f"?{url.query}" if url.query else ""))
-        if url.path in {"/health", "/episodes", "/findings"}:
+        if url.path in {"/health", "/episodes", "/findings", "/unknowns"}:
             return self._api(url)
         if not url.path.startswith(SECOND):
             return self._oops(404, f"없는 주소입니다: {url.path} — 화면은 / 에 있습니다 (두 번째 화면 {SECOND})")
@@ -331,6 +332,17 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/findings":
             host = (parse_qs(url.query).get("host") or [None])[0]
             return self._json(200, self._findings(host))
+        if url.path == "/unknowns":
+            # 미분류를 바깥(입구 B 의 LLM 등)이 가져가는 자리. **가린 모양만** 나갑니다.
+            host = (parse_qs(url.query).get("host") or [None])[0]
+            rows = [u for u in self._unknowns() if not host or u.host == host]
+            return self._json(200, {"schema": SERVER_SCHEMA, "unknowns": [
+                {"host": u.host, "source": u.source, "shape": u.shape, "kind": u.kind,
+                 "family": u.family, "code": u.code, "level": level_name(u.level) or None,
+                 "first_at": u.first_at, "last_at": u.last_at, "count": u.count,
+                 "days": u.days, "today": u.today, "routine": u.routine, "repeated": u.repeated}
+                for u in rows
+            ]})
 
     def _first_page(self, query: dict) -> None:
         """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
@@ -355,6 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             records=self.hub.by_id,
             standing=(self.hub.store.get_standing(view.host)
                       if view.tab == "hosts" and view.host else None),
+            unknowns=sum(1 for u in self._unknowns()
+                         if not u.routine and (not view.host or u.host == view.host)),
         )
         self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
@@ -411,8 +425,14 @@ class Handler(BaseHTTPRequestHandler):
             here=here,
             notes=self.hub.store.notes(),
             who=ctx.who,
+            unknowns=self._unknowns(),
         )
         self._html(page)
+
+    def _unknowns(self) -> list:
+        """미분류 모양. 그 뒤에 생긴 레코드에 걸리는 것은 빠져 있습니다(`Hub.unknowns`).
+        기준선의 "오늘" 은 쌓을 때와 같이 UTC 날짜입니다."""
+        return self.hub.unknowns(today=datetime.now(UTC).date().isoformat())
 
     do_HEAD = do_GET
 
@@ -454,6 +474,7 @@ class Handler(BaseHTTPRequestHandler):
 
         via = self._via("lines")
         taken, stored, ahead = [], 0, 0
+        unknowns = overflow = 0
         now = _now()
         for one in items:
             if isinstance(one, str):
@@ -464,15 +485,20 @@ class Handler(BaseHTTPRequestHandler):
             # 밀리면 그만큼 어긋납니다. 보내는 쪽이 주는 게 낫습니다.
             when, moved = _settle(one.get("at"), now)
             ahead += moved
-            result = self.hub.take(host, source, one["line"], when, via=via)
+            # 등급(`level`)은 있으면 씁니다. 3·"3"·"err" 모두 읽고, 못 읽으면 없는 것입니다.
+            result = self.hub.take(host, source, one["line"], when, via=via,
+                                   level=level_of(one.get("level")))
             stored += result.stored
+            unknowns += result.unknown in KEPT
+            overflow += result.unknown == "overflow"
             if result.matched:
                 taken.append({"matched": result.matched,
                               "verdict": result.verdict.value,
                               "entity": result.entity})
         # 줄이 들어오긴 한다는 것만 남깁니다 — 건수와 시각. 내용은 안 남깁니다.
         self.hub.store.heard(
-            host=host, source=source, at=_now(), lines=len(items), hits=len(taken), via=via
+            host=host, source=source, at=_now(), lines=len(items), hits=len(taken), via=via,
+            unknowns=unknowns, overflow=overflow,
         )
         self._json(200, {
             "schema": SERVER_SCHEMA,
@@ -480,6 +506,7 @@ class Handler(BaseHTTPRequestHandler):
             "stored": stored,
             "records": self.hub.record_count,
             "hits": taken,
+            "unknown": unknowns,
             **({"clock_ahead": ahead} if ahead else {}),
         })
 
@@ -533,14 +560,18 @@ class Handler(BaseHTTPRequestHandler):
                     taken.drop("호스트 이름이 안 펴짐")
                     continue
                 when, _ = _settle(one.at, now)
-                result = self.hub.take(one.host, one.source, one.line, when, via=via)
-                seen = heard.setdefault((one.host, one.source), [0, 0])
+                result = self.hub.take(one.host, one.source, one.line, when, via=via,
+                                       level=one.level)
+                seen = heard.setdefault((one.host, one.source), [0, 0, 0, 0])
                 seen[0] += 1
                 if result.matched:
                     seen[1] += 1
-            for (where, which), (count, hits) in heard.items():
+                seen[2] += result.unknown in KEPT
+                seen[3] += result.unknown == "overflow"
+            for (where, which), (count, hits, unknowns, overflow) in heard.items():
                 self.hub.store.heard(host=where, source=which, at=now,
-                                     lines=count, hits=hits, via=via)
+                                     lines=count, hits=hits, via=via,
+                                     unknowns=unknowns, overflow=overflow)
         else:
             taken = metrics_in(payload, host=host, source=source, at=now)
             for one in taken.scrapes:

@@ -416,13 +416,20 @@ journalctl -k -f -o short-iso | t2 send --server http://t2:8420 --host $(hostnam
 받는 쪽이 하는 일은 이것뿐입니다.
 
 ```
-줄 하나  →  마스크  →  레코드와 대조  →  안 걸림: 버립니다
-                                      걸림  : 상시 사실과 합쳐 판정하고 남깁니다
+줄 하나  →  마스크  →  레코드와 대조  →  걸림  : 상시 사실과 합쳐 판정하고 남깁니다
+                                      안 걸림: 오류 신호가 있으면 가린 모양만 미분류로 셉니다
+                                               없으면 버립니다
 ```
 
-**안 걸린 줄은 안 남습니다.** 그래서 `server.db` 에 들어 있는 줄은 전부 공개된
+**안 걸린 줄은 원문이 안 남습니다.** 그래서 `server.db` 에 들어 있는 원문은 전부 공개된
 레코드의 시그니처에 걸린 것들입니다. 한 시간치 `dmesg` 를 통째로 들고 있는
 것과는 보안 심사에서 설명이 다릅니다.
+
+미분류(`unknown` 표)에는 원문 대신 **모양**이 들어갑니다 — 팩 마스크, 호스트 이름,
+IP·MAC·이메일·UUID, 시각, 숫자를 가린 것입니다. 오류 신호는 보낸 쪽 등급(journald
+PRIORITY, OTLP severity)이나 팩이 선언한 가족(`Xid (<PCI_ADDR>): 999`)과 실패 낱말입니다. 등급을
+실어 보내려면 vector 는 `deploy/node/vector.toml` 의 `level` 칸이, otel 수집기는
+`convert_to_semantic_conventions: true` 가 필요합니다. 가져가는 길은 `GET /unknowns`.
 
 ### 지표 — 두 가지 길
 

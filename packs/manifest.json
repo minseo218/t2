@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-20T06:38:33+00:00",
+  "generated_at": "2026-12-29T11:23:04+00:00",
   "engine_version": "0.0.1",
   "packs": {
     "kube-gpu": {
@@ -171,24 +171,24 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 160,
-      "sha256": "0542d3486f025263b5575ba87c3ae613eb2f4e78c567c1d9e6a7ffc0a23fcea6",
+      "sha256": "1332a9fd6551c4f7fecf5f2c2f632c418bb6d7fd6ca56b986a7772cc91b9de35",
       "files": {
         "linux/checks.yaml": "19fd86e1b503932b2a75093617a030567ed6068b1a61bc71ec67ac561f985277",
-        "linux/components.yaml": "31cb70bd8c36408eab244ef4a01418a4b3c83efb2f9be9c94551babd90e93a3e",
-        "linux/grounds.yaml": "fcac1862103bb7e63d2aee1b44b8442ede7e71932ccbfb6a0b9754bb45e5c90b",
+        "linux/components.yaml": "34a4be519cb738abaad074f72ec5f6ea13ed6683affcc6e4cfd7ea7f74b2d1eb",
+        "linux/grounds.yaml": "b14216efbe6ad4d71fe26d43c7a3855dbc53f23d5fe079c7961a617d918f2b35",
         "linux/normalize.yaml": "1d10fd936f38b615d689d7edd036d1a9cecaf6b51fe5416969350e8399cbbb7d",
         "linux/pack.yaml": "a989fcd1050dacb6f87a4a785f7db8204a5baa25b8109d69fa568f9dc08cb5d7",
         "linux/sources.yaml": "64b06a4cc4556312c3ad03d19adbff90ad7e247e78eca1b80652c521291a3c00",
         "linux/unconfirmable.yaml": "3b6bc9ae30205933c2986b64d5729acf1abcbe0e78631c8b612ba193f29dec0a",
         "linux/issues/LNX-0001.yaml": "d74b20c435b5ea79e31a5955c09952e85cf0fdb873487251ed3c678f77cf1083",
         "linux/issues/LNX-0002.yaml": "c2ede643ecad73d66de711675e8f2f68243c83d1e30b427b7fa6b87fc2a9807e",
-        "linux/issues/LNX-0003.yaml": "e820878e1dd091936f75d0b71a37696247adb5a3033f48e2a5715d9580e1866f",
+        "linux/issues/LNX-0003.yaml": "8e08b4a057cbed2fe8423990da6f57ca4e991bb26b21ad5f4f3b24d6fa038034",
         "linux/issues/LNX-0004.yaml": "af66e886f979101c4fb2abeddd038929ab9374a6bc7bdd46ff734d8aa1622835",
         "linux/issues/LNX-0006.yaml": "f0e00cbb8ef31d4a8e69d83d840d3b639dfc456a94a4b0b3c293e34a2b5d1b4e",
         "linux/issues/LNX-0007.yaml": "2ef7f70233e1e949178deb77d6a9edd2fffac4758a0a7f19579db1756201f08a",
         "linux/issues/LNX-0008.yaml": "584aa8623190208725b298f133a2d58aea36838e35880342830845e56642fc72",
-        "linux/issues/LNX-0009.yaml": "59f097159b681e1aa76ea4948dccca65d549c93e2230454cebf6151f3bd93f57",
-        "linux/issues/LNX-0010.yaml": "02fab58657e4d8538573b2e81e05720a37b883bf5a9d07aaa2ca2c7c9b8e6ce9",
+        "linux/issues/LNX-0009.yaml": "c575cf19445c243c5e73b7dc55cf835c19847c5ed2233fb17636dee645d3f28b",
+        "linux/issues/LNX-0010.yaml": "69a122276049ff866d5a99f155aa873bf9c0f39405aa8082d0ef970da8e9097f",
         "linux/issues/LNX-0011.yaml": "08b0aacb6cca4553ff6b78525c4aacb33eadf31487704b6a8a4d7b253f5b5a28",
         "linux/issues/LNX-0012.yaml": "6986413f2ca9ce3efaf84f528b34e2ccd63f50b9c7a278a9be0df4997f4cc65b",
         "linux/issues/LNX-0013.yaml": "a33091aefc6a71ea5f54671b081958d9786fa2e68313022fd1f4578182cf5f2e",
@@ -347,12 +347,12 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 853,
-      "sha256": "1a58f8191b5a9facc4f4c07718005e0996d17488343e2483073cb392b4da6b68",
+      "sha256": "4fa56db7d7c40441fe67e609fc39ec2c0a0191615b083564e980da10ae4e8b12",
       "files": {
         "nvidia-gpu/buckets.yaml": "b7cafdac8a831b53a6f85d029dbfc4d09226a911765ea52866b9f880a199dea8",
         "nvidia-gpu/checks.yaml": "d6e8a4ebee70eb8584c04431b5e8a7b16dc93cbebe4a1e5a740e9c25407a491b",
-        "nvidia-gpu/components.yaml": "160eeb5435b2ac1703f33f7438a5c0ac3d5a67d20e565a9aad8741e992c8b95c",
-        "nvidia-gpu/grounds.yaml": "a0a42ecc1faf02e774f5f2469b20d5b7a3cab81cbed207465daed3d443f53fbd",
+        "nvidia-gpu/components.yaml": "ea1a9e03197668449cc57e3f2750460111b7b3c21fe9a7e18cdf4f18b0abcea4",
+        "nvidia-gpu/grounds.yaml": "c2c1828b3f82896eccc44b0899dcaa5a4dee644064599984956472c0b536aeae",
         "nvidia-gpu/normalize.yaml": "c361c5393456f94e5d729083d7dbbbd1d88a6959e253ed9a68eea5695bfe81b8",
         "nvidia-gpu/nvlink5.yaml": "d4da83cabc3d3665a2e1367da91bf90cf2a3eee49fe4e2f67956e4b763b20e68",
         "nvidia-gpu/pack.yaml": "3cbc99b24212327f042f89bdeb47624a32fda3c82f260571fb10b4787bc2621b",
@@ -363,7 +363,7 @@
         "nvidia-gpu/issues/GPU-0008.yaml": "8c780f91413dd65c7b00ecacd047a6bcf7237f4aeecdb3b2587fbef08c112e20",
         "nvidia-gpu/issues/GPU-0009.yaml": "df45c28d13cc232352c8682491885725c925f74a8c48667d809fcef9b27f218c",
         "nvidia-gpu/issues/GPU-0010.yaml": "f42d05623d2c07701ad2a8ba93f24973376859ba06b93e469c2dd9a7ce940842",
-        "nvidia-gpu/issues/GPU-0011.yaml": "4aef93da1686deee0f893ca0e58e546bdfed44dc54dba3bda1bc8c78bc380b63",
+        "nvidia-gpu/issues/GPU-0011.yaml": "6eb79f32ddf9acca1d748f09d7c1ab5d62fa022063b1257cfd5ab7e20e97e34d",
         "nvidia-gpu/issues/GPU-0014.yaml": "20346460eeb2a9f10d059d3878df02d29fb9a2d4dde259c89a008d2be64b2587",
         "nvidia-gpu/issues/GPU-0015.yaml": "7b84b406193e11cde90cb3b05349e5048769281e25ada77ae3f6b9ba9ff80bd5",
         "nvidia-gpu/issues/GPU-CUDA-11X-DRIVER.yaml": "97475c67f6f32959d9d0307da73a96ef1318959f817ec46451b1453adb75404a",
@@ -1218,10 +1218,11 @@
       "schema_version": 1,
       "engine": ">=0.0.1",
       "record_count": 46,
-      "sha256": "522aeb563df78da488f8a104a50dcbfb2d553f2125a71ff87da9fc955172cb02",
+      "sha256": "c6f385733c0869b7c0f77301ec36d365406cce5145ae288dc47346a405d0145d",
       "files": {
         "vllm/checks.yaml": "6b75876e9241c16018213184c5c65adba604c32303153b58c8d02e9262523e24",
-        "vllm/components.yaml": "648b4a61e03d3245c76c10f27676f738bbe02bb0311e69f34a3702bd72bf8cf4",
+        "vllm/components.yaml": "d4f163a3e272f5d6c031164a1525c3e03c3fde93272fe27d3566a837c5b39076",
+        "vllm/grounds.yaml": "9f8e9b48a8dc0c246fc04ad80a22df6da80843acb51aa4eb9492a4ebd4466a6a",
         "vllm/normalize.yaml": "a912c23dd8092a2d59147a959a60f99ea9eff4321d79cbd20789dd78468cb1fc",
         "vllm/pack.yaml": "c4ee8e41799e1a0fdd16f5bc48c43ae3cab3554528c15d3871e558c436635823",
         "vllm/sources.yaml": "85d087364120786ec56ca405a862256c7f5051b0b684b9723a2935ccf4947942",
@@ -1968,7 +1969,7 @@
     "LNX-0003": {
       "pack": "linux",
       "path": "linux/issues/LNX-0003.yaml",
-      "sha256": "e820878e1dd091936f75d0b71a37696247adb5a3033f48e2a5715d9580e1866f"
+      "sha256": "8e08b4a057cbed2fe8423990da6f57ca4e991bb26b21ad5f4f3b24d6fa038034"
     },
     "LNX-0004": {
       "pack": "linux",
@@ -1993,12 +1994,12 @@
     "LNX-0009": {
       "pack": "linux",
       "path": "linux/issues/LNX-0009.yaml",
-      "sha256": "59f097159b681e1aa76ea4948dccca65d549c93e2230454cebf6151f3bd93f57"
+      "sha256": "c575cf19445c243c5e73b7dc55cf835c19847c5ed2233fb17636dee645d3f28b"
     },
     "LNX-0010": {
       "pack": "linux",
       "path": "linux/issues/LNX-0010.yaml",
-      "sha256": "02fab58657e4d8538573b2e81e05720a37b883bf5a9d07aaa2ca2c7c9b8e6ce9"
+      "sha256": "69a122276049ff866d5a99f155aa873bf9c0f39405aa8082d0ef970da8e9097f"
     },
     "LNX-0011": {
       "pack": "linux",
@@ -2783,7 +2784,7 @@
     "GPU-0011": {
       "pack": "nvidia-gpu",
       "path": "nvidia-gpu/issues/GPU-0011.yaml",
-      "sha256": "4aef93da1686deee0f893ca0e58e546bdfed44dc54dba3bda1bc8c78bc380b63"
+      "sha256": "6eb79f32ddf9acca1d748f09d7c1ab5d62fa022063b1257cfd5ab7e20e97e34d"
     },
     "GPU-0014": {
       "pack": "nvidia-gpu",
@@ -7251,5 +7252,5 @@
       "sha256": "8e781518c6021d29ccb76d8609ab4767dde21f1e0334a94ffd7073e3eaea4bde"
     }
   },
-  "kb_sha256": "5323782b0d90383325aee5f80d6ccc2fab3556fbb80166565bdefd87416c825e"
+  "kb_sha256": "79c98f447fb22acee0315584347a1415e785c857aaf76635cc4c032e0ae857f2"
 }

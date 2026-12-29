@@ -12,6 +12,7 @@ dmesg를 통째로 들고 있는 것과는 보안 심사에서 설명이 달라�
     standing    호스트별 상시 사실(버전·하드웨어). 덮어씁니다
     recent      최근 줄. **어느 레코드든 시그니처에 걸리는 줄만**, 팩의 `freshness`
                 동안만 들고 있다가 지웁니다
+    unknown     미분류. 안 걸렸지만 오류 신호가 있는 줄의 **가린 모양**만. 원문은 없습니다
 
 `recent` 가 있는 이유: 서버는 줄을 하나씩 받는데, `times`·`all`·`none` 은 줄 여럿을
 같이 봐야 합니다. 메모리에만 두면 서버를 다시 띄운 직후 그 규칙들이 덜 셉니다.
@@ -199,6 +200,32 @@ CREATE TABLE IF NOT EXISTS incident_note (
     written TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS incident_note_key ON incident_note (key);
+
+-- 미분류. 어느 레코드에도 안 걸렸지만 **오류 신호가 있는 줄의 가린 모양.**
+-- 원본 줄은 없습니다. 신호 없는 줄은 여기에도 안 들어옵니다(src/t2/unknown.py).
+CREATE TABLE IF NOT EXISTS unknown (
+    host     TEXT NOT NULL,
+    source   TEXT NOT NULL,
+    shape    TEXT NOT NULL,
+    kind     TEXT NOT NULL,
+    family   TEXT NOT NULL DEFAULT '',
+    code     TEXT NOT NULL DEFAULT '',
+    level    INTEGER,
+    first_at TEXT NOT NULL,
+    last_at  TEXT NOT NULL,
+    count    INTEGER NOT NULL DEFAULT 0,
+    route    TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (host, source, shape)
+);
+-- 날짜별 건수. 기준선("7일 중 며칠") 을 셉니다. 14일 넘은 것은 지웁니다.
+CREATE TABLE IF NOT EXISTS unknown_day (
+    host   TEXT NOT NULL,
+    source TEXT NOT NULL,
+    shape  TEXT NOT NULL,
+    day    TEXT NOT NULL,
+    count  INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (host, source, shape, day)
+);
 """
 
 # 예전 파일에 없던 칸. 있으면 건너뜁니다 — 이미 쌓인 기록을 건드리지 않습니다.
@@ -253,6 +280,9 @@ COLUMNS = (
     ("scrape", "agent", "TEXT NOT NULL DEFAULT ''"),
     ("heard", "route", "TEXT NOT NULL DEFAULT ''"),
     ("heard", "agent", "TEXT NOT NULL DEFAULT ''"),
+    # 미분류로 남긴 줄 수와, 모양 상한에 막혀 **세기만 한** 줄 수. 예전 기록은 0 입니다.
+    ("heard", "unknowns", "INTEGER NOT NULL DEFAULT 0"),
+    ("heard", "overflow", "INTEGER NOT NULL DEFAULT 0"),
 )
 
 
@@ -836,7 +866,7 @@ class Store:
     # ── 줄이 들어오긴 하는가 ─────────────────────────────────
 
     def heard(self, *, host: str, source: str, at: str, lines: int, hits: int,
-              via: "Via | None" = None) -> None:
+              via: "Via | None" = None, unknowns: int = 0, overflow: int = 0) -> None:
         """요청 하나에 한 번. **줄 내용은 안 남깁니다** — 건수와 시각뿐입니다.
 
         안 걸린 줄은 안 남긴다는 약속이 있습니다. 여기는 "몇 줄이 언제 왔다"
@@ -845,14 +875,119 @@ class Store:
         """
         with self._db() as db:
             db.execute(
-                "INSERT INTO heard (host, source, first_at, last_at, lines, hits, route, agent) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "INSERT INTO heard (host, source, first_at, last_at, lines, hits, route, agent, "
+                "  unknowns, overflow) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 "ON CONFLICT(host, source) DO UPDATE SET last_at=excluded.last_at, "
                 "  lines=heard.lines + excluded.lines, hits=heard.hits + excluded.hits, "
+                "  unknowns=heard.unknowns + excluded.unknowns, "
+                "  overflow=heard.overflow + excluded.overflow, "
                 "  route=excluded.route, agent=excluded.agent",
                 (host, source, at, at, lines, hits,
-                 (via or Via()).route, (via or Via()).agent),
+                 (via or Via()).route, (via or Via()).agent, unknowns, overflow),
             )
+
+    # ── 미분류 ───────────────────────────────────────────────
+
+    def unknown_seen(
+        self, *, host: str, source: str, shape: str, kind: str, family: str = "",
+        code: str = "", level: int | None = None, at: str, day: str,
+        via: "Via | None" = None, cap: int = 500, keep_days: int = 14,
+    ) -> bool:
+        """미분류 모양 하나를 셉니다. **모양만 받습니다** — 원문은 여기까지 안 옵니다.
+
+        처음 보는 모양인데 그 호스트·소스의 모양이 이미 `cap` 개면, `keep_days` 넘게 안 본
+        모양을 먼저 지우고 다시 셉니다. 그래도 차 있으면 안 남기고 False 를 돌려줍니다.
+        부르는 쪽이 넘친 수를 셉니다. 아는 모양은 상한과 상관없이 셉니다. 묵은 모양을
+        안 지우면 몇 달 뒤엔 상한이 옛 모양으로 차서 새 오류가 전부 넘칩니다.
+
+        등급은 **본 것 중 가장 나쁜 것**을 들고 있습니다. 같은 모양이 warning 으로
+        오다가 한 번 crit 로 오면 crit 입니다.
+        """
+        route = (via or Via()).route
+        with self._db() as db:
+            had = db.execute(
+                "SELECT 1 FROM unknown WHERE host=? AND source=? AND shape=?",
+                (host, source, shape),
+            ).fetchone()
+            if had is None:
+                (count,) = db.execute(
+                    "SELECT COUNT(*) FROM unknown WHERE host=? AND source=?", (host, source)
+                ).fetchone()
+                if count >= cap:
+                    since = (host, source, day, f"-{keep_days} days")
+                    db.execute(
+                        "DELETE FROM unknown_day WHERE host=? AND source=? AND shape IN ("
+                        "  SELECT shape FROM unknown WHERE host=? AND source=? "
+                        "  AND last_at < date(?, ?))",
+                        (host, source, *since),
+                    )
+                    db.execute(
+                        "DELETE FROM unknown WHERE host=? AND source=? AND last_at < date(?, ?)",
+                        since,
+                    )
+                    (count,) = db.execute(
+                        "SELECT COUNT(*) FROM unknown WHERE host=? AND source=?", (host, source)
+                    ).fetchone()
+                if count >= cap:
+                    return False
+                db.execute(
+                    "INSERT INTO unknown (host, source, shape, kind, family, code, level, "
+                    "  first_at, last_at, count, route) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)",
+                    (host, source, shape, kind, family, code, level, at, at, route),
+                )
+            else:
+                db.execute(
+                    "UPDATE unknown SET count=count + 1, route=?, "
+                    "  first_at=MIN(first_at, ?), last_at=MAX(last_at, ?), "
+                    "  level=CASE WHEN level IS NULL THEN ? WHEN ? IS NULL THEN level "
+                    "             ELSE MIN(level, ?) END, "
+                    # 낱말로만 남던 모양이 err 로도 오면 등급으로 남긴 것이 됩니다.
+                    "  kind=CASE WHEN kind='wording' THEN ? ELSE kind END "
+                    "WHERE host=? AND source=? AND shape=?",
+                    (route, at, at, level, level, level, kind, host, source, shape),
+                )
+            db.execute(
+                "INSERT INTO unknown_day (host, source, shape, day, count) VALUES (?, ?, ?, ?, 1) "
+                "ON CONFLICT(host, source, shape, day) DO UPDATE SET count=unknown_day.count + 1",
+                (host, source, shape, day),
+            )
+            # 묵은 날짜는 그 모양을 다시 볼 때 지웁니다. 따로 도는 청소가 없어도
+            # 표가 안 부풉니다 — 안 오는 모양의 날짜는 기준선에 어차피 안 쓰입니다.
+            db.execute(
+                "DELETE FROM unknown_day WHERE host=? AND source=? AND shape=? "
+                "  AND day < date(?, ?)",
+                (host, source, shape, day, f"-{keep_days} days"),
+            )
+        return True
+
+    def unknowns(self, *, today: str, window_days: int = 7) -> list:
+        """미분류 모양 전부와 기준선 숫자. `today` 는 기준 날짜(YYYY-MM-DD)입니다.
+
+        "지난 7일 중 며칠" 은 오늘을 넣어 셉니다. 화면을 그리는 때가 아니라
+        **줄의 날짜**로 쌓았으므로, 오늘은 부르는 쪽이 정해 줍니다.
+        """
+        from ..unknown import Seen
+
+        with self._db() as db:
+            rows = db.execute(
+                "SELECT u.*, "
+                "  (SELECT COUNT(*) FROM unknown_day d WHERE d.host=u.host AND d.source=u.source "
+                "     AND d.shape=u.shape AND d.day > date(?, ?) AND d.day <= ?) AS days, "
+                "  (SELECT d.count FROM unknown_day d WHERE d.host=u.host AND d.source=u.source "
+                "     AND d.shape=u.shape ORDER BY d.day DESC LIMIT 1) AS today "
+                "FROM unknown u ORDER BY u.last_at DESC",
+                (today, f"-{window_days} days", today),
+            ).fetchall()
+        return [
+            Seen(
+                host=r["host"], source=r["source"], shape=r["shape"], kind=r["kind"],
+                family=r["family"], code=r["code"], level=r["level"],
+                first_at=r["first_at"], last_at=r["last_at"], count=r["count"],
+                days=r["days"] or 0, today=r["today"] or 0, route=r["route"],
+            )
+            for r in rows
+        ]
 
     def heards(self) -> list[dict]:
         with self._db() as db:

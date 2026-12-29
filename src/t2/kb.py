@@ -142,11 +142,42 @@ def _validate_record(record: IssueRecord, path: Path, messages: list[ValidationM
         messages.append(ValidationMessage("error", where, "withdrawn 날짜가 잘못됐습니다"))
 
 
+def _validate_unknown(pack: Path, report: list[ValidationMessage]) -> None:
+    """components.yaml 의 `unknown`(미분류 거르기). 틀리면 서버가 안 뜹니다 — 여기서 먼저 잡습니다.
+
+    가족마다 `example` 을 그 팩의 마스크로 가려서 패턴이 걸리는지 봅니다. 마스크와
+    패턴이 어긋나면(`<PCI_ADDR>` 를 안 가리는 판) 가족이 영영 안 걸리는데, 화면은
+    조용해서 아무도 모릅니다.
+    """
+    from .loader import load_masks
+    from .normalize import normalize
+    from .unknown import gates_from
+
+    path = pack / "components.yaml"
+    if not path.is_file():
+        return
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        gates = gates_from(raw.get("unknown"), pack.name)
+    except Exception as exc:  # 선언 오류를 파일 위치와 함께 보여줍니다.
+        report.append(ValidationMessage("error", str(path), f"unknown 선언 오류: {exc}"))
+        return
+    masks = load_masks(pack)
+    for source, gate in gates.items():
+        for family in gate.families:
+            if not family.hit(normalize(family.example, masks, source)):
+                report.append(ValidationMessage(
+                    "error", str(path),
+                    f"unknown.{source}.families.{family.name}: example 이 가린 뒤 패턴에 안 걸립니다",
+                ))
+
+
 def validate_kb(packs_dir: Path) -> ValidationReport:
     messages: list[ValidationMessage] = []
     records: list[tuple[IssueRecord, Path]] = []
     for pack in _pack_dirs(packs_dir):
         _validate_metadata(pack, messages)
+        _validate_unknown(pack, messages)
         for path in sorted((pack / "issues").glob("*.yaml")):
             try:
                 record = load_record(path)

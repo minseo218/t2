@@ -51,10 +51,13 @@ def render(
     scrapes: list[Scrape] | None = None,
     standing: tuple[str, str] | None = None,
     heards: list[dict] | None = None,
+    unknowns: int = 0,
 ) -> str:
     """화면 한 장. **받는 건 항상 전부입니다** — 좁히는 건 `model.build` 가 합니다.
 
     `standing` 은 호스트 상세(`?tab=hosts&host=`)에서만 씁니다: (yaml, 받은 때).
+    `unknowns` 는 미분류 수(평소에도 나는 오류 제외)입니다. 목록은 감지 화면에 있고,
+    여기는 판정 칸의 "미분류" 수와 한 줄 안내만 씁니다.
     """
     now = now or datetime.now().astimezone()
     view = view or View()
@@ -68,6 +71,8 @@ def render(
         episodes, titles, hosts, record_count, now, findings,
         pack_of or {}, view, records, scrapes, packs, lines=heards,
     )
+    if unknowns:
+        b.counts["unknown"] = b.counts.get("unknown", 0) + unknowns
 
     all_live = sum(1 for e in episodes if words.is_live(e.last_at, now))
     all_total = len(episodes) + len(findings)
@@ -91,7 +96,7 @@ def render(
             draw.by_problem(b, titles, records) if view.by == "record"
             else draw.incidents(b, titles, moments, records, cap)
         )
-        results = draw.banner(b) + (
+        results = draw.banner(b) + draw.strays(unknowns) + (
             listing + draw.checks(b, titles, records)
             if b.shown or b.found
             else draw.nothing(b)

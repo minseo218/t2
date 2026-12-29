@@ -230,6 +230,16 @@ def banner(b: Board) -> str:
     )
 
 
+def strays(count: int) -> str:
+    """미분류가 있으면 한 줄. 목록은 감지 화면(`/second/detect`)에 있습니다."""
+    if not count:
+        return ""
+    return (
+        '<a class="banner" href="second/detect?verdict=unknown#unknown">'
+        f"미분류 {count}건 · 레코드에 없는 오류<span>감지 화면 →</span></a>"
+    )
+
+
 # ── 장애 ─────────────────────────────────────────────────────
 
 

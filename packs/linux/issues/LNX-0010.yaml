@@ -24,3 +24,4 @@ workaround: |
 
 references:
   - https://raw.githubusercontent.com/torvalds/linux/master/drivers/edac/skx_common.c
+  - https://raw.githubusercontent.com/torvalds/linux/master/drivers/edac/edac_mc.c

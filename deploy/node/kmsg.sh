@@ -5,6 +5,7 @@
 #   sudo ./kmsg.sh xid79    GPU 가 버스에서 떨어짐 (Xid 79)
 #   sudo ./kmsg.sh oom      메모리가 모자라 커널이 프로세스를 죽임
 #   sudo ./kmsg.sh noise    아무 레코드에도 안 걸리는 줄
+#   sudo ./kmsg.sh unknown  레코드에는 안 걸리는데 오류인 줄 → 감지 화면의 미분류
 #   sudo ./kmsg.sh all      넷 다
 #
 # 골든 5건(evaluations/cases/golden-linux-gpu.yaml, docs/demo/) — 하나씩 돌립니다.
@@ -98,18 +99,30 @@ aer79() {
   put 'NVRM: GPU 0000:b1:00.0: GPU has fallen off the bus.'
 }
 
+unknown() {
+  echo "[unknown] 레코드에는 안 걸리는데 오류인 줄 — 미분류 칸에 남는지 보려고"
+  # 팩에 없는 Xid 번호. 등급과 상관없이 "레코드 없는 번호" 로 남습니다.
+  put 'NVRM: Xid (PCI:0000:3b:00.0): 999, pid=0, name=<unknown>, Unrecognized error'
+  # 앞의 <3> 은 커널 등급 err 입니다. /dev/kmsg 가 머리를 떼고 등급으로 적습니다.
+  # 수집기가 등급을 실어 보내야 남습니다(otel 은 severity, vector 는 level).
+  put "<3>i8042: Can't read CTR while initializing i8042"
+  # 같은 글을 기본 등급(warning)으로. 오류 신호가 없어 지나갑니다.
+  put "i8042: Can't read CTR while initializing i8042"
+}
+
 case "${1:-all}" in
   xid48) xid48 ;;
   xid79) xid79 ;;
   oom)   oom ;;
   noise) noise ;;
+  unknown) unknown ;;
   all)   xid48; echo; sleep 3; xid79; echo; sleep 3; oom; echo; sleep 3; noise ;;
   conntrack) conntrack ;;
   nvme)      nvme ;;
   xid119)    xid119 ;;
   xid31)     xid31 ;;
   aer79)     aer79 ;;
-  *)     echo "xid48 | xid79 | oom | noise | all | conntrack | nvme | xid119 | xid31 | aer79"; exit 2 ;;
+  *)     echo "xid48 | xid79 | oom | noise | unknown | all | conntrack | nvme | xid119 | xid31 | aer79"; exit 2 ;;
 esac
 
 echo
