@@ -1,0 +1,23 @@
+# 단일 노드 / 컨트롤 플레인에서 systemd 로 돌리는 쿠버네티스 수집기 유닛.
+#
+# 설치 예 (t2-k8s-node):
+#   sudo cp deploy/node/t2-kube-watch.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now t2-kube-watch
+
+[Unit]
+Description=T2 Kubernetes Event and Pod Log Collector
+After=network-online.target kubelet.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment="T2_SERVER=http://121.78.39.217:8420"
+Environment="T2_PACKS=/opt/t2/packs"
+Environment="KUBECONFIG=/etc/kubernetes/admin.conf"
+ExecStart=/opt/t2/venv/bin/t2 kube-watch --server ${T2_SERVER} --host %H --packs ${T2_PACKS}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

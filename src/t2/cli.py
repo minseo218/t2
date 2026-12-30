@@ -994,7 +994,7 @@ def cmd_serve(args) -> int:
 
     db = Path(args.db)
     db.parent.mkdir(parents=True, exist_ok=True)
-    hub = Hub(args.packs, Store(db))
+    hub = Hub(args.packs, Store(db), keep_unknown=not args.no_keep_unknown)
     hub.targets = targets
     hub.started_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     # 버전 검토는 **서버가 매일** 돌립니다. 상시 사실이 올라오면 그때도 한 번.
@@ -1225,6 +1225,177 @@ def cmd_kb_manifest(args) -> int:
     return 0
 
 
+def _load_unknown_clusters(args) -> list:
+    """로컬 sqlite DB(`--db`) 또는 실행 중인 T2 서버(`--server`)에서 미분류 묶음을 읽어옵니다."""
+    from .unknown import UnknownCluster, collect_unknown_clusters
+
+    if getattr(args, "server", None):
+        import urllib.parse
+        import urllib.request
+
+        params = {"min_hits": str(max(1, args.min_hits))}
+        if getattr(args, "host", None):
+            params["host"] = args.host
+        url = args.server.rstrip("/") + "/unknowns?" + urllib.parse.urlencode(params)
+        with urllib.request.urlopen(url, timeout=15.0) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        return [
+            UnknownCluster(
+                unknown_id=row["unknown_id"],
+                pack=row["pack"],
+                source=row["source"],
+                title=row["title"],
+                hits=int(row["hits"]),
+                hosts=list(row.get("hosts") or []),
+                first_at=row["first_at"],
+                last_at=row["last_at"],
+                pattern_candidate=row["pattern_candidate"],
+                samples=list(row.get("samples") or []),
+            )
+            for row in payload.get("unknowns", [])
+        ]
+
+    from .server.store import Store
+
+    db = Path(args.db)
+    if not db.is_file():
+        raise SystemExit(f"발생 기록 파일이 없습니다 — {db}")
+    store = Store(db)
+    return collect_unknown_clusters(
+        store.episodes(getattr(args, "host", None)),
+        store.moments(),
+        Path(args.packs_dir),
+        min_hits=max(1, args.min_hits),
+    )
+
+
+def cmd_unknown_list(args) -> int:
+    clusters = _load_unknown_clusters(args)
+    if args.json:
+        print(json.dumps([c.as_dict() for c in clusters], ensure_ascii=False, indent=2))
+        return 0
+    if not clusters:
+        print("미분류(Unknown) 장애 묶음이 없습니다.")
+        return 0
+    print(f"미분류 장애 묶음 {len(clusters)}건")
+    for c in clusters:
+        print(f"\n  {c.unknown_id}  [{c.pack}/{c.source}]  {c.hits}회 · 호스트 {len(c.hosts)}대")
+        print(f"    제목: {c.title}")
+        print(f"    후보 패턴: {c.pattern_candidate}")
+        if c.samples:
+            print(f"    샘플: {c.samples[0][:140]}")
+    return 0
+
+
+def cmd_unknown_draft(args) -> int:
+    from .unknown import call_ai_for_draft, generate_drafts
+
+    clusters = _load_unknown_clusters(args)
+    if args.id:
+        want = set(args.id)
+        clusters = [c for c in clusters if c.unknown_id in want]
+    if not clusters:
+        print("초안을 만들 미분류 묶음이 없습니다.")
+        return 0
+
+    caller = None
+    if args.ai:
+        caller = lambda prompt: call_ai_for_draft(
+            prompt,
+            base_url=args.base_url,
+            model=args.model,
+        )
+
+    out_dir = Path(args.out)
+    try:
+        artifacts = generate_drafts(
+            clusters,
+            Path(args.packs_dir),
+            out_dir,
+            use_ai=args.ai,
+            ai_caller=caller,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"초안 생성 실패: {exc}", file=sys.stderr)
+        return 2
+
+    mode = "AI 보강 초안 (status: draft)" if args.ai else "규칙 기반 골격 + AI 프롬프트 번들 (status: draft)"
+    print(f"팩 초안 {len(artifacts)}건 생성 — {mode}")
+    for art in artifacts:
+        print(f"  {art.unknown_id} → {art.record_id} ({art.pack})")
+        print(f"    YAML:     {art.yaml_path}")
+        print(f"    프롬프트: {art.prompt_path}")
+    print("\n검토 후 packs/<팩>/issues/ 로 옮기고 `t2 kb validate` 및 `t2 verify --online` 으로 검증하세요.")
+    return 0
+
+
+def cmd_kube_watch(args) -> int:
+    """쿠버네티스 Event 와 팩 선언 파드 로그를 상시 감시해 T2 서버로 보냅니다."""
+    import socket
+
+    from .kube_watch import (
+        KubeCollector,
+        LineShipper,
+        auto_kube_client,
+        discover_pod_targets,
+        parse_pod_log_spec,
+    )
+
+    targets = []
+    if not args.events_only:
+        packs_path = Path(args.packs_dir)
+        if packs_path.is_dir():
+            targets.extend(discover_pod_targets(packs_path))
+        for raw in args.pod_log or []:
+            try:
+                targets.append(parse_pod_log_spec(raw))
+            except ValueError as exc:
+                print(str(exc), file=sys.stderr)
+                return 2
+
+    host = args.host or socket.gethostname()
+    client = auto_kube_client(
+        kubeconfig=args.kubeconfig,
+        context=args.context,
+        timeout=args.timeout,
+    )
+    collector = KubeCollector(
+        client,
+        default_host=host,
+        pod_targets=targets,
+        watch_events=not args.no_events,
+    )
+    shipper = LineShipper(
+        args.server,
+        batch_size=args.batch,
+        timeout=args.timeout,
+        dry_run=args.dry_run,
+    )
+
+    if args.once:
+        lines = collector.step(include_existing=args.include_existing)
+        stats = shipper.ship(lines)
+        print(
+            f"쿠버네티스 1회 수집 — 보낸 줄 {stats.sent}, 저장 {stats.stored}, 오류 {stats.errors}",
+            file=sys.stderr,
+        )
+        return 0 if stats.errors == 0 else 1
+
+    streams = []
+    if not args.no_events:
+        streams.append("k8s-events")
+    streams.extend(t.source for t in targets)
+    print(
+        f"T2 kube-watch — 서버 {args.server} · 기본 호스트 {host} · 소스 {', '.join(streams) or '없음'}",
+        file=sys.stderr,
+    )
+    try:
+        collector.run_forever(shipper, interval=args.interval)
+    except KeyboardInterrupt:
+        print(file=sys.stderr)
+    return 0
+
+
 def cmd_kb_diff(args) -> int:
     from .kb import build_manifest, diff_manifests, load_manifest
 
@@ -1404,7 +1575,37 @@ def main(argv: list[str] | None = None) -> int:
         metavar="시간",
         help="버전 검토 주기 (기본 24). 상시 사실이 올라올 때도 한 번 돕니다",
     )
+    p.add_argument(
+        "--no-keep-unknown",
+        action="store_true",
+        help="팩에 안 걸린 미분류 장애 수집(1차 거름망)을 끕니다",
+    )
     p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("unknown", help="수집된 미분류(Unknown) 장애 조회 및 AI 팩 초안 생성")
+    unk = p.add_subparsers(dest="unknown_command", required=True)
+
+    u = unk.add_parser("list", help="쌓인 미분류 장애 묶음을 조회합니다")
+    u.add_argument("--db", default=".t2/server.db", help="로컬 서버 DB 경로")
+    u.add_argument("--server", help="원격 T2 서버 URL (예: http://127.0.0.1:8420)")
+    u.add_argument("--packs", dest="packs_dir", default=_PACKS, help="팩 디렉터리")
+    u.add_argument("--host", help="특정 호스트만 조회")
+    u.add_argument("--min-hits", type=int, default=1, help="최소 발생 건수 (기본: 1)")
+    u.add_argument("--json", action="store_true", help="JSON 형식으로 출력")
+    u.set_defaults(func=cmd_unknown_list)
+
+    u = unk.add_parser("draft", help="미분류 묶음에서 status: draft 팩 레코드와 AI 프롬프트를 생성합니다")
+    u.add_argument("--db", default=".t2/server.db", help="로컬 서버 DB 경로")
+    u.add_argument("--server", help="원격 T2 서버 URL (예: http://127.0.0.1:8420)")
+    u.add_argument("--packs", dest="packs_dir", default=_PACKS, help="팩 디렉터리")
+    u.add_argument("--host", help="특정 호스트만 대상")
+    u.add_argument("--min-hits", type=int, default=1, help="최소 발생 건수 (기본: 1)")
+    u.add_argument("--id", action="append", help="특정 UNK-XXXXXXXX 만 생성 (여러 번 지정 가능)")
+    u.add_argument("--out", default=".t2/drafts", help="초안 출력 디렉터리 (기본: .t2/drafts)")
+    u.add_argument("--ai", action="store_true", help="외부 AI API 로 제목·원인·조치 초안까지 채웁니다")
+    u.add_argument("--model", help="AI 모델명 (T2_AI_MODEL 환경변수로도 지정 가능)")
+    u.add_argument("--base-url", help="OpenAI 호환 API 주소 (T2_AI_BASE_URL 환경변수로도 지정 가능)")
+    u.set_defaults(func=cmd_unknown_draft)
 
     p = sub.add_parser("send", help="표준입력의 줄을 서버로 보냅니다")
     p.add_argument("--server", required=True, help="http://t2:8420")
@@ -1419,6 +1620,32 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--every", type=float, default=2.0, help="이만큼 조용하면 보냅니다 (초)")
     p.add_argument("--timeout", type=float, default=10.0)
     p.set_defaults(func=cmd_send)
+
+    p = sub.add_parser("kube-watch", help="쿠버네티스 Event 및 파드 로그를 T2 서버로 상시 전송합니다")
+    p.add_argument(
+        "--server",
+        default=os.environ.get("T2_SERVER") or "http://127.0.0.1:8420",
+        help="T2 서버 주소 (기본: T2_SERVER 또는 http://127.0.0.1:8420)",
+    )
+    p.add_argument("--host", help="기본 호스트 이름 (생략 시 현재 노드 hostname)")
+    p.add_argument("--packs", dest="packs_dir", default=_PACKS, help="파드 로그 소스를 읽을 팩 디렉터리")
+    p.add_argument("--kubeconfig", help="kubeconfig 경로 (생략 시 클러스터 내부 SA 또는 기본 kubeconfig)")
+    p.add_argument("--context", help="kubeconfig 컨텍스트 이름")
+    p.add_argument("--events-only", action="store_true", help="파드 로그 없이 k8s-events 만 수집")
+    p.add_argument("--no-events", action="store_true", help="k8s-events 수집을 끄고 파드 로그만 수집")
+    p.add_argument(
+        "--pod-log",
+        action="append",
+        metavar="소스=[네임스페이스:]셀렉터",
+        help="추가 파드 로그 수집 대상 (예: pod_log=default:app=vllm)",
+    )
+    p.add_argument("--interval", type=float, default=5.0, help="폴링 주기 초 (기본: 5.0)")
+    p.add_argument("--batch", type=int, default=100, help="전송 묶음 크기 (기본: 100)")
+    p.add_argument("--timeout", type=float, default=15.0, help="HTTP/API 타임아웃 초")
+    p.add_argument("--once", action="store_true", help="한 주기만 수집하고 종료")
+    p.add_argument("--include-existing", action="store_true", help="--once 실행 시 기존 Event 도 포함")
+    p.add_argument("--dry-run", action="store_true", help="서버 전송 대신 표준출력으로 JSON 출력")
+    p.set_defaults(func=cmd_kube_watch)
 
     args = parser.parse_args(argv)
     # 팩을 읽는 명령은 전부 여기서 한 번 봅니다. 명령마다 흩어 두면 하나가 빠집니다.

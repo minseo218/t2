@@ -136,6 +136,8 @@ class Line:
     source: str
     line: str
     at: str
+    severity_number: int = 0
+    severity_text: str = ""
 
 
 @dataclass(frozen=True)
@@ -204,11 +206,18 @@ def logs_in(payload: dict, *, host: str | None = None, source: str | None = None
                 if not when:
                     out.drop("시각을 모름")
                     continue
+                try:
+                    sev_num = int(record.get("severityNumber") or 0)
+                except (TypeError, ValueError):
+                    sev_num = 0
+                sev_txt = str(record.get("severityText") or "")
                 out.lines.append(Line(
                     host=where,
                     source=own.get(SOURCE_KEY) or res.get(SOURCE_KEY) or source or DEFAULT_SOURCE,
                     line=text,
                     at=when,
+                    severity_number=sev_num,
+                    severity_text=sev_txt,
                 ))
     return out
 

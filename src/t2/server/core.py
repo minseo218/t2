@@ -33,6 +33,18 @@ from ..judge import (
 from ..loader import environment_from, load_pack
 from ..models import Environment, MetricSample, Observation, Status, Verdict
 from ..normalize import device_of, normalize
+from ..unknown import (
+    ALERT_BONUS_SECONDS,
+    UNKNOWN_PREFIX,
+    UNKNOWN_SEVERITY,
+    UnknownCluster,
+    collect_unknown_clusters,
+    infer_pack,
+    is_trouble,
+    shape_unknown,
+    unknown_id,
+    unknown_title,
+)
 
 UNEXPANDED = re.compile(r"\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*")
 """수집기 설정에서 **안 펴진 변수**. `${VECTOR_SELF_NODE_NAME:-unknown}` 같은 것."""
@@ -105,8 +117,11 @@ class Taken:
 class Hub:
     """팩을 한 번 읽어 들고 줄을 받습니다."""
 
-    def __init__(self, packs_dir: str | Path, store: Store) -> None:
+    def __init__(self, packs_dir: str | Path, store: Store, *, keep_unknown: bool = True) -> None:
         self.packs_dir = Path(packs_dir)
+        self.keep_unknown = keep_unknown
+        self._last_alert_epoch: dict[str, float] = {}
+        self._unknown_titles: dict[str, str] = {}
         self.gauges = Reader()
         # `load_packs()` 를 그대로 쓰지 않고 팩마다 따로 읽습니다. 합쳐진
         # 목록만 받으면 **어느 레코드가 어느 팩에서 왔는지**가 사라져서,
@@ -244,13 +259,18 @@ class Hub:
         return self.store.recent(host, source, since=now - limit, cap=WINDOW_LINES) or [(at, line)]
 
     def take(self, host: str, source: str, line: str, at: str,
-             *, via: Via | None = None) -> Taken:
-        """줄 하나를 받습니다. 안 걸리면 **아무것도 안 남깁니다.**
+             *, via: Via | None = None,
+             severity_number: int = 0, severity_text: str = "") -> Taken:
+        """줄 하나를 받습니다. 안 걸리면 정상 로그는 버리고, 1차 거름망을 통과한 장애 신호만 미분류로 남깁니다.
 
         **이 줄이 걸린 레코드만** 봅니다. 시그니처(`signatures`·`all`)가 이 줄에
         없는 레코드는 최근 줄 때문에 걸려도 이번 줄의 발생이 아닙니다 — 이미 그
         줄이 왔을 때 남았습니다. 그리고 900건을 줄마다 다 돌리지 않으니 빨라집니다.
         """
+        now_epoch = _epoch(at)
+        if source == "alertmanager" and 'status="resolved"' not in line and "alertname=" in line:
+            self._last_alert_epoch[host] = now_epoch
+
         here = normalize(line, self.masks, source)
         recent = self._recent(host, source, line, at, here)
         candidates = [
@@ -268,6 +288,38 @@ class Hub:
         )
         stale = stale_sources(env, self.freshness)
         if not candidates:
+            if self.keep_unknown:
+                last_alert = self._last_alert_epoch.get(host)
+                alert_nearby = (
+                    last_alert is not None
+                    and abs(now_epoch - last_alert) <= ALERT_BONUS_SECONDS
+                )
+                if is_trouble(
+                    source,
+                    line,
+                    severity_number=severity_number,
+                    severity_text=severity_text,
+                    alert_nearby=alert_nearby,
+                ):
+                    pack = infer_pack(source, line)
+                    shaped = shape_unknown(line, self.masks, source, host=host)
+                    rid = unknown_id(shaped)
+                    self._unknown_titles.setdefault(rid, unknown_title(source, line))
+                    self.pack_of.setdefault(rid, pack)
+                    self.store.add(
+                        host=host,
+                        record_id=rid,
+                        entity={},
+                        at=at,
+                        source=source,
+                        line=line,
+                        severity=UNKNOWN_SEVERITY,
+                        verdict=Verdict.UNKNOWN.value,
+                        sha="",
+                        pack=pack,
+                        via=via,
+                    )
+                    return Taken(verdict=Verdict.UNKNOWN, entity=entity, stale=stale, stored=1)
             return Taken(verdict=Verdict.UNKNOWN, entity=entity, stale=stale)
 
         cleaned = masked(env, self.masks)
@@ -515,7 +567,26 @@ class Hub:
 
     def titles(self) -> dict[str, str]:
         """레코드 제목. 화면이 id 만 보여주면 사람이 다시 찾아야 합니다."""
-        return {r.id: r.title for r in self.records}
+        out = {r.id: r.title for r in self.records}
+        out.update(self._unknown_titles)
+        for ep in self.store.episodes():
+            if ep.record_id.startswith(UNKNOWN_PREFIX):
+                if ep.pack:
+                    self.pack_of.setdefault(ep.record_id, ep.pack)
+                if ep.record_id not in out:
+                    title = unknown_title(ep.source or "dmesg", ep.sample)
+                    self._unknown_titles[ep.record_id] = title
+                    out[ep.record_id] = title
+        return out
+
+    def unknowns(self, *, host: str | None = None, min_hits: int = 1) -> list[UnknownCluster]:
+        """쌓인 미분류(`UNK-*`) 묶음을 초안 생성용으로 정리해 돌려줍니다."""
+        return collect_unknown_clusters(
+            self.store.episodes(host),
+            self.store.moments(),
+            self.packs_dir,
+            min_hits=min_hits,
+        )
 
 
 def _shown(evidence) -> str:

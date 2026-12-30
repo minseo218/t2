@@ -17,6 +17,7 @@
     GET  /second/notes.json    처리 기록 전부 (?key=)
     GET  /episodes         묶어서 (JSON)
     GET  /findings         스스로 안 풀리는 조건 (JSON)
+    GET  /unknowns         미분류 장애 묶음 + 시그니처 후보 (JSON)
     GET  /health           살아 있는지
     POST /lines            줄을 받습니다
     POST /metrics          지표 글을 받습니다 (?host=&source=)
@@ -240,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._first_export(query)
         if url.path == SECOND.rstrip("/"):
             return self._see_other(SECOND.strip("/").split("/")[-1] + "/" + (f"?{url.query}" if url.query else ""))
-        if url.path in {"/health", "/episodes", "/findings"}:
+        if url.path in {"/health", "/episodes", "/findings", "/unknowns"}:
             return self._api(url)
         if not url.path.startswith(SECOND):
             return self._oops(404, f"없는 주소입니다: {url.path} — 화면은 / 에 있습니다 (두 번째 화면 {SECOND})")
@@ -331,6 +332,19 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/findings":
             host = (parse_qs(url.query).get("host") or [None])[0]
             return self._json(200, self._findings(host))
+        if url.path == "/unknowns":
+            q = parse_qs(url.query)
+            host = (q.get("host") or [None])[0]
+            try:
+                min_hits = max(1, int((q.get("min_hits") or ["1"])[0]))
+            except ValueError:
+                min_hits = 1
+            clusters = self.hub.unknowns(host=host, min_hits=min_hits)
+            return self._json(200, {
+                "schema": SERVER_SCHEMA,
+                "records": self.hub.record_count,
+                "unknowns": [c.as_dict() for c in clusters],
+            })
 
     def _first_page(self, query: dict) -> None:
         """화면 한 장. **좁히기는 주소에만 있습니다** — 서버는 기억 안 합니다.
@@ -464,7 +478,17 @@ class Handler(BaseHTTPRequestHandler):
             # 밀리면 그만큼 어긋납니다. 보내는 쪽이 주는 게 낫습니다.
             when, moved = _settle(one.get("at"), now)
             ahead += moved
-            result = self.hub.take(host, source, one["line"], when, via=via)
+            sev_txt = str(one.get("level") or one.get("severity") or "")
+            sev_num = 0
+            if "severity_number" in one:
+                try:
+                    sev_num = int(one["severity_number"])
+                except (TypeError, ValueError):
+                    sev_num = 0
+            result = self.hub.take(
+                host, source, one["line"], when,
+                via=via, severity_number=sev_num, severity_text=sev_txt,
+            )
             stored += result.stored
             if result.matched:
                 taken.append({"matched": result.matched,
@@ -533,7 +557,12 @@ class Handler(BaseHTTPRequestHandler):
                     taken.drop("호스트 이름이 안 펴짐")
                     continue
                 when, _ = _settle(one.at, now)
-                result = self.hub.take(one.host, one.source, one.line, when, via=via)
+                result = self.hub.take(
+                    one.host, one.source, one.line, when,
+                    via=via,
+                    severity_number=one.severity_number,
+                    severity_text=one.severity_text,
+                )
                 seen = heard.setdefault((one.host, one.source), [0, 0])
                 seen[0] += 1
                 if result.matched:
