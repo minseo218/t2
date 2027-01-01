@@ -1,0 +1,30 @@
+id: LNX-0045
+title: "cgroup PID 한도에 닿아 새 프로세스 생성을 거부했습니다"
+status: verified
+severity: high
+decided_by: [signature]
+
+# 커널(kernel/cgroup/pids.c): pr_info("cgroup: fork rejected by pids controller in ");
+signatures:
+  - source: dmesg
+    pattern: "cgroup: fork rejected by pids controller in "
+
+details: |
+  해당 cgroup(서비스 유닛 또는 파드·컨테이너)의 프로세스·스레드 수가 pids.max 한도에
+  닿아 커널이 fork/clone 을 거절했습니다. 애플리케이션 쪽에는 "Resource temporarily
+  unavailable (EAGAIN)" 또는 스레드 생성 실패만 남아 메모리 부족으로 오해하기 쉽습니다.
+
+workaround: |
+  줄 끝에 적힌 cgroup 경로로 어느 유닛이나 파드가 한도를 채웠는지 먼저 확인합니다.
+
+  확인:
+    journalctl -k | grep "fork rejected by pids controller" | tail
+    systemctl status <유닛 또는 scope>   # Tasks: 현재값 (limit: 한도)
+    ps -eLf | awk '{print $1, $2, $8}' | sort | uniq -c | sort -rn | head
+
+  읽는 법:
+    스레드·자식 프로세스가 계속 불어남: 스레드 풀 미종료나 좀비 프로세스 회수(wait) 누락입니다. 해당 애플리케이션을 고칩니다.
+    정상 부하인데 한도가 낮음: systemd 유닛이면 TasksMax= 를, 쿠버네티스 노드·파드면 kubelet --pod-max-pids(PodPidsLimit)를 올립니다.
+
+references:
+  - https://raw.githubusercontent.com/torvalds/linux/master/kernel/cgroup/pids.c

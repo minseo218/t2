@@ -1,0 +1,30 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4052
+title: 컨테이너 프로세스 시작 실패 (OCI runtime create failed)
+status: verified
+decided_by:
+- signature
+aliases:
+- OciRuntimeCreateFailed
+signatures:
+- source: k8s-events
+  pattern: OCI runtime create failed
+details: |
+  Event reason: Failed · 메시지에 "OCI runtime create failed" 포함 (StartError / RunContainerError)
+  분류: 파드
+  확인한 소스: containerd/containerd@v1.7.24
+  · pkg/process/init.go, pkg/cri/server/container_start.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://raw.githubusercontent.com/containerd/containerd/v1.7.24/pkg/process/init.go
+- https://raw.githubusercontent.com/containerd/containerd/v1.7.24/pkg/cri/server/container_start.go
+provenance:
+  source: containerd/containerd
+  url: https://github.com/containerd/containerd/blob/v1.7.24/pkg/process/init.go
+  commit: v1.7.24
+  license: Apache-2.0
+  retrieved: '2026-12-30'
+workaround: |
+  컨테이너 command·args 실행 경로와 볼륨 마운트·권한 설정을 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드>   (메시지 끝의 exec: no such file, permission denied 등 확인)
+  no such file이면 이미지 안의 바이너리 경로·PATH를 고치고, permission denied면 실행 권한과 SecurityContext를 맞춥니다. not a directory면 파일·디렉터리 볼륨 마운트 대상이 뒤바뀌지 않았는지 고칩니다.

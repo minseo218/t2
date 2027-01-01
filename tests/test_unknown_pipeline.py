@@ -97,25 +97,57 @@ def test_normal_logs_and_normal_k8s_events_are_immediately_discarded(tmp_path):
 
 
 def test_known_and_unmatched_k8s_warnings_are_both_retained(tmp_path):
-    """K8s Warning 중 팩에 있는 것은 Known 으로, 아직 없는 신규 Warning 은 UNK-* 로 잡혀야 합니다."""
+    """신규 추가된 팩 레코드(K8S-4050~4054, LNX-0045)는 Known 으로, 아직 없는 Warning 은 UNK-* 로 잡혀야 합니다."""
     h = make_hub(tmp_path)
 
-    # 1) 팩에 시그니처가 있는 K8s Warning (예: FailedMount -> K8S-4019) -> Known
-    known_hit = h.take(
-        "t2-k8s-node",
-        "k8s-events",
-        'default/Pod/gap-vol-a type="Warning" reason="FailedMount" '
-        'message="MountVolume.SetUp failed for volume \\"secret-vol\\" : secret \\"no-secret\\" not found"',
-        at(0),
-    )
-    assert known_hit.verdict is Verdict.KNOWN
-    assert "K8S-4019" in known_hit.matched
+    # 1) 12/28 미탐 보고서에서 팩에 추가한 6건은 이제 모두 Known 으로 즉시 판정됩니다.
+    newly_covered = [
+        (
+            "k8s-events",
+            't2-gap-test/Pod/gap1-cm-missing type="Warning" reason="Failed" '
+            'message="Error: configmap \\"absent-configmap\\" not found"',
+            "K8S-4050",
+        ),
+        (
+            "k8s-events",
+            't2-gap-test/Pod/gap2-pull-secret type="Warning" reason="FailedToRetrieveImagePullSecret" '
+            'message="Unable to retrieve some image pull secrets (absent-regcred); attempting to pull the image may not succeed."',
+            "K8S-4051",
+        ),
+        (
+            "k8s-events",
+            't2-gap-test/Pod/gap3-bad-binary type="Warning" reason="Failed" '
+            'message="Error: failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: \\"/no/such/binary\\": stat /no/such/binary: no such file or directory"',
+            "K8S-4052",
+        ),
+        (
+            "k8s-events",
+            't2-gap-test/HorizontalPodAutoscaler/gap4-hpa-missing type="Warning" reason="FailedGetScale" '
+            'message="deployments.apps \\"absent-deployment\\" not found"',
+            "K8S-4053",
+        ),
+        (
+            "k8s-events",
+            't2-gap-extra/HorizontalPodAutoscaler/gap9-hpa-cpu type="Warning" reason="FailedGetResourceMetric" '
+            'message="failed to get cpu utilization: unable to get metrics for resource cpu"',
+            "K8S-4054",
+        ),
+        (
+            "dmesg",
+            "cgroup: fork rejected by pids controller in /system.slice/run-r3074880a8a294160be89c6f88a2d9942.scope",
+            "LNX-0045",
+        ),
+    ]
+    for idx, (src, line, expected_id) in enumerate(newly_covered):
+        got = h.take("t2-k8s-node", src, line, at(idx))
+        assert got.verdict is Verdict.KNOWN, (expected_id, got)
+        assert expected_id in got.matched
 
     # 2) 팩에 시그니처가 아직 없는 신규 K8s Warning 들 -> 조용히 버려지지 않고 UNK-* 로 수집
     unmatched_warnings = [
         (
-            'default/Pod/gap-cm-a type="Warning" reason="Failed" '
-            'message="Error: configmap \\"missing-cm\\" not found"'
+            'default/Pod/gap-rsv-a type="Warning" reason="Failed" '
+            'message="Error: failed to reserve container name \\"k8s_app_pod_ns\\""'
         ),
         (
             'default/Pod/gap-probe-a type="Warning" reason="ProbeWarning" '
@@ -130,7 +162,7 @@ def test_known_and_unmatched_k8s_warnings_are_both_retained(tmp_path):
             'message="forbidden sysctl: \\"kernel.shm_rmid_forced\\" not whitelisted"'
         ),
     ]
-    for idx, line in enumerate(unmatched_warnings, start=1):
+    for idx, line in enumerate(unmatched_warnings, start=10):
         got = h.take("t2-k8s-node", "k8s-events", line, at(idx))
         assert got.verdict is Verdict.UNKNOWN
         assert got.stored == 1
@@ -144,11 +176,11 @@ def test_known_and_unmatched_k8s_warnings_are_both_retained(tmp_path):
 def test_kernel_trouble_tokens_and_alert_bonus_window(tmp_path):
     h = make_hub(tmp_path)
 
-    # 1) cgroup pids fork rejected 및 AppArmor DENIED 는 단독으로도 통과
+    # 1) 보류된 AppArmor DENIED 및 아직 팩에 없는 커널 rejected 오류는 Unknown 으로 포착
     r1 = h.take(
         "t2-k8s-node",
         "dmesg",
-        "cgroup: fork rejected by pids controller in /system.slice/run-r98ab12cd34ef5601.scope",
+        "netfilter: custom_hook packet rejected by sandbox filter in /system.slice/run-r98ab12cd34ef5601.scope",
         at(0),
     )
     r2 = h.take(
@@ -189,7 +221,7 @@ def test_keep_unknown_can_be_disabled(tmp_path):
     got = h.take(
         "t2-k8s-node",
         "k8s-events",
-        'default/Pod/p1 type="Warning" reason="Failed" message="Error: configmap \\"x\\" not found"',
+        'default/Pod/p1 type="Warning" reason="SysctlForbidden" message="forbidden sysctl: \\"kernel.shm_rmid_forced\\" not whitelisted"',
         at(0),
     )
     assert got.stored == 0
@@ -204,15 +236,15 @@ def test_similar_unknown_warnings_group_into_single_cluster(tmp_path):
     h.take(
         "node-a",
         "k8s-events",
-        'team-a/Pod/api-7f9d8-abc type="Warning" reason="Failed" '
-        'message="Error: configmap \\"app-cfg-v1\\" not found on node-a"',
+        'team-a/Pod/api-7f9d8-abc type="Warning" reason="SysctlForbidden" '
+        'message="forbidden sysctl: \\"net.core.somaxconn\\" not whitelisted on node-a"',
         at(0),
     )
     h.take(
         "node-b",
         "k8s-events",
-        'team-b/Pod/worker-5c4b1-xyz type="Warning" reason="Failed" '
-        'message="Error: configmap \\"worker-cfg-v2\\" not found on node-b"',
+        'team-b/Pod/worker-5c4b1-xyz type="Warning" reason="SysctlForbidden" '
+        'message="forbidden sysctl: \\"vm.max_map_count\\" not whitelisted on node-b"',
         at(2),
     )
     clusters = h.unknowns()
@@ -313,8 +345,8 @@ def test_cli_unknown_list_and_draft_generation(tmp_path, capsys):
     h.take(
         "t2-k8s-node",
         "k8s-events",
-        'default/Pod/demo-pod type="Warning" reason="Failed" '
-        'message="Error: configmap \\"demo-cm\\" not found"',
+        'default/Pod/demo-pod type="Warning" reason="SysctlForbidden" '
+        'message="forbidden sysctl: \\"kernel.shm_rmid_forced\\" not whitelisted"',
         at(0),
     )
     db_path = str(tmp_path / "server.db")
@@ -351,7 +383,7 @@ def test_ai_draft_enrichment_clamps_verified_to_draft(tmp_path):
     h.take(
         "t2-k8s-node",
         "dmesg",
-        "cgroup: fork rejected by pids controller in /system.slice/run-r1122334455667788.scope",
+        'audit: type=1400 audit(1735387200.123:55): apparmor="DENIED" operation="open" profile="custom-profile"',
         at(0),
     )
     clusters = h.unknowns()
@@ -361,20 +393,20 @@ def test_ai_draft_enrichment_clamps_verified_to_draft(tmp_path):
     def fake_ai(prompt: str) -> dict:
         assert "T2 편입 3원칙" in prompt
         return {
-            "id": "LNX-DRAFT-CGROUP-PIDS",
-            "title": "cgroup pids 한도 도달로 프로세스 생성(fork) 거부",
+            "id": "LNX-DRAFT-APPARMOR",
+            "title": "AppArmor 프로파일에 의한 파일 접근 거부",
             "status": "verified",
-            "severity": "high",
+            "severity": "medium",
             "decided_by": ["signature"],
             "signatures": [
                 {
                     "source": "dmesg",
-                    "pattern": "cgroup: fork rejected by pids controller in ",
+                    "pattern": 'apparmor="DENIED"',
                 }
             ],
-            "details": "kernel/cgroup/pids.c 에서 pids.max 한도에 도달해 fork 가 거절되었습니다.",
-            "workaround": "systemctl status <유닛> 으로 TasksCurrent / TasksMax 를 확인하세요.",
-            "references": ["https://docs.kernel.org/admin-guide/cgroup-v2.html"],
+            "details": "AppArmor 보안 프로파일이 허용하지 않은 경로 접근을 차단했습니다.",
+            "workaround": "aa-status 및 journalctl -k | grep DENIED 로 프로파일을 확인하세요.",
+            "references": ["https://docs.kernel.org/admin-guide/LSM/apparmor.html"],
         }
 
     out_dir = tmp_path / "ai_drafts"
@@ -392,4 +424,4 @@ def test_ai_draft_enrichment_clamps_verified_to_draft(tmp_path):
     assert doc["status"] == "draft"
     parsed = record_from(doc)
     assert parsed.status is Status.DRAFT
-    assert parsed.id == "LNX-DRAFT-CGROUP-PIDS"
+    assert parsed.id == "LNX-DRAFT-APPARMOR"

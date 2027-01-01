@@ -174,6 +174,11 @@ ids:
     DeadlineExceeded: K8S-4047
     IngressNginxReloadFailed: K8S-4048
     IngressNginxAnnotationDenied: K8S-4049
+    CreateContainerConfigError: K8S-4050
+    FailedToRetrieveImagePullSecret: K8S-4051
+    OciRuntimeCreateFailed: K8S-4052
+    FailedGetScale: K8S-4053
+    FailedGetResourceMetric: K8S-4054
   LNX-1:
     OOMKilling: LNX-1001
     TaskHung: LNX-1002

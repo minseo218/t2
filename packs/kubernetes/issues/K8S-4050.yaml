@@ -1,0 +1,40 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4050
+title: 참조한 ConfigMap·Secret이 없어 컨테이너 설정 생성 실패 (CreateContainerConfigError)
+status: verified
+decided_by:
+- signature
+aliases:
+- CreateContainerConfigError
+signatures:
+- source: k8s-events
+  pattern: 'Error: configmap'
+- source: k8s-events
+  pattern: 'Error: secret'
+assembled_from:
+- Error
+- '": "'
+- configmap
+- Error
+- '": "'
+- secret
+details: |
+  Event reason: Failed · 메시지에 "Error: configmap" 또는 "Error: secret" 포함 (CreateContainerConfigError)
+  분류: 파드
+  확인한 소스: kubernetes/kubernetes@v1.34.0
+  · pkg/kubelet/kuberuntime/kuberuntime_container.go, pkg/kubelet/kubelet_pods.go, pkg/kubelet/configmap/configmap_manager.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/kubelet/kuberuntime/kuberuntime_container.go
+- https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/kubelet/kubelet_pods.go
+- https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/kubelet/configmap/configmap_manager.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kuberuntime/kuberuntime_container.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-30'
+workaround: |
+  파드가 env·envFrom으로 참조한 ConfigMap 또는 Secret이 같은 네임스페이스에 있는지 확인합니다.
+  kubectl -n <네임스페이스> describe pod <파드> && kubectl -n <네임스페이스> get cm,secret
+  빠진 ConfigMap·Secret을 같은 네임스페이스에 생성하거나 파드 스펙의 이름 오타를 고칩니다. 없어도 기동 가능한 항목이면 optional을 true로 지정합니다.

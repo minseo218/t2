@@ -1527,3 +1527,171 @@ records:
     - kubectl -n <네임스페이스> describe ingress <Ingress>   (Event 메시지에 거부 이유가 있습니다)
     steps:
     - Event 메시지가 가리키는 annotation 값을 허용되는 형태로 고칩니다. 정책상 필요한 annotation이면 ingress-nginx 관리자와 위험도 설정을 협의합니다. 보안 설정을 풀기 전에 관련 CVE(annotation 주입)를 확인합니다.
+- id: K8S-4050
+  title: 참조한 ConfigMap·Secret이 없어 컨테이너 설정 생성 실패 (CreateContainerConfigError)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - CreateContainerConfigError
+  signatures:
+  - source: k8s-events
+    pattern: 'Error: configmap'
+  - source: k8s-events
+    pattern: 'Error: secret'
+  assembled_from:
+  - Error
+  - '": "'
+  - configmap
+  - Error
+  - '": "'
+  - secret
+  details: |
+    Event reason: Failed · 메시지에 "Error: configmap" 또는 "Error: secret" 포함 (CreateContainerConfigError)
+    분류: 파드
+    확인한 소스: kubernetes/kubernetes@v1.34.0
+    · pkg/kubelet/kuberuntime/kuberuntime_container.go, pkg/kubelet/kubelet_pods.go, pkg/kubelet/configmap/configmap_manager.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/kubelet/kuberuntime/kuberuntime_container.go
+  - https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/kubelet/kubelet_pods.go
+  - https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/kubelet/configmap/configmap_manager.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kuberuntime/kuberuntime_container.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-30'
+  workaround_spec:
+    now: 파드가 env·envFrom으로 참조한 ConfigMap 또는 Secret이 같은 네임스페이스에 있는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> describe pod <파드> && kubectl -n <네임스페이스> get cm,secret
+    steps:
+    - 빠진 ConfigMap·Secret을 같은 네임스페이스에 생성하거나 파드 스펙의 이름 오타를 고칩니다. 없어도 기동 가능한 항목이면 optional을 true로 지정합니다.
+- id: K8S-4051
+  title: imagePullSecrets 조회 실패 (FailedToRetrieveImagePullSecret)
+  status: verified
+  severity: low
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedToRetrieveImagePullSecret
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedToRetrieveImagePullSecret"
+  details: |
+    Event reason: FailedToRetrieveImagePullSecret
+    분류: 파드
+    확인한 소스: kubernetes/kubernetes@v1.34.0
+    · pkg/kubelet/kubelet_pods.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/kubelet/kubelet_pods.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/kubelet/kubelet_pods.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-30'
+  workaround_spec:
+    now: 파드나 ServiceAccount에 적힌 imagePullSecrets가 같은 네임스페이스에 있는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> get pod <파드> -o jsonpath="{.spec.imagePullSecrets}" && kubectl -n <네임스페이스> get secret
+    steps:
+    - 노드 이미지 캐시 덕에 당장은 떠 있어도 다른 노드에 배치되면 ImagePullBackOff가 납니다. 누락된 docker-registry Secret을 생성하거나 잘못된 imagePullSecrets 참조를 정리합니다.
+- id: K8S-4052
+  title: 컨테이너 프로세스 시작 실패 (OCI runtime create failed)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - OciRuntimeCreateFailed
+  signatures:
+  - source: k8s-events
+    pattern: OCI runtime create failed
+  details: |
+    Event reason: Failed · 메시지에 "OCI runtime create failed" 포함 (StartError / RunContainerError)
+    분류: 파드
+    확인한 소스: containerd/containerd@v1.7.24
+    · pkg/process/init.go, pkg/cri/server/container_start.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://raw.githubusercontent.com/containerd/containerd/v1.7.24/pkg/process/init.go
+  - https://raw.githubusercontent.com/containerd/containerd/v1.7.24/pkg/cri/server/container_start.go
+  provenance:
+    source: containerd/containerd
+    url: https://github.com/containerd/containerd/blob/v1.7.24/pkg/process/init.go
+    commit: v1.7.24
+    license: Apache-2.0
+    retrieved: '2026-12-30'
+  workaround_spec:
+    now: 컨테이너 command·args 실행 경로와 볼륨 마운트·권한 설정을 확인합니다.
+    check:
+    - 'kubectl -n <네임스페이스> describe pod <파드>   (메시지 끝의 exec: no such file, permission denied 등 확인)'
+    steps:
+    - no such file이면 이미지 안의 바이너리 경로·PATH를 고치고, permission denied면 실행 권한과 SecurityContext를 맞춥니다. not a directory면 파일·디렉터리 볼륨 마운트 대상이 뒤바뀌지 않았는지 고칩니다.
+- id: K8S-4053
+  title: HPA 스케일 대상 리소스 조회 실패 (FailedGetScale)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedGetScale
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedGetScale"
+  details: |
+    Event reason: FailedGetScale
+    분류: 오토스케일러
+    확인한 소스: kubernetes/kubernetes@v1.34.0
+    · pkg/controller/podautoscaler/horizontal.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-30'
+  workaround_spec:
+    now: HPA의 scaleTargetRef가 가리키는 워크로드가 존재하는지 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> describe hpa <HPA> && kubectl -n <네임스페이스> get deploy,sts
+    steps:
+    - 대상 Deployment·StatefulSet 이름이 바뀌었거나 삭제됐다면 HPA의 scaleTargetRef(apiVersion·kind·name)를 고치거나 쓰지 않는 HPA를 삭제합니다.
+- id: K8S-4054
+  title: HPA 리소스 메트릭 조회 실패 (FailedGetResourceMetric)
+  status: verified
+  decided_by:
+  - signature
+  known_when: signature
+  aliases:
+  - FailedGetResourceMetric
+  signatures:
+  - source: k8s-events
+    pattern: reason="FailedGetResourceMetric"
+  details: |
+    Event reason: FailedGetResourceMetric
+    분류: 오토스케일러
+    확인한 소스: kubernetes/kubernetes@v1.34.0
+    · pkg/controller/podautoscaler/horizontal.go
+    Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+  references:
+  - https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  provenance:
+    source: kubernetes/kubernetes
+    url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+    commit: v1.34.0
+    license: Apache-2.0
+    retrieved: '2026-12-30'
+  workaround_spec:
+    now: 대상 컨테이너의 resources.requests 설정과 metrics-server 상태를 확인합니다.
+    check:
+    - kubectl -n <네임스페이스> describe hpa <HPA> && kubectl get apiservice v1beta1.metrics.k8s.io
+    steps:
+    - missing request for cpu·memory 메시지면 대상 워크로드 컨테이너에 resources.requests를 추가합니다. metrics.k8s.io API 조회 실패면 metrics-server 파드와 kubelet 메트릭 수집 설정을 복구합니다.

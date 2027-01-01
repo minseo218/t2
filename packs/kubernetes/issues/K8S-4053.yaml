@@ -1,0 +1,29 @@
+# 자동 생성 — tools/import/k8s_events.py. 직접 고치지 말고 k8s_events.yaml을 고친 뒤 다시 돌리세요.
+id: K8S-4053
+title: HPA 스케일 대상 리소스 조회 실패 (FailedGetScale)
+status: verified
+decided_by:
+- signature
+aliases:
+- FailedGetScale
+signatures:
+- source: k8s-events
+  pattern: reason="FailedGetScale"
+details: |
+  Event reason: FailedGetScale
+  분류: 오토스케일러
+  확인한 소스: kubernetes/kubernetes@v1.34.0
+  · pkg/controller/podautoscaler/horizontal.go
+  Event는 API 서버에 기본 1시간만 남습니다(--event-ttl).
+references:
+- https://raw.githubusercontent.com/kubernetes/kubernetes/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+provenance:
+  source: kubernetes/kubernetes
+  url: https://github.com/kubernetes/kubernetes/blob/v1.34.0/pkg/controller/podautoscaler/horizontal.go
+  commit: v1.34.0
+  license: Apache-2.0
+  retrieved: '2026-12-30'
+workaround: |
+  HPA의 scaleTargetRef가 가리키는 워크로드가 존재하는지 확인합니다.
+  kubectl -n <네임스페이스> describe hpa <HPA> && kubectl -n <네임스페이스> get deploy,sts
+  대상 Deployment·StatefulSet 이름이 바뀌었거나 삭제됐다면 HPA의 scaleTargetRef(apiVersion·kind·name)를 고치거나 쓰지 않는 HPA를 삭제합니다.
